@@ -15,7 +15,7 @@ type Now = { all: Everything | null; trouble: string };
 export const IS_TO_TRY: boolean = false;
 
 const EVERY = 1000;
-const SILENT = "System Map Wiki doesn't answer. What you see is the map as it was. Start it again in the project, with system-map-wiki, and this page goes on by itself.";
+const SILENT = "System Map Wiki doesn't answer. What you see is the map as it was. Start it again in the project, with npx system-map-wiki, and this page goes on by itself.";
 const SILENT_TO_ALL = "The wiki doesn't answer. What you see is the map as it was, and this page goes on by itself when it does. If your team has a login, open the wiki in another window and sign in again.";
 
 /** What stands there now, and a way to ask for it at once, which gives the newest. */

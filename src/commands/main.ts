@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createInterface } from "node:readline";
 import { run } from "./run.ts";
 
 // "system-map-wiki check | head" stops listening before everything is said
@@ -12,4 +13,16 @@ function today(): string {
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 }
 
-process.exitCode = await run(process.argv.slice(2), { folder: process.cwd(), today, say: (text) => console.log(text), complain: (text) => console.error(text) });
+/** Whatever isn't a yes is a no, and so is Ctrl+C. */
+const ask = (question: string) =>
+  new Promise<boolean>((done) => {
+    const line = createInterface({ input: process.stdin, output: process.stdout });
+    line.on("close", () => done(false));
+    line.question(`${question} (y/n) `, (said) => {
+      done(/^\s*y(?:es)?\s*$/i.test(said));
+      line.close();
+    });
+  });
+
+const isSomebodyThere = process.stdin.isTTY && process.stdout.isTTY;
+process.exitCode = await run(process.argv.slice(2), { folder: process.cwd(), today, say: (text) => console.log(text), complain: (text) => console.error(text), ...(isSomebodyThere && { ask }) });

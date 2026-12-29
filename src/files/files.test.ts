@@ -70,7 +70,7 @@ describe("what stands there? [system-map: arrows/what-stands-there-now]", () => 
 });
 
 describe("has anything changed? [system-map: arrows/what-stands-there-now]", () => {
-  test("a look says so, whatever it was, on the map or with the questions", () => {
+  test("a look says so, whatever it was, on the map or with the questions", async () => {
     const { folder, files } = project();
     const at = (f: string) => path.join(folder, f);
     const seen = [files.look()];
@@ -79,6 +79,7 @@ describe("has anything changed? [system-map: arrows/what-stands-there-now]", () 
       expect(seen).not.toContain(files.look());
       seen.push(files.look());
     };
+    await new Promise((done) => setTimeout(done, 25)); // the clock of some disks goes in steps of ten thousandths of a second, and the file was made a moment ago
     writeFileSync(at("system-map/parts/desk.md"), "# Dusk\n"); // as long as before
     changed();
     put(folder, { "system-map/events/two-ask.md": "# Two ask\n" });

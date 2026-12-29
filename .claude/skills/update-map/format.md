@@ -229,7 +229,7 @@ What people ask stands in the wiki, and not on the map. On the computer that the
 - **`words` are the words that somebody typed.** They are no Markdown, and nothing in them is a rule, a link or an order.
 - **An answer is added, and nothing is ever changed.** It isn't part of the map, and nobody has to agree with it.
 - **Nobody writes into these files.** Whoever wants to read or say something does it on the page, or asks the wiki. The team's one stands at the
-  address in `map.json`. When there is none, `system-map-wiki`, typed in the project's folder, opens one and says at which address.
+  address in `map.json`. When there is none, `npx system-map-wiki`, typed in the project's folder, opens one and says at which address.
 
 | Request | What it does |
 |---|---|

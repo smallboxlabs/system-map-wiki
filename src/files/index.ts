@@ -1,13 +1,14 @@
 // The only part that opens a file. It reads the map, and keeps the questions, and doesn't know what the words in either of them mean.
 
-import { readdirSync, readFileSync, realpathSync, type Stats, statSync } from "node:fs";
+import { realpathSync, type Stats, statSync } from "node:fs";
 import path from "node:path";
 import { type Change, keep, pause } from "./keep.ts";
+import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
+export { type Brought, copyOfOurs, forAProject } from "./ours.ts";
+export type { Texts } from "./texts.ts";
 
-/** The files of a folder by their names, and their texts. */
-export type Texts = Record<string, string>;
 /** What stands on the disk at one moment: "arrows/save-this.md" on the map, and "why-7f3a.json" with the questions. */
 export type OnTheDisk = { map: Texts; questions: Texts };
 
@@ -61,20 +62,4 @@ export function openProject(folder: string): Files {
   };
 
   return { folder, look, read, keep: (make) => keep(questions, async () => make(await read())) };
-}
-
-const textsIn = (folder: string): Texts => Object.fromEntries(onDisk(folder).map((f) => [f, readFileSync(path.join(folder, f), "utf8")]));
-
-/** Every file in a folder and the folders in it, but what begins with a dot. Links are passed over, because they can lead anywhere. */
-function onDisk(folder: string, inside = ""): string[] {
-  let entries;
-  try {
-    entries = readdirSync(path.join(folder, inside), { withFileTypes: true });
-  } catch {
-    return []; // it isn't there, or not for us
-  }
-  return entries.filter((e) => !e.name.startsWith(".")).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap((e) => {
-    const name = inside ? `${inside}/${e.name}` : e.name;
-    return e.isFile() ? [name] : e.isDirectory() ? onDisk(folder, name) : [];
-  });
 }

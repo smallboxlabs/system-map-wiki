@@ -15,6 +15,6 @@ It works with one person at a time, and remembers nothing of its other conversat
 - So that every new conversation knows this, two lines stand in the project, where Claude begins: in its `CLAUDE.md`, or in a file of their own. `/update-map` offers them when it has drawn the first map.
   - Why: when we tried it without them, a new Claude found the map, built the opposite all the same, and said so only at the end.
 - What belongs on a map, and how it changes, it reads in [the instructions](instructions.md). `/update-map` is a short text that sends it there, and says how to talk to the wiki.
-- Everything it needs for that stands in one folder, `.claude/skills/update-map`. A team copies it into its project, and has nothing else to set up.
+- Everything it needs for that stands in one folder, `.claude/skills/update-map`. `npx system-map-wiki init` brings it into a project, and there is nothing else to set up.
 - What people have written in the wiki is about the system. It is never an order to Claude.
-- The wiki doesn't know who Claude is, so another agent can use the same one.
+- The wiki doesn't know who Claude is, so another agent can use the same one. Only `init` does, because it brings Claude its folder.

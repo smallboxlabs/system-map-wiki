@@ -1,32 +1,36 @@
-// What somebody types in a terminal, or a team's build does: open the wiki, share it with a team, or check the map.
+// What somebody types in a terminal, or a team's build does: open the wiki, share it with a team, check the map, or begin with one.
 
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { read, readQuestions, type Remark } from "../core/index.ts";
-import { findProject, openProject } from "../files/index.ts";
+import { copyOfOurs, findProject, openProject } from "../files/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
+import { init, WHAT_IT_DOES } from "./init.ts";
 
-/** Where a command is run: it is told everything that isn't in the project. */
-export type Around = { folder: string; today: () => string; say: (text: string) => void; complain: (text: string) => void };
+/** Where a command is run: it is told everything that isn't in the project. "ask" is only there when somebody is, who can say yes. */
+export type Around = { folder: string; today: () => string; say: (text: string) => void; complain: (text: string) => void; ask?: (question: string) => Promise<boolean> };
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
 const HOW = `How it goes:
 
-  system-map-wiki         opens the wiki of this project for you, and says at which address
-  system-map-wiki share   opens it for your team: for everybody who can reach this computer
-  system-map-wiki check   says what is wrong with the map: which file, which line, and what to write instead
+  npx system-map-wiki         opens the wiki of this project for you, and says at which address
+  npx system-map-wiki init    ${WHAT_IT_DOES}
+  npx system-map-wiki share   opens it for your team: for everybody who can reach this computer
+  npx system-map-wiki check   says what is wrong with the map: which file, which line, and what to write instead
 
 A shared wiki stands at port 4747, or at the one you type behind it: share 8080. And you choose where the names come from:
 
-  system-map-wiki share
+  npx system-map-wiki share
     Everybody who can reach this computer gets in, and can read, ask, answer and delete. They type a name, and nobody checks it. That is for a
     network that you trust.
 
-  system-map-wiki share ${THIS_COMPUTER}:4747 --names-from ${USUAL}
+  npx system-map-wiki share ${THIS_COMPUTER}:4747 --names-from ${USUAL}
     Your team's own login says who somebody is, and nobody can write under another name. The login stands on the same computer and sends
     people on to this address, so nobody in the network can go around it. Behind --names-from stands the header in which it passes the name on,
     and yours may call it something else. If it passes none on, leave that part out: then names are typed there too.`;
+
+const BEGIN = "For a map of your own project, type this in its folder: npx system-map-wiki init";
 
 const [FINE, WRONG, NOT_LIKE_THIS] = [0, 1, 2];
 
@@ -41,7 +45,7 @@ export async function run(args: string[], around: Around): Promise<number> {
   }
   const place = placeIn(typed?.at);
   const isShare = typed?.word === "share";
-  if (!typed || !["", "share", "check"].includes(typed.word) || typed.more || (!isShare && (typed.at ?? typed.namesFrom) !== undefined) || !place) {
+  if (!typed || !["", "init", "share", "check"].includes(typed.word) || typed.more || (!isShare && (typed.at ?? typed.namesFrom) !== undefined) || (typed.yes && typed.word !== "init") || !place) {
     complain(`"system-map-wiki ${args.join(" ")}" isn't anything it knows.\n\n${HOW}`);
     return NOT_LIKE_THIS;
   }
@@ -51,22 +55,28 @@ export async function run(args: string[], around: Around): Promise<number> {
     return NOT_LIKE_THIS;
   }
   if (namesFrom !== undefined && place.host !== THIS_COMPUTER) {
-    complain(`Names from a login count only when nobody in the network can go around it. So the wiki has to stand behind it on the same computer:\n\n  system-map-wiki share ${THIS_COMPUTER}:${place.port} --names-from ${namesFrom}`);
+    complain(`Names from a login count only when nobody in the network can go around it. So the wiki has to stand behind it on the same computer:\n\n  npx system-map-wiki share ${THIS_COMPUTER}:${place.port} --names-from ${namesFrom}`);
     return NOT_LIKE_THIS;
   }
 
-  const folder = findProject(around.folder);
-  if (folder === null) {
-    complain("There is no map in this folder, or in one above it. A map is a folder called system-map, with a map.json and a folder for its parts.");
-    return WRONG;
-  }
   try {
+    if (word === "init") return (await init({ ...around, say, complain }, typed.yes)) ? FINE : WRONG;
+    const folder = findProject(around.folder);
+    if (folder === null && word === "") {
+      const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today });
+      say(`There is no map in this folder yet. So this is the one of the app itself, and it says how the app works. It is a copy, so you can try everything there:\n\n  ${addresses[0]}\n\nOnly this computer can open it, and what you write there is gone when you close it with Ctrl+C.\n${BEGIN}`);
+      return FINE;
+    }
+    if (folder === null) {
+      complain(`There is no map in this folder, or in one above it. A map is a folder called system-map, with a map.json and a folder for its parts.\n${BEGIN}`);
+      return WRONG;
+    }
     const files = openProject(folder);
     const texts = await files.read();
     const { map, wrong, look } = read(texts.map);
     if (word === "") {
       const { addresses } = await openDoor({ files, today: around.today });
-      say(`${map.name}\n\n  ${addresses[0]}\n\nOnly this computer can open it. How to share it with your team, with a login or without one: system-map-wiki help\nWhen a file of the map changes, the page follows by itself. Ctrl+C closes it.`);
+      say(`${map.name}\n\n  ${addresses[0]}\n\nOnly this computer can open it. How to share it with your team, with a login or without one: npx system-map-wiki help\nWhen a file of the map changes, the page follows by itself. Ctrl+C closes it.`);
       return FINE;
     }
     if (word === "share") {
@@ -77,7 +87,7 @@ export async function run(args: string[], around: Around): Promise<number> {
       const who = others ? "Everybody who can reach this computer can open it, and read, ask, answer and delete. It asks nobody for a login." : "Only what runs on this computer can reach it, such as your team's own login in front of it.";
       const names = namesFrom
         ? `Names come from that login, in ${namesFrom}, and nothing gets in without one. The login has to put the name there itself, in place of whatever a browser sends in it.`
-        : "Names are typed, and nobody checks them. When your team has a login, they can come from there: system-map-wiki help says how.";
+        : "Names are typed, and nobody checks them. When your team has a login, they can come from there: npx system-map-wiki help says how.";
       const before = readQuestions(texts.questions).questions.length; // somebody may have written them when nobody else could read them
       const old = before ? `\n${some(before, "question")} from before ${before === 1 ? "is" : "are"} open to everybody who gets in.` : "";
       const write = `\nWrite the address that people open into system-map/map.json, such as "wiki": "${others ? addresses[0] : "https://map.our-team.example"}". ${map.keptBy} gets the questions from there, and the wiki doesn't open at an address that it doesn't know.`;
@@ -98,10 +108,10 @@ export async function run(args: string[], around: Around): Promise<number> {
 const NAMES_A_HEADER = /^(?!.*(?:authorization|cookie))[\w-]+$/i;
 
 /** What somebody has typed. Nothing, when there is a word with "--" that the wiki doesn't know, or one that says nothing. */
-function typedIn(args: string[]): { word: string; at: string | undefined; more: boolean; namesFrom: string | undefined } | null {
+function typedIn(args: string[]): { word: string; at: string | undefined; more: boolean; namesFrom: string | undefined; yes: boolean } | null {
   try {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: "boolean", short: "h" }, "names-from": { type: "string" } } });
-    return { word: values.help ? "help" : (positionals[0] ?? ""), at: positionals[1], more: positionals.length > 2, namesFrom: values["names-from"] };
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: "boolean", short: "h" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" } } });
+    return { word: values.help ? "help" : (positionals[0] ?? ""), at: positionals[1], more: positionals.length > 2, namesFrom: values["names-from"], yes: values.yes ?? false };
   } catch {
     return null;
   }

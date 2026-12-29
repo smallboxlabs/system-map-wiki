@@ -38,7 +38,7 @@ When two answers don't agree, or nobody has decided, ask which it is. Don't choo
 
 Get the questions once more. When somebody has added something since you read them, say so before you write, because the yes wasn't about that.
 
-Then change what got the yes, and nothing else. [The format](format.md) says how a page is written. `system-map-wiki check`, in the project's folder,
+Then change what got the yes, and nothing else. [The format](format.md) says how a page is written. `npx system-map-wiki check`, in the project's folder,
 says what is wrong with the map.
 
 ## 4. Let the question go
@@ -61,14 +61,14 @@ person you work with.
 
 - **Where it is:** the team's one is at the address that `system-map/map.json` gives as `wiki`. When it gives none, it is on this computer, at
   `http://127.0.0.1:4747`. `GET /api/questions` begins with the name of its map. When that is another map than this one, or nobody answers on this
-  computer, run `system-map-wiki` in the project's folder, in the background. It says at which address it is open.
+  computer, run `npx system-map-wiki` in the project's folder, in the background. It says at which address it is open.
 - **When the team's wiki doesn't let you in,** perhaps a login stands in front of it. Say so, and ask how a program gets through it. Write the way into
   `system-map/instructions.md`, so that nobody is asked twice, but never a password or a key. Don't ask for one either, and never give yourself a name
   in the login's place. Don't take a wiki on this computer instead, because what the team has asked isn't there. Until you get in, do what doesn't need
   the wiki: what stands behind the command, or answers that they paste here. Deleting waits.
 - **What you can do there:** read, ask, answer and delete. [The format](format.md#questions) has all the requests. Sign as Claude.
 - **To share one with the team** there are two ways, and they choose, not you: everybody types a name, or the login that the team has already says who
-  somebody is. `system-map-wiki help` says what to type for each.
+  somebody is. `npx system-map-wiki help` says what to type for each.
 - **To ask or answer,** write the JSON into a file outside of the project first, and then send that file with one plain command. Quotes and some letters
   don't survive a command line, and whoever has to allow the command can read it:
   `curl -s -H "Content-Type: application/json" --data-binary "@<file>" <address of the wiki>/api/questions/<name>/answers`

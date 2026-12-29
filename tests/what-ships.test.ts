@@ -1,5 +1,6 @@
-// Everything inside the package is as free as the app itself.
+// What is inside the package: all that the app opens when it runs, and nothing that isn't as free as the app itself.
 
+import { execSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -57,4 +58,13 @@ test("and it would notice one that isn't, however deep it stands", () => {
   expect(notFree(made, ["a"])).toEqual(["b: GPL-3.0"]);
   expect(notFree(made, ["b"])).toEqual([]);
   expect(notFree(made, ["c", "d"])).toEqual(["c: OFL-1.1", "d: nothing"]);
+});
+
+test("the package has the app's own map and the folder for a project in it, and nothing that only we need [system-map: parts/files]", () => {
+  const made = JSON.parse(execSync("npm pack --dry-run --json --ignore-scripts", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })) as Record<string, { files: { path: string }[] }>;
+  const inIt = Object.values(made)[0]!.files.map((f) => f.path);
+  const wanted = ["system-map", ".claude/skills/update-map"].flatMap((folder) => readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(root, path.join(f.parentPath, f.name)).split(path.sep).join("/")));
+  expect(wanted.length).toBeGreaterThan(30);
+  expect(wanted.filter((f) => !inIt.includes(f))).toEqual([]);
+  expect(inIt.filter((f) => !wanted.includes(f) && !/^(?:dist\/|(?:package\.json|README\.md|LICENSE)$)/.test(f))).toEqual([]);
 });

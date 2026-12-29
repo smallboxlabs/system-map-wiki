@@ -1,6 +1,7 @@
 // The commands, on a copy of an example. A few of them as real programs, and the others in here, because a program takes long to start.
 
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import { command, copyOf, opened } from "../../tests/a-copy.ts";
@@ -20,11 +21,21 @@ function change(folder: string, page: string, old: string, now: string) {
   writeFileSync(file, readFileSync(file, "utf8").replace(old, now));
 }
 
-async function say(folder: string, ...args: string[]) {
+/** A folder with nothing in it. */
+const nowhere = () => {
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "a new project ")));
+  copies.push({ folder, throwAway: () => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) });
+  return folder;
+};
+
+/** "answers" is what somebody says when they are asked. Without it nobody is there. */
+async function sayTo(answers: boolean | undefined, folder: string, ...args: string[]) {
   const [says, complains]: [string[], string[]] = [[], []];
-  const status = await run(args, { folder, today: () => "2026-12-27", say: (t) => says.push(t), complain: (t) => complains.push(t) });
+  const ask = answers === undefined ? {} : { ask: async (question: string) => (says.push(question), answers) };
+  const status = await run(args, { folder, today: () => "2026-12-27", say: (t) => says.push(t), complain: (t) => complains.push(t), ...ask });
   return { status, says: says.join("\n"), complains: complains.join("\n") };
 }
+const say = (folder: string, ...args: string[]) => sayTo(undefined, folder, ...args);
 
 describe("check [system-map: parts/commands]", () => {
   test("a map that is right, whatever has been asked in the wiki", async () => {
@@ -64,14 +75,95 @@ describe("what somebody types wrong", () => {
       const { status, says, complains } = await say(folder, ...args);
       expect([args, status, says]).toEqual([args, 2, ""]);
       expect(complains).toContain(`"system-map-wiki ${args.join(" ")}" isn't anything it knows.`);
-      expect(complains).toContain("system-map-wiki check   says");
+      expect(complains).toContain("npx system-map-wiki check   says");
     }
-    for (const help of ["help", "--help", "-h"]) expect(await say(folder, help)).toEqual({ status: 0, complains: "", says: expect.stringContaining("system-map-wiki check   says") });
+    for (const help of ["help", "--help", "-h"]) expect(await say(folder, help)).toEqual({ status: 0, complains: "", says: expect.stringContaining("npx system-map-wiki check   says") });
   });
 
-  test("a project without a map", async () => {
-    const elsewhere = path.join(copy(), "..");
-    for (const args of [[], ["check"]]) expect(await say(elsewhere, ...args)).toEqual({ status: 1, says: "", complains: expect.stringMatching(/There is no map in this folder/) });
+  test("a project without a map: there is nothing to check or to share, and it says how to get one", async () => {
+    for (const args of [["check"], ["share", "127.0.0.1:0"]]) expect(await say(nowhere(), ...args)).toEqual({ status: 1, says: "", complains: expect.stringMatching(/^There is no map in this folder, .*\n.*npx system-map-wiki init$/s) });
+  });
+});
+
+describe("where there is no map yet [system-map: parts/commands, parts/files]", () => {
+  test("it opens a copy of the app's own one, everything can be tried there, and it goes when the wiki is closed", async () => {
+    const [folder, temporary] = [nowhere(), nowhere()];
+    const questionsHere = () => (existsSync(path.join(root, ".system-map-wiki")) ? readdirSync(path.join(root, ".system-map-wiki")) : []);
+    const before = questionsHere();
+    const wiki = await opened(folder, [], undefined, undefined, { TMPDIR: temporary, TEMP: temporary, TMP: temporary });
+    const get = async (what: string) => (await (await fetch(`${wiki.address}/api/${what}`)).json()) as { map: { name: string }; questions: { id: string; answers: unknown[] }[] };
+    const send = (what: string, body: object) => fetch(`${wiki.address}/api/questions${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    try {
+      expect(wiki.says()).toMatch(/^There is no map in this folder yet\. .*It is a copy.*what you write there is gone when you close it.*npx system-map-wiki init$/ms);
+      expect((await get("map")).map.name).toBe("An example: System Map Wiki");
+      expect((await get("questions")).questions).toEqual([]);
+      await send("", { at: "parts/wiki", who: "Anna", words: "Who can see this?" });
+      const [asked] = (await get("questions")).questions;
+      await send(`/${asked!.id}/answers`, { who: "Ben", words: "Only you." });
+      expect((await get("map")).questions).toEqual([expect.objectContaining({ id: asked!.id, answers: [expect.objectContaining({ who: "Ben" })] })]);
+      expect([readdirSync(folder), questionsHere()]).toEqual([[], before]);
+      await fetch(`${wiki.address}/api/questions/${asked!.id}?answers=1`, { method: "DELETE" });
+      expect((await get("questions")).questions).toEqual([]);
+    } finally {
+      await wiki.close();
+    }
+    if (process.platform !== "win32") expect(readdirSync(temporary)).toEqual([]); // a test can't press Ctrl+C on Windows
+  });
+});
+
+describe("init [system-map: parts/commands, parts/claude-code, parts/files]", () => {
+  const SKILL = ".claude/skills/update-map";
+  const ours = readdirSync(path.join(root, SKILL)).sort();
+  const textOf = (folder: string, file: string) => readFileSync(path.join(folder, SKILL, file), "utf8");
+  const all = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/")).sort();
+
+  test("shows the files, and writes them after a yes, letter for letter, and nothing else", async () => {
+    const folder = nowhere();
+    const { status, says, complains } = await sayTo(true, folder, "init");
+    expect([status, complains]).toEqual([0, ""]);
+    for (const file of ours) expect(says.split("Shall I write them?")[0]).toContain(path.join(folder, SKILL, file)); // before anybody has said yes
+    expect(says).toMatch(/Shall I write them\?.*\n.*type \/update-map/s);
+    expect(all(folder)).toEqual([".claude", ".claude/skills", SKILL, ...ours.map((f) => `${SKILL}/${f}`)]);
+    for (const file of ours) expect(textOf(folder, file)).toBe(textOf(root, file));
+  });
+
+  test("after a no, nothing is there", async () => {
+    const folder = nowhere();
+    expect(await sayTo(false, folder, "init")).toEqual({ status: 0, complains: "", says: expect.stringMatching(/Shall I write them\?\nNothing is written\.$/) });
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  test("where nobody can say yes, it writes nothing, and says what to type. With --yes it doesn't ask", async () => {
+    const folder = nowhere();
+    const nobody = await command(folder, ["init"]);
+    expect([nobody.status, nobody.complains]).toEqual([1, expect.stringContaining("npx system-map-wiki init --yes")]);
+    expect(nobody.says).toContain(path.join(folder, SKILL, "SKILL.md"));
+    expect(readdirSync(folder)).toEqual([]);
+    const { status, says } = await command(folder, ["init", "--yes"]);
+    expect([status, says]).toEqual([0, expect.not.stringContaining("Shall I")]);
+    expect(ours.map((file) => textOf(folder, file))).toEqual(ours.map((file) => textOf(root, file)));
+  });
+
+  test("a file that somebody has changed stays as it is, and it says so", async () => {
+    const folder = nowhere();
+    mkdirSync(path.join(folder, SKILL), { recursive: true });
+    writeFileSync(path.join(folder, SKILL, "SKILL.md"), "Ours is better.");
+    const { status, says } = await sayTo(true, folder, "init");
+    expect([status, textOf(folder, "SKILL.md"), textOf(folder, "format.md")]).toEqual([0, "Ours is better.", textOf(root, "format.md")]);
+    expect(says).toMatch(/is there already, and says something else\. It stays as it is/);
+  });
+
+  test("when all of it is there, it asks nothing. The ends of the lines don't matter, because git changes them on Windows", async () => {
+    const folder = nowhere();
+    await sayTo(true, folder, "init");
+    for (const file of ours) writeFileSync(path.join(folder, SKILL, file), textOf(folder, file).replace(/\r?\n/g, "\r\n"));
+    const { status, says } = await sayTo(true, folder, "init");
+    expect([status, says]).toEqual([0, expect.stringMatching(/^All of it is here already\..*type \/update-map/s)]);
+    expect(says).not.toContain("Shall I");
+  });
+
+  test("a yes belongs to init, and to nothing else", async () => {
+    for (const args of [["--yes"], ["check", "--yes"], ["share", "127.0.0.1:0", "--yes"], ["init", "x"], ["init", "--names-from", "X-User"]]) expect([args, (await say(copy(), ...args)).status]).toEqual([args, 2]);
   });
 });
 
@@ -163,7 +255,7 @@ describe("share [system-map: parts/commands, parts/server]", () => {
   test("names from a login that somebody could go around: it doesn't open", async () => {
     // the first one is nobody's address: if it did open there, it would fail at once, and never stand open to somebody's network
     for (const [place, port] of [[["203.0.113.7:0"], 0], [["0.0.0.0:0"], 0], [["8080"], 8080], [[], 4747]] as const)
-      expect(await say(copy(), "share", ...place, "--names-from", "X-User")).toEqual({ status: 2, says: "", complains: `Names from a login count only when nobody in the network can go around it. So the wiki has to stand behind it on the same computer:\n\n  system-map-wiki share 127.0.0.1:${port} --names-from X-User` });
+      expect(await say(copy(), "share", ...place, "--names-from", "X-User")).toEqual({ status: 2, says: "", complains: `Names from a login count only when nobody in the network can go around it. So the wiki has to stand behind it on the same computer:\n\n  npx system-map-wiki share 127.0.0.1:${port} --names-from X-User` });
   });
 
   test("a name never comes from where a password or a key stands", async () => {
@@ -174,21 +266,21 @@ describe("share [system-map: parts/commands, parts/server]", () => {
   test("whoever shares it hears that there is a choice, and whoever asks for help hears what to type for each", async () => {
     const wiki = await opened(copy(), ["share", "127.0.0.1:0"]);
     try {
-      expect(wiki.says()).toContain("Names are typed, and nobody checks them. When your team has a login, they can come from there: system-map-wiki help says how.");
+      expect(wiki.says()).toContain("Names are typed, and nobody checks them. When your team has a login, they can come from there: npx system-map-wiki help says how.");
       expect(wiki.says()).not.toContain("Names come from");
     } finally {
       await wiki.close();
     }
     const mine = await opened(copy());
-    expect(mine.says()).toContain("Only this computer can open it. How to share it with your team, with a login or without one: system-map-wiki help");
+    expect(mine.says()).toContain("Only this computer can open it. How to share it with your team, with a login or without one: npx system-map-wiki help");
     await mine.close();
-    const both = ["system-map-wiki share", "system-map-wiki share 127.0.0.1:4747 --names-from X-Forwarded-User"];
+    const both = ["npx system-map-wiki share", "npx system-map-wiki share 127.0.0.1:4747 --names-from X-Forwarded-User"];
     for (const args of [["help"], ["--help"], ["-h"], ["share", "--help"]]) {
       const { status, says } = await say(copy(), ...args);
-      expect([args, status, says.split("you choose where the names come from:")[1]?.match(/^ {2}system-map-wiki .*$/gm)]).toEqual([args, 0, both.map((line) => `  ${line}`)]);
+      expect([args, status, says.split("you choose where the names come from:")[1]?.match(/^ {2}npx system-map-wiki .*$/gm)]).toEqual([args, 0, both.map((line) => `  ${line}`)]);
       expect(says).toContain("can read, ask, answer and delete. They type a name, and nobody checks it."); // that is what somebody has to know to choose
     }
-    expect(readFileSync(path.join(root, "README.md"), "utf8").match(/^system-map-wiki share.*$/gm)).toEqual(both);
+    expect(readFileSync(path.join(root, "README.md"), "utf8").match(/^npx system-map-wiki share.*$/gm)).toEqual(both);
   });
 
   test("it belongs to share, and to nothing else", async () => {

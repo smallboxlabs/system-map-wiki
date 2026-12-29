@@ -20,7 +20,7 @@ const POLICY = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "
 
 const texts = await openProject(path.resolve(EXAMPLE)).read();
 const [{ map, wrong }, asked] = [read(texts.map), readQuestions(texts.questions)];
-if (wrong.length || asked.wrong.length) throw new Error(`${EXAMPLE} has a mistake in it. Look at it first: system-map-wiki check`);
+if (wrong.length || asked.wrong.length) throw new Error(`${EXAMPLE} has a mistake in it. Look at it first: npx system-map-wiki check`);
 const everything = { map, wrong: [], questions: asked.questions, shared: false, you: "" };
 
 /** Every page has an address, and its title stands in the tab. A question has the title of the place where somebody has asked it, as in the app. */
@@ -58,7 +58,6 @@ export default mergeConfig(
     resolve: { alias: [{ find: "./server.ts", replacement: path.resolve("src/browser/to-try.ts") }] },
     build: {
       emptyOutDir: false, // whoever names another folder by mistake loses nothing
-      license: { fileName: "licenses.txt" }, // of everything that is in these files
     },
     plugins: [onePageForEveryAddress],
   }),

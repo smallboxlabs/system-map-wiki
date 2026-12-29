@@ -12,6 +12,8 @@ const ONLY: [RegExp, string, string][] = [
 const PURE = ["core", "drawing"];
 const OUTSIDE = /\bnew Date\(\s*\)|\bDate\.now\b|\bMath\.random\b|\bperformance\.now\b|\bprocess\.|\bfetch\(|\bdocument\.|\bwindow\.|\blocalStorage\b/;
 
+const BRINGS_CLAUDE_ITS_FOLDER = "src/commands/init.ts";
+
 const withoutComments = (code: string) => code.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
 const importsIn = (code: string) => [...code.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*(["'`])([^"'`]+)\1/g)].map((m) => m[2]!);
 
@@ -45,7 +47,7 @@ export function againstTheMap(files: Record<string, string>, map: SystemMap): st
       else if (!/\/index\.ts$/.test(target)) out.push(`${file} uses ${target}, which stands behind the door of ${other}`);
     }
     if (PURE.includes(part) && OUTSIDE.test(code)) out.push(`${file} says ${OUTSIDE.exec(code)![0]}, and ${part} has only plain functions`);
-    if (/Claude/.test(code)) out.push(`${file} knows about Claude, and only the folder claude does`);
+    if (/Claude/.test(code) && file !== BRINGS_CLAUDE_ITS_FOLDER) out.push(`${file} knows about Claude, and only the folder claude does`);
   }
   return out;
 }

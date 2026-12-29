@@ -69,7 +69,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     const team = shared ? (await now()).all.map.wiki : "";
     const isTheTeams = team.endsWith(`//${host}`);
     if (!HERE.test(host) && !(shared && IN_NUMBERS.test(host)) && !isTheTeams) {
-      return no(c, shared ? UNKNOWN : "This wiki is only open on its own computer. For others, somebody has to share it: system-map-wiki share");
+      return no(c, shared ? UNKNOWN : "This wiki is only open on its own computer. For others, somebody has to share it: npx system-map-wiki share");
     }
     const from = c.req.header("origin");
     const ours = isTheTeams ? [team] : [`http://${host}`, team]; // what stands in front can ask under this computer's name, for a page of the team's

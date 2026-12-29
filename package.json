@@ -1,10 +1,23 @@
 {
   "name": "system-map-wiki",
   "version": "0.1.0",
-  "private": true,
-  "description": "One map of a system that people open in a browser and Claude reads from the same files: what one part can count on from the other.",
+  "description": "One map of your system, for your team and for Claude. It shows what each part is responsible for, and what the others can count on.",
+  "keywords": [
+    "architecture",
+    "system-design",
+    "documentation",
+    "diagram",
+    "wiki",
+    "claude"
+  ],
+  "homepage": "https://smallboxlabs.me/system-map-wiki",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smallboxlabs/system-map-wiki.git"
+  },
+  "bugs": "https://github.com/smallboxlabs/system-map-wiki/issues",
   "license": "Apache-2.0",
-  "author": "Smallbox Labs",
+  "author": "Smallbox Labs (https://smallboxlabs.me)",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -13,13 +26,16 @@
     "system-map-wiki": "dist/commands/main.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "system-map",
+    ".claude/skills/update-map"
   ],
   "sideEffects": [
     "*.css"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && vite build",
+    "prepack": "npm run build",
     "to-try": "vite build --config vite.to-try.config.ts",
     "types": "tsc -p tsconfig.json && tsc -p tsconfig.pure.json && tsc -p src/browser/tsconfig.json && tsc -p tests/browser/tsconfig.json",
     "test": "npm run types && vitest run",

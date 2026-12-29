@@ -29,8 +29,8 @@ export const command = (folder: string, args: string[], main = path.join(root, "
   });
 
 /** Opens a map as somebody in a terminal does, and waits for the address. */
-export function opened(folder: string, args: string[] = [], main = path.join(root, "src/commands/main.ts"), its = /http:\/\/127\.0\.0\.1:\d+/): Promise<{ address: string; says: () => string; close: () => Promise<void> }> {
-  const program = spawn(process.execPath, [main, ...args], { cwd: folder, env: BARE, stdio: ["ignore", "pipe", "pipe"] });
+export function opened(folder: string, args: string[] = [], main = path.join(root, "src/commands/main.ts"), its = /http:\/\/127\.0\.0\.1:\d+/, env: Record<string, string> = {}): Promise<{ address: string; says: () => string; close: () => Promise<void> }> {
+  const program = spawn(process.execPath, [main, ...args], { cwd: folder, env: { ...BARE, ...env }, stdio: ["ignore", "pipe", "pipe"] });
   const closed = new Promise<void>((done) => program.on("close", () => done()));
   let said = "";
   return new Promise((done, failed) => {

@@ -8,6 +8,7 @@ export default defineConfig({
   build: {
     outDir: "../../dist/page",
     emptyOutDir: true,
+    license: { fileName: "licenses.txt" }, // of everything of others that is in these files
     assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
     modulePreload: { polyfill: false },
   },
