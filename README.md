@@ -22,6 +22,8 @@ For the app itself you need [Node](https://nodejs.org) 24 or newer. Type this:
 npx system-map-wiki
 ```
 
+If PowerShell says that running scripts is disabled, type `npx.cmd` instead of `npx`, here and in every line below.
+
 The first time, `npx` asks whether it may fetch the app. Then open the address that it shows. You have no map yet, so the first one you see is the one of this app, and it explains how the app works. The button with the i says how to read it. It is a copy that is gone when you close it, so ask and answer there whatever you like. In a folder that has a map, the same line opens that one.
 
 **Talk it over with your own AI.** Press Copy AI, beside the i. There you can copy the picture that you are looking at, and an explanation that an AI understands without knowing your project. Paste them into a chat, and ask. The wiki needs no key for that, and sends nothing. What you paste is up to you.
