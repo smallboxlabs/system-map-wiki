@@ -1,0 +1,23 @@
+---
+from: people
+to: browser
+when: somebody wants to know how something is meant
+gets: the map, and for every box and arrow what it is for, what can be counted on, and what people ask about it
+---
+# Look at the map
+
+## What people can count on
+
+- The page shows what the map says now. When the map changes, an open page follows by itself, within two seconds.
+- Where somebody has asked something, there is a question mark. The question and its answers stand right there.
+- The first page says how many questions have an answer. Whether the map has that answer already, the wiki can't know.
+- When a box is taken off the map, the questions that stood there stay, in a list of their own.
+- A mistake in one file doesn't hide the rest. The page shows everything else, and says which file and which line is wrong.
+- The map opens at the whole system that the team is building. When something wider stands around that, its name stands above the picture, and leads there.
+- Every box and every arrow is seen in a picture. A box with parts inside it shows their names, and opens.
+- Every box, arrow and event has an address of its own. Whoever gets it sees the same page, beside the same picture.
+- Every picture can be copied for an AI of their own, with an explanation that needs nothing else: where the picture stands, what it is for, what can be counted on in it and why, and what nobody has decided yet. So they can talk it over with an AI that has never heard of the system.
+  - Turned down: one button for the picture and the words together. Which of the two arrives can differ from one chat to the next, and whoever pastes them may not notice.
+- The picture they are in, and everything inside it, can be taken along as a PDF, for somebody who can't open the wiki. Each picture comes with its words, and they choose which pictures are in it. It says on which day the map stood like this.
+  - Turned down: only at the outermost picture, for the whole map. A map often opens further inside, so hardly anybody would find it there.
+- A picture that they leave out can still be named in the others. So that makes a PDF shorter, and keeps nothing secret.

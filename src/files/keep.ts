@@ -1,0 +1,107 @@
+// Writes down what people ask and answer, all of it or nothing, and nobody ever sees half a file. It writes into this one folder only.
+
+import { randomUUID } from "node:crypto";
+import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+/** The file of one question, and what it will say. Null: it goes. */
+export type Change = { file: string; becomes: string | null };
+
+const QUESTION = /^[a-z0-9]+(?:-[a-z0-9]+)*\.json$/;
+const LEFT_BEHIND = 10_000; // whoever began to write so long ago has crashed
+
+export const pause = (most: number) => new Promise((done) => setTimeout(done, 1 + Math.random() * most));
+
+/** Lets "make" say what to change, and writes it. Nobody else writes here until that is done, so what "make" has read still holds. */
+export async function keep<Made extends { change: Change } | { cannot: string }>(folder: string, make: () => Promise<Made>): Promise<Made> {
+  mkdirSync(folder, { recursive: true });
+  if (!lstatSync(folder).isDirectory()) throw new Error(`${path.basename(folder)} leads to another folder. Nothing is written there.`);
+  const hold = path.join(folder, ".writing"); // while this file is there, nobody else writes
+  const me = randomUUID();
+  const mine = `${hold}-${me}`;
+  await take(hold, me);
+  try {
+    const ignored = path.join(folder, ".gitignore");
+    if (!existsSync(ignored)) writeFileSync(ignored, "*\n"); // so git passes the folder over, and nobody has to tell it to
+    const made = await make();
+    if (!("change" in made)) return made;
+    const { file, becomes } = made.change;
+    if (!QUESTION.test(file)) throw new Error(`${JSON.stringify(file)} is no name for a question, so nothing is written.`);
+    if (becomes !== null) writeDown(mine, becomes);
+    if ((await textOf(hold)) !== me) return await keep(folder, make); // it took so long that somebody else has taken over
+    await whileBusy(() => (becomes === null ? rmSync(path.join(folder, file), { force: true }) : renameSync(mine, path.join(folder, file))));
+    return made;
+  } finally {
+    rmSync(mine, { force: true });
+    if ((await textOf(hold)) === me) await whileBusy(() => rmSync(hold, { force: true }));
+  }
+}
+
+function writeDown(file: string, text: string): void {
+  const to = openSync(file, "wx");
+  try {
+    writeFileSync(to, text); // all of it, also when it takes several goes
+    fsyncSync(to);
+  } finally {
+    closeSync(to);
+  }
+}
+
+const codeOf = (e: unknown) => (e instanceof Error && "code" in e ? e.code : undefined);
+
+/** What stands in a file, or null when there is none. */
+const textOf = (file: string): Promise<string | null> =>
+  whileBusy(() => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch (e) {
+      if (codeOf(e) === "ENOENT") return null;
+      throw e;
+    }
+  });
+
+/**
+ * On Windows a file can't always be read, moved or taken away in the moment in which somebody else has it open. It is over when the time is up and
+ * it was tried often enough, because the whole computer can stand still for a while, and then the clock alone says too much.
+ */
+export async function whileBusy<T>(act: () => T, most = 5000): Promise<T> {
+  const until = Date.now() + most;
+  for (let left = 20; ; await pause(8))
+    try {
+      return act();
+    } catch (e) {
+      if (process.platform !== "win32" || !["EPERM", "EACCES", "EBUSY"].includes(String(codeOf(e))) || (--left < 0 && Date.now() > until)) throw e;
+    }
+}
+
+/** Makes the file, with our name in it, as soon as there is none. */
+async function take(hold: string, me: string): Promise<void> {
+  for (; ; await pause(10)) {
+    try {
+      const to = await whileBusy(() => openSync(hold, "wx"));
+      writeFileSync(to, me);
+      closeSync(to);
+      return;
+    } catch (e) {
+      if (codeOf(e) !== "EEXIST") throw e;
+    }
+    const since = statSync(hold, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
+    if (Date.now() - since > LEFT_BEHIND) tidyUp(hold);
+  }
+}
+
+/** Throws away what a crash has left behind. The file is moved first, so only one of several programs can take it. */
+function tidyUp(hold: string): void {
+  const away = `${hold}-${randomUUID()}`;
+  try {
+    renameSync(hold, away);
+  } catch {
+    return; // somebody else was faster
+  }
+  const folder = path.dirname(hold);
+  for (const name of readdirSync(folder).filter((n) => n.startsWith(".writing-"))) {
+    const file = path.join(folder, name);
+    const since = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
+    if (file === away || Date.now() - since > LEFT_BEHIND) rmSync(file, { force: true });
+  }
+}

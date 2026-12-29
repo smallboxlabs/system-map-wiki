@@ -1,0 +1,12 @@
+{
+  "system": {
+    "colleague": [28, 0],
+    "page": [28, 27],
+    "bookings": [76, 27]
+  },
+  "bookings": {
+    "page": [32, 0],
+    "desk": [4, 31],
+    "calendar": [58, 31]
+  }
+}

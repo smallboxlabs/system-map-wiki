@@ -1,0 +1,46 @@
+// A copy of a map in a temporary folder of its own, so a test can ask and answer what it likes.
+
+import { spawn } from "node:child_process";
+import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { root } from "./maps.ts";
+
+/** "from" is a project in this repository, seen from its folder: "examples/newspaper". An example comes with its questions, and our own map without them. */
+export function copyOf(from: string): { folder: string; throwAway: () => void } {
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "system map ")));
+  for (const part of ["system-map", ...(from.startsWith("examples/") ? [".system-map-wiki"] : [])]) cpSync(path.join(root, from, part), path.join(folder, part), { recursive: true });
+  return { folder, throwAway: () => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) };
+}
+
+/** A computer on which nobody finds git, or any other program. */
+const BARE = { ...process.env, PATH: "" };
+
+export type Ran = { status: number | null; says: string; complains: string };
+
+/** Runs a command as somebody in a terminal does. "main" is the file that is started. */
+export const command = (folder: string, args: string[], main = path.join(root, "src/commands/main.ts")): Promise<Ran> =>
+  new Promise((done) => {
+    const program = spawn(process.execPath, [main, ...args], { cwd: folder, env: BARE, stdio: ["ignore", "pipe", "pipe"] });
+    let [says, complains] = ["", ""];
+    program.stdout.on("data", (d) => (says += d));
+    program.stderr.on("data", (d) => (complains += d));
+    program.on("close", (status) => done({ status, says, complains }));
+  });
+
+/** Opens a map as somebody in a terminal does, and waits for the address. */
+export function opened(folder: string, args: string[] = [], main = path.join(root, "src/commands/main.ts"), its = /http:\/\/127\.0\.0\.1:\d+/): Promise<{ address: string; says: () => string; close: () => Promise<void> }> {
+  const program = spawn(process.execPath, [main, ...args], { cwd: folder, env: BARE, stdio: ["ignore", "pipe", "pipe"] });
+  const closed = new Promise<void>((done) => program.on("close", () => done()));
+  let said = "";
+  return new Promise((done, failed) => {
+    const hear = (d: Buffer) => {
+      said += d;
+      const address = its.exec(said)?.[0];
+      if (address) done({ address, says: () => said, close: () => (program.kill(), closed) });
+    };
+    program.stdout.on("data", hear);
+    program.stderr.on("data", (d) => (said += d));
+    program.on("close", (status) => failed(new Error(`It ended with ${status}: ${said}`)));
+  });
+}

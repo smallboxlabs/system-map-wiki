@@ -1,0 +1,26 @@
+---
+inside: wiki
+responsible for: what people see, and what they can say
+code: src/browser
+---
+# Browser
+
+## Why it is on its own
+
+People who never open the code read the map here, and ask here. So it has to be understood without knowing files, git or Markdown.
+
+## Rules
+
+- Words are shown as words. They are never run.
+- Everything in the picture is also in a list, and everything works from the keyboard.
+- The names above the picture say which picture somebody is in: the outermost box comes first, and this one last. Each of them leads to its own picture.
+  - Turned down: the map's own name in front. It led to where the map opens, and that can be somewhere in the middle. So nobody saw that something wider stands around it.
+- What somebody copies for an AI of theirs, they see first, the picture and the words. Copying sends nothing to anybody.
+  - Why: what they paste into a chat can leave the company. Only they can know whether it may.
+- Those words name nobody who has asked or answered, and nobody whom people can talk to. What people have typed stands there as their words, so an AI doesn't take a question for something that was decided.
+- A PDF is made by their own browser, which prints the pictures and their words into a file. Nothing is sent for it, and it names nobody either.
+  - Turned down: the wiki makes the file. For that it would need a whole browser of its own, or everything would have to be drawn a second time.
+- What somebody typed is never lost. If it can't be saved, it stays where they typed it.
+- One example is online, for everybody to try, and it has no server behind it. What somebody writes there stays on their own page until they load it again. Nobody else sees it, and the page says so.
+  - Why: strangers can try everything there, and none of them changes what the next one sees.
+- It remembers the name that somebody has typed, so they type it once.

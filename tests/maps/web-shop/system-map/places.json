@@ -1,0 +1,17 @@
+{
+  "shop": {
+    "customer": [0, 0],
+    "payment-company": [80, 0],
+    "shop-front": [4, 26],
+    "order-service": [52, 26],
+    "warehouse": [52, 56],
+    "courier": [52, 84]
+  },
+  "warehouse": {
+    "order-service": [4, 0],
+    "pick": [4, 26],
+    "pack": [44, 26],
+    "hand-over": [84, 26],
+    "courier": [84, 52]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "system": {
+    "people": [0, 2],
+    "wiki": [35, 0],
+    "map": [43, 23],
+    "claude-code": [9, 28]
+  },
+  "wiki": {
+    "people": [0, 0],
+    "claude-code": [35, 0],
+    "map": [65, 0],
+    "browser": [0, 28],
+    "server": [48, 28],
+    "files": [83, 28],
+    "drawing": [5, 51],
+    "core": [34, 51],
+    "commands": [83, 51]
+  }
+}

@@ -1,0 +1,1674 @@
+/* The look is the one of smallboxlabs.me/system-map-wiki. Terracotta is what happens now, and nothing else. */
+:root {
+  --paper: #f7f6f2;
+  --soft: #efece4;
+  --ink: #1f1d1a;
+  --ink-soft: #4a4641;
+  --quiet: #6f6961; /* the lightest one that can still be read easily on the paper */
+  --line: #d9d6cf;
+  --now: #b6593f;
+  --now-dark: #9c4a33;
+  --serif: "Newsreader Variable", Georgia, serif;
+  --sans: "Inter Variable", system-ui, sans-serif;
+  --mono: ui-monospace, Consolas, Menlo, monospace;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 1.3px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: var(--now);
+}
+
+a[aria-current] {
+  text-decoration-color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--now);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+blockquote,
+pre {
+  margin: 0;
+}
+
+/* ---------- where everything stands: the map on the left, and beside it, as high as the window, the page of what was clicked ---------- */
+
+.wiki {
+  --side: clamp(330px, 30vw, 440px);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh; /* nothing here is longer than the window, so nothing jumps. What is longer scrolls in its own place */
+  padding-right: var(--side);
+  overflow-wrap: break-word;
+}
+
+.page {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: var(--side);
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 26px;
+  padding: 14px 34px 6px;
+}
+
+/* the pictures from the outermost one to this one, and each name leads to its own. They have the same room and one line, however long they are, so
+   nothing under them jumps. The last name gets its room first, and the others share the rest. Every one has enough for a finger, and when there are
+   too many for that, they can be pushed to the side */
+header nav {
+  flex: 1 1 250px;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  margin: -6px;
+  padding: 6px; /* for the frame around a name that the keyboard is on */
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+header nav > * {
+  flex: 1 0 74px;
+  min-width: 0;
+  max-width: max-content;
+  display: flex;
+}
+
+header nav > :first-child {
+  flex-basis: 48px;
+}
+
+header nav > :last-child {
+  flex: 999 0 130px;
+}
+
+header i {
+  margin: 0 9px;
+  font-style: normal;
+  color: var(--quiet);
+}
+
+header nav :is(a, b) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+header h1 {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+header nav [aria-current] {
+  font-weight: 600;
+}
+
+/* the three ways to look at it, one at a time */
+.views {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--soft);
+}
+
+.views button {
+  padding: 4px 15px;
+  border: 1.3px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-soft);
+  font: 500 14px/1.4 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.views button:hover {
+  color: var(--ink);
+}
+
+.views button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+.views .count {
+  margin-left: 3px;
+  color: var(--quiet);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* how to read the map, and how it stays up to date: always one click away, and never in the way */
+.info {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  border: 1.3px solid transparent;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.info svg,
+.fold svg {
+  flex: none;
+  width: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.info:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.info[aria-pressed="true"] {
+  border-color: var(--line);
+  background: #fff;
+  color: var(--ink);
+}
+
+/* the picture and what it says, for an AI of somebody's own: small, and no higher than what stands beside it */
+.copy {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 38px;
+  height: 35px;
+  padding: 0;
+  border: 1.3px solid var(--line);
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.copy span {
+  font: 500 10.5px/1.1 var(--sans);
+}
+
+.copy b {
+  font: 650 14px/1.05 var(--sans);
+  letter-spacing: 0.03em;
+}
+
+.copy:hover {
+  border-color: var(--quiet);
+  background: var(--soft);
+  color: var(--ink);
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.left {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.trouble,
+.mistakes {
+  margin: 14px 34px 0;
+  padding: 11px 17px;
+  border: 1.3px solid var(--now);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 15px;
+}
+
+.trouble {
+  position: sticky;
+  top: 12px;
+  z-index: 1;
+}
+
+.mistakes summary {
+  cursor: pointer;
+}
+
+.mistakes li {
+  margin-top: 8px;
+}
+
+.wait {
+  padding: 18px 34px;
+  color: var(--quiet);
+  animation: come 0s 0.5s both; /* most of the time nobody has to wait */
+}
+
+@keyframes come {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* ---------- the picture ---------- */
+
+.picture {
+  padding: 6px 14px;
+  overflow-x: auto;
+}
+
+/* --w and --h are the picture's own size. It always fits into its place, and never gets so small that nobody can read it. A small one isn't blown up either: the letters are about as large on every level */
+.picture svg {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  min-width: calc(var(--w) * 0.6px);
+  max-width: calc(var(--w) * 1.1px);
+  max-height: max(calc(100dvh - var(--else, 80px)), calc(var(--h) * 0.6px));
+}
+
+.picture text {
+  font-family: var(--sans);
+  fill: var(--ink);
+  text-rendering: geometricPrecision; /* letters as wide as drawing thinks, on every computer */
+}
+
+.picture .name {
+  font-weight: 600;
+}
+
+.picture .duty {
+  font-family: var(--serif);
+}
+
+.picture .note {
+  fill: var(--quiet);
+}
+
+.picture rect {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 1.3;
+}
+
+.picture .frame {
+  stroke-width: 1.8;
+}
+
+.picture .outside rect {
+  fill: var(--soft);
+}
+
+/* what stands in a box, and the way in */
+.picture .small rect {
+  fill: var(--soft);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.picture .outside ~ .small rect,
+.picture .outside ~ .door .small rect {
+  fill: var(--paper);
+}
+
+.picture .small .note {
+  fill: var(--ink-soft);
+}
+
+.picture .door > .note {
+  fill: var(--now-dark);
+}
+
+.picture .wire {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.3;
+}
+
+.picture .head {
+  fill: var(--ink);
+}
+
+.picture .aside .wire {
+  stroke: var(--quiet);
+  stroke-width: 1.1;
+}
+
+.picture .aside .head {
+  fill: var(--quiet);
+}
+
+/* a line is thin, so what can be clicked is wider than what is seen */
+.picture path.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 22;
+  pointer-events: stroke;
+}
+
+.picture rect.hit {
+  fill: transparent;
+  stroke: transparent;
+}
+
+.picture a {
+  outline: none;
+  text-decoration: none;
+}
+
+.picture a:not(.door):hover rect:not(.hit),
+.picture a:hover .wire {
+  stroke-width: 1.9;
+}
+
+.picture a.small:hover rect {
+  stroke: var(--quiet);
+}
+
+.picture a:hover > text:first-of-type {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.picture a[aria-current] rect:not(.hit) {
+  stroke-width: 2.6;
+}
+
+.picture a[aria-current] .wire {
+  stroke: var(--ink);
+  stroke-width: 2.4;
+}
+
+.picture a[aria-current] .head {
+  fill: var(--ink);
+}
+
+.picture a[aria-current] .say {
+  font-weight: 600;
+}
+
+/* what somebody points at in the words beside it */
+.picture .lit .wire {
+  stroke: var(--now);
+  stroke-width: 2.8;
+}
+
+.picture .lit .head {
+  fill: var(--now);
+}
+
+.picture .lit > .say {
+  fill: var(--now-dark);
+}
+
+.picture .box.lit > rect {
+  stroke: var(--now);
+  stroke-width: 2.6;
+}
+
+.picture a:focus-visible > rect,
+.picture a:focus-visible .wire {
+  stroke: var(--now);
+  stroke-width: 2.4;
+}
+
+/* ---------- the question marks ---------- */
+
+.picture .mark circle {
+  fill: #fff;
+  stroke: var(--quiet);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 2.6;
+}
+
+.picture .mark text {
+  fill: var(--quiet);
+  text-anchor: middle;
+}
+
+.picture .mark.new circle {
+  fill: var(--now);
+  stroke: none;
+}
+
+.picture .mark.new text {
+  fill: #fff;
+  font-weight: 700;
+}
+
+/* ---------- the numbers of the story that is open ---------- */
+
+.picture .numbers {
+  pointer-events: none;
+}
+
+.picture .step circle {
+  fill: var(--now);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.picture .step text {
+  fill: #fff;
+  font-weight: 650;
+  text-anchor: middle;
+}
+
+span.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  margin: 0 3px;
+  border: 1.1px dashed var(--quiet);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1;
+}
+
+span.mark.new {
+  border: 0;
+  background: var(--now);
+  color: #fff;
+  font-weight: 700;
+}
+
+/* ---------- the page of what was clicked ---------- */
+
+article {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 30px 34px;
+  scroll-padding: 14px 0 38px; /* what is brought into sight stands clear of the soft edge */
+  mask-image: linear-gradient(to top, transparent, #000 30px); /* a soft edge, so one sees that there is more */
+}
+
+.above {
+  margin-bottom: 11px;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+h2 {
+  font: 400 28px/1.22 var(--serif);
+  text-wrap: balance;
+}
+
+article h2 {
+  margin-bottom: 14px;
+  outline: none; /* the keyboard is brought here, and nothing can be done with it */
+}
+
+/* what a part is responsible for, right under its name */
+article .duty {
+  margin-bottom: 14px;
+  font: 400 19px/1.4 var(--serif);
+}
+
+h3 {
+  margin: 22px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--quiet);
+}
+
+h4 {
+  margin: 12px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+
+article p + p,
+article ul + p,
+article ol + p,
+article p + ul,
+article p + ol {
+  margin-top: 9px;
+}
+
+article ul,
+.list ul,
+.mistakes ul {
+  padding: 0;
+  list-style: none;
+}
+
+article li,
+.list li {
+  position: relative;
+  margin-bottom: 9px;
+  padding-left: 17px;
+}
+
+article ul > li::before,
+.list ul > li::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 0.74em;
+  width: 6px;
+  height: 1.4px;
+  background: var(--quiet);
+}
+
+article ol {
+  padding-left: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+article ol > li {
+  padding-left: 32px;
+  counter-increment: step;
+}
+
+article ol > li::before {
+  content: counter(step) ".";
+  position: absolute;
+  left: 0;
+  color: var(--quiet);
+}
+
+/* what happens, step by step */
+article .steps ol > li {
+  padding-left: 38px;
+  margin-bottom: 14px;
+}
+
+article .steps ol > li::before {
+  content: counter(step);
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--now);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* the signs of the picture, and what they are */
+article .signs {
+  margin-top: 14px;
+}
+
+article .signs > li {
+  padding-left: 34px;
+}
+
+article .signs > li::before {
+  display: none;
+}
+
+.sign {
+  position: absolute;
+  left: 0;
+  top: 0.13em;
+  width: 22px;
+  text-align: center;
+}
+
+.sign.box {
+  top: 0.32em;
+  height: 15px;
+  border: 1.3px solid var(--ink);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.sign.mark {
+  left: 1px;
+  width: 19px;
+  margin: 0;
+}
+
+.sign.aside {
+  color: var(--quiet);
+}
+
+.sign.number {
+  top: 0.18em;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--now);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 21px;
+}
+
+.quiet {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+
+article .file {
+  margin-bottom: 14px;
+}
+
+blockquote {
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+pre {
+  white-space: pre-wrap;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+td {
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+/* a reason stands under its rule, and is quieter than that one */
+article li > ul {
+  margin-top: 5px;
+  font-size: 15px;
+  color: var(--quiet);
+}
+
+article li > ul > li {
+  margin-bottom: 4px;
+}
+
+/* something for whoever comes back */
+article .note {
+  margin-bottom: 14px;
+  padding-left: 12px;
+  border-left: 3px solid var(--now);
+}
+
+/* ---------- the questions at a place ---------- */
+
+.asked {
+  margin: 24px 0 26px;
+  padding: 13px 17px 4px;
+  border: 1.3px dashed var(--quiet);
+  border-radius: 8px;
+}
+
+.asked h3 {
+  margin-top: 0;
+}
+
+.one {
+  margin-bottom: 12px;
+  outline-offset: 6px;
+}
+
+.one h4 {
+  margin: 0;
+}
+
+.one h4 button {
+  display: flex;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 16px/1.5 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.one h4 .mark {
+  flex: none;
+  margin: 2px 9px 0 0;
+}
+
+.one h4 button > :last-child {
+  min-width: 0; /* one very long word is broken, and doesn't make the page wider */
+}
+
+.one h4 button:hover > :last-child {
+  text-decoration: underline;
+  text-decoration-color: var(--now);
+  text-decoration-thickness: 1.3px;
+  text-underline-offset: 3px;
+}
+
+.one h4 button[aria-expanded="true"] {
+  font-weight: 600;
+}
+
+.one h4 .quiet {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.said {
+  margin: 4px 0 0 28px;
+  outline-offset: 6px;
+}
+
+.said.answer {
+  margin-top: 13px;
+  padding-left: 13px;
+  border-left: 2px solid var(--line);
+}
+
+.said .by {
+  font-size: 14px;
+  color: var(--quiet);
+}
+
+.said b {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.said time {
+  white-space: nowrap;
+}
+
+.words {
+  white-space: pre-line; /* the lines as somebody has typed them */
+}
+
+article .said .words {
+  margin-top: 1px;
+}
+
+.one > p,
+.reply,
+.delete,
+.late {
+  margin: 13px 0 0 28px;
+}
+
+.late > * + * {
+  margin-top: 9px;
+}
+
+/* it is there for whoever looks for it, and calls nobody */
+.plain {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: 14px/1.5 var(--sans);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.plain:hover {
+  color: var(--ink);
+  text-decoration-color: var(--now);
+}
+
+/* ---------- what has just happened, and under it the field to ask, always at the foot of the page ---------- */
+
+.page > [role="status"] {
+  padding: 0 30px;
+  font-size: 15px;
+}
+
+.page > [role="status"]:not(:empty) {
+  padding-top: 8px;
+  padding-bottom: 12px;
+}
+
+.page > [role="status"] b {
+  color: var(--now-dark);
+}
+
+.page > [role="status"] p + p {
+  margin-top: 6px;
+}
+
+.ask {
+  padding: 14px 30px 18px;
+  border-top: 1px solid var(--line);
+}
+
+form > * + *,
+.delete > * + * {
+  margin-top: 9px;
+}
+
+form label {
+  display: block;
+  font-size: 15px;
+}
+
+form label + textarea {
+  margin-top: 5px;
+}
+
+/* the field says it by itself then, and whoever can't see it still hears it */
+form label.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+form label.unseen + textarea {
+  margin-top: 0;
+}
+
+textarea,
+input {
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1.3px solid var(--quiet);
+  border-radius: 8px;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 13px;
+  resize: none;
+  field-sizing: content;
+  max-height: 40vh;
+}
+
+::placeholder {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+form .who {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+/* the name that a team's login gives */
+form b {
+  font-weight: 600;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 10px;
+}
+
+.do {
+  font: inherit;
+  color: #fff;
+  background: var(--now);
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 19px;
+  cursor: pointer;
+}
+
+.do:hover {
+  background: var(--now-dark);
+}
+
+/* the other thing somebody can do, beside the one that is filled */
+.or {
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  background: none;
+  border: 1.3px solid var(--quiet);
+  border-radius: 999px;
+  padding: 7px 17px;
+  cursor: pointer;
+}
+
+.or:hover {
+  border-color: var(--ink);
+}
+
+.two {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.cannot {
+  padding-left: 12px;
+  border-left: 3px solid var(--now);
+  font-size: 15px;
+}
+
+/* ---------- the window in which somebody copies the picture, and what it says, for an AI of theirs, or makes a PDF ---------- */
+
+.for-ai {
+  --high: clamp(90px, 100dvh - 274px, 330px); /* as high as the window leaves room for, so nobody has to push to find a button */
+  width: min(1000px, 100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 26px 30px 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 60px rgb(31 29 26 / 0.25);
+}
+
+/* only the list of pictures gives way when the words need more room */
+.for-ai[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.for-ai > :not(.tree) {
+  flex: none;
+}
+
+.for-ai::backdrop {
+  background: rgb(31 29 26 / 0.34);
+}
+
+.for-ai h2 {
+  margin-bottom: 5px;
+  font-size: 25px;
+  outline: none;
+}
+
+.for-ai h2 + p {
+  margin-bottom: 17px;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.both {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 20px;
+}
+
+.both > div {
+  display: grid;
+  gap: 11px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.both pre,
+.both .picture {
+  width: 100%;
+  height: var(--high);
+  border: 1.3px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.both pre {
+  padding: 13px 16px;
+  overflow: auto;
+  font: 13px/1.5 var(--sans);
+  white-space: pre-wrap;
+  color: var(--ink-soft);
+}
+
+/* here somebody sees all of it, and reads it where they came from */
+.both .picture {
+  padding: 8px;
+  overflow: hidden;
+}
+
+.both .picture svg {
+  height: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+}
+
+/* what has just happened stands beside the button for it */
+.does {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.does button {
+  flex: none;
+}
+
+.does p {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* which pictures a PDF has: what stands inside of one stands under it, and a little further in */
+.tree {
+  height: calc(var(--high) + 49px); /* so the window is as large as before */
+  min-height: 90px;
+  padding: 12px 18px;
+  overflow: auto;
+  border: 1.3px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+
+.tree,
+.tree ul {
+  list-style: none;
+}
+
+.tree ul {
+  padding-left: 29px;
+}
+
+.tree label {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.tree input {
+  flex: none;
+  position: relative;
+  top: 3px;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--now);
+}
+
+.tree b {
+  margin-right: 5px;
+  font-weight: 600;
+}
+
+.tree .says {
+  color: var(--quiet);
+}
+
+.tree input:not(:checked) + span {
+  color: var(--quiet);
+}
+
+.tree input:not(:checked) + span b {
+  font-weight: 400;
+}
+
+@media (max-width: 760px) {
+  .for-ai {
+    --high: clamp(90px, (100dvh - 372px) / 2, 330px);
+    padding: 20px 18px 0;
+  }
+
+  .both {
+    grid-template-columns: 1fr;
+  }
+
+  .tree {
+    height: clamp(90px, 100dvh - 330px, 560px);
+    padding: 8px 14px;
+  }
+}
+
+/* the way on and the way out stay in sight when the window is too low for everything all the same */
+.for-ai .end {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 70px;
+  padding: 12px 0;
+  background: var(--paper);
+  font-size: 15px;
+}
+
+.for-ai .end button {
+  flex: none;
+}
+
+.for-ai .end p {
+  flex: 1;
+}
+
+.for-ai [aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .for-ai .end {
+    flex-wrap: wrap;
+  }
+
+  .for-ai .end p {
+    flex-basis: 100%;
+  }
+
+  /* there the button says enough */
+  .for-ai .end button + p {
+    display: none;
+  }
+}
+
+/* ---------- the same as a list ---------- */
+
+.list {
+  padding: 16px 42px 30px;
+}
+
+.list h2 {
+  font-size: 25px;
+}
+
+.list .columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 0 44px;
+}
+
+/* all questions */
+.list .all {
+  max-width: 860px;
+}
+
+.list .all > li {
+  margin: 0;
+  padding: 10px 0 10px 32px;
+  border-bottom: 1px solid var(--line);
+}
+
+.list .all > li::before {
+  display: none;
+}
+
+.list .all .mark {
+  position: absolute;
+  left: 0;
+  top: 13px;
+}
+
+/* the whole line leads there, also between its words */
+.list .all a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.list [aria-current] {
+  font-weight: 600;
+}
+
+.list li {
+  margin: 5px 0;
+}
+
+.list .says {
+  color: var(--quiet);
+}
+
+/* ---------- a narrow window: the map above, and the page under it. Both stay in sight ---------- */
+
+@media (max-width: 960px) {
+  .wiki {
+    --else: 54dvh;
+    padding-right: 0;
+  }
+
+  .left {
+    flex: 0 1 auto;
+    max-height: 52%;
+  }
+
+  .page {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  header,
+  article,
+  .ask,
+  .list {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .page > [role="status"] {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .trouble,
+  .mistakes {
+    margin-left: 20px;
+    margin-right: 20px;
+  }
+}
+
+/* it folds away with this, into one line at the lower edge that says what is open */
+.fold {
+  position: absolute;
+  top: 12px;
+  right: 11px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: 400 19px/1.3 var(--serif);
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.fold span {
+  display: none;
+}
+
+.fold ~ article .above {
+  padding-right: 40px;
+}
+
+.folded .fold {
+  position: static;
+  order: 1; /* it stays at the edge when a line about something new comes */
+  padding: 11px 18px 11px 20px;
+  border-radius: 0;
+}
+
+.folded .fold span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.folded .fold svg {
+  transform: rotate(180deg);
+}
+
+.folded .page {
+  flex: none;
+}
+
+.folded article,
+.folded .ask {
+  display: none;
+}
+
+.folded .left {
+  flex: 1;
+  max-height: none;
+  container-type: size;
+}
+
+.folded .picture svg {
+  max-height: max(calc(100cqh - 12px), calc(var(--h) * 0.6px));
+}
+
+/* a phone: the boxes stand under each other there, so the picture is as wide as the screen and as high as it has to be.
+   What somebody taps is moved into sight, so the words can have more room than the map */
+@media (max-width: 600px) {
+  .wiki:not(.folded) .left:has(.picture) {
+    max-height: 41%;
+  }
+
+  /* everything above the map has room on one line, also on the smallest one */
+  .tools {
+    gap: 5px;
+  }
+
+  .views button {
+    padding-inline: min(15px, (100vw - 278px) / 6);
+  }
+
+  .picture {
+    padding: 6px;
+  }
+
+  .wiki:not(.folded) .picture {
+    padding-bottom: 16px;
+  }
+
+  article {
+    padding-top: 16px;
+  }
+
+  article h2 {
+    margin-bottom: 9px;
+    font-size: 25px;
+  }
+
+  .ask {
+    padding-top: 11px;
+    padding-bottom: 13px;
+  }
+
+  /* on the line between the map and the words, where it covers neither */
+  .wiki:not(.folded) .fold {
+    top: -16px;
+    right: auto;
+    left: calc(50% - 25px);
+    justify-content: center;
+    width: 50px;
+    height: 31px;
+    padding: 0;
+    border: 1px solid var(--line);
+  }
+
+  .fold ~ article .above {
+    padding-right: 0;
+  }
+
+  .picture svg,
+  .folded .picture svg {
+    max-height: none;
+  }
+}
+
+/* a window that is too low for both: everything one after the other, and the window scrolls */
+@media (min-width: 601px) and (max-width: 960px) and (max-height: 620px), (max-width: 600px) and (max-height: 460px) {
+  .wiki:not(.folded) {
+    height: auto;
+  }
+
+  .wiki:not(.folded) .left:is(.left, :has(.picture)) {
+    max-height: none;
+  }
+
+  article {
+    overflow: visible;
+    mask-image: none;
+  }
+}
+
+/* ---------- on paper: several pictures, each with its words, for a PDF. On the screen nobody sees it, and only its letters are fetched ---------- */
+
+.paper {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+@page paper {
+  size: portrait;
+  margin: 15mm 15mm 18mm;
+
+  /* where something of ours stands the browser leaves out its own line, and that one has the address of the wiki in it */
+  @top-left {
+    content: "";
+  }
+
+  @bottom-left {
+    content: var(--foot);
+    font: 7.6pt "Inter Variable", sans-serif;
+    color: #6f6961;
+  }
+
+  @bottom-right {
+    content: counter(page);
+    font: 7.6pt "Inter Variable", sans-serif;
+    color: #6f6961;
+  }
+}
+
+@media print {
+  body:has(> .paper) {
+    background: none;
+  }
+
+  body:has(> .paper) > #app {
+    display: none;
+  }
+
+  .paper {
+    --paper: #fff;
+    page: paper;
+    position: static;
+    overflow: visible;
+    visibility: visible;
+    font-size: 10pt;
+    line-height: 1.5;
+    overflow-wrap: break-word;
+    print-color-adjust: exact; /* also when somebody doesn't want to print any colours behind the words */
+  }
+
+  .paper article {
+    padding: 0;
+    overflow: visible;
+    mask-image: none;
+    break-after: page;
+  }
+
+  .paper article:last-child {
+    break-after: auto;
+  }
+
+  /* lines that somebody can read without losing their place. Only the picture is as wide as the paper */
+  .paper article > :not(.picture) {
+    max-width: 158mm;
+  }
+
+  .paper :is(section, .together) {
+    break-inside: avoid;
+  }
+
+  .paper :is(h1, h2, h3, h4, h5, .by, .ends) {
+    break-after: avoid;
+  }
+
+  .paper h1 {
+    margin-bottom: 5mm;
+    font: 400 30pt/1.15 var(--serif);
+  }
+
+  .paper h2 {
+    margin-bottom: 1mm;
+    font: 400 21pt/1.2 var(--serif);
+  }
+
+  .paper h3,
+  .paper h5 {
+    margin: 3mm 0 0.6mm;
+    font-size: 9pt;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--ink-soft);
+  }
+
+  .paper h3.group {
+    margin: 8mm 0 1mm;
+    font: 400 14pt/1.3 var(--serif);
+    color: var(--ink);
+  }
+
+  .paper h4 {
+    margin: 4mm 0 0.6mm;
+    font-size: 10.4pt;
+    color: var(--ink);
+  }
+
+  .paper .above,
+  .paper .way,
+  .paper .ends,
+  .paper .says,
+  .paper .by {
+    color: var(--quiet);
+  }
+
+  .paper .above {
+    margin-bottom: 3mm;
+    font-size: 8pt;
+  }
+
+  .paper .way,
+  .paper .ends,
+  .paper .by {
+    font-size: 9pt;
+  }
+
+  .paper .duty {
+    margin-bottom: 0;
+    font-size: 12.5pt;
+  }
+
+  .paper p + p,
+  .paper :is(ul, ol) + p,
+  .paper p + :is(ul, ol) {
+    margin-top: 1.2mm;
+  }
+
+  .paper li {
+    margin-bottom: 1mm;
+  }
+
+  .paper li > ul {
+    margin-top: 0.8mm;
+    font-size: 9.4pt;
+  }
+
+  .paper .steps :is(p + ol, ol + p) {
+    margin-top: 2.6mm;
+  }
+
+  .paper .steps ol > li {
+    margin-bottom: 1.4mm;
+    padding-left: 7.5mm;
+  }
+
+  .paper .steps ol > li::before {
+    top: 0;
+    width: 5mm;
+    height: 5mm;
+    font-size: 7.6pt;
+  }
+
+  .paper .elsewhere {
+    margin-top: 4mm;
+    color: var(--quiet);
+  }
+
+  .paper h3 + .elsewhere,
+  .paper .elsewhere + .elsewhere {
+    margin-top: 1.2mm;
+  }
+
+  .paper a:not([href]) {
+    text-decoration: none;
+  }
+
+  /* a wide table gets narrower, because nobody can push it aside on paper */
+  .paper td {
+    overflow-wrap: anywhere;
+  }
+
+  /* the same size of letters on every picture, as far as there is room for it */
+  .paper .picture {
+    margin: 5mm 0 6mm;
+    padding: 0;
+    overflow: visible;
+    break-inside: avoid;
+  }
+
+  .paper .picture svg {
+    min-width: 0;
+    max-width: calc(var(--w) * 0.62px);
+    max-height: 200mm;
+    margin: 0;
+  }
+
+  .paper .words {
+    margin: 0.8mm 0 2.4mm;
+    padding-left: 3.5mm;
+  }
+
+  .paper .first {
+    padding-top: 26mm;
+  }
+
+  .paper .first h2 {
+    margin: 11mm 0 2mm;
+    font-size: 14pt;
+  }
+
+  .paper .contents .contents {
+    margin-top: 1mm;
+    color: inherit;
+    font-size: inherit;
+  }
+}

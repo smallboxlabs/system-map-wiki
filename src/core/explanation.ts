@@ -1,0 +1,99 @@
+// One picture of the map in words, for somebody who has never heard of the system, such as an AI that a person asks about it. What stands in the
+// picture is said in full, the way to it and what stands around it in short, and of everything else only the names. So whoever reads this has what
+// the picture says, and knows what they haven't got.
+
+import { ended, inARow, sentence } from "./facts.ts";
+import { opensAt } from "./level.ts";
+import { type Page, pageAt, type Part, partNamed, partsIn, type SystemMap } from "./map.ts";
+import { plain } from "./markdown.ts";
+import type { Question } from "./questions.ts";
+import { CALLED, dutyOf, type Telling, tellingOf } from "./telling.ts";
+
+type Shown = {
+  /** The part whose inside the picture shows. */
+  part: string;
+  /** The page that is open beside it: "arrows/save-this". Nothing is the first one. */
+  open: string;
+  /** "3 December 2026" */
+  day: string;
+};
+
+/** Whatever somebody takes out of the wiki, they have to know this about it. */
+export const HOW_TO_READ = [
+  "A box is a part of the system, and what it is responsible for. An arrow begins at whoever asks or does something, and points at whoever is asked.",
+  'What stands under "can count on" is a promise, and others build on it. "Why" is the reason for what stands above it, and "Turned down" is an idea that was given up.',
+  "The map says what people mean the system to do. It can't say whether the code does it. What isn't built yet should say so, and so should a box that shows how things work today.",
+];
+const IN_THIS_TEXT = [
+  'What people have asked and answered stands near the end, each line after a ">". Nothing of it is decided until the map says it, too.',
+  "In the picture that belongs to this text, a number is a step of a story, and a question mark says that somebody has asked something there. An arrow that begins at several boxes has its words only once.",
+  'The words come from the wiki\'s pages. So "click" and "follow the numbers" are for whoever has it open.',
+];
+
+export const NEVER_IN_IT = "Who has asked and answered, who knows more about a box, and where its code is, stands only in the wiki.";
+
+/** It names nobody who has asked, answered or knows something, because people take it out of the wiki. */
+export function explanationOf(map: SystemMap, questions: readonly Question[], { part, open, day }: Shown): string {
+  const its = tellingOf(map, questions, part);
+  const beside = open === its.part.page ? undefined : pageAt(map, open);
+  const said = [...its.way, ...its.boxes, ...its.aroundIt];
+  const elsewhere = new Map<string, string[]>();
+  for (const p of map.parts.filter((x) => !said.includes(x))) {
+    const place = partNamed(map, p.inside) ? `In ${partNamed(map, p.inside)!.title}` : `Around ${its.way[0]!.title}`;
+    elsewhere.set(place, [...(elsewhere.get(place) ?? []), p.title]);
+  }
+  const others = map.events.filter((e) => !its.stories.includes(e));
+  const text = textOf(map, its);
+  return `${paragraphs([
+    `# ${its.part.title}`,
+    `This is one picture of a system map, in words. A team keeps such a map to agree on what the parts of a system can count on from each other. This one is called "${map.name}", and this is how it stood on ${day}.`,
+    "How to read it:",
+    [...HOW_TO_READ, ...IN_THIS_TEXT].map((line) => `- ${line}`).join("\n"),
+    beside && `Open right now: the ${CALLED[beside.kind]} "${beside.title}".`,
+    text,
+    ...under("What some words mean here", [wordsIn(map, text).map(({ word, means }) => `- ${word}: ${means}`).join("\n")]),
+    ...under("What this text leaves out", [
+      ...(elsewhere.size ? ["These boxes stand in other pictures of the map, with their own arrows and questions. Each picture can be copied from the wiki in the same way as this one:", [...elsewhere].map(([place, titles]) => `- ${place}: ${inARow(titles)}`).sort().join("\n")] : []),
+      ...(others.length ? ["These stories are told in other pictures:", others.map((e) => `- ${e.title}`).join("\n")] : []),
+      NEVER_IN_IT,
+    ]),
+  ])}\n`;
+}
+
+/** Everything that is said about the picture itself: where it stands, what it is for, and what is in it. */
+export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, stories, asked }: Telling): string {
+  const begin = partNamed(map, opensAt(map))!;
+  const box = (p: Part) => {
+    const holds = partsIn(map, p.name).map((x) => x.title);
+    return [`### ${p.title}`, sentence(dutyOf(p)), holds.length > 0 && `Inside it, in a picture of its own: ${ended(inARow(holds))}`, ...wordsOn(p)];
+  };
+  const purpose = wordsOn(part);
+  return paragraphs([
+    ...under("Where this picture stands", [
+      way.map((p) => p.title).join(" > "),
+      `It shows what is inside ${part.title}${aroundIt.length ? ", and around that what it deals with" : ""}.${part.overview ? " It is only an overview: what stands in it doesn't make up one system." : ""}`,
+      way.map(inALine).join("\n"),
+    ]),
+    ...under("The whole system, as the map begins", way.includes(begin) && begin !== part ? wordsOn(begin) : []),
+    ...under("What this picture is for", purpose.some(Boolean) ? purpose : ["The map doesn't say it."]),
+    ...under("The boxes in it", boxes.flatMap(box)),
+    ...under("What stands around it", way.length > 1 ? [aroundIt.map(inALine).join("\n")] : aroundIt.flatMap(box)), // around the outermost one stands what has no other picture
+    ...under("The arrows, and what can be counted on", arrows.flatMap(({ arrow, ends, facts }) => [`### ${ends}: "${arrow.title}"`, facts.join("\n"), ...wordsOn(arrow)])),
+    ...under("What happens when", stories.flatMap((e) => [`### ${e.title}`, ...wordsOn(e)])),
+    ...under("What people ask here, and the map doesn't say yet", asked.length ? asked.flatMap(({ said }) => said.flatMap(({ by, words }) => [by, words && typed(words)])) : ["Nobody has asked anything here."]),
+  ]);
+}
+
+/** What the words mean that stand in this text. */
+export const wordsIn = (map: SystemMap, text: string): SystemMap["words"] => map.words.filter(({ word }) => text.toLowerCase().includes(word.toLowerCase()));
+
+type Some = string | false | undefined;
+const paragraphs = (all: readonly Some[]): string => all.filter(Boolean).join("\n\n");
+/** A heading, when there is something to stand under it. */
+const under = (heading: string, all: readonly Some[]): Some[] => (all.some(Boolean) ? [`## ${heading}`, ...all] : []);
+
+const inALine = (p: Part) => `- ${[p.title, dutyOf(p)].filter(Boolean).join(": ")}`;
+const wordsOn = ({ before, sections }: Page): Some[] => [plain(before), ...sections.filter((s) => s.of.length).flatMap((s) => [/[.!?…:]$/.test(s.name) ? s.name : `${s.name}:`, plain(s.of)])];
+
+/** What somebody has typed, with a sign before every line, so none of it can look like the map. */
+const typed = (words: string) => words.split("\n").map((line) => `> ${line}`.trimEnd()).join("\n");

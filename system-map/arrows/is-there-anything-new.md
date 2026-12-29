@@ -1,0 +1,13 @@
+---
+from: browser
+to: server
+when: the page opens, and once a second while somebody looks at it
+gets: the whole map with what is wrong with it, and all the questions
+---
+# Is there anything new?
+
+## What the browser can count on
+
+- The map comes as a whole, as it stood at one moment.
+- When nothing is new, the server says so straight away.
+- When the names come from the team's login, the server says which one yours is.

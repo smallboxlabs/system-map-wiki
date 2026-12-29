@@ -1,0 +1,18 @@
+{
+  "at": "parts/customer",
+  "who": "customer support",
+  "day": "2026-12-16",
+  "words": "When a customer asks how far their request is, where will I look? In the old system it stands in the database.",
+  "answers": [
+    {
+      "who": "the architect",
+      "day": "2026-12-16",
+      "words": "Nowhere so far. Each part knows only what it has itself."
+    },
+    {
+      "who": "customer support",
+      "day": "2026-12-17",
+      "words": "Then I can only tell them to wait."
+    }
+  ]
+}

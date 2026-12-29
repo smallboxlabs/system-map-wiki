@@ -1,0 +1,14 @@
+import { defineConfig } from "vite";
+
+// The page. It goes to dist/page, where the server takes it from.
+export default defineConfig({
+  root: "src/browser",
+  base: "/",
+  publicDir: false,
+  build: {
+    outDir: "../../dist/page",
+    emptyOutDir: true,
+    assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
+    modulePreload: { polyfill: false },
+  },
+});

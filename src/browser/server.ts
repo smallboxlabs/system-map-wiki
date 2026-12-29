@@ -1,0 +1,105 @@
+// What comes in through the server's door, and what goes out. The page keeps nothing of it: it asks what stands there now, again and again.
+
+import { useEffect, useRef, useState } from "react";
+import type { Question, Remark, SystemMap } from "../core/index.ts";
+
+/**
+ * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
+ * team's login gives whoever sits here. It is empty when names are typed.
+ */
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string };
+/** What the server said last, and why there is nothing newer. */
+type Now = { all: Everything | null; trouble: string };
+
+/** Is this the example that everybody can try online? There to-try.ts stands in the place of this file, and says yes. */
+export const IS_TO_TRY: boolean = false;
+
+const EVERY = 1000;
+const SILENT = "System Map Wiki doesn't answer. What you see is the map as it was. Start it again in the project, with system-map-wiki, and this page goes on by itself.";
+const SILENT_TO_ALL = "The wiki doesn't answer. What you see is the map as it was, and this page goes on by itself when it does. If your team has a login, open the wiki in another window and sign in again.";
+
+/** What stands there now, and a way to ask for it at once, which gives the newest. */
+export function useWiki(): Now & { askNow: () => Promise<Everything | null> } {
+  const [now, setNow] = useState<Now>({ all: null, trouble: "" });
+  const newest = useRef<Everything | null>(null);
+  const askNow = useRef(async () => {});
+
+  useEffect(() => {
+    const { ask, stop } = follow((news) => {
+      newest.current = news.all ?? newest.current;
+      setNow((old) => ({ ...old, ...news }));
+    });
+    askNow.current = ask;
+    return stop;
+  }, []);
+  return { ...now, askNow: () => askNow.current().then(() => newest.current) };
+}
+
+/** Asks once a second, as long as somebody can see the page. */
+function follow(tell: (news: Partial<Now>) => void) {
+  let tag = "";
+  let timer = 0;
+  let over = false;
+  let shared = false;
+  let last: Promise<void> = Promise.resolve();
+
+  const once = async () => {
+    try {
+      const answer = await fetch("/api/map", { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {}, signal: AbortSignal.timeout(20_000) });
+      if (over) return;
+      if (answer.status === 304) return tell({ trouble: "" });
+      const said = await saidBy<Everything>(answer, "map");
+      if ("cannot" in said) return tell({ trouble: said.cannot });
+      shared = said.shared;
+      tell({ all: said, trouble: "" });
+      tag = answer.headers.get("etag") ?? "";
+    } catch {
+      if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });
+    }
+  };
+  // one after the other, so whoever has just saved something gets an answer that has it
+  const ask = () => {
+    clearTimeout(timer);
+    return (last = last.then(once).then(() => {
+      clearTimeout(timer);
+      if (!over && document.visibilityState === "visible") timer = window.setTimeout(ask, EVERY);
+    }));
+  };
+  const seen = () => {
+    if (document.visibilityState === "visible") void ask();
+  };
+  document.addEventListener("visibilitychange", seen);
+  void ask();
+  const stop = () => {
+    over = true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", seen);
+  };
+  return { ask, stop };
+}
+
+/** What the wiki has said. Something else can answer in its place, such as a login that somebody has to go through again. That is no answer. */
+async function saidBy<Said extends object>(answer: Response, has: keyof Said & string): Promise<Said | { cannot: string }> {
+  const said = (await answer.json()) as Said | { cannot: string };
+  if (has in said || "cannot" in said) return said;
+  throw new Error("It isn't the wiki that has answered.");
+}
+
+/** The question as it stands there now, or why it couldn't be done. */
+export type Sent = { question: Question } | { cannot: string };
+
+async function send(method: "POST" | "DELETE", address: string, said?: object): Promise<Sent> {
+  try {
+    const answer = await fetch(address, said ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(said) } : { method });
+    return await saidBy<{ question: Question }>(answer, "question");
+  } catch {
+    return { cannot: "System Map Wiki doesn't answer, so nothing is saved. Try it again when it runs." };
+  }
+}
+
+/** Without a name, when it comes from the team's login: the page doesn't have to say it. */
+export type Words = { who?: string; words: string };
+export const sendQuestion = (said: Words & { at: string }) => send("POST", "/api/questions", said);
+export const sendAnswer = (question: string, said: Words) => send("POST", `/api/questions/${question}/answers`, said);
+/** It goes only when nobody has added anything to these answers. */
+export const deleteQuestion = ({ id, answers }: Question) => send("DELETE", `/api/questions/${id}?answers=${answers.length}`);

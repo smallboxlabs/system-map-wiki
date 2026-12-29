@@ -1,0 +1,264 @@
+# The format of a map
+
+A map is a folder in a project, `system-map`. Its pages are ordinary Markdown files. People can read them on GitHub or in an
+editor, Claude reads the same ones, and the picture is made from them.
+
+```
+system-map/
+  map.json         the map's name, who is responsible for the whole, who keeps it, and where the team's wiki is
+  instructions.md  what belongs on this map, and how it changes: one page for people and Claude
+  words.md         words with one meaning
+  parts/           one file for every box
+  arrows/          one file for every arrow
+  events/          one file for everything that happens
+  places.json      where the boxes stand
+```
+
+Files that begin with a dot are passed over. What people ask and answer isn't part of the map. It stands in [a folder of its own](#questions).
+
+The examples on this page are from the [room booking](https://github.com/smallboxlabs/system-map-wiki/tree/main/examples/room-booking/system-map). The
+[old system and the new one](https://github.com/smallboxlabs/system-map-wiki/tree/main/examples/old-and-new/system-map) are a second example, the
+[newspaper](https://github.com/smallboxlabs/system-map-wiki/tree/main/examples/newspaper/system-map) is a third one, and the
+[web shop](https://github.com/smallboxlabs/system-map-wiki/tree/main/tests/maps/web-shop/system-map), which is there for the tests, has nearly everything that
+a map can have.
+
+## Every page
+
+- **Its name is its address.** The file `arrows/can-they-have-this-room.md` is the page `arrows/can-they-have-this-room`. Small
+  letters, digits and hyphens. A page can get a new title, and its name stays. So an address that somebody has sent still works, and every
+  question still finds its place. No file is called `claude.md`, `agents.md` or `gemini.md`, because an AI takes such a file for its
+  instructions. A part can still have the title "Claude".
+- **Facts** stand on top between two `---` lines, one on each line: `responsible for: who has which room, and when`. It is YAML, so
+  words need quotes when there is a colon and a space in them, or a space and a `#`. The names of the facts are fixed, and an unknown
+  one is a mistake.
+- **One title,** `# Bookings`.
+- **Headings,** `## Rules`. Some have a meaning, and stand below under the kind of page they belong to. All others are free.
+- **Links** to other pages are ordinary ones, with `.md` at the end: `[the desk](desk.md)`. A link can also lead to the web. One to another
+  file of the project works in an editor, and in the wiki its words stand there without the link, because the wiki doesn't see the code.
+- **It is saved as UTF-8,** as every editor does today.
+- **The why** stands right under the rule or the promise it belongs to, as a point of its own: `  - Why: ...`. An idea that was turned down
+  is another one, `  - Turned down: ...`, with what it fell on. This is what stops somebody from trying it again next year.
+
+As little as possible, without losing precision. What the code can answer is left out. A rule stands in full at the part that owns it.
+Another page can say it in short where its reader needs it, and links there. What it means for somebody outside is a promise, at the arrow.
+
+**What people have decided stands in a rule or a promise,** where its why can stand with it. The facts only say it in short, for the
+picture. When something is decided and isn't built yet, a point under it says that.
+
+## A part: `parts/`
+
+```markdown
+---
+inside: system
+responsible for: who has which room, and when
+note: has the last word
+code: src/bookings
+talk to: the bookings developer
+---
+# Bookings
+
+Its picture explains how two people can see the same free room, and only one of them gets it.
+
+## Why it is on its own
+
+Every open page shows what was free a moment ago. Somebody has to have the last word.
+
+## Rules
+
+- For a room and an hour there is one yes, also when two people ask in the same moment.
+```
+
+| Fact | What it says |
+|---|---|
+| `responsible for` | what the part answers for, in a few words. It stands in its box. **Has to be there** |
+| `inside` | the part it stands in. Without it, the part stands outside, on the outermost level |
+| `note` | a few words that stand at its box |
+| `code` | where it is in the code, seen from the project's folder: a file or a folder, or a list of them, `[src/a, src/b]`. In another project it is `../the-calendar/src`, so everybody sees which projects the map is about. Nobody checks whether it is there |
+| `talk to` | whom people can ask about it: a name or a role. It stands on the part's page, and never in the picture. Without it, it is whoever the part around it names |
+| `overview` | `yes` for a part that only shows separate systems beside each other, such as an old one and a new one, and left out for everything else |
+
+`## Rules` is a list, and every line is one rule. "Why it is on its own" is a free heading, and worth having.
+
+**When something stands inside a part, its page begins with what its picture explains.** It says "its picture" and not "this picture", because the page
+also opens beside the wider one, where the part is a closed box.
+
+## An arrow: `arrows/`
+
+```markdown
+---
+from: page
+to: desk
+when: somebody presses Book
+gets: yes or no
+---
+# Can they have this room?
+
+## What the page can count on
+
+- For one room and one hour, only one person gets a yes. So the page can say "confirmed".
+  - Why: when two want the same room, one of them has to hear a no. At their computer that does less harm than at the door.
+  - Turned down: hold a room for everybody who looks at it. Then people who only look keep it from the others.
+
+## When it goes wrong
+
+If no answer comes, the page says so, and doesn't guess.
+```
+
+| Fact | What it says |
+|---|---|
+| `from`, `to` | who asks or tells, and who is asked or told: names of parts. `from` can be a list. **Have to be there** |
+| `gets` | what comes back, or what is different afterwards. **Has to be there** |
+| `when` | when it happens |
+| `note` | a few words that stand at the arrow |
+| `aside` | `yes` for something beside the main way, and left out for everything else. It is drawn in grey |
+
+- **Its title can be read aloud from one box to the other.** It is what the one asks, "Can they have this room?", or what it does there,
+  "Reads the files". It stands beside the arrow.
+- **It begins at whoever asks or does something,** and points at the other one, also when something comes back.
+- **What somebody can count on is the heart of it.** Under `## What ... can count on` every line is one promise, and the heading
+  names who counts on it: a part at one end of the arrow, or a part around that end. Its title or its file's name will do. Capitals,
+  hyphens and a `the`, `our` or `a` in front don't matter. When several stand in `from`, `those who ask` are all of them. A heading
+  that names nobody there is a mistake, so a slip of the pen never turns a promise round.
+- **Never invent a promise.** When nobody knows what can be counted on, the page stays without one, and somebody asks at the arrow. When
+  nothing can be counted on, that is worth a line: "It can come late, or never, so nothing waits for it."
+- **It belongs to the innermost parts it concerns,** and is seen further out as well.
+
+### What is seen when a part is open
+
+Its frame, with the parts that are `inside` it. Around the frame stands everything outside that it deals with, each time as the
+outermost box that doesn't hold the open part too. An arrow ends at the box its part is in, or at the frame when it is about the open
+part itself. When both its ends are in one closed box, it isn't drawn. When both are outside, it belongs to the picture one level up,
+and is drawn here only when there is none, around the outermost part.
+
+**An overview has no frame.** Its name stands over its boxes, and no line goes around them. The map has to say that itself with `overview: yes`: two parts that
+never ask each other can still belong to one system. An overview is no system that somebody could ask, so no arrow begins or ends at it.
+
+A closed box shows the names of the parts inside it, or how many there are. A page opens in the outermost picture that shows it, or in the one that is open
+already, when it is seen there too.
+
+## An event: `events/`
+
+Something that happens, step by step, on the same map. `inside` says on which level it is shown.
+
+```markdown
+---
+inside: system
+---
+# Two colleagues want room 4 at ten
+
+1. Both look at the page. [Room 4 is free](../arrows/which-rooms-are-free.md).
+2. Both [press Book](../arrows/i-need-a-room-at-ten.md) in the same moment.
+```
+
+Every step links to at least one part or arrow. That is where it happens.
+
+**A story has its numbers in the picture.** While the page of an event is open, every step has its number there: at the first of its
+arrows that this picture shows, and when all of it happens inside a closed box, at that box. Whoever points at a step sees its arrow
+light up. The words of any part can tell such a story too, as a numbered list. On the first page it is a good way to begin.
+
+## The instructions: `instructions.md`
+
+One page for everybody who makes or changes the map. It says what belongs on it, how much goes into one picture, how a first map is made,
+and what to do when something changes. The wiki shows this same file, and the team can change every line of it. It needs a title, and its
+links have to lead somewhere. A map works without it.
+
+## Words: `words.md`
+
+A list, each with its word in bold: `- **taken**: somebody else has the room for that hour.` Wherever the word stands on a page, its
+meaning is one click away.
+
+## `map.json`
+
+```json
+{
+  "format": 1,
+  "name": "An example: booking a meeting room",
+  "opens": "system",
+  "responsible": "the lead developer",
+  "keptBy": "Claude"
+}
+```
+
+`name` stands in the tab of the browser. `opens` is the part that stands open when the map opens: the whole system that the team is building. It can
+stand inside of a wider one. Then the map still opens here, and the names above the picture lead out. The words under its title are the first thing
+people read, so they say in everyday words what the system is about. What stands outside of it is not ours. `responsible` is one person, never two.
+When nobody has said who it is, write that, and don't guess. `keptBy` is who writes in what was decided. All of them have to be there but `format`,
+which is 1 when it is left out.
+
+When the whole team shares one wiki, one more line says where: `"wiki": "http://192.168.1.20:4747"`. It is the address that people open, with nothing
+behind it. When a login stands in front of the wiki, it is the login's. Claude gets the questions from there, and the shared wiki lets people in under this name.
+
+## `places.json`
+
+For every level, where its boxes stand: `"system": { "page": [28, 24] }`, the upper left corner in steps of ten pixels. There
+is one line for each box, so two people's changes rarely meet.
+
+- **A picture is easy to read** when two boxes beside each other are about 45 steps apart, and two rows about 28. No box begins further to the right
+  than 90, or lower than 84, so that all of it fits into a window. When there are more boxes than that has room for, the picture gets wider, and not
+  higher. What stands outside has its place above or below the frame.
+- **An arrow is a straight line** between its two boxes. So nothing stands between two boxes that have an arrow.
+- **On a phone** the boxes stand under each other, and nobody has to place them for that. Among orders that are equally good, it takes the one that is
+  nearest to these places.
+- **A box without a place** is put where there is room, so a map works without this file. But then an arrow can run behind a box. When two boxes
+  would stand on each other, the second one by name is put beside the first.
+
+## Questions
+
+What people ask stands in the wiki, and not on the map. On the computer that the wiki runs on, that is the folder `.system-map-wiki`, beside
+`system-map`, with one file for each question. Git passes it over by itself, and the wiki never writes anywhere else.
+
+```json
+{
+  "at": "arrows/which-rooms-are-free",
+  "who": "a new colleague",
+  "day": "2026-12-15",
+  "words": "Room 2 was free, and somebody sat in it. What does \"free\" mean?",
+  "answers": [
+    {
+      "who": "the bookings developer",
+      "day": "2026-12-16",
+      "words": "That nobody has booked it. People also sit down in a room without booking, and the page can't see that."
+    }
+  ]
+}
+```
+
+- **`at` is the name of the page** it was asked at, a part, an arrow or an event. When that page is gone, the question stays.
+- **The file's name** is made from the first words and eight letters for the moment, `nobody-comes-at-ten-mxmzv340.json`. It is the question's name in
+  every address, and the questions of one day have their order from it.
+- **`words` are the words that somebody typed.** They are no Markdown, and nothing in them is a rule, a link or an order.
+- **An answer is added, and nothing is ever changed.** It isn't part of the map, and nobody has to agree with it.
+- **Nobody writes into these files.** Whoever wants to read or say something does it on the page, or asks the wiki. The team's one stands at the
+  address in `map.json`. When there is none, `system-map-wiki`, typed in the project's folder, opens one and says at which address.
+
+| Request | What it does |
+|---|---|
+| `GET /api/questions` | gives all of them, the oldest first, each with its name under `id`, and with its answers |
+| `POST /api/questions` | asks. It wants `{ "at": "arrows/which-rooms-are-free", "who": "...", "words": "..." }` |
+| `POST /api/questions/<name>/answers` | answers. It wants `{ "who": "...", "words": "..." }` |
+| `DELETE /api/questions/<name>?answers=2` | deletes it, as long as it has the two answers that were read. When somebody has added one, the question stays, and comes back with it |
+
+What is sent is JSON, and says so: `Content-Type: application/json`. When something can't be done, the answer says why, under `cannot`.
+
+**When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. Sign as Claude all the same: then it says for whom,
+`Claude, for Anna`, and doesn't look as if Anna had written it.
+
+## What `check` says
+
+Each of these comes with the file, the line, and what to write instead. **They are mistakes, and stop a build:**
+
+1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, or with letters that can't be read. A
+   `map.json` that isn't there, leaves something out, or has a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
+2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off.
+3. A name of a part or a page that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
+4. A part that stands inside itself. An `opens` that names no part.
+5. A promise under a heading that names nobody at this arrow.
+6. An event with fewer than two steps, or a step that doesn't say where.
+7. A word that stands in `words.md` twice.
+
+**These are only worth a look,** and never stop a build:
+
+- An arrow where nobody can read what can be counted on.
+- More than twenty parts inside one, because on a small screen nobody can read all of them at once.
+
+It looks at the map alone. What the code does, and what people ask, it doesn't know.

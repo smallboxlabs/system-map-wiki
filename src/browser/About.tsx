@@ -1,0 +1,83 @@
+// What stands beside the map and is no part of it: how to read it and how it stays up to date, and the instructions for everybody who changes it.
+
+import { opensAt, type Page } from "../core/index.ts";
+import { hrefOf } from "./address.ts";
+import { useHere } from "./here.ts";
+import { Sections, Top } from "./Page.tsx";
+import { Said } from "./Said.tsx";
+import { IS_TO_TRY } from "./server.ts";
+
+export const HOW_TO_READ = "How to read this map";
+
+/** The way to the page of the app, for whoever has only seen the example. */
+export const WhatItIs = () => (
+  <a href="https://smallboxlabs.me/system-map-wiki" target="_blank" rel="noreferrer">
+    What System Map Wiki is, and how to get it
+  </a>
+);
+
+export function About() {
+  const { map, shared, you } = useHere();
+  const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
+  const who = IS_TO_TRY ? "This is an example, so nobody else sees what you write here. In a wiki of your own, whoever can open it" : "Whoever can open this wiki";
+  const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
+  return (
+    <>
+      <Top above="about this map" title={HOW_TO_READ} />
+      <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.</p>
+      <ul className="signs">
+        <li>
+          <span className="sign box" /> <strong>A box</strong> is a part of the system, and what it is responsible for.{hasDoors && ' "Look inside" shows the parts in it.'}
+        </li>
+        <li>
+          <span className="sign">→</span> <strong>An arrow</strong> begins at whoever asks or does something. Its page says what both sides can count on.
+        </li>
+        {map.arrows.some((a) => a.aside) && (
+          <li>
+            <span className="sign aside">→</span> <strong>A grey arrow</strong> is beside the main way.
+          </li>
+        )}
+        <li>
+          <span className="sign mark">?</span> <strong>A question mark</strong> shows where somebody has asked something. A filled one is new.
+        </li>
+        <li>
+          <span className="sign number">1</span> <strong>A number</strong> shows the order: 1 comes first.
+        </li>
+      </ul>
+      <h3>How it stays up to date</h3>
+      <p>
+        {`${who} can ask, answer and delete, under ${whose} Your team decides what the map says. When the map has the answer, the question is deleted.`}{" "}
+        {map.keptBy} can help you with the map.
+        {map.instructions && (
+          <>
+            {" "}
+            <a href={hrefOf("/instructions")}>Read the instructions</a>
+          </>
+        )}
+      </p>
+      <h3>About System Map Wiki</h3>
+      <p>
+        Free and open source. Use it, change it, and build on it. Made by{" "}
+        <a href="https://smallboxlabs.me" target="_blank" rel="noreferrer">
+          Smallbox Labs
+        </a>
+        .{IS_TO_TRY && <> <WhatItIs /></>}
+      </p>
+    </>
+  );
+}
+
+/** The same file that whoever keeps the map reads: there is no second one. */
+export function Instructions({ of }: { of: Page }) {
+  const { map } = useHere();
+  return (
+    <>
+      <Top above={<a href={hrefOf("/about")}>about this map</a>} title={of.title} />
+      <p className="quiet file">
+        For people and {map.keptBy} alike. This page is the file <code>system-map/{of.page}.md</code>.
+      </p>
+      <Said of={of.before} />
+      <Sections of={of.sections} />
+    </>
+  );
+}

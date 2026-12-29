@@ -1,0 +1,13 @@
+{
+  "at": "arrows/which-rooms-are-free",
+  "who": "a new colleague",
+  "day": "2026-12-15",
+  "words": "Room 2 was free, and somebody sat in it. What does \"free\" mean?",
+  "answers": [
+    {
+      "who": "the bookings developer",
+      "day": "2026-12-16",
+      "words": "That nobody has booked it. People also sit down in a room without booking, and the page can't see that."
+    }
+  ]
+}

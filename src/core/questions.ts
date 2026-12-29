@@ -1,0 +1,159 @@
+// What people ask and answer. It stands in the wiki and not on the map: a question names the page it is about, and that is all the two have
+// to do with each other. What somebody typed stays what they typed. The names, the day and the moment are told to it.
+
+import { type AnyPage, around, pageAt, type Remark, type SystemMap, type Texts } from "./map.ts";
+import { findPage } from "./names.ts";
+
+export type Answer = { who: string; day: string; words: string };
+/** "at" is the page it is about, "arrows/save-this", also when that one is gone. */
+export type Question = Answer & { id: string; at: string; answers: Answer[] };
+
+type No = { cannot: string };
+
+const MOST_LETTERS = 20_000;
+const LONGEST_NAME = 100;
+const LONGEST_ID = 40;
+const LONGEST_LINE = 140;
+
+/* ---------- asking and answering ---------- */
+
+/**
+ * Somebody asks something at a part, an arrow or an event. The moment is a few letters, and the later it is, the later they come. They end the
+ * question's name, so the questions of one day have their order, and a name that was there once doesn't come again.
+ */
+export function ask(map: SystemMap, there: Texts, { at, moment, ...said }: Answer & { at: string; moment: string }): Question | No {
+  const found = findPage(map, at);
+  if ("cannot" in found) return found;
+  const by = signed(said);
+  if ("cannot" in by) return by;
+  const name = `${nameFrom(by.words)}-${moment}`;
+  let id = name;
+  for (let n = 2; fileOf({ id }) in there; n++) id = `${name}${n}`;
+  return { id, at: found.page.page, ...by, answers: [] };
+}
+
+/** One more answer. Nothing that stands there already is different afterwards. */
+export function answer(question: Question, said: Answer): Question | No {
+  const by = signed(said);
+  return "cannot" in by ? by : { ...question, answers: [...question.answers, by] };
+}
+
+/** A name as it is kept: one line, and nothing in it that nobody can see. */
+export const nameIn = (typed: string): string => clean(typed).replace(/\s+/g, " ").trim();
+
+/**
+ * Whose name stands there when the team's login says who has come in: theirs, whatever was typed. Only whoever keeps the map writes for somebody
+ * else, and then it says so: "Claude, for Anna". Whatever begins with that name counts as it, because nobody else's words may look like Anna's.
+ */
+export function whoWrites({ keptBy }: SystemMap, login: string, typed: string): string {
+  const [name, keeper] = [nameIn(typed).toLowerCase(), keptBy.toLowerCase()];
+  return name.startsWith(keeper) && !/^[\p{L}\p{N}]/u.test(name.slice(keeper.length)) ? `${keptBy}, for ${login}` : login;
+}
+
+/** Who said what, and on which day, or why that can't be kept. */
+function signed({ who: typed, day, words: said }: Answer): Answer | No {
+  const [who, words] = [nameIn(typed), clean(said)];
+  if (!words) return { cannot: "There is nothing to save yet. One sentence is enough." };
+  if (words.length > MOST_LETTERS) return { cannot: "That is more than 20,000 letters. One real thing that happens is enough." };
+  if (!who) return { cannot: "Say who you are. Without a name nothing is saved." };
+  if ([...who].length > LONGEST_NAME) return { cannot: `A name has ${LONGEST_NAME} letters at most.` };
+  return { who, day, words };
+}
+
+/** What nobody can see: control characters, marks that turn the direction of the words round, and the sign for a letter that was lost. */
+const UNSEEN = /[\u0000-\u0008\u000E-\u001F\u007F-\u0084\u0086-\u009F\u202A-\u202E\u2066-\u2069\uFFFD]/g;
+
+/** The words themselves: one kind of line end, nothing unseen, one empty line where there were several, and no empty space around them. */
+export const clean = (typed: string): string =>
+  typed
+    .replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g, "\n")
+    .toWellFormed()
+    .replace(UNSEEN, "")
+    .replace(/[^\S\n]+$/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+const LETTERS: Record<string, string> = { ß: "ss", æ: "ae", ø: "o", œ: "oe", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+
+/** The first sentence, as people can read it in the name of a file. */
+function nameFrom(words: string): string {
+  const [first = ""] = words.trim().split(/[.!?](?=\s|$)|\n/, 1);
+  const name = first.toLowerCase().replace(/[ßæøœłđðþı]/g, (l) => LETTERS[l]!).normalize("NFKD").replace(/[\u0300-\u036f'’‘"“”„]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const short = name.length <= LONGEST_ID ? name : name.slice(0, LONGEST_ID + 1).replace(/-[^-]*$/, "").slice(0, LONGEST_ID);
+  return short || "question";
+}
+
+/* ---------- the files in which they stand ---------- */
+
+const FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/;
+const PLACE = /^(?:parts|arrows|events)\/[a-z0-9-]+$/;
+
+export const fileOf = ({ id }: Pick<Question, "id">): string => `${id}.json`;
+
+/** The text of its file. Its name is the name of the file, so it doesn't stand in there. */
+export const textOf = ({ id: _, ...rest }: Question): string => `${JSON.stringify(rest, null, 2)}\n`;
+
+const when = ({ day, id }: Question) => `${day} ${id.slice(id.lastIndexOf("-") + 1)} ${id}`;
+
+/** The questions, the oldest first. One that can't be read hides no other. */
+export function readQuestions(texts: Texts): { questions: Question[]; wrong: Remark[] } {
+  const questions: Question[] = [];
+  const wrong: Remark[] = [];
+  for (const [file, text] of Object.entries(texts)) {
+    const id = FILE.exec(file)?.[1];
+    const said = id && parsed(text);
+    if (said && isQuestion(said)) questions.push({ id, ...said });
+    else wrong.push({ file, line: 1, says: "This question can't be read. Correct the file, or take it away." });
+  }
+  return { questions: questions.sort((a, b) => (when(a) < when(b) ? -1 : 1)), wrong };
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+const isAnswer = (x: unknown): x is Answer => typeof x === "object" && x !== null && ["who", "day", "words"].every((k) => typeof (x as Record<string, unknown>)[k] === "string");
+const isQuestion = (x: unknown): x is Omit<Question, "id"> => isAnswer(x) && "at" in x && PLACE.test(String(x.at)) && "answers" in x && Array.isArray(x.answers) && x.answers.every(isAnswer);
+
+/* ---------- where they belong, and what is new ---------- */
+
+export const questionsAt = (questions: readonly Question[], pages: readonly string[]): Question[] => questions.filter((q) => pages.includes(q.at));
+
+export type News = { is: "question" | "answer" | "gone"; who: string; question: Question };
+
+/** What has happened since then: a question that has come, one with more answers, and one that is gone. */
+export function newsSince(before: readonly Question[], now: readonly Question[]): News[] {
+  const old = new Map(before.map((q) => [q.id, q]));
+  const came = now.flatMap((question): News[] => {
+    const was = old.get(question.id);
+    if (!was) return [{ is: "question", who: question.who, question }];
+    return question.answers.length > was.answers.length ? [{ is: "answer", who: question.answers.at(-1)!.who, question }] : [];
+  });
+  const gone = before.filter((q) => !now.some((x) => x.id === q.id));
+  return [...came, ...gone.map((question): News => ({ is: "gone", who: question.who, question }))];
+}
+
+/** Whoever is named at the parts it is about. When nobody is, it is the person responsible for the whole. */
+export function whoKnows(map: SystemMap, at: string): string[] {
+  const place = pageAt(map, at);
+  const parts = (page?: AnyPage): string[] => (page?.kind === "parts" ? [page.name] : page?.kind === "arrows" ? [...page.from, page.to] : []);
+  const concerned = place?.kind === "events" ? place.steps.flatMap((s) => s.at.flatMap((p) => parts(pageAt(map, p)))) : parts(place);
+  const names = concerned.flatMap((name) => around(map, name).find((p) => p.talkTo)?.talkTo ?? []);
+  return names.length ? [...new Set(names)] : [map.responsible];
+}
+
+/** Its first line. When that is longer than fits, the first sentence in it that asks: people tell what happened, and ask at the end. */
+export function inShort(words: string): string {
+  const [first = ""] = words.trimStart().split("\n", 1);
+  const letters = [...first];
+  if (letters.length <= LONGEST_LINE) return first;
+  const asks = first.split(/(?<=[.!?])\s+/).find((sentence) => sentence.endsWith("?") && [...sentence].length <= LONGEST_LINE);
+  if (asks) return asks;
+  const start = letters.slice(0, LONGEST_LINE).join("");
+  const end = start.lastIndexOf(" ");
+  return `${end > 0 ? start.slice(0, end) : start} …`;
+}

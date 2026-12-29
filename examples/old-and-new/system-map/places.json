@@ -1,0 +1,54 @@
+{
+  "systems": {
+    "old-system": [0, 0],
+    "new-system": [45, 0]
+  },
+  "new-system": {
+    "intake": [0, 0],
+    "pipeline": [40, 0],
+    "subsystem-1": [80, 0],
+    "customer": [0, 22],
+    "subsystem-3": [80, 22],
+    "delivery": [0, 43],
+    "storage": [40, 43],
+    "subsystem-2": [80, 43]
+  },
+  "pipeline": {
+    "intake": [0, 0],
+    "storage": [80, 0],
+    "set-aside": [40, 19],
+    "check": [0, 38],
+    "calculation": [40, 38],
+    "second-look": [80, 38],
+    "subsystem-1": [40, 58]
+  },
+  "check": {
+    "intake": [0, 0],
+    "set-aside": [40, 0],
+    "calculation": [80, 0],
+    "check-1": [0, 28],
+    "check-2": [40, 28],
+    "check-3": [80, 28]
+  },
+  "subsystem-2": {
+    "storage": [0, 0],
+    "subsystem-3": [45, 0],
+    "part-a": [0, 28],
+    "part-b": [45, 28]
+  },
+  "old-system": {
+    "old-customer": [0, 0],
+    "old-program": [56, 0],
+    "old-small-2": [0, 33],
+    "old-small-1": [53, 33]
+  },
+  "old-program": {
+    "old-customer": [36, 0],
+    "old-intake": [0, 18],
+    "old-night-run": [36, 18],
+    "old-delivery": [70, 18],
+    "old-database": [35, 36],
+    "old-small-1": [20, 55],
+    "old-small-2": [52, 55]
+  }
+}

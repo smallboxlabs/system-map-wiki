@@ -1,0 +1,8 @@
+{
+  "system": {
+    "readers": [0, 0],
+    "newspaper": [44, 0],
+    "backend": [4, 24],
+    "pipeline": [48, 24]
+  }
+}

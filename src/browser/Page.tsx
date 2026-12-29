@@ -1,0 +1,171 @@
+// The page of what was clicked: what it says, and everything that belongs to it.
+
+import { Fragment, type ReactNode } from "react";
+import { type AnyPage, around, type Arrow, ended, level, opensAt, type Part, partNamed, partsIn, type Section, sentence, whereSeen } from "../core/index.ts";
+import { hrefOf } from "./address.ts";
+import { titleOf, useHere } from "./here.ts";
+import { Said } from "./Said.tsx";
+import { insideOf } from "./where.ts";
+
+/** Its own words come first, then what people ask about it, and at the end the ways to everything around it. */
+export function Page({ page, children }: { page: AnyPage; children: ReactNode }) {
+  const { map } = useHere();
+  const events = map.events.filter((e) => e.steps.some((s) => s.at.includes(page.page)));
+  return (
+    <>
+      {page.kind === "arrows" ? <ArrowTop arrow={page} /> : page.kind === "parts" ? <PartTop part={page} /> : <Top above="what happens when" title={page.title} />}
+      <div className={page.kind === "events" ? "steps" : undefined}>
+        {page.kind !== "arrows" && <Said of={page.before} />}
+        <Sections of={page.sections} />
+      </div>
+      {children}
+      {page.kind === "parts" && <WhatBelongsToIt part={page} />}
+      <Links heading="What happens here" to={events} />
+    </>
+  );
+}
+
+/** What stands above the words of every page. The keyboard comes here when a page opens. */
+export function Top({ above, title }: { above: ReactNode; title: string }) {
+  return (
+    <>
+      <p className="above">{above}</p>
+      <h2 id="title" tabIndex={-1}>
+        {title}
+      </h2>
+    </>
+  );
+}
+
+const Under = ({ heading, children }: { heading: string; children: ReactNode }) => (
+  <section>
+    <h3>{heading}</h3>
+    {children}
+  </section>
+);
+
+export const Sections = ({ of }: { of: readonly Section[] }) =>
+  of.map((s) => (
+    <Under key={s.line} heading={s.name}>
+      <Said of={s.of} />
+    </Under>
+  ));
+
+const Fact = ({ heading, says }: { heading: string; says: string }) =>
+  says && (
+    <Under heading={heading}>
+      <p>{sentence(says)}</p>
+    </Under>
+  );
+
+function Links({ heading, to, children }: { heading: string; to: { page: string; title: string }[]; children?: ReactNode }) {
+  if (!to.length) return null;
+  return (
+    <Under heading={heading}>
+      <ul>
+        {to.map((p) => (
+          <li key={p.page}>
+            <a href={hrefOf(`/${p.page}`)}>{p.title}</a>
+          </li>
+        ))}
+      </ul>
+      {children}
+    </Under>
+  );
+}
+
+/** A part by its name, as a link when it is there. */
+function PartLink({ name }: { name: string }) {
+  const { map } = useHere();
+  return partNamed(map, name) ? <a href={hrefOf(`/parts/${name}`)}>{titleOf(map, name)}</a> : <>{name}</>;
+}
+
+/** Where an arrow begins or ends. When the picture shows only the box around that part, the box is named too. */
+function End({ name }: { name: string }) {
+  const { map, part } = useHere();
+  const box = part === null ? null : whereSeen(map, level(map, part), [`parts/${name}`]);
+  return (
+    <>
+      <PartLink name={name} />
+      {box !== null && box !== `parts/${name}` && <>, inside {titleOf(map, box.slice("parts/".length))}</>}
+    </>
+  );
+}
+
+/** Who asks, and who is asked. */
+const FromTo = ({ arrow }: { arrow: Arrow }) => (
+  <>
+    {arrow.from.map((name, i) => (
+      <Fragment key={name}>
+        {i > 0 && ", "}
+        <End name={name} />
+      </Fragment>
+    ))}{" "}
+    <span role="img" aria-label="to">
+      →
+    </span>{" "}
+    <End name={arrow.to} />
+  </>
+);
+
+const ArrowTop = ({ arrow }: { arrow: Arrow }) => (
+  <>
+    <Top above={<FromTo arrow={arrow} />} title={arrow.title} />
+    {arrow.note && <p>{sentence(arrow.note)}</p>}
+    <Said of={arrow.before} />
+    <Fact heading="When" says={arrow.when} />
+    <Fact heading="What comes back" says={arrow.gets} />
+  </>
+);
+
+/** The way out of a part. Out of the outermost ones that is the first page. */
+const Around = ({ name }: { name: string }) => {
+  const { map } = useHere();
+  return name === opensAt(map) ? <a href={hrefOf("/")}>{titleOf(map, name)}</a> : <PartLink name={name} />;
+};
+
+/** Some parts belong to the system, and some stand outside of it, such as the people who use it. The system itself can be a part of something wider. */
+export function WhereItStands({ part }: { part: Part }) {
+  const { map } = useHere();
+  const whole = opensAt(map);
+  if (part.inside) return <>a part of <Around name={part.inside} /></>;
+  if (whole === null || part.name === whole) return "the whole system";
+  return <>{around(map, whole).includes(part) ? "around" : "outside of"} <Around name={whole} /></>;
+}
+
+const PartTop = ({ part }: { part: Part }) => (
+  <>
+    <Top above={<WhereItStands part={part} />} title={part.title} />
+    {part.responsibleFor && <p className="duty">Responsible for {ended(part.responsibleFor)}</p>}
+    {part.note && <p>{sentence(part.note)}</p>}
+  </>
+);
+
+function WhatBelongsToIt({ part }: { part: Part }) {
+  const { map, part: shown } = useHere();
+  return (
+    <>
+      <Links heading="Parts inside it" to={partsIn(map, part.name)}>
+        {part.name !== shown && (
+          <p>
+            <a href={hrefOf(insideOf(map, part.name))}>Look inside</a>
+          </p>
+        )}
+      </Links>
+      <Links heading="What it asks or tells" to={map.arrows.filter((a) => a.from.includes(part.name))} />
+      <Links heading="What it is asked or told" to={map.arrows.filter((a) => a.to === part.name)} />
+      <Fact heading="Who knows it" says={part.talkTo} />
+      {part.code.length > 0 && (
+        <Under heading="In the code">
+          <ul>
+            {part.code.map((place) => (
+              <li key={place}>
+                <code>{place}</code>
+              </li>
+            ))}
+          </ul>
+        </Under>
+      )}
+    </>
+  );
+}

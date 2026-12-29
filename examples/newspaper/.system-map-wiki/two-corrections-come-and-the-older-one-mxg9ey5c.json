@@ -1,0 +1,13 @@
+{
+  "at": "parts/backend",
+  "who": "the backend's developer",
+  "day": "2026-12-09",
+  "words": "Two corrections come, and the older one arrives last. Which one do readers see?\n\nThe newspaper corrects a name at 14:00, and again at 14:05. The second file comes through first.",
+  "answers": [
+    {
+      "who": "the pipeline's developer",
+      "day": "2026-12-10",
+      "words": "The newer one, when the file says at what time it was made. Not every newspaper sends that, and then it is the one that came last."
+    }
+  ]
+}

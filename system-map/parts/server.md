@@ -1,0 +1,24 @@
+---
+inside: wiki
+responsible for: the one door, for the page and for Claude
+code: src/server
+---
+# Server
+
+## Why it is on its own
+
+The questions stand in one place, and everybody comes to them through one door. So two people never write over each other.
+
+## Rules
+
+- It listens on this computer only, until somebody shares the wiki. Then everybody who can reach this computer can read, ask, answer and delete.
+- It has no login of its own, and keeps no passwords. A team that wants a login puts its own in front, and the wiki works the same.
+  - Why: a team on its own network often needs none. And a team that wants one has one already.
+  - Turned down: a wiki that doesn't start for a team without a login. The simplest case would have been the hardest one.
+- A name is what somebody types, and nobody checks it. When the team's login says who somebody is, the wiki can take the name from there. Then nobody can write under another one, and nothing gets in without a name.
+  - Why: the login knows the name already. Otherwise whoever is signed in as Ben could write as Anna.
+  - Turned down: take names from a login on another computer too. Somebody could go around that one, and claim any name.
+- What Claude writes for somebody who is signed in has both names on it: "Claude, for Anna".
+- A strange web page gets nothing here. So the server looks at the address that was asked, and at the page the request comes from.
+- It keeps nothing in mind that isn't on the disk. Started again, it knows the same.
+- Claude uses the same addresses as the page. There is no second way in.

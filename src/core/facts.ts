@@ -1,0 +1,81 @@
+// The facts on top of a page: one on each line, between two lines of three hyphens.
+
+import { isMap, isScalar, isSeq, LineCounter, parseDocument } from "yaml";
+import type { Kind } from "./map.ts";
+
+type Known = { one: string; facts: string[]; must: string[]; lists: string[] };
+
+export const FACTS: Record<Kind, Known> = {
+  parts: { one: "a part", facts: ["inside", "responsible for", "note", "code", "talk to", "overview"], must: ["responsible for"], lists: ["code"] },
+  arrows: { one: "an arrow", facts: ["from", "to", "when", "gets", "note", "aside"], must: ["from", "to", "gets"], lists: ["from"] },
+  events: { one: "an event", facts: ["inside"], must: [], lists: [] },
+};
+
+export type Facts = {
+  /** What is said, always as a list, and in which line of the page. */
+  said: Map<string, { value: string[]; line: number }>;
+  wrong: { line: number; says: string }[];
+};
+
+/** The facts, and where the rest of the page begins. They are "open" when they begin and never end. */
+export function splitPage(text: string): { facts: string; open: boolean; bodyAt: number; bodyLine: number } {
+  const front = /^\uFEFF?---[ \t]*(?:\r\n|\n|\r)(?:([\s\S]*?)(?:\r\n|\n|\r))?---[ \t]*(?:\r\n|\n|\r|$)/.exec(text);
+  if (front) return { facts: front[1] ?? "", open: false, bodyAt: front[0].length, bodyLine: front[0].split(/\r\n|\n|\r/).length };
+  const open = /^\uFEFF?---[ \t]*(?:\r\n|\n|\r)/.exec(text);
+  return { facts: "", open: open !== null, bodyAt: open?.[0].length ?? (text.startsWith("\uFEFF") ? 1 : 0), bodyLine: open ? 2 : 1 };
+}
+
+export function readFacts(kind: Kind, yaml: string): Facts {
+  const { one, facts, must, lists } = FACTS[kind];
+  const said: Facts["said"] = new Map();
+  const wrong: Facts["wrong"] = [];
+  const lines = new LineCounter();
+  const doc = parseDocument(yaml, { schema: "failsafe", lineCounter: lines, prettyErrors: false });
+  const lineAt = (offset: number) => lines.linePos(offset).line + 1; // the hyphens are line 1
+
+  const mistake = doc.errors[0] ?? doc.warnings[0];
+  if (mistake) {
+    const why =
+      mistake.code === "DUPLICATE_KEY" ? "One of them stands there twice."
+      : /MAPPING|IMPLICIT_KEY/.test(`${mistake.code} ${mistake.message.toUpperCase()}`) ? "Words with a colon and a space in them need quotes."
+      : `${mistake.message}. Quotes around the words may help.`;
+    wrong.push({ line: lineAt(mistake.pos[0]), says: `The facts can't be read. ${why}` });
+  }
+
+  if (isMap(doc.contents))
+    for (const { key, value } of doc.contents.items) {
+      if (!isScalar(key)) continue;
+      const name = String(key.value);
+      const line = lineAt(key.range?.[0] ?? 0);
+      const items = isSeq(value) ? value.items : [value];
+      if (!facts.includes(name)) {
+        wrong.push({ line, says: `"${name}:" is no fact of ${one}. There are ${inARow(facts)}.` });
+        continue;
+      }
+      if (!items.every((v) => v === null || isScalar(v))) {
+        if (!mistake) wrong.push({ line, says: `The facts can't be read. "${name}:" takes words${lists.includes(name) ? ", or a list of them" : ""}.` });
+        continue;
+      }
+      if (isSeq(value) && !lists.includes(name)) {
+        wrong.push({ line, says: `"${name}:" takes one, and not a list.` });
+        continue;
+      }
+      if (isScalar(value) && value.comment != null && /\s#/.test(yaml.split("\n")[line - 2] ?? ""))
+        wrong.push({ line, says: `"${name}:" is cut off by a #. Put its words in quotes.` });
+      const words = items.map((v) => (isScalar(v) && v.value != null ? String(v.value).replace(/\s+/g, " ").trim() : "")).filter(Boolean);
+      said.set(name, { value: words, line });
+    }
+  else if (doc.contents !== null && !mistake) wrong.push({ line: 2, says: `The facts can't be read. Each one is a line such as "${must[0] ?? facts[0]}: ..."` });
+
+  // when something couldn't be read, what seems to be missing may well be there
+  if (!wrong.some((w) => w.says.startsWith("The facts can't be read")))
+    for (const name of must) if (!said.get(name)?.value.length) wrong.push({ line: said.get(name)?.line ?? 1, says: `The page doesn't say "${name}:". That has to be there.` });
+  return { said, wrong };
+}
+
+/** With a full stop, when it has no end of its own. Where nothing is said, nothing ends. */
+export const ended = (words: string) => `${words}${!words || /[.!?…:]$/.test(words) ? "" : "."}`;
+/** What a fact says, as a sentence. */
+export const sentence = (words: string) => ended(`${words.charAt(0).toUpperCase()}${words.slice(1)}`);
+
+export const inARow = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? ""));

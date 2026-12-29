@@ -1,0 +1,239 @@
+// The door between the browser, Claude's calls and the files. It keeps nothing in mind that isn't on the disk: what it remembers of the last
+// reading only saves it from reading twice.
+
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import type { IncomingMessage } from "node:http";
+import { networkInterfaces } from "node:os";
+import { fileURLToPath } from "node:url";
+import { createAdaptorServer } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { answer, ask, fileOf, nameIn, type Question, read, readQuestions, type Remark, type SystemMap, textOf, whoWrites } from "../core/index.ts";
+import type { Files } from "../files/index.ts";
+
+/** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */
+function moments(): () => string {
+  let last = 0;
+  return () => (last = Math.max(last + 1, Date.now())).toString(36);
+}
+
+/**
+ * What the page gets: the whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is
+ * the name that the team's login gives whoever asks. It is empty when names are typed.
+ */
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string };
+
+type Behind = {
+  files: Files;
+  today: () => string;
+  /** A few letters for the name of a question: the later it is, the later they come. */
+  moment?: () => string;
+  /** The folder in which the page was built. */
+  page?: string;
+  /** Can everybody open it who can reach this computer, and not only somebody who sits at it? */
+  shared?: boolean;
+  /** The header in which the team's login says who has signed in. Names come from there then, and nothing gets in without one. Otherwise they are typed. */
+  namesFrom?: string;
+};
+
+const PAGE = fileURLToPath(new URL("../../dist/page/", import.meta.url)); // the same from src/server and from dist/server
+const FIRST_PORT = 4747;
+const MOST_BYTES = 256 * 1024;
+const HERE = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
+const IN_NUMBERS = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/;
+
+const POLICY = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join("; ");
+
+export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "" }: Behind): Hono {
+  const app = new Hono();
+  const now = readingWhenNew(files, shared);
+  const you = (c: Context) => (namesFrom ? nameFrom(c, namesFrom) : "");
+
+  app.use(async (c, next) => {
+    await next();
+    c.header("Content-Security-Policy", POLICY);
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "no-referrer");
+    c.header("Cross-Origin-Resource-Policy", "same-origin");
+    c.header("Cross-Origin-Opener-Policy", "same-origin");
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-cache");
+  });
+
+  // Another name can be made to lead to this computer, and a strange page can send something here. A browser gives both away: the name that was
+  // asked for, and the page that asks. A program such as curl says nothing about a page, and may ask, answer and delete like everybody.
+  // A shared wiki has the name that stands in the map. In numbers its address needs no name, because numbers can't be made to lead elsewhere.
+  app.use(async (c, next) => {
+    const host = (c.req.header("host") ?? "").toLowerCase().replace(/:(?:80|443)$/, ""); // a browser leaves these two out, and some logins don't
+    const team = shared ? (await now()).all.map.wiki : "";
+    const isTheTeams = team.endsWith(`//${host}`);
+    if (!HERE.test(host) && !(shared && IN_NUMBERS.test(host)) && !isTheTeams) {
+      return no(c, shared ? UNKNOWN : "This wiki is only open on its own computer. For others, somebody has to share it: system-map-wiki share");
+    }
+    const from = c.req.header("origin");
+    const ours = isTheTeams ? [team] : [`http://${host}`, team]; // what stands in front can ask under this computer's name, for a page of the team's
+    const isStrange = (from !== undefined && !(from && ours.includes(from))) || ["cross-site", "same-site"].includes(c.req.header("sec-fetch-site") ?? "");
+    if (isStrange && c.req.path.startsWith("/api/")) return no(c, shared ? `${STRANGE} If this is your team's wiki, the address that you have opened has to stand in ${IN_THE_MAP}` : STRANGE);
+    if (namesFrom && !you(c)) return no(c, NAMELESS);
+    if (c.req.method === "POST" && !/^application\/json\b/i.test(c.req.header("content-type") ?? "")) return c.json({ cannot: `Send it as JSON, and say so: "Content-Type: application/json".` }, 415);
+    await next();
+  });
+  app.use(bodyLimit({ maxSize: MOST_BYTES, onError: (c) => c.json({ cannot: "That is more than fits through this door." }, 413) }));
+
+  app.get("/api/map", async (c) => {
+    const [{ tag: its, everything, all }, name] = [await now(), you(c)];
+    const tag = name ? tagOf(its + name) : its; // somebody else can sign in in the same browser, and for them everything is new
+    if (c.req.header("if-none-match")?.replace(/^W\//, "") === tag) return c.body(null, 304, { ETag: tag }); // whatever packs an answer on its way writes W/ before it
+    return c.body(name ? JSON.stringify({ ...all, you: name } satisfies Everything) : everything, 200, { ETag: tag, "Content-Type": "application/json; charset=utf-8" });
+  });
+
+  app.get("/api/questions", async (c) => c.body((await now()).asked, 200, { "Content-Type": "application/json; charset=utf-8" }));
+
+  /** What somebody sent. What isn't an object says nothing. When the login says who they are, that is the name, and none has to be sent. */
+  const saidIn = async (c: Context): Promise<Record<string, unknown>> => {
+    const sent: unknown = await c.req.json().catch(() => null);
+    const said = typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>) : {};
+    const name = you(c);
+    return name ? { ...said, who: whoWrites((await now()).all.map, name, typeof said.who === "string" ? said.who : "") } : said;
+  };
+
+  app.post("/api/questions", async (c) => {
+    const { at, who, words } = await saidIn(c);
+    if (typeof at !== "string" || typeof who !== "string" || typeof words !== "string") return c.json({ cannot: `A question says "at", "who" and "words". "at" is the place on the map, such as "arrows/save-this".` }, 400);
+    const made = await files.keep((is) => written(ask(read(is.map).map, is.questions, { at, who, words, day: today(), moment: moment() })));
+    return "cannot" in made ? c.json(made, 422) : c.json({ question: made.question }, 201);
+  });
+
+  app.post("/api/questions/:id{[a-z0-9-]+}/answers", async (c) => {
+    const { who, words } = await saidIn(c);
+    if (typeof who !== "string" || typeof words !== "string") return c.json({ cannot: `An answer says "who" and "words".` }, 400);
+    const made = await files.keep((is) => {
+      const question = find(is.questions, c.req.param("id"));
+      return question ? written(answer(question, { who, words, day: today() })) : { cannot: GONE, status: 404 as const };
+    });
+    return "cannot" in made ? c.json({ cannot: made.cannot }, "status" in made ? made.status : 422) : c.json({ question: made.question }, 201);
+  });
+
+  // Whoever deletes says how many answers they have read. So nothing goes that somebody has added in the meantime.
+  app.delete("/api/questions/:id{[a-z0-9-]+}", async (c) => {
+    const answers = c.req.query("answers");
+    if (!/^\d+$/.test(answers ?? "")) return c.json({ cannot: `Say how many answers you have read, such as "?answers=2".` }, 400);
+    const made = await files.keep((is) => {
+      const question = find(is.questions, c.req.param("id"));
+      if (!question) return { cannot: GONE, status: 404 as const };
+      if (question.answers.length !== Number(answers)) return { cannot: "Somebody has added something in the meantime, so the question stays. Read it again.", question, status: 409 as const };
+      return { change: { file: fileOf(question), becomes: null }, question };
+    });
+    if ("status" in made) return c.json({ cannot: made.cannot, question: "question" in made ? made.question : undefined }, made.status);
+    return c.json({ question: made.question });
+  });
+
+  const index = serveStatic({ root: page, path: "index.html" });
+  const notBuilt = (c: Context) => c.text("The page isn't built yet. In the app's own folder: npm run build", 500);
+  for (const address of ["/", "/questions", "/about", "/instructions"]) app.get(address, index, notBuilt);
+  app.get("/:kind{parts|arrows|events|questions}/:name{[a-z0-9-]+}", index, notBuilt);
+  app.get("/assets/*", async (c, next) => {
+    await next();
+    if (c.res.ok) c.header("Cache-Control", "public, max-age=31536000, immutable"); // their names change with what is in them
+  });
+  app.get("/assets/*", serveStatic({ root: page }));
+
+  app.notFound((c) => c.json({ cannot: "There is nothing here." }, 404));
+  app.onError((e, c) => c.json({ cannot: e.message }, 500));
+  return app;
+}
+
+const GONE = "This question isn't there any more.";
+const NAMELESS = "This wiki gets the names from your team's login, and you have come without one. Open it through the login. If you have done that, the login doesn't pass your name on.";
+const STRANGE = "Another web page gets nothing here.";
+const IN_THE_MAP = `system-map/map.json, such as "wiki": "https://map.our-team.example".`;
+const UNKNOWN = `This wiki doesn't know the name that you have opened it with. Its name stands in ${IN_THE_MAP}`;
+
+const find = (texts: Record<string, string>, id: string): Question | undefined => readQuestions(texts).questions.find((q) => q.id === id);
+
+const written = (made: Question | { cannot: string }) => ("cannot" in made ? made : { change: { file: fileOf(made), becomes: textOf(made) }, question: made });
+
+/** Nobody gets in with this. A person reads it on the page, and a program under "cannot". */
+const no = (c: Context, cannot: string) => (c.req.path.startsWith("/api/") ? c.json({ cannot }, 403) : c.text(cannot, 403));
+
+/**
+ * Who has signed in, as the team's login says. Nobody, when there are two names: then one of them is what a browser has sent, and the login has let
+ * it through beside its own.
+ */
+function nameFrom(c: Context, header: string): string {
+  const incoming = (c.env as { incoming?: IncomingMessage } | undefined)?.incoming;
+  const names = incoming ? (incoming.headersDistinct[header.toLowerCase()] ?? []) : [c.req.header(header) ?? ""];
+  return names.length === 1 ? nameIn(inLetters(names[0]!)) : "";
+}
+
+/** A header comes as bytes, one sign for each. Most logins mean UTF-8 with them, and some the older letters, in which every byte is one. */
+function inLetters(bytes: string): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(bytes, "latin1"));
+  } catch {
+    return bytes;
+  }
+}
+
+const tagOf = (text: string) => `"${createHash("sha256").update(text).digest("base64url").slice(0, 22)}"`;
+
+type Now = { stamp: string; tag: string; everything: string; all: Everything; asked: string };
+
+/** The map and the questions as they stand now. They are read only when a look says that something is different, and once for all who ask in that moment. */
+function readingWhenNew(files: Files, shared: boolean): () => Promise<Now> {
+  let last: Now | null = null;
+  let reading: Promise<Now> | null = null;
+
+  const readNow = async (): Promise<Now> => {
+    const stamp = files.look(); // from before the reading, so whatever changes while it reads is noticed the next time
+    const texts = await files.read();
+    const [onMap, asked] = [read(texts.map), readQuestions(texts.questions)];
+    const wrong = [...inFolder("system-map", onMap.wrong), ...inFolder(".system-map-wiki", asked.wrong)];
+    const all: Everything = { map: onMap.map, wrong, questions: asked.questions, shared, you: "" };
+    const everything = JSON.stringify(all);
+    return (last = { stamp, tag: tagOf(everything), everything, all, asked: `${JSON.stringify({ map: all.map.name, questions: all.questions }, null, 2)}\n` });
+  };
+
+  return async () => {
+    for (let round = 0; !last || (round < 5 && files.look() !== last.stamp); round++) await (reading ??= readNow().finally(() => (reading = null)));
+    return last;
+  };
+}
+
+const inFolder = (folder: string, wrong: Remark[]): Remark[] => wrong.map((w) => ({ ...w, file: `${folder}/${w.file}` }));
+
+export const THIS_COMPUTER = "127.0.0.1";
+export const EVERY_WAY_IN = "0.0.0.0";
+
+export type Opened = { /** Where it can be opened, as far as this computer knows. */ addresses: string[]; close: () => Promise<void> };
+
+/** Opens the door. On somebody's own computer that is at the first port that is free. A shared wiki stands where everybody looks for it, or it says that it can't. */
+export async function openDoor({ port = FIRST_PORT, host = THIS_COMPUTER, ...behind }: Behind & { port?: number; host?: string }): Promise<Opened> {
+  const server = createAdaptorServer(door(behind));
+  for (let at = port; ; at++)
+    try {
+      server.listen(at, host);
+      await once(server, "listening");
+      const is = server.address();
+      const taken = typeof is === "object" && is ? is.port : at;
+      return {
+        addresses: (host === EVERY_WAY_IN ? inTheNetwork() : [host]).map((name) => `http://${name}:${taken}`),
+        close: () => new Promise((done) => {
+          server.close(() => done());
+          if ("closeAllConnections" in server) server.closeAllConnections();
+        }),
+      };
+    } catch (e) {
+      const isTaken = e instanceof Error && "code" in e && ["EADDRINUSE", "EACCES"].includes(String(e.code));
+      if (isTaken && behind.shared) throw new Error(`Port ${at} isn't free on this computer. Close what stands there, or take another one.`, { cause: e });
+      if (!isTaken || at >= port + 50) throw e;
+    }
+}
+
+/** Under which numbers others find this computer. There can be several, one for each network. */
+function inTheNetwork(): string[] {
+  const all = Object.values(networkInterfaces()).flatMap((of) => of ?? []);
+  const others = all.filter((a) => a.family === "IPv4" && !a.internal).map((a) => a.address);
+  return others.length ? others : [THIS_COMPUTER];
+}

@@ -1,0 +1,15 @@
+---
+from: claude-code
+to: server
+when: Claude is about to change a part of the system, or somebody wants the map brought up to date
+gets: every question with its answers, and the box or the arrow it stands at
+---
+# Reads the questions and answers
+
+A plain web address, so nothing has to be installed for it. In a team it is the address of the team's wiki, and the map says which one that is.
+
+## What Claude can count on
+
+- One call gives everything: who said what, on which day, and at which place on the map.
+- It can ask and answer in the same way, under its own name. When the names come from the team's login, the name of whoever let Claude in stands beside it.
+- A place is named by its file, such as `arrows/save-this`. A new title changes nothing about that.

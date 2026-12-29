@@ -1,0 +1,101 @@
+import * as fc from "fast-check";
+import { describe, expect, test } from "vitest";
+import { pictureOf } from "../src/browser/picture.ts";
+import { level, read, type Texts } from "../src/core/index.ts";
+import { draw, type Drawn, LOOKS, type Words } from "../src/drawing/index.ts";
+import { damaged } from "./damage.ts";
+import { newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
+import { boxesOnEachOther, wordsOutside, wrongIn } from "./rules-of-the-picture.ts";
+
+const drawn = (texts: Texts, part: string, narrow = false) => {
+  const { map } = read(texts);
+  return { map, picture: draw({ ...pictureOf(map, level(map, part)), narrow }) };
+};
+
+/** One line for everything on a picture. */
+function inLines({ width, height, frame, boxes, arrows }: Drawn): string[] {
+  const words = (w: Words | null) => (w ? `, "${w.lines.join(" / ")}" at ${w.x} ${Math.round(w.y)}` : "");
+  const spot = ([x, y]: readonly [number, number]) => `${Math.round(x)} ${Math.round(y)}`;
+  const box = (b: Drawn["frame"], more = "") => `  ${b.id}: ${b.x} ${b.y}, ${b.w} x ${b.h}${words(b.title)}${more}, mark ${spot(b.mark)}`;
+  return [
+    `  ${width} x ${height}`,
+    box(frame),
+    ...boxes.map((b) => box(b, words(b.duty) + words(b.note))),
+    ...arrows.map((a) => `  ${a.id}: ${a.lines.map((l) => `${spot(l.from)} to ${spot(l.to)}`).join(" and ")}${words(a.title)}${words(a.note)}, mark ${spot(a.mark)}, step ${spot(a.steps[0]!)}`),
+  ];
+}
+
+describe("the picture of an example [system-map: arrows/where-does-it-all-stand]", () => {
+  const ours = {
+    own: [ownMap, "system"], "own wiki": [ownMap, "wiki"], "own files": [ownMap, "map"], newspaper: [newspaper, "system"], "room-booking": [roomBooking, "system"], bookings: [roomBooking, "bookings"],
+    "old and new": [oldAndNew, "systems"], new: [oldAndNew, "new-system"], pipeline: [oldAndNew, "pipeline"], check: [oldAndNew, "check"], "subsystem 2": [oldAndNew, "subsystem-2"], old: [oldAndNew, "old-system"], "old program": [oldAndNew, "old-program"],
+  } as const;
+
+  test("no arrow goes through a box, and no words stand on anything", () => {
+    for (const [name, [texts, part]] of Object.entries(ours)) expect([name, wrongIn(drawn(texts, part).picture)]).toEqual([name, []]);
+  });
+
+  test("nothing on them has moved since somebody looked at them", async () => {
+    // when something has: look at the pictures in the browser, and if they are as they should be, npx vitest run tests/picture.test.ts -u
+    const examples = { ...ours, "web-shop": [webShop, "shop"], warehouse: [webShop, "warehouse"] } as const;
+    const lines = Object.entries(examples).flatMap(([name, [texts, part]]) => [name, ...inLines(drawn(texts, part).picture), "", `${name}, on a phone`, ...inLines(drawn(texts, part, true).picture), ""]);
+    await expect(lines.join("\n")).toMatchFileSnapshot("pictures.txt");
+  });
+
+  test("its letters are about as large on every level, in an ordinary window", () => {
+    const beside = { width: 1068, height: 650 }; // what is left for the picture in a window of 1536 x 730
+    for (const [name, [texts, part]] of Object.entries(ours)) {
+      const { width, height } = drawn(texts, part).picture;
+      expect([name, Math.min(beside.width / width, beside.height / height) > 0.88]).toEqual([name, true]); // and a small one is never drawn larger than 1.1
+    }
+  });
+
+  test("on a phone, too, nothing stands on anything, and nobody has to push it to the side to read it", () => {
+    const phone = 378; // what is left for the picture on one that is 390 wide
+    for (const [name, [texts, part]] of Object.entries({ ...ours, "web-shop": [webShop, "shop"], warehouse: [webShop, "warehouse"] } as const)) {
+      const { picture } = drawn(texts, part, true);
+      expect([name, wrongIn(picture)]).toEqual([name, []]);
+      expect([name, (phone / picture.width) * LOOKS.say.size >= 10]).toEqual([name, true]); // the letters beside an arrow
+      expect([name, picture.boxes.map((b) => b.id).sort()]).toEqual([name, drawn(texts, part).picture.boxes.map((b) => b.id).sort()]);
+    }
+  });
+
+  test("every box stands where places.json says", () => {
+    for (const texts of [newspaper, roomBooking, oldAndNew, ownMap, webShop]) {
+      const { map, picture } = drawn(texts, read(texts).map.opens);
+      const places = map.places[map.opens]!;
+      const [first] = picture.boxes;
+      for (const b of picture.boxes) expect([b.id, b.x - first!.x, b.y - first!.y]).toEqual([b.id, (places[b.id]![0] - places[first!.id]![0]) * 10, (places[b.id]![1] - places[first!.id]![1]) * 10]);
+    }
+  });
+
+  test("the newspaper's fits into a picture 1,000 pixels wide", () => {
+    const { width, height } = drawn(newspaper, "system").picture;
+    expect(width).toBeLessThan(1000);
+    expect(height).toBeLessThan(700);
+  });
+
+  test("a larger map keeps what a straight line can keep", () => {
+    const { map, picture } = drawn(webShop, "shop");
+    expect([...boxesOnEachOther(picture), ...wordsOutside(picture)]).toEqual([]);
+    expect(picture.arrows).toHaveLength(level(map, "shop").arrows.length);
+  });
+});
+
+test("a map to which somebody has done something still has a picture, and everything on it can be seen [system-map: arrows/where-does-it-all-stand]", async () => {
+  await fc.assert(
+    fc.property(damaged, (texts) => {
+      const { map } = read(texts);
+      for (const { name } of map.parts) {
+        const seen = level(map, name);
+        const picture = draw(pictureOf(map, seen));
+        expect(picture.boxes.map((b) => b.id).sort()).toEqual(seen.boxes.map((b) => b.part).sort());
+        expect(picture.arrows.map((a) => a.id).sort()).toEqual(seen.arrows.map((a) => a.arrow).sort());
+        expect([...boxesOnEachOther(picture), ...wordsOutside(picture)]).toEqual([]);
+        expect(picture.width).toBeLessThan(20_000);
+        expect(picture.height).toBeLessThan(20_000);
+      }
+    }),
+    { numRuns: Number(process.env.RUNS ?? 100) },
+  );
+});

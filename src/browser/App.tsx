@@ -1,0 +1,368 @@
+// The whole page: on the left the map, the same as a list, or the questions, and beside it the page of what was clicked.
+
+import { type MouseEvent, useEffect, useMemo, useState } from "react";
+import { findPage, inShort, level, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
+import { About, HOW_TO_READ, Instructions } from "./About.tsx";
+import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
+import { Ask } from "./Ask.tsx";
+import { answerAt, Asked, type Doing } from "./Asked.tsx";
+import { CopyForAI } from "./CopyForAI.tsx";
+import type { Typed } from "./Fields.tsx";
+import { type Here, HereContext, useHere } from "./here.ts";
+import { List } from "./List.tsx";
+import { Page, Top } from "./Page.tsx";
+import { Picture } from "./Picture.tsx";
+import { Questions } from "./Questions.tsx";
+import { askedHere, keepAsked, keepName, nameHere } from "./remembered.ts";
+import { type Everything, IS_TO_TRY, useWiki } from "./server.ts";
+import { comeTo, keyboardTo } from "./sight.ts";
+import { Start } from "./Start.tsx";
+import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
+import { useNarrow } from "./window.ts";
+
+const TITLE = "#title";
+const INFO = ".info";
+const FOLD = ".fold";
+const OPEN = ".left [aria-current=page]:not(.title)"; // what is open, as the picture or the list shows it. When it is the frame, all of the picture is about it, and it begins at its top
+const VIEWS: Record<View, string> = { map: "Map", list: "List", questions: "Questions" };
+const GONE = "A question is deleted when the map has its answer, or when it doesn't matter any more.";
+const HERE_NOW = "It is here now, and only you can see it.";
+const ASKED = IS_TO_TRY ? HERE_NOW : "Saved. Nobody gets a message about it, so tell somebody who would know.";
+const ANSWERED = IS_TO_TRY ? HERE_NOW : "Saved.";
+
+export function App() {
+  const { all, trouble, askNow } = useWiki();
+  return all ? <Wiki all={all} trouble={trouble} askNow={askNow} /> : <p className="wait">{trouble || "Reading the map"}</p>;
+}
+
+function Wiki({ all: { map, wrong, questions, shared, you }, trouble, askNow }: { all: Everything; trouble: string; askNow: () => Promise<Everything | null> }) {
+  const [mine, setMine] = useState(() => askedHere(map.name)); // what somebody has asked in this browser
+  const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
+  useEffect(() => setEver((all) => [...without(all, questions), ...questions]), [questions]);
+  const gone = without(ever, questions);
+  const known: Known = { map, questions: [...questions, ...gone, ...mine] };
+
+  const address = useAddress();
+  const under = useUnder();
+  const said = whereIs(known, address).page;
+  const beside = BESIDE.includes(said) ? said : ""; // what stands beside the map now and is no part of it. The map stays as it was
+  const { page: asked, question, part } = whereIs(known, beside ? under : address);
+  const chosen = useView();
+  const view: View = asked === "questions" ? "questions" : chosen;
+  const open = asked === "questions" ? "" : asked;
+  const page = pageAt(map, open);
+  const [lit, setLit] = useState<readonly string[]>([]);
+  const [first] = useState(() => new Map(questions.map((q) => [q.id, q.answers.length]))); // what stood there when somebody opened this page
+  const here = useMemo<Here>(() => ({ map, questions, shared, you, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }), [map, questions, shared, you, open, question, part, first, lit]);
+  const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
+
+  const [words, setWords] = useState<Record<string, string>>({}); // everything that somebody has typed and not yet saved
+  const [who, setWho] = useState(nameHere);
+  const [saved, setSaved] = useState("");
+  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
+  const unfold = (id: string, now: boolean) => setUnfolded((all) => ({ ...all, [id]: now }));
+  const [before, setBefore] = useState(questions); // the questions as they were when somebody last went somewhere, or saved something
+  const news = useMemo(() => newsSince(before, questions).slice(-3).reverse(), [before, questions]);
+  const [goTo, setGoTo] = useState({ place: "", see: ".page" }); // where the keyboard goes now, and what has to be in sight. Without a place it stays where it is
+
+  // under the map the page folds away into one line, and the map has all the room. What is open stays open
+  const [folded, setFolded] = useState({ page: false, beside: false });
+  const which = beside ? "beside" : "page";
+  const isNarrow = useNarrow();
+  const isFolded = isNarrow && folded[which];
+  const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
+  const [isCopying, setIsCopying] = useState(false);
+
+  const title = beside === "about" ? HOW_TO_READ : beside ? map.instructions?.title : page?.title;
+  useEffect(() => {
+    document.title = title ? `${title} · ${map.name}` : map.name;
+  }, [title, map.name]);
+
+  // another picture begins at its upper left corner, also when somebody has moved the last one. The keyboard comes after this, so what it is on stays in sight.
+  // Of the names above it the last ones are in sight, when there are more than there is room for
+  useEffect(() => {
+    for (const its of [".picture", ".left:has(.picture)"]) document.querySelector(its)?.scrollTo(0, 0);
+    document.querySelector("header nav")?.scrollTo(10_000, 0);
+  }, [part]);
+
+  // what is open is in sight on the left too, when the picture or the list is larger than its place
+  useEffect(() => {
+    const words = document.querySelector(`${OPEN}.arrow text`); // an arrow can be longer than its place, so its words count
+    const its = words ?? document.querySelector(OPEN);
+    const [at, place] = [its?.getBoundingClientRect(), its?.closest(".left")?.getBoundingClientRect()];
+    const isAtTheEdge = words && at && place && (at.top < place.top + 14 || at.bottom > place.bottom - 34); // its note stands under them
+    its?.scrollIntoView({ block: isAtTheEdge ? "center" : "nearest", inline: "nearest" });
+  }, [open, question, part, view, isFolded]);
+
+  // and the question that the address names is in sight on its page
+  useEffect(() => {
+    if (question) document.getElementById(question)?.scrollIntoView({ block: "nearest" });
+  }, [open, question]);
+
+  // the keyboard follows: to the page that has opened, to the question that was just asked, or back to where somebody was in the picture
+  useEffect(() => {
+    if (!goTo.place) return;
+    const place = document.querySelector<HTMLElement | SVGElement>(goTo.place);
+    if (place && goTo.place !== TITLE) return comeTo(place);
+    keyboardTo(document.querySelector<HTMLElement>(isFolded ? FOLD : TITLE));
+    document.querySelector(goTo.see)?.scrollIntoView({ block: "nearest" }); // in a narrow window the page stands under the picture
+  }, [goTo]);
+
+  // whoever comes to a question of theirs that is gone knows it now, so the first page doesn't have to say it any more
+  const missed = mine.filter((q) => !q.seen && !questions.some((x) => x.id === q.id));
+  const wasSeen = (id: string) => setMine(keepAsked(map.name, (all) => all.map((q) => (q.id === id ? { ...q, seen: true } : q))));
+  useEffect(() => {
+    if (missed.some((q) => q.id === question)) wasSeen(question);
+  }, [question, questions]);
+
+  const typed: Typed = {
+    words: (field) => words[field] ?? "",
+    onWords: (field, now) => {
+      setSaved("");
+      setWords((all) => ({ ...all, [field]: now }));
+    },
+    who,
+    onWho: setWho,
+  };
+  /** What somebody has done here is no news to them. What others have done in that same moment is. */
+  const heardOnly = (q: Question, now: Everything | null) => now && setBefore([...without(questions, [q]), ...now.questions.filter((x) => x.id === q.id)]);
+  /** It is saved: the field is empty again, the page says so, and the keyboard goes to that place. */
+  const done = async (q: Question, field: string, says: string, place: string) => {
+    if (!you) keepName(who.trim());
+    heardOnly(q, await askNow());
+    setWords((all) => ({ ...all, [field]: "" }));
+    setSaved(says);
+    setGoTo({ place, see: ".page" });
+  };
+  const onAsked = (q: Question) => {
+    setMine(keepAsked(map.name, (all) => [...all, { id: q.id, at: q.at, words: q.words }]));
+    unfold(q.id, true);
+    return done(q, q.at, ASKED, at(q.id));
+  };
+  const doing: Doing = {
+    typed,
+    unfolded,
+    onUnfold: unfold,
+    onAnswered: (q) => done(q, q.id, ANSWERED, at(answerAt(q.id, q.answers.length))),
+    onDeleted: async (q) => {
+      wasSeen(q.id);
+      const now = await askNow();
+      leave(page ? its : "/questions", TITLE, ".page");
+      heardOnly(q, now);
+      setSaved("Deleted.");
+    },
+  };
+  const hasWords = Object.values(words).some(Boolean);
+  useEffect(() => {
+    if (!hasWords) return;
+    const stay = (e: BeforeUnloadEvent) => e.preventDefault(); // the browser asks before it throws away what somebody typed
+    window.addEventListener("beforeunload", stay);
+    return () => window.removeEventListener("beforeunload", stay);
+  }, [hasWords]);
+
+  /** A click on a link to a page of the map opens it here, unless somebody wants it in another window. The picture stays, as long as the page is seen in it. */
+  const follow = (e: MouseEvent) => {
+    const link = (e.target as Element).closest("a[href]");
+    const to = addressAt(link);
+    if (to === null || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const next = whereIs(known, to, part);
+    if (BESIDE.includes(next.page)) return openBeside(next.page);
+    const isAboutThePicture = link?.closest("header nav") || to.includes("inside=");
+    if (!isAboutThePicture) fold("page", false);
+    if (next.question) unfold(next.question, true);
+    leave(addressOf(known, nameOf(next), next.part), next.question ? at(next.question) : TITLE, next.part === part ? ".page" : ".picture", isAboutThePicture ? "map" : view);
+  };
+  const itself = addressOf(known, nameOf({ page: open, question }), part); // the address of what is open now
+  const its = addressOf(known, open, part); // and of the page, when that is a question on it
+  /** The map stays as it is, also in what is open there. That comes back when this goes. */
+  const openBeside = (what: string) => {
+    fold("beside", false);
+    leave(`/${what}`, TITLE, ".page", view, beside ? under : itself);
+  };
+  const closeBeside = () => leave(under, INFO, ".page");
+  const leave = (to: string, place: string, see: string, next: View = view, from?: string) => {
+    setSaved("");
+    setBefore(questions);
+    setLit([]);
+    setGoTo({ place, see });
+    go(to, next, from);
+  };
+  /** Somebody points at a step, or comes to it with the keyboard: what it leads to lights up in the picture. */
+  const light = (e: { target: EventTarget }) => {
+    const links = (e.target as Element).closest(".steps li")?.querySelectorAll("a[href]") ?? [];
+    const now = [...links].flatMap((a) => addressAt(a)?.slice(1) ?? []);
+    const arrows = now.filter((to) => to.startsWith("arrows/"));
+    const next = arrows.length ? arrows : now;
+    if (next.join() !== lit.join()) setLit(next);
+  };
+  const foldAway = (now: boolean) => {
+    setSaved("");
+    fold(which, now);
+  };
+  /** Escape brings the keyboard back to the map, to what is open there. It takes nobody anywhere else: the way back is the names above the picture. */
+  const backToTheMap = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+    const form = (e.target as Element).closest("form");
+    if (form) return comeTo((form.closest<HTMLElement>(".one") ?? document.querySelector<HTMLElement>(TITLE))!); // what was typed stays
+    if (beside) return closeBeside();
+    if (isNarrow) foldAway(true);
+    setGoTo({ place: OPEN, see: ".left" });
+  };
+  useEffect(() => {
+    document.addEventListener("keydown", backToTheMap);
+    return () => document.removeEventListener("keydown", backToTheMap);
+  });
+
+  const way = wayTo(map, part).map((p) => ({ to: insideOf(map, p.name), name: p.title })); // which picture this is, and not what was clicked in it
+  const names = way.length ? way : [{ to: "/", name: map.name }];
+  const now = beside ? "" : its;
+  const inOneLine = title ?? (open || (partNamed(map, opensAt(map))?.title ?? map.name));
+
+  const stay = gone.filter((q) => words[q.id]?.trim()); // deleted while somebody was typing an answer
+  const [wanted, wantedHere] = [known.questions.find((q) => q.id === question), questions.find((q) => q.id === question)];
+  const isGone = question !== "" && !wantedHere && !stay.some((q) => q.id === question);
+  return (
+    <HereContext value={here}>
+      <div className={isFolded ? "wiki folded" : "wiki"} onClick={follow}>
+        <header>
+          {/* Chrome doesn't move a name into sight when a sliver of it can be seen */}
+          <nav aria-label="Where you are on the map" onFocus={({ target }) => target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
+            {names.map(({ to, name }, i) => {
+              const isLast = i === names.length - 1;
+              const Name = isLast ? "h1" : "span";
+              return (
+                <Name key={to}>
+                  {i > 0 && <i aria-hidden>›</i>}
+                  {to === now ? <b aria-current="location">{name}</b> : <a href={hrefOf(to)} aria-current={isLast ? "location" : undefined}>{name}</a>}
+                </Name>
+              );
+            })}
+          </nav>
+          <div className="tools">
+            <div className="views" role="group" aria-label="What you see on the left">
+              {(Object.keys(VIEWS) as View[]).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => go(beside ? address : itself, v, under)}>
+                  {VIEWS[v]}
+                  {v === "questions" && questions.length > 0 && <span className="count"> {questions.length}</span>}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="info" aria-pressed={beside !== ""} aria-label={HOW_TO_READ} title={HOW_TO_READ} onClick={() => (beside ? closeBeside() : openBeside("about"))}>
+              <svg viewBox="0 0 20 20" aria-hidden>
+                <circle cx="10" cy="10" r="8.4" />
+                <path d="M10 9.2v4.6M10 6.2v.1" />
+              </svg>
+            </button>
+            {seen && (
+              <button type="button" className="copy" aria-haspopup="dialog" title="Copy for AI" onClick={() => setIsCopying(true)}>
+                <span>Copy</span> <b>AI</b>
+              </button>
+            )}
+          </div>
+        </header>
+        <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
+        {wrong.length > 0 && <Mistakes of={wrong} />}
+        <main>
+          <div className="left">
+            {view === "list" && <List />}
+            {view === "questions" && <Questions />}
+            {view === "map" && <div className="picture">{seen ? <Picture level={seen} /> : <p>There is no part on this map yet, so there is no picture.</p>}</div>}
+          </div>
+          <div className="page" key={beside || open} onMouseOver={light} onMouseLeave={() => setLit([])} onFocus={light} onBlur={() => setLit([])}>
+            {isNarrow && (
+              <button type="button" className="fold" aria-expanded={!isFolded} aria-label={`Under the map: ${inOneLine}`} title={isFolded ? "Open again" : "Fold away"} onClick={() => foldAway(!isFolded)}>
+                <span>{inOneLine}</span>
+                <svg viewBox="0 0 20 20" aria-hidden>
+                  <path d="M4.5 7.5l5.5 5.5 5.5-5.5" />
+                </svg>
+              </button>
+            )}
+            <article aria-labelledby="title">
+              {beside === "about" ? (
+                <About />
+              ) : beside && map.instructions ? (
+                <Instructions of={map.instructions} />
+              ) : page && !beside ? (
+                <Page page={page}>
+                  {isGone && wanted && <p className="note">{`"${inShort(wanted.words)}" isn't there any more. ${GONE}`}</p>}
+                  <Asked of={[...questionsAt(questions, [open]), ...questionsAt(stay, [open])]} doing={doing} />
+                </Page>
+              ) : wantedHere && !beside ? (
+                <>
+                  <Top above="a question" title="Its place isn't on the map any more" />
+                  <p>It was asked at {wantedHere.at}.</p>
+                  <Asked of={[wantedHere]} doing={doing} />
+                </>
+              ) : question && !beside ? (
+                <>
+                  <Top above="a question" title="This question isn't there any more" />
+                  <p>{GONE}</p>
+                </>
+              ) : beside || open ? (
+                <NotThere address={beside || open} />
+              ) : (
+                <Start gone={missed} />
+              )}
+            </article>
+            <div role="status">{news.length ? news.map((n) => <New key={n.question.id} {...n} />) : saved}</div>
+            {page && !beside && <Ask page={page} typed={typed} onAsked={onAsked} />}
+          </div>
+        </main>
+        {isCopying && seen && <CopyForAI level={seen} onClosed={() => setIsCopying(false)} />}
+      </div>
+    </HereContext>
+  );
+}
+
+const without = <Q extends { id: string }>(all: readonly Q[], these: readonly { id: string }[]): Q[] => all.filter((q) => !these.some((x) => x.id === q.id));
+/** Where something with this name stands on the page. A name can have a full stop in it. */
+const at = (id: string) => `[id="${id}"]`;
+const nameOf = ({ page, question }: { page: string; question: string }) => (question ? `questions/${question}` : page);
+
+/** What has happened while this page was open, in one line that leads there. When it is about the question that is open, its words stand there already. */
+function New({ is, who, question: q }: News) {
+  const { map, question: open } = useHere();
+  const place = pageAt(map, q.at);
+  if (is === "gone")
+    return (
+      <p>
+        <b>Gone</b>: "{inShort(q.words)}"{place && <> at <a href={hrefOf(`/${q.at}`)}>{place.title}</a>{/[.?!]$/.test(place.title) ? "" : "."}</>}{" "}
+        {q.answers.length ? "It was answered, so the map should say it now." : "Nobody had answered it."}
+      </p>
+    );
+  return (
+    <p>
+      <b>New</b>: {who} {is === "answer" ? "answers" : "asks"}
+      {q.id === open ? " " : ". "}
+      <a href={hrefOf(`/questions/${q.id}`)}>{q.id === open ? "this question" : inShort(q.words)}</a>
+      {q.id === open && "."}
+    </p>
+  );
+}
+
+function NotThere({ address }: { address: string }) {
+  const { map } = useHere();
+  const found = findPage(map, address);
+  return <Top above={address} title={"cannot" in found ? found.cannot : address} />;
+}
+
+/** One mistake doesn't hide the rest, and it doesn't hide itself either. */
+function Mistakes({ of }: { of: Remark[] }) {
+  return (
+    <details className="mistakes" open={of.length <= 3}>
+      <summary>{of.length === 1 ? "Something here is wrong" : `${of.length} things here are wrong`}. Everything else is shown.</summary>
+      <ul>
+        {of.map((r) => (
+          <li key={`${r.file}:${r.line}:${r.says}`}>
+            <code>
+              {r.file}, line {r.line}
+            </code>
+            <br />
+            {r.says}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

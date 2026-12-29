@@ -1,0 +1,170 @@
+import { describe, expect, test } from "vitest";
+import { and, but, newspaper, oldAndNew, ownMap, roomBooking, webShop, withWindowsLineEnds } from "../../tests/maps.ts";
+import { allPages, pageAt, partNamed, type Arrow, type Block, type Event, type Texts } from "./map.ts";
+import { linksIn, wordsOf } from "./markdown.ts";
+import { read, stepsIn } from "./read.ts";
+
+const mapOf = (texts: Texts) => read(texts).map;
+const arrow = (texts: Texts, name: string) => pageAt(mapOf(texts), `arrows/${name}`) as Arrow;
+/** What stands under a heading of a page. */
+const under = (texts: Texts, page: string, heading: string) => pageAt(mapOf(texts), page)!.sections.find((s) => s.name === heading)!.of;
+
+describe("what a map says", () => {
+  test("its name, who is responsible, who keeps it, and what stands open", () => {
+    expect(mapOf(newspaper)).toMatchObject({ name: "An example: a newspaper", opens: "system", responsible: "the architect", keptBy: "Claude" });
+    expect(mapOf(but(newspaper, "map.json", `"the architect"`, `"  the   architect "`)).responsible).toBe("the architect");
+  });
+
+  test("where the team opens its wiki, as a browser says it, and nothing when the map names none [system-map: arrows/what-has-been-asked]", () => {
+    expect(mapOf(newspaper).wiki).toBe("");
+    const wiki = (says: string) => mapOf(but(newspaper, "map.json", `"format": 1,`, `"format": 1, "wiki": "${says}",`)).wiki;
+    expect(wiki("http://192.168.1.20:4747")).toBe("http://192.168.1.20:4747");
+    expect(wiki(" HTTPS://Map.Our-Team.example/ ")).toBe("https://map.our-team.example");
+    expect([wiki("https://a.example:443"), wiki("http://a.example:80"), wiki("http://a.example:443")]).toEqual(["https://a.example", "http://a.example", "http://a.example:443"]);
+    expect(wiki("nowhere")).toBe("");
+  });
+
+  test("a part, with its facts", () => {
+    expect(partNamed(mapOf(newspaper), "backend")).toMatchObject({
+      page: "parts/backend",
+      title: "Backend",
+      inside: "system",
+      responsibleFor: "what readers see",
+      note: "keeps each article until its day",
+      talkTo: "the backend's developer",
+      code: [],
+    });
+  });
+
+  test("a part without inside stands outside, and one place in the code is a list of one", () => {
+    const map = mapOf(roomBooking);
+    expect(partNamed(map, "colleague")?.inside).toBeNull();
+    expect(partNamed(map, "bookings")?.code).toEqual(["src/bookings"]);
+    expect(partNamed(mapOf(but(roomBooking, "parts/bookings.md", "code: src/bookings", "code: [src/bookings/, ./src/more]")), "bookings")?.code).toEqual(["src/bookings", "src/more"]);
+  });
+
+  test("a part that is only an overview of separate systems, and nothing is one that doesn't say so", () => {
+    const overviews = (texts: Texts) => mapOf(texts).parts.filter((p) => p.overview).map((p) => p.name);
+    expect(overviews(oldAndNew)).toEqual(["systems"]);
+    expect(overviews(but(oldAndNew, "parts/systems.md", "overview: yes", "overview: no"))).toEqual([]);
+    for (const texts of [newspaper, roomBooking, webShop, ownMap]) expect(overviews(texts)).toEqual([]);
+  });
+
+  test("an arrow, with who asks whom, and words under headings", () => {
+    const ready = arrow(newspaper, "which-articles-are-ready");
+    expect(ready).toMatchObject({ from: ["backend"], to: "pipeline", aside: false, note: "ready means good enough, not that readers can see it" });
+    expect(ready.sections.map((s) => [s.name, s.line, s.of.length])).toEqual([["What the backend can count on", 10, 1], ["When it goes wrong", 17, 1]]);
+    expect(arrow(webShop, "how-many-are-left").from).toEqual(["shop-front", "order-service"]);
+  });
+
+  test("a reason stands right under its promise, and so does an idea that was turned down", () => {
+    const [list] = under(roomBooking, "arrows/can-they-have-this-room", "What the page can count on");
+    if (list?.is !== "list") throw new Error("There is no list");
+    const [promise, reasons] = list.items[0]!.of;
+    expect(wordsOf([promise!])).toBe(`For one room and one hour, only one person gets a yes. So the page can say "confirmed".`);
+    expect(reasons?.is === "list" && reasons.items.map((i) => wordsOf(i.of).split(":")[0])).toEqual(["Why", "Turned down"]);
+  });
+
+  test("an event, with the places where each step happens", () => {
+    const event = pageAt(mapOf(newspaper), "events/fridays-article-is-ready-on-thursday") as Event;
+    expect(event.inside).toBe("system");
+    expect(event.steps.map((s) => s.at)).toEqual([["arrows/what-is-new"], ["parts/pipeline"], ["arrows/which-articles-are-ready"], ["parts/backend"], ["arrows/todays-newspaper-please"]]);
+  });
+
+  test("the words that have one meaning, and where the boxes stand", () => {
+    const map = mapOf(newspaper);
+    expect(map.words.map((w) => w.word)).toEqual(["article", "its day", "ready", "problem"]);
+    expect(map.words[0]?.means).toBe("one piece of news, with a number of its own.");
+    expect(map.places.system?.backend).toEqual([4, 24]);
+    expect(mapOf(and(newspaper, "words.md", "- just a line\n- a **bold** one\n- **late**: too late\n\nAnd a sentence.\n")).words.map((w) => w.word)).toEqual(["article", "its day", "ready", "problem", "late"]);
+  });
+});
+
+test("a story is told in numbered points, and each of them leads to places on the map", () => {
+  const told = (texts: Texts, part: string) => stepsIn(partNamed(mapOf(texts), part)!.before).map((s) => s.at);
+  expect(told(roomBooking, "system")).toEqual([["arrows/i-need-a-room-at-ten"], ["arrows/which-rooms-are-free"], ["arrows/can-they-have-this-room"], ["parts/page"]]);
+  expect(told(ownMap, "system")[2]).toEqual(["arrows/bring-the-map-up-to-date"]); // the instructions are a page, and no place in the picture
+  expect(told(newspaper, "system")).toEqual([]); // words without numbers are no story
+  expect(told(but(roomBooking, "parts/system.md", /^\d\. /gm, "- "), "system")).toEqual([]); // and neither is a list without them
+});
+
+describe("the instructions, one page for everybody who keeps the map [system-map: parts/instructions]", () => {
+  test("are read like any other page", () => {
+    const { instructions } = mapOf(ownMap);
+    expect(instructions).toMatchObject({ page: "instructions", title: "How this map is made and kept" });
+    expect(instructions!.sections[0]).toMatchObject({ name: "What belongs on it" });
+    const made = mapOf({ ...webShop, "instructions.md": "# How\n\n[a](parts/pick.md) [b](nowhere.md)\n" }).instructions!;
+    expect(made.before).toEqual([{ is: "paragraph", of: [{ is: "link", to: "parts/pick", of: [{ is: "text", text: "a" }] }, { is: "text", text: " b" }] }]);
+  });
+
+  test("have an address that every page can link to", () => {
+    const texts = but(webShop, "parts/pick.md", /^# .*$/m, "# Pick\n\n[How](../instructions.md)\n");
+    const links = (of: Texts) => linksIn(pageAt(mapOf(of), "parts/pick")!.before);
+    expect(links({ ...texts, "instructions.md": "# How\n" })).toContain("instructions");
+    expect(links(texts)).not.toContain("instructions"); // when they aren't there, it is only a word
+  });
+
+  test("and a map works without them", () => {
+    expect(read(webShop)).toMatchObject({ map: { instructions: null }, wrong: [] });
+  });
+});
+
+describe("what a page's words become", () => {
+  const blocks = (words: string): Block[] => under(and(newspaper, "parts/pipeline.md", `\n## More\n\n${words}\n`), "parts/pipeline", "More");
+
+  test("HTML is words, and nothing else [system-map: parts/browser]", () => {
+    expect(blocks(`<img src=x onerror="alert(1)">`)).toEqual([{ is: "paragraph", of: [{ is: "text", text: `<img src=x onerror="alert(1)">` }] }]);
+    expect(blocks("a <b>big</b> one")).toEqual([{ is: "paragraph", of: [{ is: "text", text: "a <b>big</b> one" }] }]);
+  });
+
+  test("links go to pages of the map and to http and https, and all others are words [system-map: parts/browser]", () => {
+    const links = (words: string) => JSON.stringify(blocks(words)).match(/"to":"[^"]*"/g) ?? [];
+    expect(links("[a](backend.md) [b](../arrows/what-is-new.md#rules) [c](https://example.com/x) [d](http://example.com)")).toEqual([
+      `"to":"parts/backend"`,
+      `"to":"arrows/what-is-new"`,
+      `"to":"https://example.com/x"`,
+      `"to":"http://example.com"`,
+    ]);
+    expect(links("[a](javascript:alert(1)) [b](data:text/html,x) [c](#rules) [d](../../src/x.ts) [e](file:///etc/passwd) [f](JaVaScRiPt:x) [g](//example.com)")).toEqual([]);
+    expect(links("[a][desk]\n\n[desk]: backend.md")).toEqual([`"to":"parts/backend"`]);
+  });
+
+  test("lists in lists, numbers, tables, quotes, code and pictures", () => {
+    expect(blocks("- a\n  1. b\n")).toMatchObject([{ is: "list", numbered: false, items: [{ of: [{ is: "paragraph" }, { is: "list", numbered: true }] }] }]);
+    expect(blocks("| a | b |\n|---|---|\n| c | d |")).toMatchObject([{ is: "table", rows: [[[{ text: "a" }], [{ text: "b" }]], [[{ text: "c" }], [{ text: "d" }]]] }]);
+    expect(blocks("> said")).toMatchObject([{ is: "quote", of: [{ is: "paragraph" }] }]);
+    expect(blocks("```js\nlet a = 1;\n```")).toEqual([{ is: "code", text: "let a = 1;" }]);
+    expect(blocks("![the desk](desk.png)")).toEqual([{ is: "paragraph", of: [{ is: "text", text: "the desk" }] }]);
+    expect(blocks("### smaller\n\n---\n\n**a** *b* ~~c~~ `d`")).toMatchObject([{ is: "heading" }, { is: "line" }, { of: [{ is: "strong" }, {}, { is: "stress" }, {}, { is: "struck" }, {}, { is: "code", text: "d" }] }]);
+  });
+});
+
+test("questions don't stand on the map: a file from before is named, and no page [system-map: parts/wiki]", () => {
+  const { map, wrong } = read(and(newspaper, "questions/who-gets-it.md", "---\nat: parts/backend\n---\n# Who gets it?\n"));
+  expect(allPages(map)).toEqual(allPages(mapOf(newspaper)));
+  expect(wrong.map((r) => r.file)).toEqual(["questions/who-gets-it.md"]);
+});
+
+describe("the same texts give the same map [system-map: arrows/what-does-this-map-mean]", () => {
+  test("whatever order the files come in", () => {
+    for (const texts of [newspaper, roomBooking, webShop, ownMap]) expect(read(Object.fromEntries(Object.entries(texts).reverse()))).toEqual(read(texts));
+  });
+
+  test("with the line ends of Windows, and with the mark that some editors put in front", () => {
+    for (const texts of [newspaper, roomBooking, webShop, ownMap]) {
+      expect(read(withWindowsLineEnds(texts))).toEqual(read(texts));
+      expect(read(Object.fromEntries(Object.entries(texts).map(([f, t]) => [f, `\uFEFF${t}`])))).toEqual(read(texts));
+    }
+  });
+
+  test("and it goes through JSON unharmed, so it can go through the server's door as it is", () => {
+    for (const texts of [newspaper, roomBooking, webShop, ownMap]) expect(JSON.parse(JSON.stringify(read(texts)))).toEqual(read(texts));
+  });
+
+  test("a part may be called constructor, or anything else that JavaScript knows", () => {
+    const texts = and(and(newspaper, "parts/constructor.md", "---\ninside: system\nresponsible for: x\n---\n# Constructor\n"), "parts/tostring.md", "---\nresponsible for: x\n---\n# To string\n");
+    expect(read(texts).wrong).toEqual([]);
+    expect(partNamed(mapOf(texts), "constructor")?.inside).toBe("system");
+    expect(partNamed(mapOf(newspaper), "constructor")).toBeUndefined();
+  });
+});

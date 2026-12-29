@@ -1,0 +1,255 @@
+// Where everything stands in the picture of one level. It gets names and words, and doesn't know what they mean.
+
+import { BESIDE, type Box, type Holds, inIt, sized } from "./boxes.ts";
+import { column } from "./column.ts";
+import { cheapest, type End, lay } from "./lines.ts";
+import { along, around, hit, holding, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
+import { MARK, stepsAt, stepsOn } from "./steps.ts";
+import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
+
+/** What is to be drawn. A place is the upper left corner of a box, in steps of ten pixels. */
+export type Picture = {
+  frame: { id: string; title: string };
+  /** "holds" are the names of what stands in a box, when there is something. */
+  boxes: { id: string; title: string; duty: string; note: string; holds: string[]; inside: boolean; at: readonly [number, number] | null }[];
+  /** An arrow goes from boxes to a box. Both can be the frame too. "nth" is its place in the story that the first page tells, when it has one. */
+  arrows: { id: string; from: string[]; to: string; title: string; note: string; nth: number | null }[];
+  /** The words at the door of a box that holds something, and what stands behind their number when there isn't room for all of their names. */
+  says: { door: string; parts: string };
+  /** Is it for a window as narrow as a phone's? */
+  narrow?: boolean;
+};
+
+/** Every box and every arrow has a place where a mark can stand, and places for the numbers of a story's steps. So nothing moves when there are some. */
+export type Drawn = {
+  width: number;
+  height: number;
+  frame: Rect & { id: string; title: Words; mark: Spot };
+  boxes: (Rect & { id: string; inside: boolean; title: Words; duty: Words | null; holds: Holds | null; note: Words | null; mark: Spot; steps: Spot[] })[];
+  arrows: { id: string; lines: Line[]; title: Words; note: Words | null; mark: Spot; steps: Spot[] }[];
+};
+
+const STEP = 10;
+const IN_THE_FRAME = { side: 46, top: 66 };
+const BETWEEN = { side: 90, below: 80 };
+const MARGIN = 30;
+const ROOM = { wide: 270, high: 170 }; // for a box that nobody has placed
+const ARROW_NOTE = [34, 26, 20]; // letters in a line, the first one that fits
+
+export function draw(given: Picture): Drawn {
+  const byName = <T extends { id: string }>(all: readonly T[]) => [...all].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const told = <T extends { nth: number | null }>(all: readonly T[]) => [...all].sort((a, b) => (a.nth ?? Infinity) - (b.nth ?? Infinity) || 0);
+  const picture = { ...given, boxes: byName(given.boxes), arrows: told(byName(given.arrows)) }; // so the same map always gives the same picture
+  const underEachOther = given.narrow ? column(picture) : null;
+  if (underEachOther) return underEachOther;
+  let { boxes, frame } = standing(picture);
+  let { arrows, lines, steps, words } = arrowsAndWords(picture, boxes, frame);
+  // words that belong inside get room there, and then everything is looked at once more
+  for (let round = 0; round < 2 && widen(frame, boxes, arrows, words); round++) ({ arrows, lines, steps, words } = arrowsAndWords(picture, boxes, frame));
+
+  const all = holding([...boxes, frame, ...[...lines.values()].flat().map(rectOf), ...words.taken]);
+  const [right, down] = [MARGIN - Math.floor(all.x), MARGIN - Math.floor(all.y)];
+  const move = <T extends Spot | Rect | Words>(t: T): T => (Array.isArray(t) ? [t[0] + right, t[1] + down] : { ...t, x: t.x + right, y: t.y + down }) as T;
+  const moved = (w: Words | null | undefined) => (w ? move(w) : null);
+  return {
+    width: Math.ceil(all.x + all.w) + right + MARGIN,
+    height: Math.ceil(all.y + all.h) + down + MARGIN,
+    frame: { ...move(rect(frame)), id: frame.id, title: move(frame.title), mark: move(frame.mark) },
+    boxes: boxes.map((b) => ({ ...move(rect(b)), id: b.id, inside: b.inside, ...inIt({ ...b, ...move(rect(b)) }), note: moved(words.boxNotes.get(b.id)), mark: move([b.x + b.w, b.y] as Spot), steps: stepsAt(b).map(move) })),
+    arrows: arrows.flatMap(({ id }) => {
+      const its = lines.get(id)!;
+      return its.length ? [{ id, lines: its.map(({ from, to }) => ({ from: move(from), to: move(to) })), title: move(words.titles.get(id)!), note: moved(words.notes.get(id)), mark: move(words.marks.get(id)!), steps: steps.get(id)!.map(move) }] : [];
+    }),
+  };
+}
+
+function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame) {
+  const ends = new Map<string, End & { inside?: boolean }>([...boxes, frame].map((e) => [e.id, e]));
+  const arrows = picture.arrows.flatMap((a) => {
+    const to = ends.get(a.to);
+    const from = a.from.flatMap((id) => (id !== a.to ? (ends.get(id) ?? []) : []));
+    return to && from.length ? [{ ...a, from, to, inside: [...from, to].every((e) => e.inside === true) }] : [];
+  });
+  const lines = lay(arrows, boxes, [frame.name]);
+  const steps = new Map([...lines].flatMap(([id, [first]]) => (first ? [[id, stepsOn(first, [...boxes, frame])] as const] : [])));
+  return { arrows, lines, steps, words: placeWords({ boxes: picture.boxes, arrows }, boxes, frame, lines, steps) };
+}
+
+/** Makes the frame larger when words that belong inside don't fit into it, but never onto a box outside. Says whether it did. */
+function widen(frame: Frame, boxes: readonly Box[], arrows: { id: string; inside: boolean }[], words: ReturnType<typeof placeWords>): boolean {
+  const own = [...arrows, ...boxes].filter((a) => a.inside).flatMap(({ id }) => words.areas.get(id) ?? []);
+  if (!own.length) return false;
+  const need = holding(own.map((r) => ({ x: r.x - BESIDE, y: r.y - BESIDE, w: r.w + 2 * BESIDE, h: r.h + 2 * BESIDE })));
+  let larger = false;
+  for (const wanted of [{ ...rect(frame), w: Math.max(frame.w, need.x + need.w - frame.x) }, { ...rect(frame), h: Math.max(frame.h, need.y + need.h - frame.y) }, { ...rect(frame), x: Math.min(frame.x, need.x), w: frame.x + frame.w - Math.min(frame.x, need.x) }]) {
+    if ((wanted.w === frame.w && wanted.h === frame.h) || boxes.some((b) => !b.inside && hit(wanted, b, 20))) continue;
+    larger = true;
+    Object.assign(frame, { x: wanted.x, w: Math.max(frame.w, wanted.w), h: Math.max(frame.h, wanted.h) });
+  }
+  return larger;
+}
+
+const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
+const rectOf = ({ from, to }: Line): Rect => ({ x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), w: Math.abs(from[0] - to[0]), h: Math.abs(from[1] - to[1]) });
+
+/* ---------- boxes ---------- */
+
+/** Every box where somebody has placed it. The others stand in rows: those inside below the placed ones, and those outside above the frame. */
+function standing(picture: Picture): { boxes: Box[]; frame: Frame } {
+  const byName = picture.boxes;
+  const done: Box[] = [];
+  const stand = (b: Picture["boxes"][number], x: number, y: (h: number) => number) => {
+    const box = sized(b, picture.says);
+    [box.x, box.y] = [x, y(box.h)];
+    for (let other; (other = done.find((o) => hit(o, box))); ) box.x = other.x + other.w + BETWEEN.side / 2;
+    done.push(box);
+  };
+  for (const b of byName) if (b.at) stand(b, b.at[0] * STEP, () => b.at![1] * STEP);
+  const placed = done.filter((b) => b.inside);
+  const start = placed.length ? holding(placed) : { x: 0, y: -BETWEEN.below, h: 0 };
+  byName.filter((b) => b.inside && !b.at).forEach((b, i) => stand(b, start.x + (i % 3) * (ROOM.wide + BETWEEN.side), () => start.y + start.h + BETWEEN.below + Math.floor(i / 3) * (ROOM.high + BETWEEN.below)));
+  const frame = frameAround(done, picture.frame);
+  for (const b of byName) if (!b.inside && !b.at) stand(b, frame.x, (h) => frame.y - BETWEEN.below - h);
+  return { boxes: byName.map((b) => done.find((d) => d.id === b.id)!), frame };
+}
+
+type Frame = End & { title: Words; name: Rect; mark: Spot };
+
+/** The frame holds every box that is inside. Its name stands in its upper left corner, with room for a mark behind it. */
+function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"]): Frame {
+  const inside = boxes.filter((b) => b.inside);
+  const below = boxes.length ? holding(boxes).y + holding(boxes).h + IN_THE_FRAME.top + BETWEEN.below : 0;
+  const all = inside.length ? holding(inside) : { x: 0, y: below, w: 210, h: 50 };
+  const f = { x: all.x - IN_THE_FRAME.side, y: all.y - IN_THE_FRAME.top, w: all.w + 2 * IN_THE_FRAME.side, h: all.h + IN_THE_FRAME.top + IN_THE_FRAME.side };
+  const lines = broken(title.toUpperCase(), "name", { letters: Infinity, width: f.w - 80, lines: 1 });
+  const words: Words = { x: f.x + 18, y: f.y + 28, look: "name", lines };
+  const width = widest(lines, "name");
+  return { ...f, id, title: words, name: { x: words.x, y: f.y + 14, w: width + 2 * MARK + 12, h: 20 }, mark: [words.x + width + MARK + 8, words.y - 5] };
+}
+
+/* ---------- words beside the arrows and the boxes ---------- */
+
+/** Words, broken into lines, and the room they take. */
+type Text = { look: Look; lines: string[]; w: number; h: number };
+type Placed = { text: Text; area: Rect };
+
+const at = (text: Text, x: number, y: number): Placed => ({ text, area: { x, y, w: text.w, h: text.h } });
+const wordsOf = ({ text, area }: Placed): Words => ({ x: area.x, y: area.y + LOOKS[text.look].size * 0.8, look: text.look, lines: text.lines });
+
+/** The same words in fewer long lines, and in more short ones. */
+function breaks(words: string, look: Look, letters: number[]): Text[] {
+  const { size, line } = LOOKS[look];
+  const all = letters.map((n) => broken(words, look, { letters: n, width: 300, lines: 6 }));
+  return all
+    .filter((l, i) => l.length && all.findIndex((o) => o.length === l.length) === i)
+    .map((lines) => ({ look, lines, w: Math.ceil(widest(lines, look)), h: Math.ceil((lines.length - 1) * line + size * 1.05) }));
+}
+
+type Titled = { id: string; title: string; note: string; inside: boolean };
+
+function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled[] }, boxes: readonly Box[], frame: Frame, lines: ReadonlyMap<string, Line[]>, steps: ReadonlyMap<string, Spot[]>) {
+  const [titles, notes, boxNotes, marks] = [new Map<string, Placed>(), new Map<string, Placed>(), new Map<string, Placed>(), new Map<string, Spot>()];
+  const corners: Spot[] = [[frame.x, frame.y], [frame.x + frame.w, frame.y], [frame.x + frame.w, frame.y + frame.h], [frame.x, frame.y + frame.h]];
+  const edges = corners.map((from, i): Line => ({ from, to: corners[(i + 1) % 4]! }));
+  const everyLine = [...lines].flatMap(([id, its]) => its.map((line) => ({ id, line })));
+
+  /** What it costs when words stand here. */
+  const cost = (area: Rect, own: string, isInside: boolean, me: Placed | undefined, least: number, sum: number): number => {
+    if (sum >= least) return sum;
+    for (const b of boxes) if (hit(area, b, 6)) sum += 1000;
+    if (sum >= least) return sum;
+    for (const b of boxes) if (hit(area, around([b.x + b.w, b.y], MARK), 3)) sum += 1000;
+    for (const [first] of [...steps.values(), ...boxes.map(stepsAt)]) if (hit(area, around(first!, MARK), 3)) sum += 600;
+    if (hit(area, frame.name, 8)) sum += 1000;
+    for (const o of [...titles.values(), ...notes.values(), ...boxNotes.values()]) if (o !== me && hit(area, o.area, 8)) sum += 1000;
+    for (const { id, line } of everyLine) if (through(line, area, id === own ? BESIDE / 2 : 10)) sum += 600;
+    for (const [id, spot] of marks) if (id !== own && hit(area, around(spot, MARK), 4)) sum += 600;
+    for (const edge of edges) if (through(edge, area, 6)) sum += isInside ? 10 : 300; // the frame can still make room for what is inside
+    return sum;
+  };
+  const best = (all: Place[], own: string, isInside: boolean, me?: Placed) => cheapest(all, ({ here, extra }, least) => cost(here.area, own, isInside, me, least, extra)).here;
+  const beside = (id: string, texts: Text[], under = 0) =>
+    texts.flatMap((text, i) => (lines.get(id) ?? []).flatMap((line, start) => placesBeside(line, text, under).map(({ here, extra }) => ({ here, extra: extra + i * 4 + start * 3 })))).sort((a, b) => a.extra - b.extra); // the good places first, so the others are hardly looked at
+
+  const roomFor = (note: string) => breaks(note, "note", ARROW_NOTE).slice(0, 1).reduce((_, text) => text.h + 9, 0);
+  const places = new Map(picture.arrows.map((a) => [a.id, beside(a.id, breaks(a.title, "say", [30, 22, 16, 12]), roomFor(a.note))]));
+  const placeTitle = (a: Titled) => {
+    const its = lines.get(a.id);
+    if (places.get(a.id)!.length) titles.set(a.id, best(places.get(a.id)!, a.id, a.inside, titles.get(a.id)));
+    if (its?.length) marks.set(a.id, markOn(its, titles.get(a.id)?.area ?? null, boxes, steps.get(a.id)!, everyLine.filter((l) => l.id !== a.id).map((l) => l.line)));
+  };
+  for (let round = 0; round < 2; round++) picture.arrows.forEach(placeTitle);
+  for (const b of picture.boxes) {
+    const box = boxes.find((x) => x.id === b.id)!;
+    const places = breaks(b.note, "note", [34, 24, 16]).flatMap((text, i) => {
+      const [below, right] = [box.y + box.h + 9, box.x + box.w + 12];
+      const spots = [[box.x + BESIDE, below, 0], [box.x + box.w - BESIDE - text.w, below, 1], [right, box.y + BESIDE + 4, 4], [box.x - 12 - text.w, box.y + BESIDE + 4, 5], [box.x + BESIDE, box.y - 9 - text.h, 6]] as const;
+      return spots.map(([x, y, extra]) => ({ here: at(text, x, y), extra: extra + i * 2 }));
+    }).map((p) => (boxes.some((o) => o !== box && hit(p.here.area, o, 24)) ? { ...p, extra: p.extra + 8 } : p)); // near to another box it could be taken for a note of that one
+    if (places.length) boxNotes.set(b.id, best(places, "", b.inside));
+  }
+  // a box has few places for its note, and an arrow has many for its title: where one stands on the other, the title goes
+  const isUnderANote = ({ id }: Titled) => [...boxNotes.values()].some(({ area }) => titles.has(id) && hit(area, titles.get(id)!.area));
+  picture.arrows.filter(isUnderANote).forEach(placeTitle);
+  for (const a of picture.arrows) {
+    // under its title, and near to it
+    const title = titles.get(a.id)?.area;
+    const from = title ? ({ here: { area }, extra }: Place) => extra + (area.y < title.y ? 6 : 0) + (Math.abs(area.x - title.x) + Math.abs(area.y - title.y - title.h)) / 10 : ({ extra }: Place) => extra;
+    const texts = breaks(a.note, "note", ARROW_NOTE);
+    const besideIt = [...beside(a.id, texts), ...(title ? texts.flatMap((text, i) => placesUnder(title, text, i * 4)) : [])].map((p) => ({ ...p, extra: from(p) })).sort((p, q) => p.extra - q.extra);
+    if (besideIt.length) notes.set(a.id, best(besideIt, a.id, a.inside));
+  }
+
+  const only = (all: Map<string, Placed>) => new Map([...all].map(([id, p]) => [id, wordsOf(p)]));
+  const none: Words = { x: frame.x, y: frame.y, look: "say", lines: [] };
+  return {
+    titles: new Map([...[...lines.keys()].map((id) => [id, none] as const), ...only(titles)]), notes: only(notes), boxNotes: only(boxNotes), marks,
+    areas: new Map([...picture.arrows, ...picture.boxes].map(({ id }) => [id, [titles, notes, boxNotes].flatMap((all) => all.get(id)?.area ?? [])])),
+    taken: [...[titles, notes, boxNotes].flatMap((all) => [...all.values()].map((p) => p.area)), ...[...marks.values(), ...[...steps.values()].flat(), ...boxes.map((b): Spot => [b.x + b.w, b.y])].map((m) => around(m, MARK))],
+  };
+}
+
+/** A place where words can stand, and what makes it worse than another one, before anything is in the way. */
+type Place = { here: Placed; extra: number };
+
+/** Right under other words, and right above them when nothing else is left: from their left edge, in their middle, and up to their right edge. */
+const placesUnder = (words: Rect, text: Text, extra: number): Place[] =>
+  [0, 0.5, 1].flatMap((part) => {
+    const x = Math.round(words.x + (words.w - text.w) * part);
+    return [{ here: at(text, x, words.y + words.h + 9), extra }, { here: at(text, x, words.y - 9 - text.h), extra: extra + 20 }];
+  });
+
+/** Both sides of a line, all along it. In the middle is best, and to the right or above rather than to the left or below. Above it there is room for what stands under these words. */
+function placesBeside(line: Line, text: Text, under: number): Place[] {
+  const { w, h } = text;
+  const [dx, dy] = [Math.abs(line.to[0] - line.from[0]), Math.abs(line.to[1] - line.from[1])];
+  const steep = dy >= dx;
+  const away = BESIDE + (steep ? (h / 2) * (dx / (dy || 1)) : (w / 2) * (dy / dx)); // further, when it is slanted
+  const count = Math.min(40, Math.max(2, Math.round(long(line) / 8)));
+  const out: Place[] = [];
+  for (let i = 1; i < count; i++) {
+    const [x, y] = along(line, i / count);
+    const extra = Math.abs(i / count - 0.5) * 30 + (!steep && dx < w ? 20 : 0);
+    const spots: [number, number, number][] = steep ? [[x + away, y - h / 2, 0], [x - away - w, y - h / 2, 2]] : [[x - w / 2, y - away - under - h, 0], [x - w / 2, y + away, 2]];
+    for (const [left, top, more] of spots) out.push({ here: at(text, Math.round(left), Math.round(top)), extra: extra + more });
+  }
+  return out;
+}
+
+/** On the line, as near to its words as it can be, and behind the first number. */
+function markOn(lines: readonly Line[], words: Rect | null, boxes: readonly Box[], [first, second]: readonly Spot[], others: readonly Line[]): Spot {
+  const spots = lines.flatMap((line) => {
+    const count = Math.max(2, Math.round(long(line) / 6));
+    return Array.from({ length: count - 1 }, (_, i) => along(line, (i + 1) / count));
+  });
+  const [cx, cy] = words ? [words.x + words.w / 2, words.y + words.h / 2] : along(lines[0]!, 0.5);
+  return cheapest(spots, (spot) => {
+    const area = around(spot, MARK);
+    let sum = Math.abs(spot[0] - cx) + Math.abs(spot[1] - cy);
+    for (const b of boxes) if (hit(area, b, 4)) sum += 1000;
+    for (const o of others) if (through(o, area, 2)) sum += 300;
+    if (first && hit(area, around(first, MARK), 1)) sum += 900;
+    if (second && hit(area, around(second, MARK), 1)) sum += 40; // hardly any arrow has two steps
+    return sum;
+  }).map((n) => Math.round(n * 10) / 10) as Spot;
+}

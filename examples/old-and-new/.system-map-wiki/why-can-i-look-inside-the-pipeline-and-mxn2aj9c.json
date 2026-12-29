@@ -1,0 +1,13 @@
+{
+  "at": "parts/subsystem-1",
+  "who": "a new colleague",
+  "day": "2026-12-14",
+  "words": "Why can I look inside the pipeline, and not in here?",
+  "answers": [
+    {
+      "who": "the architect",
+      "day": "2026-12-14",
+      "words": "Nobody has needed it yet. When somebody asks something that this picture can't answer, it gets an inside, too."
+    }
+  ]
+}

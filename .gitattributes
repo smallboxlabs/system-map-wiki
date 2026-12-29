@@ -1,0 +1,4 @@
+# the same line ends in the repository on every computer
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

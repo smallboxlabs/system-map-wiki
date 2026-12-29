@@ -1,0 +1,185 @@
+// From Markdown to plain data: what is a heading, a list or a link, and what is only words.
+
+import type { Nodes, Root } from "mdast";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { gfm } from "micromark-extension-gfm";
+import type { Block, Item, Span } from "./map.ts";
+
+export const parse = (markdown: string): Root => fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+
+/** Where a link leads: to the web, to a file of the project (seen from its folder), or nowhere that we follow. */
+type Leads = { web: string } | { file: string } | null;
+
+/** A link in a page of "parts", "arrows" and so on, or in one that stands beside those folders (""). */
+export function leadsTo(folder: string, url: string): Leads {
+  if (/^https?:\/\//i.test(url)) return { web: url };
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(url)) return null;
+  const path = url.replace(/[#?].*$/s, "");
+  const way = path.startsWith("/") ? [] : ["system-map", folder].filter(Boolean);
+  for (const step of path.split("/")) {
+    if (step === "..") {
+      if (way.pop() === undefined) return { file: path }; // it climbs out of the project, so it is nowhere in there
+    } else if (step && step !== ".") way.push(step);
+  }
+  return { file: way.join("/") };
+}
+
+/** What has to be known to read the words of one page: where its links go, and which line of the file a node stands in. */
+export type Here = { to: (url: string) => string | null; line: (node: Nodes) => number; urls: Map<string, string> };
+
+export function urlsIn(tree: Root): Map<string, string> {
+  const urls = new Map<string, string>();
+  eachNode(tree, (n) => n.type === "definition" && !urls.has(n.identifier) && urls.set(n.identifier, n.url));
+  return urls;
+}
+
+export function eachNode(node: Nodes, see: (node: Nodes) => void): void {
+  see(node);
+  if ("children" in node) for (const child of node.children) eachNode(child, see);
+}
+
+function spansOf(nodes: readonly Nodes[], here: Here): Span[] {
+  const out: Span[] = [];
+  const add = (span: Span) => {
+    const last = out.at(-1);
+    if (span.is !== "text") out.push(span);
+    else if (last?.is === "text") last.text += span.text;
+    else if (span.text) out.push({ ...span });
+  };
+  for (const n of nodes)
+    switch (n.type) {
+      case "text":
+      case "html": // words like all others: they are never run
+        add({ is: "text", text: n.value });
+        break;
+      case "inlineCode":
+        add({ is: "code", text: n.value });
+        break;
+      case "strong":
+        add({ is: "strong", of: spansOf(n.children, here) });
+        break;
+      case "emphasis":
+        add({ is: "stress", of: spansOf(n.children, here) });
+        break;
+      case "delete":
+        add({ is: "struck", of: spansOf(n.children, here) });
+        break;
+      case "break":
+        add({ is: "break" });
+        break;
+      case "image":
+      case "imageReference": // a map has no pictures, so what the picture shows is said
+        add({ is: "text", text: n.alt ?? "" });
+        break;
+      case "footnoteReference":
+        add({ is: "text", text: `[^${n.label ?? n.identifier}]` });
+        break;
+      case "link":
+      case "linkReference": {
+        const to = here.to(n.type === "link" ? n.url : (here.urls.get(n.identifier) ?? ""));
+        const of = spansOf(n.children, here);
+        if (to) add({ is: "link", to, of });
+        else of.forEach(add);
+      }
+    }
+  return out;
+}
+
+export function blocksOf(nodes: readonly Nodes[], here: Here): Block[] {
+  const out: Block[] = [];
+  for (const n of nodes)
+    switch (n.type) {
+      case "paragraph":
+      case "heading": {
+        const of = spansOf(n.children, here);
+        if (of.length) out.push({ is: n.type, of });
+        break;
+      }
+      case "html":
+        out.push({ is: "paragraph", of: [{ is: "text", text: n.value }] });
+        break;
+      case "list":
+        out.push({ is: "list", numbered: n.ordered === true, items: n.children.map((i) => itemOf(i.children, i.checked ?? null, here.line(i), here)) });
+        break;
+      case "blockquote":
+        out.push({ is: "quote", of: blocksOf(n.children, here) });
+        break;
+      case "code":
+        out.push({ is: "code", text: n.value });
+        break;
+      case "table":
+        out.push({ is: "table", rows: n.children.map((row) => row.children.map((cell) => spansOf(cell.children, here))) });
+        break;
+      case "thematicBreak":
+        out.push({ is: "line" });
+        break;
+      case "footnoteDefinition":
+        out.push(...blocksOf(n.children, here));
+    }
+  return out;
+}
+
+function itemOf(nodes: readonly Nodes[], done: boolean | null, line: number, here: Here): Item {
+  const of = blocksOf(nodes, here);
+  const first = of[0];
+  if (done !== null && first?.is === "paragraph") first.of.unshift({ is: "text", text: done ? "[x] " : "[ ] " });
+  return { of, line };
+}
+
+/** Every page and address that some words link to, each once. */
+export function linksIn(of: readonly (Block | Span | Item)[]): string[] {
+  const out = new Set<string>();
+  const see = (x: Block | Span | Item): void => {
+    if ("to" in x) out.add(x.to);
+    if ("of" in x) x.of.forEach(see);
+    else if ("items" in x) x.items.forEach(see);
+    else if ("rows" in x) x.rows.flat(2).forEach(see);
+  };
+  of.forEach(see);
+  return [...out];
+}
+
+/** The words as plain text. Paragraphs, points and rows stay apart, and a link is only its words. */
+export function plain(of: readonly Block[]): string {
+  const said = (block: Block): string => {
+    switch (block.is) {
+      case "list":
+        return block.items.map((item, i) => `${block.numbered ? `${i + 1}.` : "-"} ${item.of.map(said).filter(Boolean).join("\n").replace(/\n(?=.)/g, "\n  ")}`).join("\n");
+      case "quote":
+        return plain(block.of).replace(/^.*$/gm, (line) => `> ${line}`.trimEnd());
+      case "code":
+        return `\`\`\`\n${block.text}\n\`\`\``;
+      case "table":
+        return block.rows.map((row) => row.map(wordsOf).join(" | ")).join("\n");
+      case "line":
+        return "";
+      default:
+        return wordsOf(block.of);
+    }
+  };
+  return of.map(said).filter(Boolean).join("\n\n");
+}
+
+/** The bare words, in one line. */
+export function wordsOf(of: readonly (Block | Span | Item)[]): string {
+  const said = (x: Block | Span | Item): string => {
+    if (!("is" in x)) return wordsOf(x.of);
+    switch (x.is) {
+      case "text":
+      case "code":
+        return x.text;
+      case "break":
+      case "line":
+        return " ";
+      case "list":
+        return x.items.map(said).join(" ");
+      case "table":
+        return x.rows.map((row) => row.map(wordsOf).join(" ")).join(" ");
+      default:
+        return wordsOf(x.of);
+    }
+  };
+  const between = of.some((x) => !("is" in x) || ["paragraph", "heading", "list", "quote", "table"].includes(x.is)) ? " " : "";
+  return of.map(said).join(between).replace(/\s+/g, " ").trim();
+}

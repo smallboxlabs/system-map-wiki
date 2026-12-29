@@ -1,0 +1,7 @@
+{
+  // Core and drawing: no disk, no network, no browser. Here the compiler doesn't know that there is one.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": ["src/core/**/*.ts", "src/drawing/**/*.ts"],
+  "exclude": ["**/*.test.ts"]
+}

@@ -1,0 +1,23 @@
+{
+  "at": "parts/storage",
+  "who": "customer support",
+  "day": "2026-12-15",
+  "words": "Customers ask for a result again a year later. Will we still have it?",
+  "answers": [
+    {
+      "who": "the storage's developer",
+      "day": "2026-12-15",
+      "words": "Yes. We keep everything forever."
+    },
+    {
+      "who": "customer support",
+      "day": "2026-12-16",
+      "words": "Forever? Last week a customer wanted us to delete all that we have about them."
+    },
+    {
+      "who": "the architect",
+      "day": "2026-12-16",
+      "words": "I didn't know that. Then we keep it until the customer wants it gone. That belongs on the map."
+    }
+  ]
+}
