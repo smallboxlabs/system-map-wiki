@@ -12,6 +12,8 @@ It is one map of a system, in a folder of text files beside your code. **It says
 
 ## See it
 
+**To see how a team can use it,** watch [the film](https://youtu.be/p7v5jTxPQw8). It takes six minutes. A second one, of ten minutes, asks [what a team needs to understand together](https://youtu.be/e-ptOi2Bths).
+
 **To look around first,** open [an example](https://smallboxlabs.me/system-map-wiki/example) in your browser. There is nothing to install, and nobody else sees what you write there.
 
 For the app itself you need [Node](https://nodejs.org) 24 or newer. Type this:
