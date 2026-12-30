@@ -34,7 +34,7 @@ export function Picture({ level }: { level: Level }) {
     <svg viewBox={`0 0 ${drawn.width} ${drawn.height}`} style={{ "--w": drawn.width, "--h": drawn.height } as CSSProperties} role="group" aria-label={`${titleOf(map, frame.id)} as a picture. ${paper ? "Its words stand under it." : 'The same stands under "List".'}`}>
       {!partNamed(map, frame.id)?.overview && <rect className="frame" x={frame.x} y={frame.y} width={frame.w} height={frame.h} rx={11} />}
       <a {...link(`parts/${frame.id}`, [titleOf(map, frame.id)], "", atFrame)} className="title">
-        <rect className="hit" x={frame.title.x - 8} y={frame.title.y - 20} width={frame.mark[0] - frame.title.x + 24} height={30} rx={6} />
+        <rect className="hit" x={frame.title.x - 8} y={frame.title.y - 20} width={frame.mark[0] - frame.title.x + 24} height={30 + Math.max(0, frame.title.lines.length - 1) * LOOKS.name.line} rx={6} />
         <Text of={frame.title} />
         <Mark at={frame.mark} of={atFrame} />
       </a>

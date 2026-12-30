@@ -100,7 +100,8 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     const status = await run(["link", ...ours(), "--to-try"], { folder, home, today: () => "2026-12-30", say: (t) => says.push(t), complain: (t) => says.push(t), paste: async () => "", ask: async () => ((seen = await looks(says.join("\n"))), true) });
     expect(status).toBe(0);
     expect(seen).toEqual({ theirs: await opens(says.join("\n")) }); // exactly what goes
-    await expect(fetch(`${there}/api/map`)).rejects.toThrow();
+    const now: unknown = await fetch(`${there}/api/map`).then((r) => r.json(), () => null); // another wiki may have opened at that address by now
+    expect(now).not.toEqual(seen);
   });
 
   test("the questions go without names and answers, and with them when somebody wishes it", async () => {

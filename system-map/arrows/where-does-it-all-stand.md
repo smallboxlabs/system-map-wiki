@@ -14,6 +14,7 @@ aside: yes
   - Why: people get a link to the map on their phone, and there the letters of a wide picture are too small to read.
 - When a picture holds too much for that, a phone gets the wide one, too.
 - No arrow runs through a box, and no words stand on a box, an arrow or other words, as long as there is room for them.
+- The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.
 
 ## What Commands can count on

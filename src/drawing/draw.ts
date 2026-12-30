@@ -120,11 +120,13 @@ function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"]): Fr
   const inside = boxes.filter((b) => b.inside);
   const below = boxes.length ? holding(boxes).y + holding(boxes).h + IN_THE_FRAME.top + BETWEEN.below : 0;
   const all = inside.length ? holding(inside) : { x: 0, y: below, w: 210, h: 50 };
-  const f = { x: all.x - IN_THE_FRAME.side, y: all.y - IN_THE_FRAME.top, w: all.w + 2 * IN_THE_FRAME.side, h: all.h + IN_THE_FRAME.top + IN_THE_FRAME.side };
-  const lines = broken(title.toUpperCase(), "name", { letters: Infinity, width: f.w - 80, lines: 1 });
+  const w = all.w + 2 * IN_THE_FRAME.side;
+  const lines = broken(title.toUpperCase(), "name", { letters: Infinity, width: w - 80, lines: 3 });
+  const top = IN_THE_FRAME.top + (lines.length > 2 ? LOOKS.name.line : 0); // there is room for two lines over the boxes, and the third one needs more
+  const f = { x: all.x - IN_THE_FRAME.side, y: all.y - top, w, h: all.h + top + IN_THE_FRAME.side };
   const words: Words = { x: f.x + 18, y: f.y + 28, look: "name", lines };
   const width = widest(lines, "name");
-  return { ...f, id, title: words, name: { x: words.x, y: f.y + 14, w: width + 2 * MARK + 12, h: 20 }, mark: [words.x + width + MARK + 8, words.y - 5] };
+  return { ...f, id, title: words, name: { x: words.x, y: f.y + 14, w: width + 2 * MARK + 12, h: 20 + Math.max(0, lines.length - 1) * LOOKS.name.line }, mark: [words.x + width + MARK + 8, words.y - 5] };
 }
 
 /* ---------- words beside the arrows and the boxes ---------- */

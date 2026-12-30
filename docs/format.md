@@ -113,7 +113,7 @@ If no answer comes, the page says so, and doesn't guess.
 | `gets` | what comes back, or what is different afterwards. **Has to be there** |
 | `when` | when it happens |
 | `note` | a few words that stand at the arrow |
-| `aside` | `yes` for something beside the main way, and left out for everything else. It is drawn in grey |
+| `aside` | `yes` for something beside the main way, and left out for everything else. It is drawn in grey. What is only planned or only believed can have it too, when its note says so |
 
 - **Its title can be read aloud from one box to the other.** It is what the one asks, "Can they have this room?", or what it does there,
   "Reads the files". It stands beside the arrow.

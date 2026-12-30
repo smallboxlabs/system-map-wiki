@@ -80,6 +80,19 @@ describe("a box", () => {
   });
 });
 
+describe("the name of the open part", () => {
+  const named = (title: string) => {
+    const { frame, boxes } = draw({ ...picture([box("a", [0, 0])]), frame: { id: "system", title } });
+    return { lines: frame.title.lines, above: frame.title.y - frame.y, below: boxes[0]!.y - (frame.title.y + (frame.title.lines.length - 1) * 18) };
+  };
+  test("takes up to three lines when its frame is narrow, and there is room between it and the first box [system-map: arrows/where-does-it-all-stand]", () => {
+    expect(named("Our system")).toEqual({ lines: ["OUR SYSTEM"], above: 28, below: 38 });
+    expect(named("Who answers the lift button?")).toEqual({ lines: ["WHO ANSWERS THE", "LIFT BUTTON?"], above: 28, below: 20 });
+    expect(named("How much medicine should the stock room order?")).toEqual({ lines: ["HOW MUCH MEDICINE", "SHOULD THE STOCK", "ROOM ORDER?"], above: 28, below: 20 });
+    expect(named("How much medicine should the stock room of our hospital order?").lines).toEqual(["HOW MUCH MEDICINE", "SHOULD THE STOCK", "ROOM OF OUR …"]);
+  });
+});
+
 describe("an arrow", () => {
   const line = (p: Picture, id = "x") => draw(p).arrows.find((a) => a.id === id)!.lines[0]!;
   test("goes straight down, up or to the side when it can, and ends at the edge of its box", () => {
