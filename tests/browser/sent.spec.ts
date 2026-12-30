@@ -117,6 +117,17 @@ test("a link that isn't whole, or doesn't fit, says what to do", async ({ page, 
   }
 });
 
+test("an address that is no link at all says so, and the page doesn't ask again and again", async ({ page, hub }) => {
+  for (const at of ["/x", `/${newAddress().slice(1)}#x`, "/parts/desk"]) {
+    const before = hub.heard.length;
+    await page.goto(`${hub.address}${at}`);
+    await expect(page.locator(".wait")).toContainText("There is nothing here.");
+    await expect(page.locator(".wait").getByRole("link", { name: "What System Map Wiki is, and how to get it" })).toBeVisible();
+    await page.waitForTimeout(1500); // an own wiki is asked once a second
+    expect(hub.heard.slice(before).filter((h) => h.path === "/api/map")).toHaveLength(1);
+  }
+});
+
 test("another link in the same window opens that one, also when only its key is different", async ({ page, send }) => {
   const [link, other] = [await send(), await send({ map: oldAndNew, questions: {} })];
   await page.goto(`${link.split("#")[0]}#${keyIn(other)}`);
@@ -251,6 +262,15 @@ test("a map that was sent on the first day opens in this version, too", async ({
   await page.goto((await whatIsMine(own, { address: hub.address }).all()).find((m) => m.address === address)!.link);
   await expect(page).toHaveTitle(says.name);
   await expect(page.getByRole("button", { name: /^Questions/ })).toHaveText(`Questions ${says.questions}`);
+});
+
+test("where the page never begins, such as in an old browser, somebody reads that, and not at once", async ({ page, send }) => {
+  await page.route("**/*.js", (route) => route.fulfill({ contentType: "text/javascript", body: "this is newer than the browser" }));
+  page.removeAllListeners("pageerror"); // it can't be read, and that is what is tried here
+  await page.goto(await send());
+  const says = page.getByText("this browser is too old for the page");
+  await expect(says).toBeHidden();
+  await expect(says).toBeVisible({ timeout: 12_000 });
 });
 
 test("a new version comes with the same link", async ({ page, hub }) => {

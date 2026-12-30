@@ -14,7 +14,6 @@ import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepName, nameHere } from "./remembered.ts";
-import { IS_SENT } from "./sent.ts";
 import { type Everything, IS_TO_TRY, useWiki } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
 import { Start } from "./Start.tsx";
@@ -37,7 +36,7 @@ export function App() {
   return (
     <div className="wait">
       <p>{trouble || "Reading the map"}</p>
-      {IS_SENT && trouble && <WhatItIs />}
+      {trouble && <WhatItIs />}
     </div>
   );
 }

@@ -154,13 +154,17 @@ describe("somebody takes a map back", () => {
     expect(await names()).toEqual([]);
   });
 
-  test("nobody else can, and nobody else can change it [system-map: arrows/keep-this-locked-map]", async () => {
+  test("nobody else can, and nobody else can put something at its address, also when it is gone [system-map: arrows/keep-this-locked-map]", async () => {
     const at = newAddress();
     const link = await mine.send(at, "Payments", payments);
     const other = whatIsMine(newKey(), { address: hub.address });
-    await expect(other.takeBack(at)).rejects.toThrow("Somebody else has put something here.");
-    await expect(other.send(at, "Mine now", later)).rejects.toThrow("Somebody else has put something here.");
+    const NOT_THEIRS = "Somebody else has put something here, so only they can change it.";
+    await expect(other.takeBack(at)).rejects.toThrow(NOT_THEIRS);
+    await expect(other.send(at, "Mine now", later)).rejects.toThrow(NOT_THEIRS);
     expect(await opens(link)).toEqual(payments);
+    await mine.takeBack(at);
+    await expect(other.send(at, "Mine now", later)).rejects.toThrow(NOT_THEIRS);
+    expect(await opens(link)).toEqual({ cannot: expect.stringContaining("There is no map here any more.") });
   });
 });
 
@@ -169,6 +173,8 @@ describe("what the hub says no with is said on", () => {
   test("in its own words", async () => {
     says(429, `{"cannot":"That was a lot in a short time. Try it again in a minute."}`);
     await expect(mine.send(newAddress(), "Payments", payments)).rejects.toThrow("That was a lot in a short time. Try it again in a minute.");
+    says(429, "<h1>Error 1015</h1>", "text/html"); // what stands in front of the hub has no sentence for people
+    await expect(mine.all()).rejects.toThrow("That was a lot in a short time. Try it again in a minute.");
     says(507, `{"cannot":"The hub is full for today."}`);
     await expect(mine.all()).rejects.toThrow("The hub is full for today.");
     says(410, `{"cannot":"We have taken this map away, because somebody has reported it."}`);

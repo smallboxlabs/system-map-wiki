@@ -50,8 +50,10 @@ export async function lock(text: string, key: string): Promise<Uint8Array<ArrayB
 const DOESNT_FIT = "This key doesn't open the map. Perhaps a letter of the link got lost on its way, so ask for the whole link again.";
 const TOO_NEW = "This map was locked by a newer version of System Map Wiki than this one.";
 export const NO_MAP = "What stands here isn't a map.";
+const TOO_OLD = "This browser is too old to open the map. A newer one can.";
 
 export async function unlock(locked: Uint8Array<ArrayBuffer>, key: string): Promise<{ text: string } | No> {
+  if (typeof DecompressionStream === "undefined") return { cannot: TOO_OLD };
   if (locked[0] !== FORMAT) return { cannot: locked.length > IV && locked[0]! > FORMAT ? TOO_NEW : NO_MAP };
   const its = inBytes(key, KEY);
   if (!its) return { cannot: DOESNT_FIT };

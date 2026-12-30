@@ -10,7 +10,8 @@ aside: yes
 
 ## What the links can count on
 
-- What stands at an address can only be replaced or taken away by whoever put it there. For that they send a proof, which is good for this one address.
+- An address belongs to whoever puts something there first, also when it is gone again. Only they can replace it, or take it away. For that they send a proof, which is good for this one address.
+  - Why: a link that somebody has taken back still stands in old documents, with its key. It must never open something of somebody else.
 - When the hub says that it has a map, it can be opened from everywhere.
 - When something newer stands there than somebody has read, they hear that, and nothing is written over.
 - It takes maps up to 256 kB, which is about fifteen times our largest one. It also has a limit for each day, and says so.

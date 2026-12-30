@@ -42,7 +42,7 @@ Somebody has one key of their own, 32 bytes by chance, in the file `.system-map-
 | `system-map-wiki 1: changes <address>` | 32 | the proof that this address is theirs |
 | `system-map-wiki 1: the list` | 16 | the address of the list of what they have sent |
 
-The hub gets the proof, and keeps only its SHA-256. A proof is good for one address, and says nothing about the key that it was made from. So the hub can't tell which maps belong together.
+The hub gets the proof, and keeps only its SHA-256. A proof is good for one address, and says nothing about the key that it was made from, or about another map of the same person.
 
 The list is locked in the same way as a map, and its key and its proof are made with the same two lines, from its own address. In it stands `{ "is": "list", "maps": [{ "address": "…", "name": "…", "day": "2026-12-30" }] }`.
 
@@ -60,12 +60,12 @@ A map stands at `/api/maps/<address>`, and a list at `/api/lists/<address>`.
 | `DELETE` | takes it away |
 | `POST /api/maps/<address>/opened` | says that somebody has the map on their screen, so it stays for two more years |
 
-`PUT` and `DELETE` need the proof, as `Authorization: Bearer <proof>`. The first proof that comes with an address is the one that counts there. Some hubs also want a pass, as `Hub-Pass`. A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked: 401 without a proof or a pass, 403 with the wrong one, 404 when nothing stands there, 410 when it was taken away because somebody has reported it, 412 when something newer stands there, 413 when it is too large, 429 when it was too much in a short time, 503 when the hub takes nothing now, and 507 when it is full.
+`PUT` and `DELETE` need the proof, as `Authorization: Bearer <proof>`. The first proof that comes with an address is the one that counts there, also when nothing stands there any more: so nobody who still has an old link can put something else at its address. Some hubs also want a pass with a `PUT`, as `Hub-Pass`. A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked: 401 without a proof or a pass, 403 with the wrong one, 404 when nothing stands there, 410 when we have taken it away, because somebody has reported it, 412 when something newer stands there, 413 when it is too large, 429 when it was too much in a short time, 503 when the hub takes nothing now, and 507 when it is full.
 
 ## What somebody could see
 
 - **Whoever has the whole link** can open the map. That is what a link is for. It also means that the program which carries it could: a mail or a chat, and what looks at links there to find bad ones. It stays in the list of pages that a browser has opened.
-- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and doesn't know what the map is called, or whose it is. It could give out an older version of a map, or none, and never a changed one.
+- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and doesn't know what the map is called, or whose it is. But when you look at your list, your computer asks whether each of your maps is still there. Whoever watches the hub at that moment could see that these belong together. It could give out an older version of a map, or none, and never a changed one.
 - **Whoever can change the hub's page** could make it read the key, because the page opens the map in the browser of whoever has the link. If you don't want to believe that page, `npx system-map-wiki open` opens a link on your computer without it.
 
 Nobody who looks for holes in such things for a living has looked at this one yet.

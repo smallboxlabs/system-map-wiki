@@ -18,6 +18,7 @@ const LOCKED = "application/octet-stream";
 const PATIENCE = 10_000;
 const TRIES = 3;
 const SILENT = "The hub doesn't answer. Look whether you are online, and try it again in a moment.";
+const TOO_MUCH = "That was a lot in a short time. Try it again in a minute."; // what stands in front of the hub can say it too, and then without words
 
 /** It can be over in a moment. When the hub is full or closed (507 and 503), it says so, and asking again doesn't help. */
 const isAHiccup = (status: number) => status >= 500 && ![503, 507].includes(status);
@@ -50,7 +51,7 @@ async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, ki
 async function whyNot(answer: Response): Promise<Error> {
   const said: unknown = await answer.json().catch(() => null);
   const why = typeof said === "object" && said !== null && "cannot" in said ? said.cannot : null;
-  return new Error(typeof why === "string" ? why : `${SILENT} Something else has answered (${answer.status}).`);
+  return new Error(typeof why === "string" ? why : answer.status === 429 ? TOO_MUCH : `${SILENT} Something else has answered (${answer.status}).`);
 }
 
 /** Null, when nothing stands there. When there was something, and we have taken it away, it says why. */
@@ -65,7 +66,7 @@ export async function isThere(place: Place): Promise<boolean> {
   const answer = await ask("HEAD", place);
   if (answer.ok) return true;
   if (answer.status === 404 || answer.status === 410) return false;
-  throw new Error(answer.status === 429 ? "That was a lot in a short time. Try it again in a minute." : SILENT);
+  throw new Error(answer.status === 429 ? TOO_MUCH : SILENT);
 }
 
 /** "instead" is the version that somebody has read. When another one stands there by now, nothing is written, and the answer is no. Null: nothing may stand there yet. */

@@ -3,7 +3,7 @@
 
 import { gzipSync } from "node:zlib";
 import * as fc from "fast-check";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ADDRESS, byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 import { keyTo, listOf, lock, NO_MAP, proofFor, unlock } from "./lock.ts";
 
@@ -109,6 +109,16 @@ describe("locking and opening [system-map: arrows/open-this-link]", () => {
     expect(await unlock(changed(await locked("x"), 0, () => 2), EASY)).toEqual({ cannot: expect.stringContaining("a newer version") });
     for (const none of [[], [0], [1], Array.from("<!doctype html><p>Please sign in</p>", (l) => l.charCodeAt(0) & 1)]) expect(await unlock(Uint8Array.from(none), EASY)).toHaveProperty("cannot");
   });
+  test("a browser that is too old to unpack it says that, and nothing about the map", async () => {
+    const its = await locked("x");
+    vi.stubGlobal("DecompressionStream", undefined);
+    try {
+      expect(await unlock(its, EASY)).toEqual({ cannot: "This browser is too old to open the map. A newer one can." });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test("something small that would unpack to something huge isn't unpacked", async () => {
     const huge = await lockedByHand(new Uint8Array(gzipSync(Buffer.alloc(200_000_000, "a"))));
     expect(huge.length).toBeLessThan(256 * 1024);

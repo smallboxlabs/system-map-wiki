@@ -1,7 +1,7 @@
 // What the app brings along: its own map, for whoever has none yet, and the folder that a project gets. Both stand beside the code, here and in the
 // package. And a map that somebody has sent, when they want its files again.
 
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +19,7 @@ export function copyOfOurs(): string {
     } catch {} // somebody has it open. The computer empties its temporary folder itself one day
   });
   for (const end of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(end, () => process.exit()); // otherwise Ctrl+C ends the app without an "exit"
-  cpSync(path.join(APP, "system-map"), path.join(folder, "system-map"), { recursive: true });
+  bringMap(folder, { "system-map": textsIn(path.join(APP, "system-map")) }); // Node's own way to copy a folder writes it somewhere else on Windows, when its name has a letter such as "ü"
   return folder;
 }
 

@@ -1,16 +1,22 @@
 // A copy of a map in a temporary folder of its own, so a test can ask and answer what it likes.
 
 import { spawn } from "node:child_process";
-import { cpSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { root } from "./maps.ts";
 
 /** "from" is a project in this repository, seen from its folder: "examples/newspaper". An example comes with its questions, and our own map without them. */
 export function copyOf(from: string): { folder: string; throwAway: () => void } {
-  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "system map ")));
-  for (const part of ["system-map", ...(from.startsWith("examples/") ? [".system-map-wiki"] : [])]) cpSync(path.join(root, from, part), path.join(folder, part), { recursive: true });
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "system map ü ")));
+  for (const part of ["system-map", ...(from.startsWith("examples/") ? [".system-map-wiki"] : [])]) copyFolder(path.join(root, from, part), path.join(folder, part));
   return { folder, throwAway: () => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) };
+}
+
+/** Node's own cpSync writes a folder somewhere else on Windows, when its name has a letter such as "ü". */
+export function copyFolder(from: string, to: string): void {
+  mkdirSync(to, { recursive: true });
+  for (const f of readdirSync(from, { withFileTypes: true })) (f.isDirectory() ? copyFolder : copyFileSync)(path.join(from, f.name), path.join(to, f.name));
 }
 
 /** A computer on which nobody finds git, or any other program. */

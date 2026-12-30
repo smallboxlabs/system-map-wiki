@@ -52,6 +52,7 @@ function follow(tell: (news: Partial<Now>) => void) {
       const answer = await fetch("/api/map", { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {}, signal: AbortSignal.timeout(20_000) });
       if (over) return;
       if (answer.status === 304) return tell({ trouble: "" });
+      if (answer.status === 404) stop(); // there is no wiki behind this page, as on the hub. It says so once, and asking again would change nothing
       const said = await saidBy<Everything>(answer, "map");
       if ("cannot" in said) return tell({ trouble: said.cannot });
       shared = said.shared;

@@ -288,6 +288,10 @@ main {
   animation: come 0s 0.5s both; /* most of the time nobody has to wait */
 }
 
+.late {
+  animation-delay: 6s; /* it stands there until the page begins. An old browser can't begin it */
+}
+
 .wait a {
   display: inline-block;
   margin-top: 12px;

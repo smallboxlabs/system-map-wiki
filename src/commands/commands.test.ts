@@ -1,10 +1,10 @@
 // The commands, on a copy of an example. A few of them as real programs, and the others in here, because a program takes long to start.
 
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
-import { command, copyOf, opened } from "../../tests/a-copy.ts";
+import { command, copyFolder, copyOf, opened } from "../../tests/a-copy.ts";
 import { askedIn, root, textsOf } from "../../tests/maps.ts";
 import { run } from "./run.ts";
 
@@ -23,7 +23,7 @@ function change(folder: string, page: string, old: string, now: string) {
 
 /** A folder with nothing in it. */
 const nowhere = () => {
-  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "a new project ")));
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "a new project ü ")));
   copies.push({ folder, throwAway: () => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) });
   return folder;
 };
@@ -217,7 +217,7 @@ describe("share [system-map: parts/commands, parts/server]", () => {
       const { status, says } = await say(project, "check");
       if (status === 0) {
         rmSync(theirs, { recursive: true });
-        cpSync(mine, theirs, { recursive: true });
+        copyFolder(mine, theirs);
       }
       return says;
     };
