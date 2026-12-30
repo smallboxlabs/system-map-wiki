@@ -2,6 +2,7 @@
 // and what to write instead. docs/format.md has the rules, and the numbers here are the ones under "What `check` says" there.
 
 import { readFacts, splitPage, type Facts } from "./facts.ts";
+import { opensAt } from "./level.ts";
 import { blocksOf, eachNode, leadsTo, linksIn, parse, urlsIn, wordsOf, type Here } from "./markdown.ts";
 import { type AnyPage, around, type Arrow, type Block, type Kind, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
 import { didYouMean } from "./names.ts";
@@ -52,6 +53,7 @@ export function read(texts: Texts): Read {
     if (f.page.kind === "arrows") checkPromises(map, f.page, f.file, say, look);
     if (f.page.kind === "events") checkSteps(f.page.steps, f.file, say);
     if (f.page.kind === "parts") lookInside(map, f.page.name, f.file, look);
+    if (f.page.page === `parts/${opensAt(map)}`) lookAtTheStart(f.page, f.file, look);
   }
 
   const inOrder = (a: Remark, b: Remark) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line);
@@ -316,4 +318,11 @@ function checkSteps(steps: readonly Told[], file: string, say: Say) {
 function lookInside(map: SystemMap, part: string, file: string, look: Remark[]) {
   const inside = map.parts.filter((p) => p.inside === part).length;
   if (inside > MOST_BOXES) look.push({ file, line: 1, says: `There are ${inside} parts inside it. On a small screen nobody can read all of them at once. Can some of them be understood as one?` });
+}
+
+/** People begin with what stands before the first heading. When the steps stand there, the picture has their numbers. */
+function lookAtTheStart({ before, sections }: Page, file: string, look: Remark[]) {
+  const isTold = (words: readonly Block[]) => stepsIn(words).some((step) => step.at.length);
+  const hidden = isTold(before) ? undefined : sections.find((s) => isTold(s.of));
+  if (hidden) look.push({ file, line: hidden.line, says: "Nobody sees these steps at the start, and the picture there has no numbers. Only what stands before the first heading is shown. Move them up, in front of it." });
 }

@@ -31,12 +31,12 @@ Then ask once, and only about what you can't find out and what would change the 
 
 Give the map a folder of its own, such as `maps/late-payments`, or a place where this project keeps its documents. In it stands the folder `system-map`. A map that the project has already stays as it is. [The format](format.md) says how the files are written. Write all of them at once.
 
-- **The first page is what they see first.** It says in everyday words what this system is there for. Then it names the question. Then it tells the story in numbered steps, each one with a link to its arrow, so the numbers stand in the picture too. At the end it says what the map leaves out, and from when it is: "How it works today, as the code has it on 30 December 2026."
+- **The first page is what they see first.** It says in everyday words what this system is there for. Then it names the question. Then it tells the story in numbered steps, each one with a link to its arrow, so the numbers stand in the picture too. At the end it says what the map leaves out, and from when it is: "How it works today, as the code has it on 30 December 2026." Write all of that without a heading: at the start they see only what stands in front of the first one.
 - **A box is there because the story can't be understood without it.** People belong to it, and so does what isn't yours, such as the bank. Cover each box with your hand. When the question can still be answered, the box can go. Most of the time one picture is enough.
 - **An arrow says what the one side can count on from the other,** and what happens when that fails. With that, somebody can work out what you haven't written down. So most of what you know belongs there, and not into the boxes.
 - **For the rest, one question decides:** would somebody who has read the map be wrong about this one thing without it? When not, leave it out. How a part does its work is hardly ever needed.
 - **When something else can happen on the way,** and the question needs it, tell it as a page in `events/`.
-- **A word that people use only here** gets its meaning in `words.md`. Better still, take an ordinary one.
+- **A word that people use only here** gets its meaning in `words.md`. Better still, take an ordinary one. A name from the code stands there only when they will see it themselves, in a list or a log that they look at. Then the map says what it means, and where they find it.
 - **It is for somebody outside.** So no names of colleagues or customers, no addresses from your network, and `code` and `talk to` only when they will work on it. A weak spot that somebody could use doesn't go on a map at all. Tell the person you work with.
 
 Then, in the map's folder:

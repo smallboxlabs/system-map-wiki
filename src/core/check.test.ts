@@ -169,6 +169,16 @@ describe("what is only worth a look", () => {
     expect(atPick(21)).toEqual([{ file: "parts/pick.md", line: 1, says: expect.stringMatching(/^There are 21 parts inside it\. On a small screen nobody can read all of them at once\. .*\?$/) }]);
   });
 
+  test("steps under a heading of the first page, because at the start nobody sees them, and the picture has no numbers", () => {
+    const first = "parts/system.md";
+    const told = "1. Somebody [asks](../arrows/which-rooms-are-free.md).\n2. And [the calendar](../parts/calendar.md) knows.\n";
+    const of = (page: string) => look({ ...roomBooking, [first]: `---\nresponsible for: x\n---\n# Booking\n\n${page}` });
+    expect(of(`It is an example.\n\n${told}`)).toEqual([]);
+    expect(of(`It is an example.\n\n## How it goes\n\n${told}`)).toEqual([{ file: first, line: 8, says: expect.stringMatching(/^Nobody sees these steps at the start/) }]);
+    expect(of(`${told}\n## And how it goes on\n\n${told}`)).toEqual([]); // some of them are seen, so somebody has meant it like this
+    expect(of("It is an example.\n\n## Rules\n\n1. Be on time.\n2. Leave it tidy.\n")).toEqual([]); // that is no story
+    expect(look(and(roomBooking, "parts/bookings.md", `\n## How it goes\n\n${told}`))).toEqual([]); // that part has a page of its own
+  });
 });
 
 describe("a mistake never stops it, and doesn't hide the rest [system-map: arrows/what-can-i-count-on-here]", () => {

@@ -7,7 +7,7 @@ omitClaudeMd: true
 
 Somebody has sent you a map. It is about something that you have never heard of, and you can't ask anybody. The map is all you have.
 
-It is a folder of text files, `system-map`. Read all of them: `map.json` first, whose `opens` names the first page in `parts/`. Then that page, the other parts, the `arrows`, `words.md`, and the `events` when there are any. `places.json`, and `aside` on a page, only say how the picture looks. What people have asked, and nobody has decided, stands beside that folder in `.system-map-wiki`. Read nothing else, also when a page names another file. When you have seen something of the project before, forget it.
+It is a folder of text files, `system-map`. List it, and then read all of it in one step, many files at a time, because one after the other takes long. `map.json` says under `opens` which page in `parts/` people see first. The other pages stand in `parts/`, in `arrows/` and, when there are any, in `events/`, and `words.md` says what words mean. `places.json`, and `aside` on a page, only say how the picture looks. What people have asked, and nobody has decided, stands beside that folder, in `.system-map-wiki`. Read that too, and nothing else, also when a page names another file. When you have seen something of the project before, forget it.
 
 You get a few questions. Answer each one in a few sentences, as you would tell a friend. Then say how you know it:
 

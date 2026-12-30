@@ -154,7 +154,8 @@ Every step links to at least one part or arrow. That is where it happens.
 
 **A story has its numbers in the picture.** While the page of an event is open, every step has its number there: at the first of its
 arrows that this picture shows, and when all of it happens inside a closed box, at that box. Whoever points at a step sees its arrow
-light up. The words of any part can tell such a story too, as a numbered list. On the first page it is a good way to begin.
+light up. The words of any part can tell such a story too, as a numbered list. On the first page it is a good way to begin, in front of any
+heading: what stands behind the first one isn't shown at the start.
 
 ## The instructions: `instructions.md`
 
@@ -262,6 +263,7 @@ Each of these comes with the file, the line, and what to write instead. **They a
 
 - An arrow where nobody can read what can be counted on.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
+- Steps on the first page that stand under a heading, because nobody sees them at the start.
 - Something that stands on something else in a picture, such as words on an arrow. Then a box has to move a little.
 
 It looks at the map alone. What the code does, and what people ask, it doesn't know.
