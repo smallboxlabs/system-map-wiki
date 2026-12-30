@@ -21,7 +21,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. While it waits for that, you can open the page as they will see it. `link --look` opens that page and sends nothing. The next time, the same link gets the new version.
 - The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
   - Why: a talk has names in it, and things that somebody said only to their team.
-- `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either.
+- `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.
+  - Why: whoever tries a map wants to see how one is made and kept, too.
 - `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - Without a short name, `fetch` asks for a link that somebody else has sent you, and brings the files of that map into a folder where none is yet. So you can go on with it as your own, and send it on with a link of your own. Theirs stays as it is.

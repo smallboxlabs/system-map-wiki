@@ -55,7 +55,7 @@ const opens = async (says: string) => (await openLink(linkIn(says))) as Sent;
 const mapsThere = () => [...hub.there.keys()].filter((k) => k.startsWith("maps/")).map((k) => k.slice(5));
 const loseTheList = () => [...hub.there.keys()].filter((k) => k.startsWith("lists/")).forEach((k) => hub.there.delete(k));
 const linkFile = (folder: string) => path.join(folder, ".system-map-wiki", ".link");
-/** What a map shows. Its instructions are only for the team, and stay with it. */
+/** What a map shows. Its instructions are only for the team, and stay with it, unless the map is there to try. */
 const shownIn = (folder: string) => {
   const { "instructions.md": _, ...shown } = textsOf(folder);
   return shown;
@@ -124,10 +124,12 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     const TRY = "Whoever opens it can try to ask and answer there. That stays on their own page: nobody else sees it, and you don't get it.";
     const first = await sayTo({}, folder, "link", ...ours(), "--to-try", "--yes");
     expect(first.says).toContain(`\n${TRY}\n`);
-    expect((await opens(first.says)).toTry).toBe(true);
+    expect(first.says).toContain("\nWhat stays here: who has asked and what people have answered\n");
+    expect(await opens(first.says)).toMatchObject({ toTry: true, map: textsOf(folder) }); // the instructions go along, so whoever tries it sees how a map is kept
     const second = await sayTo({}, folder, "link", "--yes");
     expect(second.says).not.toContain(TRY);
-    expect(await opens(first.says)).not.toHaveProperty("toTry");
+    const now = await opens(first.says);
+    expect([now.toTry, now.map]).toEqual([undefined, shownIn(folder)]);
   });
 
   test("after a yes it gives a link, and whoever has it gets the map and its questions", async () => {
@@ -589,7 +591,7 @@ describe.concurrent("as a real program", () => {
     try {
       expect(wiki.says()).toMatch(/^This is the page as others will see it, and nothing was sent:\n\n {2}http:\/\/127\.0\.0\.1:\d+\n\nOnly this computer can open it\. Ctrl\+C closes it\.\n$/);
       const { theirs } = (await (await fetch(`${wiki.address}/api/map`)).json()) as { theirs: Sent };
-      expect(theirs).toEqual({ day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), toTry: true, map: shownIn(folder), questions: expect.any(Object) });
+      expect(theirs).toEqual({ day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), toTry: true, map: textsOf(folder), questions: expect.any(Object) });
       expect(JSON.stringify(theirs.questions)).not.toContain("the bookings developer");
       expect([readdirSync(there), existsSync(linkFile(folder))]).toEqual([[], false]);
     } finally {

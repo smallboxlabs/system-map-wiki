@@ -29,7 +29,7 @@ Packed means gzip, and in it stands a text in UTF-8:
 { "is": "map", "day": "2026-12-30", "toTry": true, "map": { "map.json": "…", "parts/desk.md": "…" }, "questions": { "how-long-mxmzv340.json": "…" } }
 ```
 
-`map` is the folder `system-map`, file by file, as [the format](format.md) says it, without what is only for the team: the address of its wiki, and its instructions.
+`map` is the folder `system-map`, file by file, as [the format](format.md) says it, without what is only for the team: the address of its wiki, and its instructions. Only a map that is there to try has its instructions with it.
 
 `questions` is the folder `.system-map-wiki`, and it is empty when somebody has left the questions out. Most of the time only the questions go along. Then `Somebody` stands in the place of every name, and in the place of every answer a sentence that says that it was left out. So whoever reads it knows that there is one.
 

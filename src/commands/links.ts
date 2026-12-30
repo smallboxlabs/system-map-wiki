@@ -87,7 +87,7 @@ export async function link(files: Files, around: Around, { isYes, isLook, talk, 
     complain(`${some(wrong.length, "thing")} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it isn't sent. What it is: npx system-map-wiki check`);
     return false;
   }
-  const sent: Sent = { day: today(), ...forOthers({ map: texts.map, questions: talk === "none" ? {} : texts.questions }, { withAnswers: talk === "all" }), ...(toTry && { toTry }) };
+  const sent: Sent = { day: today(), ...forOthers({ map: texts.map, questions: talk === "none" ? {} : texts.questions }, { withAnswers: talk === "all", withInstructions: toTry }), ...(toTry && { toTry }) };
   const name = nameOf(map);
   if (isLook) {
     say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(sent, around)).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
@@ -139,7 +139,7 @@ function whatWouldGo(map: SystemMap, sent: Sent, withAnswers: boolean, hub: stri
   const { people, addresses, code } = whatItNames(map, questions, [sent.map, sent.questions]);
   const has = [some(map.parts.length, "part"), some(map.arrows.length, "arrow"), some(map.events.length, "event"), ...(map.words.length ? [some(map.words.length, "explained word")] : []), some(questions.length, "question")];
   const talk = talkAt(questions);
-  const stays = [...whatStays(map), ...(withAnswers ? [] : talk)];
+  const stays = [...whatStays(map, { withInstructions: sent.toTry }), ...(withAnswers ? [] : talk)];
   return [
     "This is what would go. Whoever has the link can read all of it:",
     "",

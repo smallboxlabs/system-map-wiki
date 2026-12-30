@@ -259,6 +259,10 @@ test.describe("a map that somebody has sent to try [system-map: parts/browser]",
     await expect(way).toBeVisible();
     await expect(page.getByRole("article")).toContainText("You can look at all of it, take a picture to your AI, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does.");
     await seesNothingWrong(page, "how to read a map to try", NO_SKIPPING);
+    await page.getByRole("link", { name: "Read the instructions" }).click(); // the film shows them beside this map
+    await expect(page).toHaveURL(`${link}/instructions`);
+    await expect(page.getByRole("heading", { name: "How this map is made and kept" })).toBeVisible();
+    await expect(page.locator(".picture")).toContainText(/^new system/i);
   });
 
   test.describe("on a phone", () => {

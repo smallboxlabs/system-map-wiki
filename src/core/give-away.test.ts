@@ -54,6 +54,14 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
     expect(whatStays(read(map).map)).toEqual(["the instructions for whoever keeps the map", "the address of your wiki"]);
     expect(whatStays(read(tiny).map)).toEqual([]);
   });
+  test("has the instructions when the map is there to try, also without what nobody would see in them [system-map: arrows/what-does-this-map-mean]", () => {
+    const withThem = { withAnswers: true, withInstructions: true };
+    const its = forOthers({ map: ownMap, questions: {} }, withThem).map;
+    expect(its).toEqual({ ...goes(ownMap).map, "instructions.md": ownMap["instructions.md"] });
+    expect(forOthers({ map: and(ownMap, "instructions.md", "\n[the list](https://keys.example 'SECRET')\n"), questions: {} }, withThem).map["instructions.md"]).not.toContain("SECRET");
+    expect(whatStays(read(ownMap).map, { withInstructions: true })).toEqual([]);
+    expect(forOthers({ map: tiny, questions: {} }, withThem)).toEqual(goes(tiny));
+  });
   test("says nothing of how somebody knows a sentence, and leaves the rest as it was [system-map: arrows/what-does-this-map-mean]", () => {
     const rules = (one: string, two: string) => ["", "## Rules", "", "- One key for each room.", ...(one ? [one] : []), "  - Why: two get lost.", "- Open until six.", ...(two ? [two] : []), "", "And more.", ""].join("\n");
     const its = and(tiny, "parts/desk.md", rules("  - Known from: Dora, who has [the list](https://keys.example 'SECRET')\n    and `src/keys.ts`", "  - **Known from:** Dora\n\n    On 3 December 2026."));

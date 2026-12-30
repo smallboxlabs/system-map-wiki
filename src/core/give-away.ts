@@ -28,15 +28,16 @@ const SOMEBODY = "Somebody";
 const LEFT_OUT = "What this answer says was left out when the map was sent.";
 
 /**
- * The files for somebody who isn't in the team. The team's instructions stay here, and so does the address of its wiki: nobody else could open it. And
- * so does everything that somebody can have written into a file, and that no page shows. Who has asked something, and what people have answered, goes
- * only "withAnswers".
+ * The files for somebody who isn't in the team. The address of its wiki stays here: nobody else could open it. And so does everything that somebody can
+ * have written into a file, and that no page shows. Who has asked something, and what people have answered, goes only "withAnswers", and how the team
+ * makes and keeps its map only "withInstructions".
  */
-export function forOthers({ map: texts, questions }: Files, { withAnswers }: { withAnswers: boolean }): Files {
+export function forOthers({ map: texts, questions }: Files, { withAnswers, withInstructions = false }: { withAnswers: boolean; withInstructions?: boolean }): Files {
   const { map } = read(texts);
   const { name, opens, responsible, keptBy, places } = map;
   const [settings, itsPlaces, words] = [texts["map.json"], texts["places.json"], texts["words.md"]];
   const pages = allPages(map).map((p) => p.page);
+  const go = withInstructions && map.instructions ? [...pages, INSTRUCTIONS] : pages;
   const itsWords = (page: string) => {
     const text = asSeen(texts[`${page}.md`]!);
     const { bodyAt } = splitPage(text);
@@ -47,7 +48,7 @@ export function forOthers({ map: texts, questions }: Files, { withAnswers }: { w
       ...(settings !== undefined && { "map.json": onlyThis(settings, { format: FORMAT, name, opens, responsible, keptBy }) }),
       ...(itsPlaces !== undefined && { "places.json": onlyThis(itsPlaces, places) }),
       ...(words !== undefined && { "words.md": onlyWords(onlyWhatIsSeen(asSeen(words), () => null)) }),
-      ...Object.fromEntries(pages.map((page) => [`${page}.md`, itsWords(page)])),
+      ...Object.fromEntries(go.map((page) => [`${page}.md`, itsWords(page)])),
     },
     questions: Object.fromEntries(readQuestions(questions).questions.map((asked) => {
       const { at, answers, ...q } = withAnswers ? asked : withoutTalk(asked);
@@ -66,8 +67,8 @@ function onlyThis(text: string, its: object): string {
 }
 
 /** What of a map doesn't go, although the team can see it. */
-export const whatStays = (map: SystemMap): string[] => [
-  ...(map.instructions ? ["the instructions for whoever keeps the map"] : []),
+export const whatStays = (map: SystemMap, { withInstructions = false } = {}): string[] => [
+  ...(map.instructions && !withInstructions ? ["the instructions for whoever keeps the map"] : []),
   ...(map.wiki ? ["the address of your wiki"] : []),
   ...(allPages(map).some((p) => p.knownFrom.length) ? ["how you know some of it"] : []),
 ];
