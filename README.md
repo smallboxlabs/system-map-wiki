@@ -88,7 +88,7 @@ It says what would go, who is named in it, and what stays on your computer. With
 - **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without the link, not by us either: the map is locked on your computer first, and the key stands only in the link.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
 - **When your map changes,** type the same line again. The link stays the same, and everybody who has it sees the new version.
-- **To see which maps you have sent,** type `npx system-map-wiki links`, or `/system-map:my-maps` when you have [the add-on](#a-small-map-of-one-thing). To take one away, type `npx system-map-wiki take-back`. When nobody has opened a map for two years, it goes by itself.
+- **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for both. To take a map away, type `npx system-map-wiki take-back`. When nobody has opened a map for two years, it goes by itself.
 - **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`.
 - **Keep a copy of the file `.system-map-wiki-key.json`** in a safe place. It is in your home folder, and shows that these maps are yours, on another computer too. There is no account, so when the file is lost, you can't change your maps any more. To have one taken away then, [write to us](https://systemmapwiki.me/about).
 
@@ -180,6 +180,7 @@ In the folder of an example, such as `examples/old-and-new`, the last line opens
 - **One thing has one word,** on the map, in the code and on the page. [`words.md`](system-map/words.md) has them.
 - `npm test` takes seconds. `npm run test:browser` tries the app in real browsers, and needs `npx playwright install chromium webkit` once.
 - `node src/commands/main.ts check` says what is wrong with the map, without a build.
+- `claude plugin test add-on` tries the add-on's menu in Claude Code itself. `npm test` can't do that.
 - The skill has a copy of the instructions and of the format, the add-on has one of the format and of the page on small maps, and every example has one of the instructions. Change them together. A test compares them.
 - When a picture is meant to look different, look at it in the browser. Then `npx vitest run tests/picture.test.ts -u` writes down where everything stands in it now.
 

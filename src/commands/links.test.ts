@@ -38,13 +38,13 @@ const keyIn = (where: string) => (JSON.parse(readFileSync(path.join(where, KEY_F
 /** Somebody who has sent something before, or has copied their key from another computer. */
 const hasAKey = (where = home) => writeFileSync(path.join(where, KEY_FILE), textOfKey(newKey(), hub.address));
 
-type By = { answers?: boolean | undefined; pastes?: string; at?: string; today?: string };
-/** "answers" is what somebody says when they are asked. Without it nobody is there. */
-async function sayTo({ answers, pastes = "", at = home, today = "2026-12-30" }: By, folder: string, ...args: string[]) {
+type By = { answers?: boolean | undefined; pastes?: string; at?: string; today?: string; browse?: (address: string) => Promise<void> };
+/** "answers" is what somebody says when they are asked. Without it nobody is there. Without "browse" there is no browser either. */
+async function sayTo({ answers, pastes = "", at = home, today = "2026-12-30", browse }: By, folder: string, ...args: string[]) {
   const [says, complains]: [string[], string[]] = [[], []];
   const ask = answers === undefined ? {} : { ask: async (question: string) => (says.push(question), answers) };
   const paste = async (question: string) => (says.push(question), pastes);
-  const status = await run(args, { folder, home: at, today: () => today, say: (t) => says.push(t), complain: (t) => complains.push(t), paste, ...ask });
+  const status = await run(args, { folder, home: at, today: () => today, say: (t) => says.push(t), complain: (t) => complains.push(t), paste, ...ask, ...(browse && { browse }) });
   return { status, says: says.join("\n"), complains: complains.join("\n") };
 }
 const ours = () => ["--hub", hub.address];
@@ -411,6 +411,48 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     expect((await sayTo({ at: empty("another home") }, copy(), "links", "6Tn4GkB")).status).toBe(1);
   });
 
+  test("another program gets the same list, without a link and without a key [system-map: parts/commands]", async () => {
+    const list = async (at = home) => {
+      const { status, says, complains } = await sayTo({ at }, empty("nowhere"), "links", "--json");
+      expect([status, complains]).toEqual([0, ""]);
+      return JSON.parse(says) as unknown;
+    };
+    expect(await list()).toEqual({ maps: [] }); // nobody has sent anything, and nobody is asked
+    expect([hub.heard, readdirSync(home)]).toEqual([[], []]);
+    const [mine, theirs] = [await sayTo({}, copy(), "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, copy(), "link", "--yes")].map(({ says }) => linkIn(says));
+    hub.there.delete(`maps/${mine!.address}`);
+    expect(await list()).toEqual({ maps: [
+      { short: theirs!.address.slice(0, 7), name: NAME, day: "2027-01-04", wrong: "" },
+      { short: mine!.address.slice(0, 7), name: NAME, day: "2026-12-30", wrong: expect.stringMatching(/^It isn't there now\. /) },
+    ] });
+  });
+
+  test("--open leads the browser to one of them, and no key stands in a command line or on the screen [system-map: parts/commands, arrows/open-the-wiki]", async () => {
+    const link = linkIn((await sayTo({}, (hasAKeyOnce(), copy()), "link", "--yes")).says);
+    const comes: Promise<{ address: string; status: number; to: string | null }>[] = [];
+    const browse = async (address: string) => void comes.push(fetch(address, { redirect: "manual" }).then((r) => ({ address, status: r.status, to: r.headers.get("location") })));
+    const { status, says, complains } = await sayTo({ browse }, empty("nowhere"), "links", link.address.slice(0, 7), "--open");
+    expect([status, says, complains]).toEqual([0, `"${NAME}" is open in your browser.`, ""]);
+    const seen = await Promise.all(comes);
+    expect(seen).toEqual([{ address: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}$/), status: 302, to: `${hub.address}/${link.address}#${link.key}` }]);
+    await expect(fetch(seen[0]!.address)).rejects.toThrow(); // it was good for one visit
+  });
+
+  test("--open says it when there is nothing to open, and when no browser can be started", async () => {
+    const link = linkIn((await sayTo({}, (hasAKeyOnce(), copy()), "link", "--yes")).says);
+    const short = link.address.slice(0, 7);
+    const asked: string[] = [];
+    const none = async (address: string) => Promise.reject(new Error((asked.push(address), "xdg-open isn't here")));
+    const without = `No browser came for it. This shows its link, so you can open it yourself: npx system-map-wiki links ${short}`;
+    for (const by of [{ browse: none }, {}]) expect(await sayTo(by, empty("nowhere"), "links", short, "--open")).toEqual({ status: 1, says: "", complains: without });
+    hub.there.get(`maps/${link.address}`)!.why = "Somebody has reported it.";
+    expect(await sayTo({ browse: none }, empty("nowhere"), "links", short, "--open")).toEqual({ status: 1, says: "", complains: `"${NAME}" can't be opened. The hub has taken it away, because somebody has reported it. Take it back, and it goes from this list.` });
+    hub.there.delete(`maps/${link.address}`);
+    expect((await sayTo({ browse: none }, empty("nowhere"), "links", short, "--open")).complains).toContain(`"${NAME}" can't be opened. It isn't there now.`);
+    expect(asked).toHaveLength(1); // nobody's browser opens an empty page
+    expect((await sayTo({ browse: none, at: empty("another home") }, empty("nowhere"), "links", short, "--open")).complains).toContain("Nobody has sent a map from this computer yet.");
+  });
+
   test("one that isn't there any more says so, and can be taken off the list", async () => {
     const folder = copy();
     const { address } = linkIn((await sayTo({}, folder, "link", ...ours(), "--yes")).says);
@@ -630,7 +672,7 @@ describe("open [system-map: arrows/open-this-link, arrows/open-the-wiki]", () =>
 
 describe("what somebody types wrong around a link", () => {
   test("comes back with how it goes, and a 2", async () => {
-    for (const args of [["link", "x"], ["link", "--instead-of"], ["links", "--yes"], ["fetch", "a", "b"], ["fetch", "--to-try"], ["open", "--look"], ["open", "--yes"], ["take-back", "--hub", "x"], ["check", "--without-questions"], ["constructor"], ["__proto__"]])
+    for (const args of [["link", "x"], ["link", "--instead-of"], ["links", "--yes"], ["links", "--open"], ["links", "a", "b", "--open"], ["links", "a", "--json"], ["links", "a", "--json", "--open"], ["check", "--json"], ["fetch", "a", "b"], ["fetch", "--to-try"], ["open", "--look"], ["open", "--yes"], ["take-back", "--hub", "x"], ["check", "--without-questions"], ["constructor"], ["__proto__"]])
       expect([args, await sayTo({}, copy(), ...args)]).toEqual([args, { status: 2, says: "", complains: expect.stringContaining("npx system-map-wiki link    gives you a link to the map") }]);
   });
 });

@@ -12,5 +12,7 @@ aside: yes
 - They get the address when the page can be opened, and not before.
 - On your own computer it is the next address that is free. A shared wiki has a fixed one. When something else stands there, it doesn't open, and says so.
 - A map that somebody else has sent opens here like any other, and nobody can change it. So does one that you are about to send, as others will see it.
+- When one of your maps has to open in your browser, the server leads the browser to its link. The command that starts the browser has only an address of this computer, made by chance and good for one visit.
+  - Why: other programs on this computer can read what stands behind a command, and the key stands in the link.
 - Whoever shares it hears who can get in, what they can do there, and how many questions from before are open to them.
   - Why: somebody may have written them when nobody else could read them.

@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { pretend, type Pretended } from "../../tests/a-project.ts";
 import { askedIn, but, neverEnds, newspaper, roomBooking } from "../../tests/maps.ts";
 import type { Question } from "../core/index.ts";
-import { door, type Everything, EVERY_WAY_IN, openDoor } from "./index.ts";
+import { door, type Everything, EVERY_WAY_IN, leadOnce, openDoor } from "./index.ts";
 
 const HOST = "127.0.0.1:4747";
 const READY = "arrows/which-articles-are-ready";
@@ -534,6 +534,30 @@ describe("on a real network", () => {
       expect([address, (await fetch(`${address}/api/questions`)).status]).toEqual([address, 200]);
     }
     await opened.close();
+  });
+
+  test("one browser is led to an address with a key in it, and whoever only knows the port gets nothing [system-map: arrows/open-the-wiki]", async () => {
+    const to = "https://hub.example/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT";
+    const [one, other] = [await leadOnce(to), await leadOnce(to)];
+    expect(one.address).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}$/); // as long as a key
+    expect(new URL(one.address).pathname).not.toBe(new URL(other.address).pathname);
+    for (const wrong of [new URL("/", one.address), new URL(new URL(other.address).pathname, one.address), `${one.address}x`]) {
+      const answer = await fetch(wrong, { redirect: "manual" });
+      expect([answer.status, answer.headers.get("location")]).toEqual([404, null]);
+    }
+    const answer = await fetch(one.address, { redirect: "manual" });
+    expect([answer.status, answer.headers.get("location"), answer.headers.get("cache-control"), answer.headers.get("referrer-policy")]).toEqual([302, to, "no-store", "no-referrer"]);
+    expect(await one.came).toBe(true);
+    await expect(fetch(one.address)).rejects.toThrow();
+    other.close();
+    expect(await other.came).toBe(false);
+    await expect(fetch(other.address)).rejects.toThrow();
+  });
+
+  test("when no browser comes, it says so after a while, and closes", async () => {
+    const { address, came } = await leadOnce("https://hub.example/x#y", 50);
+    expect(await came).toBe(false);
+    await expect(fetch(address)).rejects.toThrow();
   });
 
   test("when the port is taken, it takes the next free one, also after many", async () => {

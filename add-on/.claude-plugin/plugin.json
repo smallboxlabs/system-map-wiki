@@ -8,5 +8,6 @@
   "repository": "https://github.com/smallboxlabs/system-map-wiki",
   "license": "Apache-2.0",
   "keywords": ["architecture", "system-design", "diagram", "documentation", "onboarding", "explanation"],
-  "network": { "hosts": ["systemmapwiki.me", "registry.npmjs.org"] }
+  "network": { "hosts": ["systemmapwiki.me", "registry.npmjs.org"] },
+  "types": "./types/index.d.ts"
 }

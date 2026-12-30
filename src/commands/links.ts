@@ -4,7 +4,7 @@
 import { dayInWords, forOthers, GOES_ALONG, inARow, nameIn, read, readQuestions, type SystemMap, talkAt, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, openProject } from "../files/index.ts";
 import { isAddress, type Kept, type Link, markOf, type Mine, newKey, type No, openLink, readKey, readLink, type Sent, SHORT, type Stands, textOfKey, wasOpened, whatIsMine } from "../links/index.ts";
-import { openDoor } from "../server/index.ts";
+import { leadOnce, openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 
 const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
@@ -205,6 +205,40 @@ export async function links(files: Files | null, around: Around, names: readonly
   const first = short(all[0]!);
   const [inOrder, theName] = all.length > 1 ? [", the last one first", "the short name of each"] : ["", "its short name"];
   say(`You have sent ${some(all.length, "map")}${inOrder}:\n\n${lines.join("\n")}\n\nIn front stands ${theName}.\nTo see its link: npx system-map-wiki links ${first}\nTo take it back: npx system-map-wiki take-back ${first}`);
+  return true;
+}
+
+/** The same list for another program. It has no links in it, so whoever reads it can open nothing. */
+export async function linksForAProgram(around: Around): Promise<boolean> {
+  const me = await whoSends(around);
+  const all = (await me?.all()) ?? [];
+  const stands = await me?.look(all);
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), name: m.name, day: m.day, wrong: SAYS[stands!.get(m.address)!] })) }, null, 2));
+  return true;
+}
+
+/** Opens one of theirs in their browser, behind its link. Nothing here says the link, because whoever reads along could open the map with it. */
+export async function openOne(around: Around, name: string): Promise<boolean> {
+  const { say, complain, browse } = around;
+  const me = await whoSends(around);
+  if (!me) {
+    complain(NOTHING_YET);
+    return false;
+  }
+  const its = await oneOf(me, await me.all(), name);
+  const stands = (await me.look([its])).get(its.address)!;
+  const called = its.name ? `"${its.name}"` : "The map";
+  if (stands === "nothing" || stands === "taken away") {
+    complain(`${called} can't be opened. ${SAYS[stands]}`);
+    return false;
+  }
+  const { address, came, close } = await leadOnce(await me.linkTo(its.address));
+  await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
+  if (!(await came)) {
+    complain(`No browser came for it. This shows its link, so you can open it yourself: npx system-map-wiki links ${short(its)}`);
+    return false;
+  }
+  say([`${called} is open in your browser.`, SAYS[stands]].filter(Boolean).join(" "));
   return true;
 }
 

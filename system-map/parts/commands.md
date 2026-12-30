@@ -15,7 +15,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: whoever types it for the first time has no map yet, and wants to see one.
 - `npx system-map-wiki init` brings a project the one folder that Claude needs. It shows the files first, writes them after a yes, and never writes over a file.
 - `npx system-map-wiki add-on` gives Claude Code [the add-on](claude-code.md), or its newest version. Claude Code does that itself, with its own commands. When it isn't there, or something else is missing, you read what to do.
-  - Why it asks nothing first: whoever types it wants just that. And nothing else here ever starts another program.
+  - Why it asks nothing first: whoever types it wants just that. Only one other command here starts another program, and that is your browser: `links --open`.
 - `npx system-map-wiki share` opens it for everybody who can reach this computer. It says so, and at which address. Behind a login it can be told to take the names from there.
 - `npx system-map-wiki check` says what is wrong with a map: which file, which line, and what to write instead. It also says what stands on something else in a picture. It stops a build only when the map itself is wrong.
 - `npx system-map-wiki questions` gives everything that has been asked and answered on this computer. With a file behind it, it asks, answers and deletes what stands in there, all of it or nothing. An open page follows, and no wiki has to be open. When the map says that the team has a wiki of its own, the questions stand there, and the command only says where.
@@ -31,6 +31,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: whoever tries a map wants to see how one is made and kept, too.
 - `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
+- `links --open` and a short name opens that map in your browser, and shows no link. `links --json` gives the list to another program, also without the links.
+  - Why: most of the time somebody wants to see their map, and not its link. A menu can do that with these two, and never has a key in its hands.
 - Without a short name, `fetch` asks for a link that somebody else has sent you, and brings the files of that map into a folder where none is yet. So you can go on with it as your own, and send it on with a link of your own. Theirs stays as it is.
 - `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, or when nobody can tell, `fetch` says so first. It brings no map that a newer version of this app has sent, because something of it would get lost.
 - When the map in a folder has another name than the one that it would replace or take back, a yes behind the command isn't enough. You read both names, and say which one you mean.

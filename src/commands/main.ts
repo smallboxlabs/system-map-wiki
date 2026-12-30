@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { homedir } from "node:os";
 import { createInterface } from "node:readline";
+import { inTheirBrowser } from "./browser.ts";
 import { run } from "./run.ts";
 
 // "system-map-wiki check | head" stops listening before everything is said
@@ -39,6 +40,6 @@ const paste = (question: string) =>
   });
 
 process.exitCode = await run(process.argv.slice(2), {
-  folder: process.cwd(), home: homedir(), today, paste,
+  folder: process.cwd(), home: homedir(), today, paste, browse: inTheirBrowser,
   say: (text) => console.log(text), complain: (text) => console.error(text), ...(isSomebodyThere && { ask }),
 });

@@ -17,7 +17,7 @@ const SENDS = ["links", "browser"];
 
 /** One brings Claude its folder, and the other its add-on. Nothing else in the app knows who Claude is. */
 const KNOW_CLAUDE = ["src/commands/init.ts", "src/commands/add-on.ts"];
-const STARTS_CLAUDE_CODE = "src/commands/add-on.ts";
+const START_A_PROGRAM = ["src/commands/add-on.ts", "src/commands/browser.ts"]; // Claude Code, and somebody's browser
 
 const withoutComments = (code: string) => code.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
 const importsIn = (code: string) => [...code.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*(["'`])([^"'`]+)\1/g)].map((m) => m[2]!);
@@ -37,7 +37,7 @@ export function againstTheMap(files: Record<string, string>, map: SystemMap): st
     }
     for (const wanted of importsIn(code)) {
       if (!wanted.startsWith(".")) {
-        if (/^node:(?:child_process|cluster|worker_threads)$/.test(wanted) && file !== STARTS_CLAUDE_CODE) out.push(`${file} uses ${wanted}, and nothing else here starts another program`); // so it never needs git
+        if (/^node:(?:child_process|cluster|worker_threads)$/.test(wanted) && !START_A_PROGRAM.includes(file)) out.push(`${file} uses ${wanted}, and nothing else here starts another program`); // so it never needs git
         for (const [modules, only, does] of ONLY) if (modules.test(wanted) && part !== only) out.push(`${file} uses ${wanted}, and only ${only} ${does}`);
         if (PURE.includes(part) && wanted.startsWith("node:")) out.push(`${file} uses ${wanted}, and ${part} has only plain functions`);
         if (part === "drawing") out.push(`${file} uses ${wanted}, and drawing uses nothing`);

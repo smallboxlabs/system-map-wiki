@@ -12,6 +12,8 @@ export type Around = {
   ask?: (question: string) => Promise<boolean>;
   /** One line that somebody pastes, or that another program hands over. */
   paste: (question: string) => Promise<string>;
+  /** Starts their browser with an address of this computer. Other programs can read that address, so no key may stand in it. */
+  browse?: (address: string) => Promise<void>;
 };
 
 /** "yes" can stand behind the command already. When nobody is there who could say it, they read how: "toDoIt" is the whole line to type then. */

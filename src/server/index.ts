@@ -1,9 +1,10 @@
 // The door between the browser, Claude's calls and the files. It keeps nothing in mind that isn't on the disk: what it remembers of the last
 // reading only saves it from reading twice.
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import type { IncomingMessage } from "node:http";
+import { createServer, type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createAdaptorServer } from "@hono/node-server";
@@ -228,6 +229,30 @@ export async function openDoor({ port = FIRST_PORT, host = THIS_COMPUTER, ...beh
       if (isTaken && behind.shared) throw new Error(`Port ${at} isn't free on this computer. Close what stands there, or take another one.`, { cause: e });
       if (!isTaken || at >= port + 50) throw e;
     }
+}
+
+/**
+ * Leads one browser to an address with a key in it, such as the link to a map. Other programs on this computer can read what stands behind a command. So the
+ * browser is started with an address of this computer, made by chance and good for one visit, and the key goes to it from here. "came" says whether one came.
+ */
+export async function leadOnce(to: string, patience = 20_000): Promise<{ address: string; came: Promise<boolean>; close: () => void }> {
+  const way = `/${randomBytes(16).toString("base64url")}`;
+  const leading = createServer((asked, answer) => {
+    if (asked.method !== "GET" || asked.url !== way) return void answer.writeHead(404, { Connection: "close" }).end();
+    answer.once("close", () => over(true)); // the browser has it, or it has gone away
+    answer.writeHead(302, { Location: to, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", Connection: "close" }).end();
+    leading.close(); // whoever comes now is too late
+  });
+  let over!: (hasCome: boolean) => void;
+  const came = new Promise<boolean>((done) => (over = done)).finally(() => {
+    clearTimeout(waiting);
+    leading.close();
+    leading.closeAllConnections(); // a browser can hold one more open, just in case
+  });
+  const waiting = setTimeout(() => over(false), patience);
+  leading.listen(0, THIS_COMPUTER);
+  await once(leading, "listening");
+  return { address: `http://${THIS_COMPUTER}:${(leading.address() as AddressInfo).port}${way}`, came, close: () => over(false) };
 }
 
 /** Under which numbers others find this computer. There can be several, one for each network. */

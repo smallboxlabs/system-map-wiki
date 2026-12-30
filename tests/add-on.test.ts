@@ -1,4 +1,5 @@
-// The add-on for Claude Code is text, and one small program. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
+// The add-on for Claude Code is text, one small program and a menu. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
+// What the menu does when somebody clicks is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -7,22 +8,27 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/commands/run.ts";
+import { SHORT } from "../src/links/index.ts";
+import { LETTERS } from "../src/links/letters.ts";
 import { root } from "./maps.ts";
 
 const textOf = (file: string) => readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 const jsonOf = (file: string) => JSON.parse(textOf(file)) as Record<string, any>;
 const all = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`);
 const pages = all.filter((f) => f.endsWith(".md"));
-const SKILLS = ["make", "together", "link", "my-maps"];
+const SKILLS = ["make", "together", "link"];
+const CODE = ["without-asking.mjs", "hooks/menu.tsx"];
 const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
 const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
 const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
 const its = jsonOf("add-on/.claude-plugin/plugin.json");
 const { version } = jsonOf("package.json");
 
-test("it has four skills and a reader, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
+test("it has three skills, a reader and a menu, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
   expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", ...SKILLS.map((skill) => `add-on/skills/${skill}/SKILL.md`), ...Object.keys(COPIES)].sort());
-  expect(all.filter((f) => !f.endsWith(".md") && path.posix.extname(f)).sort()).toEqual(["add-on/.claude-plugin/plugin.json", "add-on/without-asking.mjs"]); // and one small program, no more
+  const around = [".claude-plugin/plugin.json", "hooks/hooks.json", "types/index.d.ts", "tests/menu.test.tsx"];
+  expect(all.filter((f) => !f.endsWith(".md") && path.posix.extname(f)).sort()).toEqual([...CODE, ...around].map((f) => `add-on/${f}`).sort()); // no more code than its page says
+  for (const f of CODE) expect(textOf("add-on/README.md")).toContain(`\`${f}\``);
   for (const [copy, its] of Object.entries(COPIES)) expect([copy, textOf(copy)]).toEqual([copy, textOf(its)]);
 });
 
@@ -120,7 +126,7 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
     expect(hears(`${APP} check`, anyTerminal)).toBe(process.platform === "win32" ? "nothing" : "allow");
   });
 
-  test("each of the four skills has it at its side for as long as they talk, in both kinds of terminal, and may read its own pages", () => {
+  test("each of the three skills has it at its side for as long as they talk, in both kinds of terminal, and may read its own pages", () => {
     for (const skill of SKILLS) {
       const { hooks, "allowed-tools": reads } = factsOf(`add-on/skills/${skill}/SKILL.md`);
       expect(reads).toBe("Read(${CLAUDE_PLUGIN_ROOT}/**)"); // without it somebody is asked whether Claude may read our own pages
@@ -129,16 +135,39 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
     }
   });
 
-  test("whoever sees all of their maps sees no link: one goes into the talk only when they have named that map", () => {
-    const text = textOf("add-on/skills/my-maps/SKILL.md");
-    const typed = [...text.matchAll(/system-map-wiki@[\d.]+ ([^`]+)`/g)].map((m) => m[1]);
-    expect(typed).toEqual(["links", "links <short name>"]); // it can send nothing, and take nothing back
-    expect([hears(`${APP} links`), hears(`${APP} links 7KpXw2R`)]).toEqual(["allow", "nothing"]); // so somebody is asked before a link stands there
+  test("whoever sees all of their maps sees no link: one goes into the talk only when they have named that map, and are asked", () => {
+    expect([hears(`${APP} links`), hears(`${APP} links 7KpXw2R`)]).toEqual(["allow", "nothing"]);
   });
 
   test("what stands for a yes needs one first", () => {
     // on 30 December 2026 a fresh Claude took a map back in the same turn in which it had looked which one it was
     expect(textOf("add-on/skills/link/SKILL.md")).toContain("never type it in the same turn");
+  });
+});
+
+describe("the menu [system-map: arrows/make-a-map-of-this]", () => {
+  const menu = textOf("add-on/hooks/menu.tsx");
+
+  test("Claude Code finds it, and keeps what it remembers under the name of this add-on", () => {
+    expect(jsonOf("add-on/hooks/hooks.json")).toEqual({ modules: ["./menu.tsx"] });
+    expect(its.types).toBe("./types/index.d.ts");
+    expect(menu).toContain(`atom({ plugin: "${its.name}", key: "menu" }`);
+    expect(textOf("add-on/types/index.d.ts")).toContain(`"${its.name}": { menu: Menu }`);
+  });
+
+  test("it runs this version of the app, and only two of its commands. Neither of them says a link [system-map: parts/commands]", () => {
+    expect(JSON.parse(/^const APP = (\[.*\]);$/m.exec(menu)![1]!)).toEqual(["npx", "-y", "--prefix", ".", `system-map-wiki@${version}`]);
+    expect([...menu.matchAll(/\bapp\(\$, ([^)]*)\)/g)].map((m) => m[1])).toEqual(['"links", "--json"', '"links", short, "--open"']);
+    expect(menu.match(/\$\.process\b/g)).toHaveLength(1);
+    expect(menu).not.toMatch(/\$\.(?:http|fs|mcp|model|agent|tool)\b/); // it asks nobody else, and opens no file
+  });
+
+  test("it takes each map as the app tells it [system-map: parts/commands]", () => {
+    const map = /export type SentMap = \{\n([^]*?)\n\};/.exec(textOf("add-on/types/index.d.ts"))![1]!;
+    expect([...map.matchAll(/^  (\w+): string;$/gm)].map((m) => m[1])).toEqual(["short", "name", "day", "wrong"]); // links.test.ts has the same four
+    const itsShort = new RegExp(/^const SHORT = \/(.*)\/;$/m.exec(menu)![1]!);
+    for (const letter of LETTERS) expect(letter.repeat(SHORT)).toMatch(itsShort);
+    for (const other of ["", "7KpXw2", "7KpXw2Rt", "a&calc", "7KpXw2 ", "--open"]) expect(other).not.toMatch(itsShort);
   });
 });
 
