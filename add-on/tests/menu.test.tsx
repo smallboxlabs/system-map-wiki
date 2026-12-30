@@ -342,9 +342,13 @@ describe("whoever has sent many", () => {
   test("in a narrow window the days are left out, because they stand behind the sign, too", async ($, on) => {
     computer(on);
     await $.session.start(START);
-    const ui = await $.ui.mount(low(14, 40));
+    const ui = await $.ui.mount(low(14, 50));
     await typeAndWait($, ui);
     expect(mapsIn(await lines(ui))).toEqual(["  1.  How a payment arrives   \u25b8", "  2.  The bakery              \u25b8"]);
+    await ui.unmount();
+    const wider = await $.ui.mount(low(14, 51)); // as soon as the names fit beside them, they are there
+    await typeAndWait($, wider);
+    expect(mapsIn(await lines(wider))[1]).toBe("  2.  The bakery              30 December 2026   \u25b8");
   });
 
   test("a name that is too long is cut, and the days stand below each other", async ($, on) => {

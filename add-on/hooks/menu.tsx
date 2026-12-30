@@ -235,8 +235,9 @@ export const register: Register = (on) => {
     const beside = ({ wrong, day }: SentMap) => (wrong ? wrong.split(". ")[0]! : inWords(day));
     const widest = (words: (map: SentMap) => string) => Math.max(...shown.map((map) => widthOf(words(map))));
     const room = bodyColumns - 11; // the number stands in front of the name, and the sign at the end
-    const days = room - widest(beside) - 3 >= 18 ? widest(beside) + 3 : 0; // in a narrow window they stand only behind the sign
-    const wide = Math.min(widest(({ name }) => name), room - days);
+    const names = widest(({ name }) => name);
+    const days = room - widest(beside) - 3 >= Math.min(names, 30) ? widest(beside) + 3 : 0; // in a narrow window they stand only behind the sign
+    const wide = Math.min(names, room - days);
     return (
       <Box flexDirection="column">
         <Text bold>Your maps</Text>
