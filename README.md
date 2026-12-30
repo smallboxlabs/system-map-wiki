@@ -88,7 +88,7 @@ It says what would go, who is named in it, and what stays on your computer. With
 - **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without the link, not by us either: the map is locked on your computer first, and the key stands only in the link.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
 - **When your map changes,** type the same line again. The link stays the same, and everybody who has it sees the new version.
-- **To see which maps you have sent,** type `npx system-map-wiki links`. To take one away, type `npx system-map-wiki take-back`. When nobody has opened a map for two years, it goes by itself.
+- **To see which maps you have sent,** type `npx system-map-wiki links`, or `/system-map:my-maps` when you have [the add-on](#a-small-map-of-one-thing). To take one away, type `npx system-map-wiki take-back`. When nobody has opened a map for two years, it goes by itself.
 - **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`.
 - **Keep a copy of the file `.system-map-wiki-key.json`** in a safe place. It is in your home folder, and shows that these maps are yours, on another computer too. There is no account, so when the file is lost, you can't change your maps any more. To have one taken away then, [write to us](https://systemmapwiki.me/about).
 

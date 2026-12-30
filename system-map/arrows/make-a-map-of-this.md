@@ -20,7 +20,8 @@ aside: yes
   - Why: a wrong picture that somebody can correct brings more to light than an empty page and ten questions.
 - Claude says what this doesn't show. A map can be clear, and still be wrong about the system. Only somebody who knows the system can tell.
 - Nothing is sent before they have seen what would go, and what in it may not be for others, and have said yes.
-- They can ask in plain words which maps they have sent, send a new version to the same link, and take one back.
+- Every map that they send stands on a list of their own by itself. `/system-map:my-maps` shows it, and gives them the link of the one that they name. Nobody has to write a link down to find a map again.
+- They can also ask for that in plain words, and in the same way send a new version to the same link, or take a map back.
 
 ## When it goes wrong
 

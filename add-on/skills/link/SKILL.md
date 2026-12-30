@@ -1,6 +1,6 @@
 ---
 name: link
-description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It also says which maps were sent, sends a new version to the same link, and takes maps back. Use it when somebody wants a link to a map, or says "which maps have I sent?" or "take back the one from yesterday". Never send, replace or take back anything before they have seen what, and have said yes.
+description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It also sends a new version to the same link, and takes maps back. Use it when somebody wants to send a map, or says "take back the one from yesterday". When they only want to see which maps they have sent, or the link of one of them, /system-map:my-maps does that. Never send, replace or take back anything before they have seen what, and have said yes.
 argument-hint: "[which map, or what to do with the ones that you have sent]"
 allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**)
 hooks:

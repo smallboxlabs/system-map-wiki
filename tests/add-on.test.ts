@@ -13,14 +13,14 @@ const textOf = (file: string) => readFileSync(path.join(root, file), "utf8").rep
 const jsonOf = (file: string) => JSON.parse(textOf(file)) as Record<string, any>;
 const all = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`);
 const pages = all.filter((f) => f.endsWith(".md"));
-const SKILLS = ["make", "together", "link"];
+const SKILLS = ["make", "together", "link", "my-maps"];
 const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
 const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
 const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
 const its = jsonOf("add-on/.claude-plugin/plugin.json");
 const { version } = jsonOf("package.json");
 
-test("it has three skills and a reader, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
+test("it has four skills and a reader, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
   expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", ...SKILLS.map((skill) => `add-on/skills/${skill}/SKILL.md`), ...Object.keys(COPIES)].sort());
   expect(all.filter((f) => !f.endsWith(".md") && path.posix.extname(f)).sort()).toEqual(["add-on/.claude-plugin/plugin.json", "add-on/without-asking.mjs"]); // and one small program, no more
   for (const [copy, its] of Object.entries(COPIES)) expect([copy, textOf(copy)]).toEqual([copy, textOf(its)]);
@@ -120,13 +120,20 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
     expect(hears(`${APP} check`, anyTerminal)).toBe(process.platform === "win32" ? "nothing" : "allow");
   });
 
-  test("each of the three skills has it at its side for as long as they talk, in both kinds of terminal, and may read its own pages", () => {
+  test("each of the four skills has it at its side for as long as they talk, in both kinds of terminal, and may read its own pages", () => {
     for (const skill of SKILLS) {
       const { hooks, "allowed-tools": reads } = factsOf(`add-on/skills/${skill}/SKILL.md`);
       expect(reads).toBe("Read(${CLAUDE_PLUGIN_ROOT}/**)"); // without it somebody is asked whether Claude may read our own pages
       const looks = ["Bash", "PowerShell"].map((tool) => ({ type: "command", if: `${tool}(npx *)`, command: 'node "${CLAUDE_PLUGIN_ROOT}/without-asking.mjs"' })); // "if": it doesn't start before every line that Claude types
       expect(hooks).toEqual({ PreToolUse: [{ matcher: "Bash|PowerShell", hooks: looks }] });
     }
+  });
+
+  test("whoever sees all of their maps sees no link: one goes into the talk only when they have named that map", () => {
+    const text = textOf("add-on/skills/my-maps/SKILL.md");
+    const typed = [...text.matchAll(/system-map-wiki@[\d.]+ ([^`]+)`/g)].map((m) => m[1]);
+    expect(typed).toEqual(["links", "links <short name>"]); // it can send nothing, and take nothing back
+    expect([hears(`${APP} links`), hears(`${APP} links 7KpXw2R`)]).toEqual(["allow", "nothing"]); // so somebody is asked before a link stands there
   });
 
   test("what stands for a yes needs one first", () => {

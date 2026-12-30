@@ -36,7 +36,8 @@ It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newe
 
 - `/system-map:make` makes a map, or changes one. You can also just ask for a map.
 - `/system-map:together` explores something with you while the map grows. You can also just say that you want to.
-- `/system-map:link` gets a link to a map. It also says which maps you have sent, and takes them back.
+- `/system-map:link` gets a link to a map. It also sends a new version to the same link, and takes a map back.
+- `/system-map:my-maps` lists the maps that you have sent, and gives you the link of the one that you name. You write nothing down for that: every map that you send stands on your list by itself.
 - A reader that knows nothing. `/system-map:make` calls it.
 
 It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with, also in a project that has another one. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.

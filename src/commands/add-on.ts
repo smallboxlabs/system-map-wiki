@@ -16,6 +16,7 @@ const WHAT_NOW = `Then say what you want to understand, or type one of these:
   /system-map:make       makes a small map that explains one thing to somebody else
   /system-map:together   explores something with you, while the map grows
   /system-map:link       gets a link to a map
+  /system-map:my-maps    shows the maps that you have sent
 
 If Claude Code is open already, type this there: /reload-plugins`;
 
