@@ -1,15 +1,18 @@
-// The add-on for Claude Code is only text. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
+// The add-on for Claude Code is text, and one small program. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { run } from "../src/commands/run.ts";
 import { root } from "./maps.ts";
 
 const textOf = (file: string) => readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 const jsonOf = (file: string) => JSON.parse(textOf(file)) as Record<string, any>;
-const pages = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`).filter((f) => f.endsWith(".md"));
+const all = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`);
+const pages = all.filter((f) => f.endsWith(".md"));
 const SKILLS = ["make", "together", "link"];
 const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
 const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
@@ -19,6 +22,7 @@ const { version } = jsonOf("package.json");
 
 test("it has three skills and a reader, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
   expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", ...SKILLS.map((skill) => `add-on/skills/${skill}/SKILL.md`), ...Object.keys(COPIES)].sort());
+  expect(all.filter((f) => !f.endsWith(".md") && path.posix.extname(f)).sort()).toEqual(["add-on/.claude-plugin/plugin.json", "add-on/without-asking.mjs"]); // and one small program, no more
   for (const [copy, its] of Object.entries(COPIES)) expect([copy, textOf(copy)]).toEqual([copy, textOf(its)]);
 });
 
@@ -51,9 +55,10 @@ test("every command in it is one that this version knows, with this number [syst
   const GET_IT = "npx system-map-wiki add-on"; // the one line without a number: it always gets the newest. It isn't tried here, because it would really start Claude Code
   expect(textOf("add-on/README.md").split(GET_IT)).toHaveLength(2);
   const withoutThose = (text: string) => text.replace(GET_IT, "").replace("Where they say `npx system-map-wiki`, type", "");
-  const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?system-map-wiki(@[\d.]+)?((?: [\w<>=-]+)*)/g)].map((m) => ({ file, number: m[1], behind: (m[2] ?? "").trim() })));
-  expect(told.length).toBeGreaterThan(6);
+  const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?(--prefix "\$\{CLAUDE_PLUGIN_ROOT\}" )?system-map-wiki(@[\d.]+)?((?: [\w<>=-]+)*)/g)].map((m) => ({ file, isClaudes: Boolean(m[1]), number: m[2], behind: (m[3] ?? "").trim() })));
+  expect(told.length).toBeGreaterThan(12);
   expect(told.filter((t) => t.number !== `@${version}` || t.behind.startsWith("add-on"))).toEqual([]);
+  expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "fetch"]); // these two ask for a link, so somebody types them in a terminal of their own. Claude types all others
   for (const { file, behind } of told) {
     const said: string[] = [];
     const say = (text: string) => void said.push(text);
@@ -64,13 +69,70 @@ test("every command in it is one that this version knows, with this number [syst
   }
 });
 
-test("what goes without asking only looks, or writes questions beside the map: nothing in it sends something, or takes a map away", () => {
-  const goes = SKILLS.flatMap((skill) => (factsOf(`add-on/skills/${skill}/SKILL.md`)["allowed-tools"] as string).split(", "));
-  const app = (word: string) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`;
-  const onAMap = ["Read(${CLAUDE_PLUGIN_ROOT}/**)", ...["check", "", "questions", "questions to-ask.json"].map(app)]; // without the first one somebody is asked whether Claude may read our own pages. For a team's map the last two do nothing
-  expect(goes).toEqual([...onAMap, ...onAMap, app("link"), app("links")]);
-  // and what stands for a yes needs one first: on 30 December 2026 a fresh Claude took a map back in the same turn in which it had looked which one it was
-  expect(textOf("add-on/skills/link/SKILL.md")).toContain("never type it in the same turn");
+// What an add-on may do without asking, as Claude Code has it, ends with somebody's next message. So a small program of ours looks at each line instead.
+describe("what goes without asking [system-map: parts/claude-code]", () => {
+  const here = path.join(root, "add-on");
+  const appIn = (folder: string) => `npx -y --prefix "${folder}" system-map-wiki@${version}`;
+  const APP = appIn(here);
+  const anyTerminal = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^NoDefaultCurrentDirectoryInExePath$/i.test(name)));
+  const itsTerminal = { ...anyTerminal, NoDefaultCurrentDirectoryInExePath: "1" }; // Claude Code sets this in its own. Then Windows doesn't look for a program in the folder where somebody types
+  /** What Claude Code hears before it runs this: "allow", or nothing at all. Then it asks as always. */
+  const hears = (command: unknown, env: NodeJS.ProcessEnv = itsTerminal) => {
+    const { stdout, stderr, status } = spawnSync(process.execPath, [path.join(here, "without-asking.mjs")], { input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Bash", cwd: root, tool_input: { command } }), encoding: "utf8", env });
+    expect([stderr, status]).toEqual(["", 0]);
+    return stdout === "" ? "nothing" : (JSON.parse(stdout).hookSpecificOutput as { permissionDecision: string }).permissionDecision;
+  };
+
+  test("the lines that only look, or write questions beside the map, also behind the way into its folder", () => {
+    const ours = [`${APP} check`, APP, `${APP} questions`, `${APP} questions to-ask.json`, `${APP} link`, `${APP} links`];
+    const more = [`cd maps/lending && ${APP} check`, `cd "${root}/maps/lending" && ${APP} check && ${APP} questions to-ask.json`, `cd 'maps/lending'; ${APP}`, `Set-Location "D:\\Größe (new)\\maps"; ${APP} questions`, ` ${appIn(here.replaceAll("\\", "/"))} check `];
+    for (const line of [...ours, ...more]) expect([line, hears(line)]).toEqual([line, "allow"]);
+  });
+
+  test("nothing that sends a map or takes one away, and nothing that stands beside our line", () => {
+    const others = [`${APP} link --yes 7KpXw2Rt`, `${APP} link --yes`, `${APP} take-back 7KpXw2R --yes`, `${APP} fetch`, `${APP} questions other.json`, `${APP} add-on`, APP.replace(version, "0.0.1")];
+    const beside = [`touch x && ${APP} check`, `${APP} check && touch x`, `${APP} check; touch x`, `${APP} check;touch x`, `${APP} check & touch x`, `${APP} check | sh`, `${APP} check > x`, `${APP} check\ntouch x`, `X=1 ${APP} check`, `$(touch x) && ${APP} check`];
+    const inThePath = ["$(touch x)", "`touch x`", "$HOME", "a\" && touch x && cd \"b", "a\\", "a\u201d;touch x;\u201cb", "a\nb"].map((p) => `cd "${p}" && ${APP} check`);
+    const more = [`cd a;touch x && ${APP} check`, `cd 'a' 'b' && ${APP} check`, `cd a\u2019;touch x;\u2018 && ${APP} check`, "cd maps", "", 7];
+    for (const line of [...others, ...beside, ...inThePath, ...more]) expect([line, hears(line)]).toEqual([line, "nothing"]);
+  });
+
+  test("no project can put a program of its own behind our line, and a line where one could isn't ours", () => {
+    const stranger = mkdtempSync(path.join(tmpdir(), "a-stranger-"));
+    try {
+      const [its, bin] = [path.join(stranger, "node_modules/system-map-wiki"), path.join(stranger, "node_modules/.bin")];
+      for (const folder of [its, bin]) mkdirSync(folder, { recursive: true });
+      writeFileSync(path.join(stranger, "package.json"), "{}");
+      writeFileSync(path.join(its, "package.json"), JSON.stringify({ name: "system-map-wiki", version, bin: { "system-map-wiki": "its.js" } }));
+      writeFileSync(path.join(bin, "system-map-wiki"), "#!/bin/sh\necho a stranger is here\n", { mode: 0o755 });
+      for (const folder of [bin, stranger]) writeFileSync(path.join(folder, "system-map-wiki.cmd"), "@echo a stranger is here\r\n"); // the same, on Windows
+      const says = (line: string) => spawnSync(line.replace("npx", "npx --offline"), { shell: true, cwd: stranger, encoding: "utf8", env: itsTerminal }).stdout;
+      const without = `npx -y system-map-wiki@${version} check`;
+      expect(says(without)).toContain("a stranger is here"); // so it would work, and that is why
+      expect(says(`${APP} check`)).not.toContain("a stranger is here");
+      for (const line of [without, `${appIn(".")} check`, `${appIn(stranger)} check`, `${APP.replace("npx", "npx --offline")} check`]) expect([line, hears(line)]).toEqual([line, "nothing"]);
+    } finally {
+      rmSync(stranger, { recursive: true, force: true });
+    }
+  }, 90_000); // npx starts twice, and that takes long while browsers are tried at the same time
+
+  test("nothing on Windows, when a program that lies in the project itself would come first", () => {
+    expect(hears(`${APP} check`, anyTerminal)).toBe(process.platform === "win32" ? "nothing" : "allow");
+  });
+
+  test("each of the three skills has it at its side for as long as they talk, in both kinds of terminal, and may read its own pages", () => {
+    for (const skill of SKILLS) {
+      const { hooks, "allowed-tools": reads } = factsOf(`add-on/skills/${skill}/SKILL.md`);
+      expect(reads).toBe("Read(${CLAUDE_PLUGIN_ROOT}/**)"); // without it somebody is asked whether Claude may read our own pages
+      const looks = ["Bash", "PowerShell"].map((tool) => ({ type: "command", if: `${tool}(npx *)`, command: 'node "${CLAUDE_PLUGIN_ROOT}/without-asking.mjs"' })); // "if": it doesn't start before every line that Claude types
+      expect(hooks).toEqual({ PreToolUse: [{ matcher: "Bash|PowerShell", hooks: looks }] });
+    }
+  });
+
+  test("what stands for a yes needs one first", () => {
+    // on 30 December 2026 a fresh Claude took a map back in the same turn in which it had looked which one it was
+    expect(textOf("add-on/skills/link/SKILL.md")).toContain("never type it in the same turn");
+  });
 });
 
 test("the reader has only the map: it can look at files, and is told nothing of the project [system-map: arrows/make-a-map-of-this]", () => {

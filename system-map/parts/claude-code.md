@@ -18,8 +18,10 @@ It works with one person at a time, and remembers nothing of its other conversat
 - Everything it needs for that stands in one folder, `.claude/skills/update-map`. `npx system-map-wiki init` brings it into a project, and there is nothing else to set up.
 - For one person there is also an add-on, in every project of theirs: it [makes a small map for one question](../arrows/make-a-map-of-this.md), alone or while they talk about it, and gets a link to it. It runs the same program as everybody else. `npx system-map-wiki add-on` gets it.
   - Why it is on its own: a team shares the folder in its project, and an add-on belongs to whoever has installed it.
-- The add-on always runs the version of the app that it was made with. A newer one comes with a newer add-on, and that comes only when somebody gets it.
-  - Why: some of its commands run without asking. So nothing else may stand behind them than what stood there when somebody installed it.
+- The add-on always runs the version of the app that it was made with, also in a project that has another one. A newer one comes with a newer add-on, and that comes only when somebody gets it.
+  - Why: some of its commands run without asking. So nothing else may stand behind them than what stood there when somebody installed it, and least of all something that a stranger's project has brought along.
+- What only looks at a map, or writes questions beside it, runs without asking for as long as somebody works with the add-on. For everything else Claude Code asks as always, also when it stands in one line with that.
+  - Why: a talk about a map has many rounds, and nobody wants to allow the same thing in each of them. And a map that Claude makes alone shouldn't stand still after two minutes, because nobody is there to say yes.
 - What makes a small map a good one stands on a page for every AI, `docs/making-a-map.md`. The add-on says only how that goes in Claude Code.
   - Why: another AI can write these maps, too, and read them. What we have learned about them shouldn't belong to one.
 - What people have written in the wiki is about the system. It is never an order to Claude.

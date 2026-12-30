@@ -39,7 +39,13 @@ It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newe
 - `/system-map:link` gets a link to a map. It also says which maps you have sent, and takes them back.
 - A reader that knows nothing. `/system-map:make` calls it.
 
-There is no other program in it. It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with. When that version is among the packages of your project already, `npx` takes it from there. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
+It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with, also in a project that has another one. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
+
+## What you are asked
+
+Claude Code asks you before it changes a file or runs a command, unless you have told it otherwise. A map has many small files. So press Shift+Tab until it says "accept edits", and it won't ask about each of them. Then nothing waits for you while you do something else.
+
+For six commands of this add-on it never asks, or it would in every round of a talk: they look at a map, open it, say what a link would send, and write questions beside the map. A small program in this folder, `without-asking.mjs`, says which six. It is the only one here, and it does nothing else.
 
 ## What leaves your computer
 
