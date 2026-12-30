@@ -6,7 +6,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { root } from "./maps.ts";
 
-type Lock = { packages: Record<string, { license?: string; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> }> };
+type Lock = { packages: Record<string, { version?: string; license?: string; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string>; peerDependencies?: Record<string, string> }> };
 const FREE = ["MIT", "ISC", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0"];
 const LETTERS = /^@fontsource/;
 
@@ -60,9 +60,17 @@ test("and it would notice one that isn't, however deep it stands", () => {
   expect(notFree(made, ["c", "d"])).toEqual(["c: OFL-1.1", "d: nothing"]);
 });
 
+const made = JSON.parse(execSync("npm pack --dry-run --json --ignore-scripts", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 50_000_000 })) as Record<string, { files: { path: string }[] }>;
+const all = Object.values(made)[0]!.files.map((f) => f.path);
+
+test("whatever the app needs from others comes with it, just as it was tested: nobody can put something else there later", () => {
+  const folders = [...new Set(all.flatMap((f) => /^(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+(?=\/package\.json$)/.exec(f)?.[0] ?? []))];
+  const theirs = folders.map((f) => `${f} ${(JSON.parse(readFileSync(path.join(root, f, "package.json"), "utf8")) as { version: string }).version}`);
+  expect(theirs.sort()).toEqual(allOf(lock, Object.keys(its.dependencies)).map((f) => `${f} ${lock.packages[f]!.version}`).sort());
+});
+
 test("the package has the app's own map and the folder for a project in it, and nothing that only we need [system-map: parts/files]", () => {
-  const made = JSON.parse(execSync("npm pack --dry-run --json --ignore-scripts", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })) as Record<string, { files: { path: string }[] }>;
-  const inIt = Object.values(made)[0]!.files.map((f) => f.path);
+  const inIt = all.filter((f) => !f.startsWith("node_modules/"));
   const wanted = ["system-map", ".claude/skills/update-map"].flatMap((folder) => readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(root, path.join(f.parentPath, f.name)).split(path.sep).join("/")));
   expect(wanted.length).toBeGreaterThan(30);
   expect(wanted.filter((f) => !inIt.includes(f))).toEqual([]);
