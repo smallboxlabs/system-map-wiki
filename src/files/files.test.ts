@@ -123,7 +123,11 @@ describe.concurrent("write this down [system-map: arrows/keep-this]", () => {
     const { folder, files } = project();
     execFileSync("git", ["init", "-q"], { cwd: folder });
     await write(files, "why-7f3a.json", "{}");
-    expect(execFileSync("git", ["status", "--short", "--untracked-files=all"], { cwd: folder, encoding: "utf8" })).not.toContain("system-map-wiki");
+    const seen = () => execFileSync("git", ["status", "--short", "--untracked-files=all"], { cwd: folder, encoding: "utf8" });
+    expect(seen()).not.toContain("system-map-wiki");
+    writeFileSync(path.join(folder, ".system-map-wiki/.gitignore"), ""); // the open questions of a small map belong to it, so whoever wants them there empties this file, and nothing fills it again
+    await write(files, "and-then-7f3b.json", "{}");
+    expect(seen()).toContain(".system-map-wiki/and-then-7f3b.json");
   });
 
   test("whoever says what to write has seen what stands there now, and can still say no", async () => {

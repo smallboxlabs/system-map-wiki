@@ -214,7 +214,8 @@ is one line for each box, so two people's changes rarely meet.
 ## Questions
 
 What people ask stands in the wiki, and not on the map. On the computer that the wiki runs on, that is the folder `.system-map-wiki`, beside
-`system-map`, with one file for each question. Git passes it over by itself, and the wiki never writes anywhere else.
+`system-map`, with one file for each question. Git passes it over by itself, and the wiki never writes anywhere else. To a small map that explains one
+thing its open questions belong, also for a colleague who gets it through git. Then empty the file `.gitignore` in that folder, and they go along.
 
 ```json
 {
