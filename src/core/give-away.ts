@@ -30,7 +30,7 @@ export function whatItNames(map: SystemMap, questions: readonly Question[], text
   const each = (all: readonly string[]) => [...new Set(all.map(nameIn).filter(Boolean))];
   const said = questions.flatMap((q) => [q.who, ...q.answers.map((a) => a.who)]);
   return {
-    people: each([map.responsible, map.keptBy, ...map.parts.map((p) => p.talkTo), ...said]),
+    people: each([map.responsible, map.keptBy, ...map.parts.map((p) => p.talkTo), ...said]).filter((name) => !/^nobody\b/i.test(name)),
     addresses: each(texts.flatMap((of) => Object.values(of)).flatMap((text) => text.match(ADDRESS) ?? []).map((a) => a.replace(/[.,;:!?*_~]+$/, ""))),
     code: each(map.parts.flatMap((p) => p.code)),
   };

@@ -1,0 +1,12 @@
+{
+  "name": "system-map-wiki",
+  "description": "System Map Wiki for Claude Code",
+  "owner": { "name": "Smallbox Labs" },
+  "plugins": [
+    {
+      "name": "system-map",
+      "source": "./add-on",
+      "description": "Claude makes a small map that explains one thing to somebody who can't ask, tries it on a reader who has nothing else, and gives you a link to it."
+    }
+  ]
+}

@@ -10,6 +10,7 @@ export {
 } from "./map.ts";
 export { findPage } from "./names.ts";
 export { type Paper, paperOf } from "./paper.ts";
+export { pictureOf } from "./picture.ts";
 export { type Answer, answer, ask, fileOf, inShort, nameIn, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whoKnows, whoWrites } from "./questions.ts";
 export { read, stepsIn } from "./read.ts";
 export { dutyOf, type Telling } from "./telling.ts";

@@ -1,10 +1,9 @@
 // The picture of one level. Where everything stands is drawing's answer, and here it is only shown.
 
 import { type CSSProperties, Fragment, useMemo } from "react";
-import { type Arrow, ended, type Level, opensAt, pageAt, partNamed, partsIn, type Question, questionsAt, stepsIn, whereSeen } from "../core/index.ts";
+import { type Arrow, ended, type Level, opensAt, pageAt, partNamed, partsIn, pictureOf, type Question, questionsAt, stepsIn, whereSeen } from "../core/index.ts";
 import { areaOf, draw, type Holds, LOOKS, type Words } from "../drawing/index.ts";
 import { some, titleOf, useHere, useLinks } from "./here.ts";
-import { pictureOf } from "./picture.ts";
 import { insideOf } from "./where.ts";
 import { usePhone } from "./window.ts";
 

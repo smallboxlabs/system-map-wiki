@@ -1,10 +1,10 @@
 {
   "system": {
     "people": [0, 2],
-    "wiki": [35, 0],
-    "map": [43, 25],
-    "claude-code": [9, 28],
-    "hub": [75, 2]
+    "wiki": [39, 0],
+    "map": [47, 25],
+    "claude-code": [14, 30],
+    "hub": [79, 2]
   },
   "wiki": {
     "people": [4, 8],

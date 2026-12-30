@@ -1,0 +1,12 @@
+{
+  "name": "system-map",
+  "displayName": "System Map",
+  "version": "0.2.0",
+  "description": "Claude makes a small map that explains one thing to somebody who can't ask, tries it on a reader who has nothing else, and gives you a link to it.",
+  "author": { "name": "Smallbox Labs", "url": "https://smallboxlabs.me" },
+  "homepage": "https://smallboxlabs.me/system-map-wiki",
+  "repository": "https://github.com/smallboxlabs/system-map-wiki",
+  "license": "Apache-2.0",
+  "keywords": ["architecture", "system-design", "diagram", "documentation", "onboarding", "explanation"],
+  "network": { "hosts": ["systemmapwiki.me", "registry.npmjs.org"] }
+}

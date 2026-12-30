@@ -4,7 +4,7 @@ to: server
 when: somebody asks, answers, or deletes a question
 gets: saved, or the reason why not
 ---
-# Sends what somebody wrote
+# Sends what they wrote
 
 ## What the browser can count on
 

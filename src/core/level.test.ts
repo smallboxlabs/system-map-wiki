@@ -139,7 +139,7 @@ describe("what is seen when a part is open", () => {
   test("the levels of the app's own map", () => {
     const whole = seen(ownMap, "system");
     expect([whole.inside, whole.around]).toEqual([["claude-code", "map", "people", "wiki"], ["hub"]]);
-    expect(whole.arrows).toHaveLength(9);
+    expect(whole.arrows).toHaveLength(10);
     const wiki = seen(ownMap, "wiki");
     expect(wiki.inside).toEqual(["browser", "commands", "core", "drawing", "files", "links", "server"]);
     expect(wiki.around).toEqual(["claude-code", "hub", "map", "people"]);

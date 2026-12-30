@@ -1,7 +1,8 @@
-// What a picture must never do. It gives back a sentence for everything that is wrong with one.
+// What a picture must never do. It gives back a sentence for everything that is wrong with one, and looks at it in another way than the one in which
+// it was drawn. So it finds what the drawing has overlooked.
 
-import type { Drawn, Words } from "../src/drawing/index.ts";
-import { LOOKS, widthOf } from "../src/drawing/index.ts";
+import type { Drawn } from "./draw.ts";
+import { LOOKS, widthOf, type Words } from "./words.ts";
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Spot = readonly [number, number];

@@ -95,6 +95,7 @@ test("without https a page gets no clipboard: the words for an AI are copied all
   expect(readFileSync(await saved.path()).subarray(1, 4).toString()).toBe("PNG");
   await expect(says).toHaveText("Saved as system.png. Put it into a chat.");
   await its.getByRole("button", { name: "Close" }).click();
+  await expect(its).toHaveCount(0); // it has a picture too, with the same boxes
   await inThePicture(anna, "parts/page").click();
   await theField(anna).focus();
   await anna.keyboard.press("ControlOrMeta+V");

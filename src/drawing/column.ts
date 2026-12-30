@@ -8,7 +8,7 @@ import type { Line, Rect, Spot } from "./shapes.ts";
 import { MARK, NUMBER, stepsAt, stepsOn } from "./steps.ts";
 import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
 
-const WIDTHS = [384, 432, 480, 540] as const; // of what stands in the frame. The first one that has room for everything
+const WIDTHS = [384, 432, 448, 480, 540] as const; // of what stands in the frame. The first one that has room for everything
 const MOST = { boxes: 14, wires: 30, orders: 10, sides: 16, tries: 4 }; // with more than that it is no picture for a phone, and what is looked at to find one
 const FRAME = { side: 22, margin: 12, foot: 24 };
 const LEAST = 200; // so wide is a box that an arrow goes past

@@ -1,0 +1,61 @@
+// The add-on for Claude Code is only text. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
+
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test } from "vitest";
+import { parse } from "yaml";
+import { run } from "../src/commands/run.ts";
+import { root } from "./maps.ts";
+
+const textOf = (file: string) => readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
+const jsonOf = (file: string) => JSON.parse(textOf(file)) as Record<string, any>;
+const pages = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`).filter((f) => f.endsWith(".md"));
+const ours = pages.filter((f) => !f.endsWith("/format.md"));
+const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
+const its = jsonOf("add-on/.claude-plugin/plugin.json");
+const { version } = jsonOf("package.json");
+
+test("it has two skills and a reader, and the format as the app itself has it [system-map: parts/claude-code]", () => {
+  expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", "add-on/skills/link/SKILL.md", "add-on/skills/make/SKILL.md", "add-on/skills/make/format.md"]);
+  expect(textOf("add-on/skills/make/format.md")).toBe(textOf("docs/format.md"));
+});
+
+test("whoever types its name in Claude Code gets it from this repository, in the version that belongs to this app", () => {
+  const list = jsonOf(".claude-plugin/marketplace.json");
+  expect(list.plugins).toEqual([expect.objectContaining({ name: its.name, source: "./add-on" })]);
+  expect(its.version).toBe(version);
+  expect(textOf("add-on/README.md")).toContain(`/plugin install ${its.name} --marketplace smallboxlabs/system-map-wiki`);
+  for (const skill of ["make", "link"]) {
+    const facts = factsOf(`add-on/skills/${skill}/SKILL.md`);
+    expect(facts.name).toBe(skill);
+    expect(facts.description.length).toBeLessThan(1024);
+    expect(textOf("add-on/README.md")).toContain(`/${its.name}:${skill}`);
+  }
+});
+
+test("every command in it is one that this version knows, with this number [system-map: parts/commands]", async () => {
+  const told = ours.flatMap((file) => [...textOf(file).matchAll(/npx (?:-y )?system-map-wiki(@[\d.]+)?((?: [\w<>=-]+)*)/g)].map((m) => ({ file, number: m[1], behind: (m[2] ?? "").trim() })));
+  expect(told.length).toBeGreaterThan(6);
+  expect(told.filter((t) => t.number !== `@${version}`)).toEqual([]);
+  for (const { file, behind } of told) {
+    const said: string[] = [];
+    const say = (text: string) => void said.push(text);
+    const words = behind.replace(/<[^>]*>/g, "7fa8bc1").split(" ").filter(Boolean);
+    // in a folder without a map, and with a home where nobody has sent anything, so nothing opens and nothing goes anywhere
+    if (words.length) await run(words[0] === "open" ? ["help"] : words, { folder: path.parse(root).root, home: path.join(root, "tests/nobody"), today: () => "2026-12-30", say, complain: say, paste: async () => "" });
+    expect(said.join("\n"), `${file}: ${behind}`).not.toContain("isn't anything it knows");
+  }
+});
+
+test("what goes without asking only looks: nothing in it sends something, or takes it away", () => {
+  const goes = ["make", "link"].flatMap((skill) => (factsOf(`add-on/skills/${skill}/SKILL.md`)["allowed-tools"] as string).split(", "));
+  expect(goes).toEqual(["check", "", "link", "links"].map((word) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`));
+});
+
+test("the reader has only the map: it can look at files, and is told nothing of the project [system-map: arrows/make-a-map-of-this]", () => {
+  const facts = factsOf("add-on/agents/reader.md");
+  expect(facts.name).toBe("reader");
+  expect(facts.tools.split(", ").sort()).toEqual(["Glob", "Read"]);
+  expect(facts.omitClaudeMd).toBe(true);
+  expect(textOf("add-on/skills/make/SKILL.md")).toContain(`\`${its.name}:${facts.name}\``);
+});

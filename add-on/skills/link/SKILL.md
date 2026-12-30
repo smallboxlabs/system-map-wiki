@@ -1,0 +1,36 @@
+---
+name: link
+description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It also says which maps were sent, sends a new version to the same link, and takes maps back. Use it when somebody wants a link to a map, or says "which maps have I sent?" or "take back the one from yesterday". Never send, replace or take back anything before they have seen what, and have said yes.
+argument-hint: "[which map, or what to do with the ones that you have sent]"
+allowed-tools: Bash(npx -y system-map-wiki@0.2.0 link), Bash(npx -y system-map-wiki@0.2.0 links)
+---
+
+# A link to a map
+
+The map is locked on this computer, and then it goes to a server. Whoever has the link can open it there, and nobody else, because the key stands only in the link. There is no account. What makes a map theirs is a key of their own, in the file `.system-map-wiki-key.json` in their home folder. Never read that file, and never copy it anywhere: whoever has it can read and change all their maps.
+
+What was typed behind the command: "$ARGUMENTS"
+
+## Send a map
+
+1. **Which one?** The folder that has `system-map` in it. When there are several, and nobody has said which, ask.
+2. **See what would go.** Type this in that folder: `npx -y system-map-wiki@0.2.0 link`. It sends nothing. It says how much would go, who is named, and which addresses and places in the code are in it.
+3. **Read all of it with the eyes of a stranger,** the pages and the questions. The program finds names and addresses only where they have a place of their own. Look in the sentences for what isn't for outside: colleagues and customers, what somebody has said about somebody else, passwords, a weak spot that could be used, a plan that isn't public yet.
+4. **Say it in a few lines, and wait for a yes:** what the map is called, what you have found, and what you would take out. Say that whoever has the link can read the map, also when it is passed on, and that a mail or a chat which carries the link can read it too. When the map belongs to a company, ask whether they may send it. And when it takes the place of an older one: everybody who has that link sees the new one from then on.
+5. **When something was changed after that,** begin again at 2. The yes is for what they have seen.
+6. **After the yes,** the same command with `--yes` behind it. Give them the link as it is printed, all of it. Write it nowhere else, not into a file of the project and not into a commit, because the key stands in it.
+
+With the first map comes the key of their own. Tell them where it is, and that they should keep a copy of the file in a safe place, such as a password manager.
+
+## The ones that were sent
+
+- **Which ones are there?** `npx -y system-map-wiki@0.2.0 links` says it: the short name, the day and the link of each.
+- **A new version** goes the same way as the first one, and the link stays. To keep the old one beside it, copy only its `system-map` into a new folder, and send it from there.
+- **Take one back:** `npx -y system-map-wiki@0.2.0 take-back <short name>` says which one it would be. After the yes, the same with `--yes`. The link opens nothing any more. What somebody has seen by then, nobody can take back.
+- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map.
+
+A map goes by itself when nobody has opened it for two years.
+
+## A link that they have got from somebody
+
+It opens in every browser. Whoever doesn't want to trust the page at systemmapwiki.me types `npx -y system-map-wiki@0.2.0 open` in a terminal of their own, and pastes the link there. Never put a link into a command: other programs on this computer can read it there.

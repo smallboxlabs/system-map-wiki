@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, picture, pictures } from "../../tests/a-picture.ts";
-import { wrongIn } from "../../tests/rules-of-the-picture.ts";
+import { wrongIn } from "./look-again.ts";
 import { draw, type Picture } from "./index.ts";
 
 const onAPhone = (p: Picture) => draw({ ...p, narrow: true });

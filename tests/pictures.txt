@@ -1,38 +1,40 @@
 own
-  1087 x 552
-  system: 30 30, 752 x 492, "HOW THIS WIKI WORKS" at 48 58, mark 255 53
-  claude-code: 166 376, 230 x 90, "CLAUDE" at 182 402, "writing on the map what / people decided" at 182 426, mark 396 376
-  hub: 826 116, 220 x 90, "THE HUB" at 842 142, "keeping locked maps for / whoever has a link" at 842 166, "can't read them" at 842 225, mark 1046 116
-  map: 506 346, 230 x 130, "THE MAP'S FILES" at 522 372, "what people have agreed / on, and why" at 522 396, "a folder in git, like your code" at 522 495, mark 736 346
+  1127 x 562
+  system: 30 30, 792 x 502, "HOW THIS WIKI WORKS" at 48 58, mark 255 53
+  claude-code: 216 396, 230 x 90, "CLAUDE" at 232 422, "writing on the map what / people decided" at 232 446, mark 446 396
+  hub: 866 116, 220 x 90, "THE HUB" at 882 142, "keeping locked maps for / whoever has a link" at 882 166, "can't read them" at 882 225, mark 1086 116
+  map: 546 346, 230 x 130, "THE MAP'S FILES" at 562 372, "what people have agreed / on, and why" at 562 396, "a folder in git, like your code" at 562 495, mark 776 346
   people: 76 116, 210 x 90, "YOU AND YOUR TEAM" at 92 142, "asking, answering, and / deciding" at 92 166, mark 286 116
-  wiki: 426 96, 210 x 130, "THE WIKI" at 442 122, "showing the map, and / keeping the questions" at 442 146, mark 636 96
-  arrows/what-can-i-count-on-here: 286 156 to 426 156, "Look at the map" at 301 136, mark 359 156, step 303 156
-  arrows/here-is-my-question: 286 186 to 426 186, "Ask and answer" at 301 214, mark 353 186, step 303 186
-  arrows/bring-the-map-up-to-date: 226 206 to 226 376, "Tell Claude to update / the map" at 63 281, "with /update-map" at 63 323, mark 226 285, step 226 223
-  arrows/what-has-been-asked: 316 376 to 468 226, "Reads the / questions and / answers" at 278 259, mark 375 318, step 333 359
-  arrows/this-was-decided: 396 421 to 506 421, "Writes down / what people / decided" at 408 449, mark 463 421, step 413 421
-  arrows/what-does-the-map-say-now: 571 226 to 571 346, "Reads the files" at 587 286, "in a team, from the main / branch" at 587 309, mark 571 292, step 571 243
-  arrows/this-is-on-the-map-now: 350 376 to 500 226, "Deletes the / answered / question" at 468 286, mark 427 299, step 367 359
-  arrows/keep-this-locked-map: 636 156 to 826 156, "Keep this locked / map" at 658 94, "only after a yes" at 658 136, mark 713 156, step 653 156
-  arrows/what-stands-at-this-address: 636 186 to 826 186, "What stands at this / address?" at 642 214, mark 707 186, step 653 186
+  wiki: 466 96, 210 x 130, "THE WIKI" at 482 122, "showing the map, and / keeping the questions" at 482 146, mark 676 96
+  arrows/what-can-i-count-on-here: 286 156 to 466 156, "Look at the map" at 317 136, mark 370 156, step 303 156
+  arrows/here-is-my-question: 286 186 to 466 186, "Ask and answer" at 317 214, mark 370 186, step 303 186
+  arrows/bring-the-map-up-to-date: 236 206 to 236 396, "Tell Claude to update / the map" at 73 296, "with /update-map" at 73 338, mark 236 301, step 236 223
+  arrows/what-has-been-asked: 366 396 to 508 226, "Reads the / questions and / answers" at 301 296, mark 435 313, step 380 379
+  arrows/this-was-decided: 446 436 to 546 436, "Writes down / what people / decided" at 449 464, mark 511 436, step 463 436
+  arrows/what-does-the-map-say-now: 611 226 to 611 346, "Reads the files" at 627 286, "in a team, from the main / branch" at 627 309, mark 611 292, step 611 243
+  arrows/this-is-on-the-map-now: 400 396 to 540 226, "Deletes the / answered / question" at 516 287, mark 479 300, step 414 379
+  arrows/keep-this-locked-map: 676 156 to 866 156, "Keep this locked / map" at 698 94, "only after a yes" at 698 136, mark 753 156, step 693 156
+  arrows/make-a-map-of-this: 266 206 to 266 396, "Ask for a map of one thing" at 282 250, "with the add-on" at 282 272, mark 266 271, step 266 223
+  arrows/what-stands-at-this-address: 676 186 to 866 186, "What stands at this / address?" at 682 214, mark 747 186, step 693 186
 
 own, on a phone
-  500 x 1078
-  system: 12 238, 476 x 828, "HOW THIS WIKI / WORKS" at 30 266, mark 173 261
-  claude-code: 34 690, 326 x 90, "CLAUDE" at 50 716, "writing on the map what people / decided" at 50 740, mark 360 690
-  hub: 34 12, 432 x 90, "THE HUB" at 50 38, "keeping locked maps for whoever has a link" at 50 62, "can't read them" at 50 83, mark 466 12
-  map: 34 912, 432 x 130, "THE MAP'S FILES" at 50 938, "what people have agreed on, and why" at 50 962, "a folder in git, like your code" at 50 983, mark 466 912
-  people: 34 300, 241 x 90, "YOU AND YOUR TEAM" at 50 326, "asking, answering, and / deciding" at 50 350, mark 275 300
-  wiki: 88 463, 378 x 110, "THE WIKI" at 104 489, "showing the map, and keeping the questions" at 104 513, mark 466 463
-  arrows/what-can-i-count-on-here: 125 390 to 125 463, "Look at / the map" at 141 425, mark 125 433, step 125 407
-  arrows/here-is-my-question: 213 390 to 213 463, "Ask and / answer" at 229 425, mark 213 433, step 213 407
-  arrows/bring-the-map-up-to-date: 72 390 to 72 690, "Tell Claude / to update / the map" at 88 595, "with / /update-map" at 88 654, mark 72 632, step 72 407
-  arrows/what-has-been-asked: 185 690 to 185 573, "Reads the / questions / and / answers" at 201 607, mark 185 632, step 185 673
-  arrows/this-was-decided: 126 780 to 126 912, "Writes down what people / decided" at 142 840, mark 126 846, step 126 797
-  arrows/what-does-the-map-say-now: 386 573 to 386 912, "Reads the / files" at 402 802, "in a team, / from the / main / branch" at 402 842, mark 386 846, step 386 590
-  arrows/this-is-on-the-map-now: 286 690 to 286 573, "Deletes / the / answered / question" at 302 607, mark 286 632, step 286 673
-  arrows/keep-this-locked-map: 301 463 to 301 102, "Keep / this / locked / map" at 317 124, "only after / a yes" at 317 202, mark 301 170, step 301 446
-  arrows/what-stands-at-this-address: 392 463 to 392 102, "What / stands at / this / address?" at 408 145, mark 392 170, step 392 446
+  516 x 1104
+  system: 12 12, 492 x 892, "HOW THIS WIKI WORKS" at 30 40, mark 237 35
+  claude-code: 34 243, 266 x 90, "CLAUDE" at 50 269, "writing on the map what / people decided" at 50 293, mark 300 243
+  hub: 34 1002, 448 x 90, "THE HUB" at 50 1028, "keeping locked maps for whoever has a link" at 50 1052, "can't read them" at 50 1073, mark 482 1002
+  map: 34 656, 237 x 150, "THE MAP'S FILES" at 50 682, "what people have agreed / on, and why" at 50 706, "a folder in git, like your code" at 50 749, mark 271 656
+  people: 34 56, 448 x 70, "YOU AND YOUR TEAM" at 50 82, "asking, answering, and deciding" at 50 106, mark 482 56
+  wiki: 87 431, 395 x 110, "THE WIKI" at 103 457, "showing the map, and keeping the questions" at 103 481, mark 482 431
+  arrows/what-can-i-count-on-here: 326 126 to 326 431, "Look at / the map" at 342 179, mark 326 185, step 326 143
+  arrows/here-is-my-question: 414 126 to 414 431, "Ask and / answer" at 430 282, mark 414 288, step 414 143
+  arrows/bring-the-map-up-to-date: 81 126 to 81 243, "Tell Claude to / update the / map" at 97 148, "with / /update-map" at 97 207, mark 81 185, step 81 143
+  arrows/what-has-been-asked: 125 333 to 125 431, "Reads the / questions / and / answers" at 141 355, mark 125 382, step 125 350
+  arrows/this-was-decided: 71 333 to 71 656, "Writes / down what / people / decided" at 87 574, mark 71 599, step 71 350
+  arrows/what-does-the-map-say-now: 179 541 to 179 656, "Reads the / files" at 195 563, "in a team, / from the main / branch" at 195 603, mark 179 599, step 179 558
+  arrows/this-is-on-the-map-now: 226 333 to 226 431, "Deletes / the / answered / question" at 242 355, mark 226 382, step 226 350
+  arrows/keep-this-locked-map: 297 541 to 297 1002, "Keep this / locked map" at 313 828, "only after a / yes" at 313 868, mark 297 855, step 297 558
+  arrows/make-a-map-of-this: 208 126 to 208 243, "Ask for a / map of one / thing" at 224 148, "with the / add-on" at 224 207, mark 208 185, step 208 143
+  arrows/what-stands-at-this-address: 409 541 to 409 1002, "What / stands at / this / address?" at 425 926, mark 409 953, step 409 558
 
 own wiki
   1212 x 727
@@ -59,44 +61,44 @@ own wiki
   arrows/keep-this-locked-map: 196 561 to 196 151, "Keep this locked / map" at 212 187, "only after a yes" at 212 287, mark 196 193, step 196 544
   arrows/open-the-wiki: 884 561 to 768 381, "Open the wiki" at 845 472, mark 826 471, step 873 544
   arrows/open-this-link: 261 401 to 261 561 and 836 631 to 316 631, "Open this link" at 277 485, mark 261 478, step 261 418
-  arrows/save-this: 446 361 to 576 361, "Sends what / somebody / wrote" at 471 389, mark 511 361, step 463 361
-  arrows/what-does-this-map-mean: 696 381 to 696 511 and 836 579 to 786 567 and 398 401 to 642 511, "What does / this map / mean?" at 606 431, mark 696 446, step 696 398
+  arrows/save-this: 446 361 to 576 361, "Sends what they / wrote" at 454 389, mark 511 361, step 463 361
+  arrows/what-does-this-map-mean: 696 381 to 696 511 and 836 579 to 786 567 and 398 401 to 642 511, "What does this map / mean?" at 544 432, mark 604 494, step 696 398
   arrows/what-stands-at-this-address: 166 561 to 166 151, "What stands / at this / address?" at 64 341, mark 166 356, step 166 544
   arrows/what-stands-there-now: 816 361 to 926 361 and 1001 561 to 1001 391, "What stands / there now?" at 828 389, mark 883 361, step 833 361
-  arrows/where-does-it-all-stand: 386 401 to 386 531, "Where does / every box / go?" at 402 467, mark 386 484, step 386 418
+  arrows/where-does-it-all-stand: 386 401 to 386 531 and 836 591 to 566 591, "Where does / every box / go?" at 402 467, mark 386 484, step 386 418
   arrows/where-is-my-key: 1031 561 to 1031 391, "Where is my / key?" at 1047 475, mark 1031 482, step 1031 544
 
 own wiki, on a phone
-  608 x 1904
-  wiki: 12 389, 584 x 1160, "THE WIKI" at 30 417, mark 123 412
-  browser: 34 433, 347 x 70, "BROWSER" at 50 459, "what people see, and what they can say" at 50 483, mark 381 433
-  claude-code: 34 1610, 301 x 90, "CLAUDE" at 50 1636, "writing on the map what people / decided" at 50 1660, mark 335 1610
-  commands: 303 1069, 271 x 90, "COMMANDS" at 319 1095, "opening the wiki, checking a / map, and getting a link" at 319 1119, mark 574 1069
-  core: 178 920, 252 x 70, "CORE" at 194 946, "what a map means" at 194 970, mark 430 920
-  drawing: 230 751, 200 x 90, "DRAWING" at 246 777, "where everything / stands in the picture" at 246 801, mark 430 751
-  files: 195 1381, 379 x 70, "FILES" at 211 1407, "reading the map, and keeping the questions" at 211 1431, mark 574 1381
-  hub: 278 143, 296 x 110, "THE HUB" at 294 169, "keeping locked maps for whoever / has a link" at 294 193, "can't read them" at 294 236, mark 574 143
-  links: 283 601, 291 x 90, "LINKS" at 299 627, "sending a map, locked, and / opening it with its link" at 299 651, mark 574 601
-  map: 34 1762, 540 x 130, "THE MAP'S FILES" at 50 1788, "what people have agreed on, and why" at 50 1812, "a folder in git, like your code" at 50 1833, mark 574 1762
+  608 x 1964
+  wiki: 12 331, 584 x 1242, "THE WIKI" at 30 359, mark 123 354
+  browser: 34 429, 337 x 70, "BROWSER" at 50 455, "what people see, and what they can say" at 50 479, mark 371 429
+  claude-code: 271 143, 303 x 90, "CLAUDE" at 287 169, "writing on the map what people / decided" at 287 193, mark 574 143
+  commands: 88 1083, 350 x 90, "COMMANDS" at 104 1109, "opening the wiki, checking a map, and / getting a link" at 104 1133, mark 438 1083
+  core: 140 784, 203 x 70, "CORE" at 156 810, "what a map means" at 156 834, mark 343 784
+  drawing: 88 914, 201 x 90, "DRAWING" at 104 940, "where everything / stands in the picture" at 104 964, mark 289 914
+  files: 249 1271, 325 x 90, "FILES" at 265 1297, "reading the map, and keeping the / questions" at 265 1321, mark 574 1271
+  hub: 34 1633, 355 x 110, "THE HUB" at 50 1659, "keeping locked maps for whoever has a / link" at 50 1683, "can't read them" at 50 1726, mark 389 1633
+  links: 34 1421, 355 x 90, "LINKS" at 50 1447, "sending a map, locked, and opening it / with its link" at 50 1471, mark 389 1421
+  map: 34 1822, 540 x 130, "THE MAP'S FILES" at 50 1848, "what people have agreed on, and why" at 50 1872, "a folder in git, like your code" at 50 1893, mark 574 1822
   people: 34 12, 540 x 70, "YOU AND YOUR TEAM" at 50 38, "asking, answering, and deciding" at 50 62, mark 574 12
-  server: 34 1232, 407 x 70, "SERVER" at 50 1258, "the one door, for the page and for Claude" at 50 1282, mark 441 1232
-  arrows/what-can-i-count-on-here: 153 82 to 153 433, "Look at the / map" at 169 105, mark 153 125, step 153 99
-  arrows/here-is-my-question: 262 82 to 262 433, "Ask and answer" at 278 325, mark 262 321, step 262 99
-  arrows/what-has-been-asked: 78 1610 to 78 1302, "Reads the / questions / and / answers" at 94 1473, mark 78 1500, step 78 1593
-  arrows/what-does-the-map-say-now: 361 1451 to 361 1762, "Reads the files" at 377 1722, "in a team, from the main branch" at 377 1743, mark 361 1731, step 361 1468
-  arrows/this-is-on-the-map-now: 179 1610 to 179 1302, "Deletes the answered / question" at 195 1571, mark 179 1567, step 179 1593
-  arrows/give-me-a-link: 456 1069 to 456 691, "Give me / a link" at 472 875, mark 456 881, step 456 1052
-  arrows/is-there-anything-new: 70 503 to 70 1232, "Is there / anything / new?" at 86 863, mark 70 881, step 70 520
-  arrows/keep-this: 232 1302 to 232 1381, "Hands over / what people / wrote" at 248 1324, mark 232 1345, step 232 1319
-  arrows/keep-this-locked-map: 407 601 to 407 253, "Keep / this / locked / map" at 423 275, "only after / a yes" at 423 353, mark 407 321, step 407 584
-  arrows/open-the-wiki: 339 1159 to 339 1232, "Open the wiki" at 355 1206, mark 339 1202, step 339 1176
-  arrows/open-this-link: 322 503 to 322 601 and 545 1069 to 545 691, "Open / this link" at 338 546, mark 322 552, step 322 520
-  arrows/save-this: 162 503 to 162 1232, "Sends what / somebody / wrote" at 178 1012, mark 162 1030, step 162 520
-  arrows/what-does-this-map-mean: 287 1232 to 287 990 and 339 1069 to 339 990 and 214 503 to 214 920, "What does / this map / mean?" at 355 1012, mark 339 1026, step 339 1052
-  arrows/what-stands-at-this-address: 498 601 to 498 253, "What / stands at / this / address?" at 514 525, mark 498 552, step 498 584
-  arrows/what-stands-there-now: 349 1302 to 349 1381 and 467 1159 to 467 1381, "What stands / there now?" at 365 1339, mark 349 1345, step 349 1319
-  arrows/where-does-it-all-stand: 267 503 to 267 751, "Where does every box / go?" at 283 713, mark 267 721, step 267 520
-  arrows/where-is-my-key: 495 1159 to 495 1381, "Where is / my key?" at 511 1336, mark 495 1342, step 495 1176
+  server: 192 597, 382 x 70, "SERVER" at 208 623, "the one door, for the page and for Claude" at 208 647, mark 574 597
+  arrows/what-can-i-count-on-here: 146 82 to 146 429, "Look at the / map" at 162 105, mark 146 125, step 146 99
+  arrows/here-is-my-question: 255 82 to 255 429, "Ask and answer" at 271 286, mark 255 282, step 255 99
+  arrows/what-has-been-asked: 397 233 to 397 597, "Reads the / questions / and / answers" at 413 255, mark 397 282, step 397 250
+  arrows/what-does-the-map-say-now: 415 1361 to 415 1822, "Reads the files" at 431 1765, "in a team, from the main / branch" at 431 1786, mark 415 1783, step 415 1378
+  arrows/this-is-on-the-map-now: 498 233 to 498 597, "Deletes / the / answered / question" at 514 353, mark 498 380, step 498 250
+  arrows/give-me-a-link: 132 1173 to 132 1421, "Give me a / link" at 148 1383, mark 132 1391, step 132 1190
+  arrows/is-there-anything-new: 228 499 to 228 597, "Is there / anything / new?" at 244 533, mark 228 548, step 228 516
+  arrows/keep-this: 464 667 to 464 1271, "Hands / over / what / people / wrote" at 480 689, mark 464 726, step 464 684
+  arrows/keep-this-locked-map: 72 1511 to 72 1633, "Keep this locked map" at 88 1533, "only after a yes" at 88 1554, mark 72 1554, step 72 1528
+  arrows/open-the-wiki: 369 1083 to 369 667, "Open the / wiki" at 385 876, mark 369 884, step 369 1066
+  arrows/open-this-link: 72 499 to 72 1421 and 233 1173 to 233 1421, "Open this link" at 88 1047, mark 72 1044, step 72 516
+  arrows/save-this: 320 499 to 320 597, "Sends / what / they / wrote" at 336 521, mark 320 548, step 320 516
+  arrows/what-does-this-map-mean: 231 667 to 231 784 and 315 1083 to 315 854 and 176 499 to 176 784, "What does this / map mean?" at 247 720, mark 231 726, step 231 684
+  arrows/what-stands-at-this-address: 252 1511 to 252 1633, "What stands at this / address?" at 268 1595, mark 252 1603, step 252 1528
+  arrows/what-stands-there-now: 543 667 to 543 1271 and 285 1173 to 285 1271, "What / stands / there / now?" at 301 1195, mark 285 1222, step 285 1190
+  arrows/where-does-it-all-stand: 124 499 to 124 914 and 199 1083 to 199 1004, "Where does / every box / go?" at 215 1026, mark 199 1040, step 199 1066
+  arrows/where-is-my-key: 363 1173 to 363 1271, "Where is / my key?" at 379 1216, mark 363 1222, step 363 1190
 
 own files
   657 x 483

@@ -8,6 +8,7 @@ import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
 import { fetchMap, link, links, open, takeBack } from "./links.ts";
+import { onThePictures } from "./look.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
@@ -91,7 +92,7 @@ export async function run(args: string[], around: Around): Promise<number> {
     const files = openProject(folder);
     if (word === "link") return (await link(files, told, { isYes, withoutQuestions: options["without-questions"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
     const texts = await files.read();
-    const { map, wrong, look } = read(texts.map);
+    const { map, wrong, look: atThePages } = read(texts.map);
     if (word === "") {
       const { addresses } = await openDoor({ files, today: around.today });
       say(`${map.name}\n\n  ${addresses[0]}\n\nOnly this computer can open it. How to share it with your team, with a login or without one: npx system-map-wiki help\nWhen a file of the map changes, the page follows by itself. Ctrl+C closes it.`);
@@ -112,6 +113,7 @@ export async function run(args: string[], around: Around): Promise<number> {
       say(`${map.name}\n\n${first.map((address) => `  ${address}`).join("\n")}\n\n${listens}${who}${old}\n${names}${map.wiki ? "" : write}\nWhen a file of the map changes, every open page follows by itself. Ctrl+C closes it.`);
       return FINE;
     }
+    const look = [...atThePages, ...(wrong.length ? [] : onThePictures(map, texts.map["places.json"]))];
     const list = (of: Remark[]) => of.map((r) => `${path.relative(around.folder, path.join(folder, "system-map", r.file))}:${r.line}  ${r.says}`).join("\n");
     say(wrong.length ? `${some(wrong.length, "mistake")}:\n${list(wrong)}` : `The map holds together: ${some(map.parts.length, "part")}, ${some(map.arrows.length, "arrow")} and ${some(map.events.length, "event")}.`);
     if (look.length) say(`\n${some(look.length, "thing")} worth a look, and no mistake:\n${list(look)}`);

@@ -1,6 +1,6 @@
 {
   "name": "system-map-wiki",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One map of your system, for your team and for Claude. It shows what each part is responsible for, and what the others can count on.",
   "keywords": [
     "architecture",

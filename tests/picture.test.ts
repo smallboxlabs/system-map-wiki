@@ -1,11 +1,9 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { pictureOf } from "../src/browser/picture.ts";
-import { level, read, type Texts } from "../src/core/index.ts";
-import { draw, type Drawn, LOOKS, type Words } from "../src/drawing/index.ts";
+import { level, pictureOf, read, type Texts } from "../src/core/index.ts";
+import { boxesOnEachOther, draw, type Drawn, LOOKS, wordsOutside, type Words, wrongIn } from "../src/drawing/index.ts";
 import { damaged } from "./damage.ts";
 import { newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
-import { boxesOnEachOther, wordsOutside, wrongIn } from "./rules-of-the-picture.ts";
 
 const drawn = (texts: Texts, part: string, narrow = false) => {
   const { map } = read(texts);
@@ -55,7 +53,7 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
     for (const [name, [texts, part]] of Object.entries({ ...ours, "web-shop": [webShop, "shop"], warehouse: [webShop, "warehouse"] } as const)) {
       const { picture } = drawn(texts, part, true);
       expect([name, wrongIn(picture)]).toEqual([name, []]);
-      const least = name === "own wiki" ? 9 : 10; // eleven boxes and 21 lines. It is for whoever changes the app's code, and they seldom do that on a phone
+      const least = name === "own wiki" ? 9 : 10; // eleven boxes and 22 lines. It is for whoever changes the app's code, and they seldom do that on a phone
       expect([name, (phone / picture.width) * LOOKS.say.size >= least]).toEqual([name, true]); // the letters beside an arrow
       expect([name, picture.boxes.map((b) => b.id).sort()]).toEqual([name, drawn(texts, part).picture.boxes.map((b) => b.id).sort()]);
     }

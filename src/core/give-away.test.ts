@@ -10,6 +10,10 @@ describe("what a map gives away [system-map: arrows/what-does-this-map-mean]", (
     expect(names(tiny, asked).people).toEqual(["the architect", "Claude", "Ben", "Anna", "Carla", "Claude, for Dan"]);
     expect(names(tiny).people).toEqual(["the architect", "Claude", "Ben", "Anna"]);
   });
+  test("nobody is no name: that is what stands there when nobody has said who it is", () => {
+    const map = { ...tiny, "map.json": tiny["map.json"]!.replace("the architect", "nobody has said who") };
+    expect(names(map).people).toEqual(["Claude", "Ben", "Anna"]);
+  });
   test("every address, wherever it stands: on the web, for a mail, or in numbers", () => {
     const map = and(and(tiny, "parts/desk.md", "\nSee [the board](https://board.our-team.example/x?y=1), <http://10.0.0.7:8080>, or write to anna@our-team.example.\n"), "words.md", "- **db**: it is 192.168.1.20.\n");
     const asked = { "why-1.json": JSON.stringify({ at: "parts/desk", who: "Carla", day: "2026-12-30", words: "Is it https://board.our-team.example/x?y=1?", answers: [] }) };

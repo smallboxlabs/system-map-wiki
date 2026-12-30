@@ -1,9 +1,10 @@
-// From the map to what the drawing has to know: names, words and places, and nothing of what they mean.
+// From the map to what a drawing has to know: names, words and places, and nothing of what they mean.
 
-import { type Arrow, type Level, opensAt, pageAt, partNamed, partsIn, placeOf, stepsIn, type SystemMap } from "../core/index.ts";
-import type { Picture } from "../drawing/index.ts";
+import { type Level, opensAt } from "./level.ts";
+import { type Arrow, pageAt, partNamed, partsIn, placeOf, type SystemMap } from "./map.ts";
+import { stepsIn } from "./read.ts";
 
-export function pictureOf(map: SystemMap, seen: Level): Picture {
+export function pictureOf(map: SystemMap, seen: Level) {
   const told = stepsIn(partNamed(map, opensAt(map))?.before ?? []).flatMap((s) => s.at); // the arrows, as the first page tells of them
   return {
     frame: { id: seen.part, title: partNamed(map, seen.part)?.title ?? seen.part },

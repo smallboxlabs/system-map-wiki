@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, picture, pictures } from "../../tests/a-picture.ts";
-import { boxesOnEachOther, wordsOutside, wrongIn } from "../../tests/rules-of-the-picture.ts";
+import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
 import { broken, draw, type Picture, widthOf } from "./index.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;

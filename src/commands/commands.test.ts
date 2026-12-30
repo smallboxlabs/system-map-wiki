@@ -61,6 +61,18 @@ describe("check [system-map: parts/commands]", () => {
     expect(says).toMatch(/^The map holds together: .*\n\n1 thing worth a look, and no mistake:\n.*which-rooms-are-free\.md:1 {2}Nobody can read here/);
   });
 
+  test("words that stand on something in a picture: which ones, on what, and what to do [system-map: arrows/where-does-it-all-stand]", async () => {
+    const folder = copy();
+    const places = path.join(folder, "system-map", "places.json");
+    const all = JSON.parse(readFileSync(places, "utf8")) as Record<string, Record<string, [number, number]>>;
+    for (const [i, box] of Object.keys(all.system!).entries()) all.system![box] = [i * 21, 0]; // side by side, and no room between them
+    writeFileSync(places, JSON.stringify(all, null, 2));
+    const { status, says } = await say(folder, "check");
+    expect(status).toBe(0);
+    expect(says).toMatch(/^The map holds together: .*\n\n\d+ things worth a look, and no mistake:\n/);
+    expect(says).toMatch(/places\.json:2 {2}On the picture of ".*", ".*" stands on .*\. Move a box a little, or take fewer words\./);
+  });
+
   test("signs that would do something to a terminal are taken out", async () => {
     const folder = copy();
     change(folder, "parts/desk", "inside: bookings", "inside: a\u001b[2Jb\u202Ec\u0007");

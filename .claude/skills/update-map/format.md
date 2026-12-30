@@ -194,8 +194,9 @@ For every level, where its boxes stand: `"system": { "page": [28, 24] }`, the up
 is one line for each box, so two people's changes rarely meet.
 
 - **A picture is easy to read** when two boxes beside each other are about 45 steps apart, and two rows about 28. No box begins further to the right
-  than 90, or lower than 84, so that all of it fits into a window. When there are more boxes than that has room for, the picture gets wider, and not
-  higher. What stands outside has its place above or below the frame.
+  than 90, or lower than 84, so that all of it fits into a window. The fewer rows, the larger the letters: up to nine boxes fit into three, and then
+  none begins lower than 56. When there are more boxes than that has room for, the picture gets wider, and not higher. What stands outside has its
+  place above the frame, below it or beside it.
 - **An arrow is a straight line** between its two boxes. So nothing stands between two boxes that have an arrow.
 - **On a phone** the boxes stand under each other, and nobody has to place them for that. Among orders that are equally good, it takes the one that is
   nearest to these places.
@@ -261,5 +262,6 @@ Each of these comes with the file, the line, and what to write instead. **They a
 
 - An arrow where nobody can read what can be counted on.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
+- Something that stands on something else in a picture, such as words on an arrow. Then a box has to move a little.
 
 It looks at the map alone. What the code does, and what people ask, it doesn't know.

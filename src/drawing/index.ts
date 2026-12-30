@@ -2,4 +2,5 @@
 
 export type { Holds } from "./boxes.ts";
 export { type Drawn, draw, type Picture } from "./draw.ts";
+export { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
 export { areaOf, broken, type Look, LOOKS, widthOf, type Words } from "./words.ts";

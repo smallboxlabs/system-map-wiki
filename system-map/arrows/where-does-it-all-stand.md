@@ -1,7 +1,7 @@
 ---
-from: browser
+from: [browser, commands]
 to: drawing
-when: a picture is opened
+when: a picture is opened, or a map is checked
 gets: a place for every box, every arrow and every word
 aside: yes
 ---
@@ -13,5 +13,10 @@ aside: yes
 - In a window as narrow as a phone's all boxes stand under each other instead, as wide as the screen, and every arrow goes straight up or down. So nobody has to place them a second time, or push the picture to the side.
   - Why: people get a link to the map on their phone, and there the letters of a wide picture are too small to read.
 - When a picture holds too much for that, a phone gets the wide one, too.
-- No arrow runs through a box, and no words stand on a box, an arrow or other words. Words that find no room become a number, and stand beside the picture.
+- No arrow runs through a box, and no words stand on a box, an arrow or other words, as long as there is room for them.
 - The same map gives the same picture on every computer.
+
+## What Commands can count on
+
+- What stands on something else in a picture comes back in words. So `check` can say it, and somebody moves a box.
+  - Why: when Claude places the boxes, it doesn't see them.
