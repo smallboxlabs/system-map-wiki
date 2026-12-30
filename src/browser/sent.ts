@@ -1,17 +1,19 @@
 // A map that somebody has sent. This page stands on the hub then, and its address is the link: it gets the locked map there, once, and opens it here,
 // in the browser. The key stands behind the #, and no browser sends that part to anybody.
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { type Link, NO_KEY, openLink, readLink, type Sent, wasOpened } from "../links/index.ts";
 import type { Beside } from "./beside.ts";
-import type { Everything } from "./server.ts";
+import type { Now, Wiki } from "./server.ts";
+import { rememberNothing } from "./remembered.ts";
+import { useThisPage } from "./this-page.ts";
 
 // Some programs write the # as %23. A browser sends that along, and whoever copies the address again would spread it. So the page opens once more, as it should be
 if (window.location.pathname.includes("%23")) window.location.replace(window.location.href.replace("%23", "#"));
 
 const its = readLink(window.location.href);
 
-/** Has somebody sent this map? Then nobody can change it, and nothing here is remembered. */
+/** Does this page stand on the hub, and has somebody sent this map? Then nobody can change it, and nothing here is remembered. */
 export const IS_SENT: boolean = !("cannot" in its) || its.cannot === NO_KEY;
 /** What every address on this page begins with. */
 export const BEFORE = "cannot" in its ? "#" : `#${its.key}`;
@@ -25,16 +27,14 @@ if (IS_SENT) {
   });
 }
 
-type Now = { all: Everything | null; trouble: string };
-
-export function useSent(): Now & { askNow: () => Promise<Everything | null> } {
-  const [now, setNow] = useState<Now>({ all: null, trouble: "" });
-  useEffect(() => void getIt().then(setNow), []);
+export function useSent(): Wiki {
+  const { now, newest, tell, ways } = useThisPage();
+  useEffect(() => void getIt().then(tell), []);
   const isOpen = now.all !== null;
   useEffect(() => {
     if (isOpen && !("cannot" in its)) return whenSeen(() => void wasOpened(its as Link));
   }, [isOpen]);
-  return { ...now, askNow: async () => now.all };
+  return { ...now, askNow: async () => newest(), ways };
 }
 
 async function getIt(): Promise<Now> {
@@ -50,6 +50,7 @@ const HALF_THERE = "A part of this page didn't arrive. Look whether you are onli
 /** What this map says. It is read beside the page, so nobody sits in front of a window that stands still when somebody has made it so that this never ends. */
 export const readBeside = (sent: Sent): Promise<Now> =>
   new Promise((done) => {
+    rememberNothing();
     const reader = new Worker(new URL("./beside.ts", import.meta.url));
     const end = (now: Now) => {
       clearTimeout(timer);
@@ -57,7 +58,7 @@ export const readBeside = (sent: Sent): Promise<Now> =>
       done(now);
     };
     const timer = setTimeout(() => end({ all: null, trouble: TOO_LONG }), PATIENCE);
-    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day }, trouble: "" }));
+    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day, toTry: sent.toTry === true }, trouble: "" }));
     reader.addEventListener("error", (e) => end({ all: null, trouble: e.message ? NOT_READABLE : HALF_THERE })); // a browser gives a reason when it has begun, and none when it couldn't
     reader.postMessage(sent);
   });

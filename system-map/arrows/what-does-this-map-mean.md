@@ -17,6 +17,6 @@ gets: the map, what is wrong with it, and what belongs to each box
 - For somebody who is about to send a map, it says who is named in it, and which addresses stand there.
 - Letters that no screen shows are left out, and `check` names them.
   - Why: somebody can write whole sentences with them. A person who looks at the page never knows, and an AI reads them.
-- What goes out of the house is what the page shows. The instructions stay here, and so do the address of the team's wiki, remarks among the facts, and whatever else nobody would see: where a link leads that the wiki doesn't follow, for example, or what stands in `words.md` beside its words.
+- What goes out of the house is what the page shows. Of a question that is what somebody wants to know, and who has said something about it only when that is wished. The instructions stay here, and so do the address of the team's wiki, remarks among the facts, and whatever else nobody would see: where a link leads that the wiki doesn't follow, for example, or what stands in `words.md` beside its words.
   - Why: whoever sends a map looks at its pages, and says yes to what they have seen there.
 - For a PDF it says which pictures come one after the other, and on which of them each thing is said in full. That is the first one that shows it, and further on it is only named.

@@ -23,11 +23,16 @@ const ADDRESS = /https?:\/\/[^\s<>()[\]"'`]+|[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p
 /** The files of a map, and the questions at it. */
 type Files = { map: Texts; questions: Texts };
 
+/** What stands in the place of a name, and of an answer, that stays here. So everybody sees that there is one. */
+const SOMEBODY = "Somebody";
+const LEFT_OUT = "What this answer says was left out when the map was sent.";
+
 /**
  * The files for somebody who isn't in the team. The team's instructions stay here, and so does the address of its wiki: nobody else could open it. And
- * so does everything that somebody can have written into a file, and that no page shows.
+ * so does everything that somebody can have written into a file, and that no page shows. Who has asked something, and what people have answered, goes
+ * only "withAnswers".
  */
-export function forOthers({ map: texts, questions }: Files): Files {
+export function forOthers({ map: texts, questions }: Files, { withAnswers }: { withAnswers: boolean }): Files {
   const { map } = read(texts);
   const { name, opens, responsible, keptBy, places } = map;
   const [settings, itsPlaces, words] = [texts["map.json"], texts["places.json"], texts["words.md"]];
@@ -44,13 +49,14 @@ export function forOthers({ map: texts, questions }: Files): Files {
       ...(words !== undefined && { "words.md": onlyWords(onlyWhatIsSeen(asSeen(words), () => null)) }),
       ...Object.fromEntries(pages.map((page) => [`${page}.md`, itsWords(page)])),
     },
-    questions: Object.fromEntries(readQuestions(questions).questions.map((q) => {
-      const { at, answers } = q;
-      return [fileOf(q), onlyThis(questions[fileOf(q)]!, { at, ...said(q), answers: answers.map(said) })];
+    questions: Object.fromEntries(readQuestions(questions).questions.map((asked) => {
+      const { at, answers, ...q } = withAnswers ? asked : withoutTalk(asked);
+      return [fileOf(asked), onlyThis(questions[fileOf(asked)]!, { at, ...said(q), answers: answers.map(said) })];
     })),
   };
 }
 
+const withoutTalk = (q: Question): Question => ({ ...q, who: SOMEBODY, answers: q.answers.map(({ day }) => ({ who: SOMEBODY, day, words: LEFT_OUT })) });
 const said = ({ who, day, words }: Answer): Answer => ({ who: onlySeen(who), day, words: onlySeen(words) });
 
 /** A file of JSON in which nothing else stands. When that is so already, it stays as somebody has written it. */
@@ -59,8 +65,13 @@ function onlyThis(text: string, its: object): string {
   return bare(text) === bare(JSON.stringify(its)) ? text : `${JSON.stringify(its, null, 2)}\n`;
 }
 
-/** What of a map doesn't go, although the team can see it. */
-export const whatStays = ({ instructions, wiki }: SystemMap): string[] => [...(instructions ? ["the instructions for whoever keeps the map"] : []), ...(wiki ? ["the address of your wiki"] : [])];
+/** What of a map doesn't go, although the team can see it. "talk" are the questions that go without their names and answers. */
+export const whatStays = ({ instructions, wiki }: SystemMap, talk: readonly Question[] = []): string[] => [
+  ...(instructions ? ["the instructions for whoever keeps the map"] : []),
+  ...(wiki ? ["the address of your wiki"] : []),
+  ...(talk.length ? ["who has asked"] : []),
+  ...(talk.some((q) => q.answers.length) ? ["what people have answered"] : []),
+];
 
 /**
  * What somebody sees who has got a map. Nothing in it leads to a wiki of whoever sent it. What is "wrong" isn't theirs to mend, but it says what they don't
@@ -81,7 +92,7 @@ export function whatItNames(map: SystemMap, questions: readonly Question[], text
   const each = (all: readonly string[]) => [...new Set(all.map(nameIn).filter(Boolean))];
   const asked = questions.flatMap((q) => [q.who, ...q.answers.map((a) => a.who)]);
   return {
-    people: each([map.responsible, map.keptBy, ...map.parts.map((p) => p.talkTo), ...asked]).filter((name) => !/^nobody\b/i.test(name)),
+    people: each([map.responsible, map.keptBy, ...map.parts.map((p) => p.talkTo), ...asked]).filter((name) => name !== SOMEBODY && !/^nobody\b/i.test(name)),
     addresses: each(texts.flatMap((of) => Object.values(of)).flatMap((text) => text.match(ADDRESS) ?? []).map((a) => a.replace(/[.,;:!?*_~]+$/, ""))),
     code: each(map.parts.flatMap((p) => p.code)),
   };

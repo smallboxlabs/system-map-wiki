@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 import { type Page, test as plain } from "@playwright/test";
+import { forOthers } from "../../src/core/index.ts";
 import { newKey, whatIsMine } from "../../src/links/index.ts";
 import { openDoor } from "../../src/server/index.ts";
 import { aHub, type Hub } from "../a-hub.ts";
@@ -16,7 +17,7 @@ const NAME = "An example: booking a meeting room";
 const FREE = "room-2-was-free-and-somebody-sat-in-it-mxor0qyo";
 const rooms = askedIn("examples/room-booking");
 
-type Given = { map?: Record<string, string>; questions?: Record<string, string>; day?: string };
+type Given = { map?: Record<string, string>; questions?: Record<string, string>; day?: string; toTry?: true };
 const test = plain.extend<{ hub: Hub; send: (given?: Given) => Promise<string>; watched: (page: Page) => void }>({
   hub: async ({}, use) => {
     const hub = await aHub({ page: PAGE });
@@ -26,7 +27,7 @@ const test = plain.extend<{ hub: Hub; send: (given?: Given) => Promise<string>; 
   /** Sends a map as the command does, and gives the link. */
   send: async ({ hub }, use) => {
     const mine = whatIsMine(newKey(), { address: hub.address });
-    await use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28" } = {}) => mine.send(await mine.newAddress(), "A map", { day, map, questions }, { isNew: true }));
+    await use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28", ...toTry } = {}) => mine.send(await mine.newAddress(), "A map", { day, map, questions, ...toTry }, { isNew: true }));
   },
   watched: watching,
   // the hub comes first, so it is closed last
@@ -157,6 +158,137 @@ test("there is nothing to ask, to answer or to delete, and this browser remember
   await expect(page.locator("form, input, textarea")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Ask|Answer|Delete/ })).toHaveCount(0);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, ""]);
+});
+
+test.describe("a map that somebody has sent to try [system-map: parts/browser]", () => {
+  const ONLY_YOU = "This map is here to try. Nobody else sees what you write, and it is gone when you load this page again.";
+  const HERE_NOW = "It is here now, and only you can see it.";
+  const questions = askedIn("examples/old-and-new");
+  const [MANY, INTAKE] = [Object.keys(questions).length, "parts/intake"];
+  const example: Given = { map: oldAndNew, questions, toTry: true };
+
+  /** "at" is where every address of this map begins. */
+  const triesIt = async (page: Page, at: string) => {
+    const inPicture = (what: string) => page.locator(`.picture a[href$="/${what}"]`).first();
+    await expect(page.getByRole("article")).toContainText("This map is here to try, as it was on 28 December 2026. You can ask, answer and delete. Nobody else sees that, and it is gone when you load this page again.");
+    await expect(page.getByRole("article")).toContainText("At the foot of its page you can ask.");
+
+    // they answer the question that the first page asks them about
+    await page.getByRole("article").getByRole("link", { name: "sends the same request twice" }).click();
+    const its = theQuestion(page, "Is that one request, or two?");
+    await its.getByLabel("An answer").fill("One, when it came within an hour.");
+    await expect(its.getByText(ONLY_YOU)).toBeVisible();
+    await its.getByRole("button", { name: "Answer", exact: true }).click();
+    await expect(its.getByRole("alert")).toHaveText("Say who you are. Without a name nothing is saved.");
+    await its.getByLabel("Answered by").fill("a visitor");
+    await its.getByRole("button", { name: "Answer", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText(HERE_NOW);
+    await expect(its).toContainText("One, when it came within an hour.");
+    await expect(its).toContainText("1 answer");
+
+    // they ask something themselves, and it is seen on the map and in the list
+    await inPicture(INTAKE).click();
+    await theField(page).fill("What is an intake?");
+    await expect(page.locator("form.ask").getByText(ONLY_YOU)).toBeVisible();
+    await expect(page.getByLabel("Asked by")).toHaveValue("a visitor"); // their name is typed once
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText(HERE_NOW);
+    await expect(theQuestion(page, "What is an intake?")).toContainText("Who would know: the architect.");
+    await expect(inPicture(INTAKE).locator(".mark.new")).toBeVisible();
+    await look(page, "Questions");
+    await expect(allQuestions(page).getByRole("link")).toHaveCount(MANY + 1);
+    await allQuestions(page).getByRole("link", { name: "What is an intake?" }).click();
+    await expect(page).toHaveURL(`${at}/${INTAKE}`); // its own address would lead nowhere, when somebody loads it again
+    await expect(theQuestion(page, "What is an intake?")).toBeVisible();
+
+    // they delete one that was there before them, and one of their own
+    for (const [words, left] of [["Will we still have it?", MANY], ["What is an intake?", MANY - 1]] as const) {
+      await allQuestions(page).getByRole("link", { name: words }).click();
+      await page.getByRole("button", { name: "Delete this question" }).click();
+      await page.getByRole("button", { name: "Delete it" }).click();
+      await expect(page.getByRole("status")).toHaveText("Deleted.");
+      await expect(allQuestions(page).getByRole("link")).toHaveCount(left);
+    }
+    await page.goto(at);
+    await expect(page.getByRole("article")).not.toContainText("Your question isn't there any more"); // they know that, because they have deleted it
+  };
+  const remembersNothing = (page: Page) => page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie]);
+
+  test("somebody asks, answers and deletes there. Nobody else sees it, nothing is sent, and it is gone when the page is loaded again [system-map: arrows/here-is-my-question]", async ({ page, hub, send }) => {
+    const link = await send(example);
+    await page.goto(link);
+    await expect(page.getByRole("group", { name: "What you see on the left" })).toContainText(`Questions ${MANY}`);
+    await page.waitForLoadState("networkidle");
+    const before = hub.heard.length;
+    const there = JSON.stringify([...hub.there]);
+    await triesIt(page, link);
+    expect(hub.heard.slice(before).map((h) => `${h.method} ${h.path}`).filter((its) => !/^GET \S+\.woff2$/.test(its))).toEqual([]); // a letter that nobody has needed before is fetched
+    expect(JSON.stringify([...hub.there])).toBe(there);
+    expect(await remembersNothing(page)).toEqual([0, 0, ""]);
+
+    await page.reload();
+    await expect(page.locator(".left .picture svg")).toBeVisible();
+    await look(page, "Questions");
+    await expect(allQuestions(page).getByRole("link")).toHaveCount(MANY);
+    await expect(allQuestions(page)).toContainText("Will we still have it?");
+    await expect(allQuestions(page)).not.toContainText("What is an intake?");
+  });
+
+  test("the same on their own computer, without our page", async ({ page }) => {
+    const app = await openDoor({ files: pretend(oldAndNew, questions), today: () => "2026-12-30", sent: { day: "2026-12-28", toTry: true }, page: PAGE, port: 47_960 });
+    const asked: string[] = [];
+    page.on("request", (r) => void (r.url().includes("/api/") && asked.push(`${r.method()} ${new URL(r.url()).pathname}`)));
+    try {
+      await page.goto(app.addresses[0]!);
+      await triesIt(page, app.addresses[0]!);
+      expect(asked).toEqual(["GET /api/map", "GET /api/map"]); // it was opened twice
+      expect(await remembersNothing(page)).toEqual([0, 0, ""]);
+    } finally {
+      await page.goto("about:blank");
+      await app.close();
+    }
+  });
+
+  test("how to read it says that it is there to try, and where the app is", async ({ page, send }) => {
+    const link = await send(example);
+    await page.goto(link);
+    const way = page.getByRole("article").getByRole("link", { name: "What System Map Wiki is, and how to get it" });
+    await expect(way).toHaveAttribute("href", "https://smallboxlabs.me/system-map-wiki");
+    await seesNothingWrong(page, "the first page of a map to try", NO_SKIPPING);
+    await page.getByRole("button", { name: "How to read this map" }).click();
+    await expect(way).toBeVisible();
+    await expect(page.getByRole("article")).toContainText("You can look at all of it, take a picture to your AI, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does.");
+    await seesNothingWrong(page, "how to read a map to try", NO_SKIPPING);
+  });
+
+  test.describe("on a phone", () => {
+    test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+
+    test("somebody taps an arrow, and asks with a finger", async ({ page, send }) => {
+      const link = await send(example);
+      await page.goto(link);
+      await page.locator(`.picture a[href$="/arrows/here-is-a-request"] text`).first().tap();
+      await expect(page).toHaveURL(`${link}/arrows/here-is-a-request`);
+      await theField(page).tap();
+      await theField(page).fill("How fast is that?");
+      await page.getByLabel("Asked by").fill("a visitor");
+      await expect(page.locator("form.ask").getByText(ONLY_YOU)).toBeVisible();
+      await page.getByRole("button", { name: "Ask", exact: true }).tap();
+      await expect(page.getByRole("status")).toHaveText(HERE_NOW);
+      await expect(theQuestion(page, "How fast is that?")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await seesNothingWrong(page, "a map to try, on a phone", NO_SKIPPING);
+    });
+  });
+});
+
+test("answers that were left out are counted, and nobody is named who has asked [system-map: parts/commands]", async ({ page, send }) => {
+  const { questions } = forOthers({ map: roomBooking, questions: rooms }, { withAnswers: false });
+  await page.goto(`${await send({ questions })}/arrows/which-rooms-are-free`);
+  await expect(theQuestion(page, "Room 2 was free")).toContainText("1 answer");
+  await expect(theQuestion(page, "Room 2 was free")).toContainText("Somebody, 16 December 2026");
+  await expect(theQuestion(page, "Room 2 was free")).toContainText("What this answer says was left out when the map was sent.");
+  await expect(page.getByRole("article")).not.toContainText("a new colleague");
 });
 
 test("a link that isn't whole, or doesn't fit, says what to do", async ({ page, hub, send }) => {
@@ -404,7 +536,7 @@ test.describe("a map that somebody has made so that nobody can read it", () => {
 
 test.describe("opened by the program on their own computer, without our page [system-map: arrows/open-the-wiki]", () => {
   const opened = async (page: Page, map: Record<string, string>, look: (address: string, asked: string[]) => Promise<void>) => {
-    const app = await openDoor({ files: pretend(map, rooms), today: () => "2026-12-30", sent: "2026-12-28", page: PAGE, port: 47_900 });
+    const app = await openDoor({ files: pretend(map, rooms), today: () => "2026-12-30", sent: { day: "2026-12-28" }, page: PAGE, port: 47_900 });
     const asked: string[] = [];
     page.on("request", (r) => void asked.push(`${r.method()} ${new URL(r.url()).pathname}`));
     try {

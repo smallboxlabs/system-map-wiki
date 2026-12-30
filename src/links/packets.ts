@@ -3,8 +3,8 @@
 /** The files of a folder, by their names: "arrows/save-this.md". */
 export type Texts = Record<string, string>;
 
-/** A map as it was sent, with what people had asked about it, and the day. */
-export type Sent = { day: string; map: Texts; questions: Texts };
+/** A map as it was sent, with what people had asked about it, and the day. "toTry": whoever opens it can ask and answer there, on their own page. */
+export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true };
 
 /** What somebody knows of a map that they have sent: where it stands, what it is called, the day on which it last went, and which version that was. */
 export type Kept = { address: string; name: string; day: string; version?: string };
@@ -40,8 +40,8 @@ export function tooLong({ map, questions }: Sent): string {
 }
 
 export function readMap(text: string): Sent | null {
-  const { is, day, map, questions } = parsed(text);
-  return is === "map" && typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions } : null;
+  const { is, day, map, questions, toTry } = parsed(text);
+  return is === "map" && typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }) } : null;
 }
 
 export function readList(text: string): List | null {

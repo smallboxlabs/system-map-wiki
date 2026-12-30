@@ -2,8 +2,6 @@
 // about the system. Where a browser remembers nothing, everything else works the same.
 
 import type { Question } from "../core/index.ts";
-import { IS_SENT } from "./sent.ts";
-import { IS_TO_TRY } from "./server.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
 export type Mine = Pick<Question, "id" | "at" | "words"> & { seen?: boolean };
@@ -12,7 +10,12 @@ const MOST = 100;
 const NAME = "system-map-wiki: name";
 const asked = (map: string) => `system-map-wiki: asked at ${map}`;
 
+let isOff = false;
+/** In a map that somebody has sent, nothing is remembered. What was remembered in a wiki of one's own doesn't belong there either. */
+export const rememberNothing = (): void => void (isOff = true);
+
 function get(what: string): unknown {
+  if (isOff) return null;
   try {
     return JSON.parse(localStorage.getItem(what) ?? "null");
   } catch {
@@ -20,7 +23,7 @@ function get(what: string): unknown {
   }
 }
 function keep(what: string, says: unknown): void {
-  if (IS_TO_TRY || IS_SENT) return; // what a visitor does there is gone with the page, and so is this
+  if (isOff) return;
   try {
     localStorage.setItem(what, JSON.stringify(says));
   } catch {

@@ -33,7 +33,7 @@ describe("what a map gives away [system-map: arrows/what-does-this-map-mean]", (
 });
 
 describe("what goes out of the house [system-map: arrows/what-does-this-map-mean]", () => {
-  const goes = (map: Texts, asked: Texts = {}) => forOthers({ map, questions: asked });
+  const goes = (map: Texts, asked: Texts = {}) => forOthers({ map, questions: asked }, { withAnswers: true });
   const page = (facts: string) => ({ ...tiny, "parts/note.md": `---\ninside: system\n${facts}\n---\n# Note\n` });
 
   test("is everything that the page shows: read again, it is the same map", () => {
@@ -53,6 +53,18 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
     expect(JSON.stringify(its)).not.toContain("our-team");
     expect(whatStays(read(map).map)).toEqual(["the instructions for whoever keeps the map", "the address of your wiki"]);
     expect(whatStays(read(tiny).map)).toEqual([]);
+  });
+  test("is what somebody wants to know, and not who has asked or what people have said to it, unless that is wished [system-map: arrows/what-does-this-map-mean, parts/commands]", () => {
+    const one = (who: string, words: string) => ({ who, day: "2026-12-30", words });
+    const asked = { "why-1.json": JSON.stringify({ at: "parts/desk", ...one("Carla", "Why?"), answers: [one("Dan", "Because Erik forgot it."), one("Claude, for Dan", "It waits on a branch.")] }), "so-2.json": JSON.stringify({ at: "parts/desk", ...one("Erik", "So?"), answers: [] }) };
+    const { map, questions } = forOthers({ map: tiny, questions: asked }, { withAnswers: false });
+    const left = one("Somebody", "What this answer says was left out when the map was sent.");
+    expect(readQuestions(questions)).toEqual({ wrong: [], questions: [{ id: "why-1", at: "parts/desk", ...one("Somebody", "Why?"), answers: [left, left] }, { id: "so-2", at: "parts/desk", ...one("Somebody", "So?"), answers: [] }] });
+    expect(JSON.stringify([map, questions])).not.toMatch(/Carla|Dan|Erik|branch/);
+    expect(names(map, questions).people).toEqual(names(tiny).people); // "Somebody" is no name
+    const { questions: all } = readQuestions(asked);
+    expect(whatStays(read(tiny).map, all)).toEqual(["who has asked", "what people have answered"]);
+    expect(whatStays(read(tiny).map, all.slice(1))).toEqual(["who has asked"]);
   });
   test("is nothing that nobody would see: remarks among the facts, and what this app doesn't read", () => {
     const asked = { "why-1.json": JSON.stringify({ at: "parts/note", secret: "SECRET", who: "Carla", day: "2026-12-30", words: "Why?", answers: [{ who: "Anna", day: "2026-12-30", words: "So.", secret: "SECRET" }] }) };

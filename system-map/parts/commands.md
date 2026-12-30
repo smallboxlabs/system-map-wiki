@@ -16,11 +16,15 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki init` brings a project the one folder that Claude needs. It shows the files first, writes them after a yes, and never writes over a file.
 - `npx system-map-wiki share` opens it for everybody who can reach this computer. It says so, and at which address. Behind a login it can be told to take the names from there.
 - `npx system-map-wiki check` says what is wrong with a map: which file, which line, and what to write instead. It also says what stands on something else in a picture. It stops a build only when the map itself is wrong.
-- `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. The next time, the same link gets the new version.
+- `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. While it waits for that, you can open the page as they will see it. `link --look` opens that page and sends nothing. The next time, the same link gets the new version.
+- The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
+  - Why: a talk has names in it, and things that somebody said only to their team.
+- `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either.
 - `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
+- Without a short name, `fetch` asks for a link that somebody else has sent you, and brings the files of that map into a folder where none is yet. So you can go on with it as your own, and send it on with a link of your own. Theirs stays as it is.
 - `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, or when nobody can tell, `fetch` says so first. It brings no map that a newer version of this app has sent, because something of it would get lost.
 - When the map in a folder has another name than the one that it would replace or take back, a yes behind the command isn't enough. You read both names, and say which one you mean.
   - Why: a folder can be a copy, or come from somebody else, and say that a map of yours is its own.
 - `open` asks for a link that somebody has sent you, and opens it on this computer, without the hub's page.
-  - Why it asks: a command line is no place for a key. Other programs on this computer can read it there, and it stays in the list of what was typed.
+  - Why it asks, and `fetch` too: a command line is no place for a key. Other programs on this computer can read it there, and it stays in the list of what was typed.

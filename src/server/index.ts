@@ -36,8 +36,11 @@ type Behind = {
   shared?: boolean;
   /** The header in which the team's login says who has signed in. Names come from there then, and nothing gets in without one. Otherwise they are typed. */
   namesFrom?: string;
-  /** The day on which somebody has sent this map. Then it is there to look at, and nothing can be changed. The page gets its texts and reads them itself. */
-  sent?: string;
+  /**
+   * The day on which somebody has sent this map, and whether it is there to try. Nothing can be changed here then: what somebody tries stays on their page.
+   * The page gets the texts, and reads them itself.
+   */
+  sent?: { day: string; toTry?: true };
 };
 
 const PAGE = fileURLToPath(new URL("../../dist/page/", import.meta.url)); // the same from src/server and from dist/server
@@ -48,7 +51,7 @@ const IN_NUMBERS = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/;
 
 const POLICY = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join("; ");
 
-export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent = "" }: Behind): Hono {
+export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent }: Behind): Hono {
   const app = new Hono();
   const now = readingWhenNew(files, shared);
   const you = (c: Context) => (namesFrom ? nameFrom(c, namesFrom) : "");
@@ -85,7 +88,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
   /** A stranger can have made this map, also so that reading it never ends. So it isn't read here: the page does that, and can stop. */
   const given = async (c: Context) => {
     if (c.req.method !== "GET" || c.req.path !== "/api/map") return no(c, "Somebody has sent this map to look at. Nothing can be changed here.");
-    return c.json({ theirs: { day: sent, ...(await files.read()) } });
+    return c.json({ theirs: { ...sent, ...(await files.read()) } });
   };
   app.use(bodyLimit({ maxSize: MOST_BYTES, onError: (c) => c.json({ cannot: "That is more than fits through this door." }, 413) }));
 

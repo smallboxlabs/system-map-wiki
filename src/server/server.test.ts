@@ -349,12 +349,13 @@ describe("shared with a team, it stands open for everybody who can reach this co
 });
 
 describe("a map that somebody has sent, opened on one's own computer [system-map: arrows/open-the-wiki, parts/server]", () => {
-  const sent = (files: Pretended) => door({ files, today: () => "2026-12-30", page, sent: "2026-12-28" });
+  const sent = (files: Pretended, toTry?: true) => door({ files, today: () => "2026-12-30", page, sent: { day: "2026-12-28", ...(toTry && { toTry }) } });
 
   test("the page gets its texts, and the day on which they were sent. The program reads nothing of them, so nobody can hold it up with a map that never ends", async () => {
     const files = pretend(neverEnds, rooms);
     expect(await (await sent(files).request("/api/map", { headers: { host: HOST } })).json()).toEqual({ theirs: { day: "2026-12-28", map: files.map, questions: files.questions } });
     expect((await sent(files).request("/api/map", { headers: { host: "evil.example" } })).status).toBe(403);
+    expect(await (await sent(files, true).request("/api/map", { headers: { host: HOST } })).json()).toEqual({ theirs: { day: "2026-12-28", toTry: true, map: files.map, questions: files.questions } });
   });
 
   test("nobody can ask, answer or delete, from the page or from a program", async () => {
@@ -363,7 +364,7 @@ describe("a map that somebody has sent, opened on one's own computer [system-map
     const said = { at: "parts/desk", who: "Anna", words: "Why?" };
     for (const [method, to, body] of [["GET", "/questions", null], ["POST", "/questions", said], ["POST", `/questions/${TEN}/answers`, said], ["DELETE", `/questions/${TEN}?answers=0`, null], ["PUT", "/questions", said], ["PUT", "/map", said]] as const)
       for (const from of [{}, { origin: `http://${HOST}` }]) {
-        const answer = await sent(theirs).request(`/api${to}`, { method, headers: { host: HOST, ...from, ...(body && { "content-type": "application/json" }) }, ...(body && { body: JSON.stringify(body) }) });
+        const answer = await sent(theirs, true).request(`/api${to}`, { method, headers: { host: HOST, ...from, ...(body && { "content-type": "application/json" }) }, ...(body && { body: JSON.stringify(body) }) });
         expect([method, to, answer.status, await answer.json()]).toEqual([method, to, 403, { cannot: "Somebody has sent this map to look at. Nothing can be changed here." }]);
       }
     expect(JSON.stringify([theirs.map, theirs.questions])).toBe(before);

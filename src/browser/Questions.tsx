@@ -4,13 +4,12 @@ import { inShort, pageAt, type Question } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { Mark } from "./Asked.tsx";
 import { some, useHere } from "./here.ts";
-import { IS_TO_TRY } from "./server.ts";
 import { TheTeams } from "./TheTeams.tsx";
 
 export function Questions() {
-  const { map, questions, shared, sent, question: open, isNew } = useHere();
-  /** What a visitor has written in the example online is gone when they load it again, and then its own address would lead nowhere. Its place is always there. */
-  const wayTo = (q: Question) => hrefOf(IS_TO_TRY && isNew(q) ? `/${q.at}` : `/questions/${q.id}`);
+  const { map, questions, shared, sent, toTry, ways, question: open, isNew } = useHere();
+  /** What somebody writes in a map to try is gone when they load it again, and then its own address would lead nowhere. Its place is always there. */
+  const wayTo = (q: Question) => hrefOf(toTry && isNew(q) ? `/${q.at}` : `/questions/${q.id}`);
   const isLost = (at: string) => pageAt(map, at) === undefined;
   const groups = [
     { heading: "Nobody has answered yet", of: questions.filter((q) => !isLost(q.at) && !q.answers.length) },
@@ -20,7 +19,7 @@ export function Questions() {
   return (
     <nav className="list" aria-label="All questions">
       <h2>{questions.length ? "Questions" : "Nobody has asked anything yet"}</h2>
-      {!questions.length && !sent && <p>Click something on the map. At the foot of its page you can ask.</p>}
+      {!questions.length && ways && <p>Click something on the map. At the foot of its page you can ask.</p>}
       {!shared && map.wiki && <p>Here stands only what was asked on this computer. What your team asks stands in <TheTeams at="questions" />.</p>}
       {groups.map(
         ({ heading, of }, i) =>

@@ -377,6 +377,14 @@ describe("somebody opens a link [system-map: arrows/open-this-link, arrows/what-
       expect([none, await openLink(await putThere(none))]).toEqual([none, { cannot: "What stands here isn't a map." }]);
     expect(await openLink(await putThere(`{"is":"map","day":"2026-12-30","map":{},"questions":{},"more":"from a later version"}`))).toEqual({ day: "2026-12-30", map: {}, questions: {} });
   });
+  test("it says whether it was sent to try, and only when that is what stands there", async () => {
+    for (const [toTry, says] of [["true", { toTry: true }], ["false", {}], [`"yes"`, {}], ["1", {}]] as const)
+      expect([toTry, await openLink(await putThere(`{"is":"map","day":"2026-12-30","map":{},"questions":{},"toTry":${toTry}}`))]).toEqual([toTry, { day: "2026-12-30", map: {}, questions: {}, ...says }]);
+    const address = await mine.newAddress();
+    const link = await mine.send(address, "Payments", { ...payments, toTry: true }, { isNew: true });
+    expect(await opens(link)).toEqual({ ...payments, toTry: true });
+    expect((await mine.get(address)).sent).toEqual({ ...payments, toTry: true });
+  });
   test("a visit counts when the page says that the map is open, and looking whether it's there doesn't", async () => {
     const { at, link } = await sends();
     await opens(link);

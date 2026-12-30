@@ -4,6 +4,7 @@ import { createContext, use } from "react";
 import { partNamed, type Question, type SystemMap } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import type { Drawings } from "./beside.ts";
+import type { Ways } from "./server.ts";
 
 export type Here = {
   map: SystemMap;
@@ -12,8 +13,12 @@ export type Here = {
   shared: boolean;
   /** The name that the team's login gives whoever sits here. Empty when names are typed. */
   you: string;
-  /** The day on which somebody has sent this map: "2026-12-30". Then it is only to look at. Empty, when it is a project's own. */
+  /** The day on which somebody has sent this map: "2026-12-30". Empty, when it is a project's own. */
   sent: string;
+  /** Has somebody sent it to try? Then what people write here stays on this page, and nobody else sees it. */
+  toTry: boolean;
+  /** What somebody can do here with a question. Null in a map that was only sent to look at. */
+  ways: Ways | null;
   /** All pictures of such a map. They were drawn beside the page already. */
   drawings: Drawings | null;
   /** Could everything in the map's files be read? When not, whoever takes a picture along hears it too. */

@@ -1,46 +1,42 @@
 // What comes in through the server's door, and what goes out. The page keeps nothing of it: it asks what stands there now, again and again.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Question, Remark, SystemMap } from "../core/index.ts";
 import type { Sent as SentMap } from "../links/index.ts";
 import type { Drawings } from "./beside.ts";
 import { IS_SENT, readBeside, useSent } from "./sent.ts";
+import { useThisPage } from "./this-page.ts";
 
 /**
  * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
- * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, to look at and not to
- * change, and "drawings" are its pictures. With a project's own map, the day is empty and there are none: each is drawn when somebody looks at it.
+ * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, "toTry" says whether
+ * they have sent it to try, and not only to look at, and "drawings" are its pictures. With a project's own map, the day is empty and there are none: each
+ * is drawn when somebody looks at it.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; drawings: Drawings | null };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; toTry: boolean; drawings: Drawings | null };
 /** What the server says. When somebody has opened a link with it, on their own computer, it has only the texts, and the page reads them. */
-type Said = Omit<Everything, "sent" | "drawings"> | { theirs: SentMap };
-/** What the server said last, and why there is nothing newer. */
-type Now = { all: Everything | null; trouble: string };
-
-/** Is this the example that everybody can try online? There to-try.ts stands in the place of this file, and says yes. */
-export const IS_TO_TRY: boolean = false;
+type Said = Omit<Everything, "sent" | "toTry" | "drawings"> | { theirs: SentMap };
+/** What was said last, and why there is nothing newer. */
+export type Now = { all: Everything | null; trouble: string };
+export type Wiki = Now & { /** Asks for it at once, and gives the newest. */ askNow: () => Promise<Everything | null>; ways: Ways };
 
 const EVERY = 1000;
 const SILENT = "System Map Wiki doesn't answer. What you see is the map as it was. Start it again in the project, with npx system-map-wiki, and this page goes on by itself.";
 const SILENT_TO_ALL = "The wiki doesn't answer. What you see is the map as it was, and this page goes on by itself when it does. If your team has a login, open the wiki in another window and sign in again.";
 
-/** What stands there now, and a way to ask for it at once, which gives the newest. A map that somebody has sent comes from elsewhere, and stays as it is. */
-export const useWiki: () => Now & { askNow: () => Promise<Everything | null> } = IS_SENT ? useSent : useOurs;
+/** What stands there now. A map that somebody has sent comes from elsewhere, and stays as it is. */
+export const useWiki: () => Wiki = IS_SENT ? useSent : useOurs;
 
-function useOurs() {
-  const [now, setNow] = useState<Now>({ all: null, trouble: "" });
-  const newest = useRef<Everything | null>(null);
+function useOurs(): Wiki {
+  const { now, newest, tell, ways } = useThisPage();
   const askNow = useRef(async () => {});
 
   useEffect(() => {
-    const { ask, stop } = follow((news) => {
-      newest.current = news.all ?? newest.current;
-      setNow((old) => ({ ...old, ...news }));
-    });
+    const { ask, stop } = follow(tell);
     askNow.current = ask;
     return stop;
   }, []);
-  return { ...now, askNow: () => askNow.current().then(() => newest.current) };
+  return { ...now, askNow: () => askNow.current().then(newest), ways: now.all?.toTry ? ways : toTheServer };
 }
 
 /** Asks once a second, as long as somebody can see the page. */
@@ -52,6 +48,7 @@ function follow(tell: (news: Partial<Now>) => void) {
   let last: Promise<void> = Promise.resolve();
 
   const once = async () => {
+    if (over) return;
     try {
       const answer = await fetch("/api/map", { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {}, signal: AbortSignal.timeout(20_000) });
       if (over) return;
@@ -64,7 +61,7 @@ function follow(tell: (news: Partial<Now>) => void) {
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "", drawings: null }, trouble: "" });
+      tell({ all: { ...said, sent: "", toTry: false, drawings: null }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });
@@ -112,7 +109,15 @@ async function send(method: "POST" | "DELETE", address: string, said?: object): 
 
 /** Without a name, when it comes from the team's login: the page doesn't have to say it. */
 export type Words = { who?: string; words: string };
-export const sendQuestion = (said: Words & { at: string }) => send("POST", "/api/questions", said);
-export const sendAnswer = (question: string, said: Words) => send("POST", `/api/questions/${question}/answers`, said);
-/** It goes only when nobody has added anything to these answers. */
-export const deleteQuestion = ({ id, answers }: Question) => send("DELETE", `/api/questions/${id}?answers=${answers.length}`);
+/** Everything that somebody can do here with a question. */
+export type Ways = {
+  ask: (said: Words & { at: string }) => Promise<Sent>;
+  answer: (question: string, said: Words) => Promise<Sent>;
+  /** It goes only when nobody has added anything to these answers. */
+  remove: (question: Question) => Promise<Sent>;
+};
+const toTheServer: Ways = {
+  ask: (said) => send("POST", "/api/questions", said),
+  answer: (question, said) => send("POST", `/api/questions/${question}/answers`, said),
+  remove: ({ id, answers }) => send("DELETE", `/api/questions/${id}?answers=${answers.length}`),
+};

@@ -14,7 +14,7 @@ import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepName, nameHere } from "./remembered.ts";
-import { type Everything, IS_TO_TRY, useWiki } from "./server.ts";
+import { type Everything, useWiki, type Ways } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
 import { Start } from "./Start.tsx";
 import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
@@ -27,12 +27,12 @@ const OPEN = ".left [aria-current=page]:not(.title)"; // what is open, as the pi
 const VIEWS: Record<View, string> = { map: "Map", list: "List", questions: "Questions" };
 const GONE = "A question is deleted when the map has its answer, or when it doesn't matter any more.";
 const HERE_NOW = "It is here now, and only you can see it.";
-const ASKED = IS_TO_TRY ? HERE_NOW : "Saved. Nobody gets a message about it, so tell somebody who would know.";
-const ANSWERED = IS_TO_TRY ? HERE_NOW : "Saved.";
+const ASKED = "Saved. Nobody gets a message about it, so tell somebody who would know.";
+const ANSWERED = "Saved.";
 
 export function App() {
-  const { all, trouble, askNow } = useWiki();
-  if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} />;
+  const { all, trouble, askNow, ways } = useWiki();
+  if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} ways={all.sent && !all.toTry ? null : ways} />;
   return (
     <div className="wait">
       <p>{trouble || "Reading the map"}</p>
@@ -41,8 +41,10 @@ export function App() {
   );
 }
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, trouble, askNow }: { all: Everything; trouble: string; askNow: () => Promise<Everything | null> }) {
-  const [mine, setMine] = useState(() => (sent ? [] : askedHere(map.name))); // what somebody has asked in this browser
+type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
+
+function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings }, trouble, askNow, ways }: It) {
+  const [mine, setMine] = useState(() => askedHere(map.name)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
   useEffect(() => setEver((all) => [...without(all, questions), ...questions]), [questions]);
   const gone = without(ever, questions);
@@ -61,8 +63,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, tro
   const [first] = useState(() => new Map(questions.map((q) => [q.id, q.answers.length]))); // what stood there when somebody opened this page
   const isWhole = wrong.length === 0;
   const here = useMemo<Here>(
-    () => ({ map, questions, shared, you, sent, drawings, isWhole, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }),
-    [map, questions, shared, you, sent, drawings, isWhole, open, question, part, first, lit],
+    () => ({ map, questions, shared, you, sent, toTry, ways, drawings, isWhole, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }),
+    [map, questions, shared, you, sent, toTry, ways, drawings, isWhole, open, question, part, first, lit],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -147,13 +149,13 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, tro
   const onAsked = (q: Question) => {
     setMine(keepAsked(map.name, (all) => [...all, { id: q.id, at: q.at, words: q.words }]));
     unfold(q.id, true);
-    return done(q, q.at, ASKED, at(q.id));
+    return done(q, q.at, toTry ? HERE_NOW : ASKED, at(q.id));
   };
   const doing: Doing = {
     typed,
     unfolded,
     onUnfold: unfold,
-    onAnswered: (q) => done(q, q.id, ANSWERED, at(answerAt(q.id, q.answers.length))),
+    onAnswered: (q) => done(q, q.id, toTry ? HERE_NOW : ANSWERED, at(answerAt(q.id, q.answers.length))),
     onDeleted: async (q) => {
       wasSeen(q.id);
       const now = await askNow();
@@ -316,7 +318,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, tro
               )}
             </article>
             <div role="status">{news.length ? news.map((n) => <New key={n.question.id} {...n} />) : saved}</div>
-            {page && !beside && !sent && <Ask page={page} typed={typed} onAsked={onAsked} />}
+            {page && !beside && ways && <Ask page={page} ways={ways} typed={typed} onAsked={onAsked} />}
           </div>
         </main>
         {sent && (

@@ -3,7 +3,7 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import type { Question } from "../core/index.ts";
 import { useHere } from "./here.ts";
-import { IS_TO_TRY, type Sent, type Words } from "./server.ts";
+import type { Sent, Words } from "./server.ts";
 import { TheTeams } from "./TheTeams.tsx";
 
 export type Typed = {
@@ -34,7 +34,7 @@ const isSendingKey = (e: KeyboardEvent) => e.key === "Enter" && (e.ctrlKey || e.
 
 /** One field, and a name when no login gives it. It is one line until somebody comes to it. What they type is never lost: when it can't be saved, it stays. */
 export function Field({ field, label, placeholder, isShort = false, by, does, typed, send, onSaved, className }: OneField) {
-  const { map, shared, you, open: page } = useHere();
+  const { map, shared, you, toTry, open: page } = useHere();
   const words = typed.words(field);
   const [isOpen, setIsOpen] = useState(words !== "");
   const [isSending, setIsSending] = useState(false);
@@ -94,7 +94,7 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
             </p>
           )}
           <p className="quiet">
-            {IS_TO_TRY ? "This is an example. Nobody else sees what you write, and it is gone when you load this page again." : shared ? "Everybody who can open this wiki can see it." : "It stays on this computer."}
+            {toTry ? "This map is here to try. Nobody else sees what you write, and it is gone when you load this page again." : shared ? "Everybody who can open this wiki can see it." : "It stays on this computer."}
             {!shared && map.wiki && <> To reach your team, write it in <TheTeams at={page} />.</>}
           </p>
           <button type="submit" className="do" aria-disabled={isSending}>

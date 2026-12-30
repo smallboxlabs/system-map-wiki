@@ -21,10 +21,10 @@ People who never open the code read the map here, and ask here. So it has to be 
 - A PDF is made by their own browser, which prints the pictures and their words into a file. Nothing is sent for it, and it names nobody either.
   - Turned down: the wiki makes the file. For that it would need a whole browser of its own, or everything would have to be drawn a second time.
 - What somebody typed is never lost. If it can't be saved, it stays where they typed it.
-- One example is online, for everybody to try, and it has no server behind it. What somebody writes there stays on their own page until they load it again. Nobody else sees it, and the page says so.
+- Whoever sends a map can say that it is there to try, as our own example online is. Then everybody who opens it can ask, answer and delete. All of that stays on their own page until they load it again. Nobody else sees it, and the page says so.
   - Why: strangers can try everything there, and none of them changes what the next one sees.
 - It remembers the name that somebody has typed, so they type it once.
-- The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing. It remembers nothing.
+- The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing of what was sent. It remembers nothing.
 - A link to another website stands on such a page as words, with its address. Nobody can click it.
   - Why: anybody can send a map, and nobody has looked at it first. So it can't be used to lead people somewhere bad.
 - What somebody copies or drags out of such a page is only words, and on paper no address stands at the edge.

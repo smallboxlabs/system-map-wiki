@@ -37,7 +37,6 @@
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && vite build",
     "prepack": "npm run build",
-    "to-try": "vite build --config vite.to-try.config.ts",
     "types": "tsc -p tsconfig.json && tsc -p tsconfig.pure.json && tsc -p src/browser/tsconfig.json && tsc -p tests/browser/tsconfig.json",
     "test": "npm run types && vitest run",
     "test:browser": "npm run build && playwright test"

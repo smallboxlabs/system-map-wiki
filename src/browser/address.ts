@@ -4,11 +4,8 @@ import { useSyncExternalStore } from "react";
 import { BEFORE, IS_SENT } from "./sent.ts";
 import { addressIn, linkTo } from "./where.ts";
 
-/**
- * What every link on this page begins with, and nothing else here knows it. In the example that everybody can try online it is the folder of the website
- * in which it stands. In a map that somebody has sent it is the # and the key: so where on the map somebody is, the hub never hears.
- */
-const FOLDER = IS_SENT ? BEFORE : import.meta.env.BASE_URL.replace(/\/$/, "");
+/** What every link on this page begins with, and nothing else here knows it. On the hub it is the # and the key: so where on a map somebody is, the hub never hears. */
+const FOLDER = IS_SENT ? BEFORE : "";
 /** What stands in a link to an address of the wiki, such as "/arrows/save-this". */
 export const hrefOf = (address: string): string => linkTo(FOLDER, address);
 /** And the address that a link leads to. Null, when it leads out of the wiki. */

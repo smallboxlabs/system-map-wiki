@@ -7,7 +7,7 @@ import { copyOfOurs, findProject, openProject } from "../files/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
-import { fetchMap, link, links, open, takeBack } from "./links.ts";
+import { fetchMap, fetchTheirs, link, links, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
@@ -21,12 +21,20 @@ const HOW = `How it goes:
   npx system-map-wiki link    gives you a link to the map, for somebody who can't open your wiki
 
 It shows what would go, and nothing goes before a yes. The map is locked on this computer first, and only the link opens it. The next time, the
-same link gets the new version. --without-questions leaves out what people have asked. And around that:
+same link gets the new version. What you type behind it says how it goes:
+
+  --look                opens the page as others will see it, and sends nothing
+  --with-answers        sends who has asked and what people have answered, too. Without it only the questions go
+  --without-questions   sends no questions either
+  --to-try              lets everybody who opens it ask and answer, each on their own page, where nobody else sees it
+
+And around that:
 
   npx system-map-wiki links                shows what you have sent, and the short name of each. Behind a short name it shows that link
   npx system-map-wiki take-back            takes the map of this project back, or the ones whose short names you type behind it
-  npx system-map-wiki fetch <short name>   brings the files of a map that you have sent into this folder
   npx system-map-wiki open                 asks for a link that somebody has sent you, and opens it on this computer
+  npx system-map-wiki fetch                asks for one, too, and brings the files of that map into this folder, so you can go on with it
+  npx system-map-wiki fetch <short name>   does that with a map that you have sent yourself
 
 A shared wiki stands at port 4747, or at the one you type behind it: share 8080. And you choose where the names come from:
 
@@ -63,6 +71,10 @@ export async function run(args: string[], around: Around): Promise<number> {
   }
   const { word, behind, options } = typed;
   const { yes: isYes = false, "names-from": namesFrom } = options;
+  if (options["with-answers"] && options["without-questions"]) {
+    complain("Either the answers go along, or the questions stay here. Type one of the two: --with-answers or --without-questions");
+    return NOT_LIKE_THIS;
+  }
   if (namesFrom !== undefined && !NAMES_A_HEADER.test(namesFrom)) {
     complain(`"${namesFrom}" is no place for a name. Take the header in which your login says who has signed in, such as ${USUAL}.`);
     return NOT_LIKE_THIS;
@@ -76,7 +88,7 @@ export async function run(args: string[], around: Around): Promise<number> {
     const told = { ...around, say, complain };
     if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
     if (word === "open") return (await open(told)) ? FINE : WRONG;
-    if (word === "fetch") return (await fetchMap(told, behind[0]!, isYes)) ? FINE : WRONG;
+    if (word === "fetch") return (await (behind[0] === undefined ? fetchTheirs(told) : fetchMap(told, behind[0], isYes))) ? FINE : WRONG;
     const folder = findProject(around.folder);
     if (word === "links") return (await links(folder === null ? null : openProject(folder), told, behind)) ? FINE : WRONG;
     if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, isYes)) ? FINE : WRONG;
@@ -90,7 +102,10 @@ export async function run(args: string[], around: Around): Promise<number> {
       return WRONG;
     }
     const files = openProject(folder);
-    if (word === "link") return (await link(files, told, { isYes, withoutQuestions: options["without-questions"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
+    if (word === "link") {
+      const talk = options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions";
+      return (await link(files, told, { isYes, isLook: options.look ?? false, talk, toTry: options["to-try"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
+    }
     const texts = await files.read();
     const { map, wrong, look: atThePages } = read(texts.map);
     if (word === "") {
@@ -127,7 +142,7 @@ export async function run(args: string[], around: Around): Promise<number> {
 /** What a header can be called. Never one in which a password or a key stands: that would be on the page for everybody. */
 const NAMES_A_HEADER = /^(?!.*(?:authorization|cookie))[\w-]+$/i;
 
-type Options = { yes?: boolean; "names-from"?: string; "without-questions"?: boolean; "instead-of"?: string; hub?: string };
+type Options = { yes?: boolean; "names-from"?: string; look?: boolean; "with-answers"?: boolean; "without-questions"?: boolean; "to-try"?: boolean; "instead-of"?: string; hub?: string };
 type Typed = { word: string; behind: string[]; options: Options };
 
 /** What can stand behind each word: how many more words, at least and at most, and which options. */
@@ -136,10 +151,10 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   init: { options: ["yes"] },
   share: { words: [0, 1], options: ["names-from"] },
   check: {},
-  link: { options: ["yes", "without-questions", "instead-of", "hub"] },
+  link: { options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub"] },
   links: { words: [0, 1000] },
   "take-back": { words: [0, 1000], options: ["yes"] },
-  fetch: { words: [1, 1], options: ["yes"] },
+  fetch: { words: [0, 1], options: ["yes"] },
   open: {},
 };
 
@@ -154,7 +169,10 @@ function typedIn(args: string[]): Typed | null {
   try {
     const { values, positionals } = parseArgs({
       args, allowPositionals: true,
-      options: { help: { type: "boolean", short: "h" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, "without-questions": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" } },
+      options: {
+        help: { type: "boolean", short: "h" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, look: { type: "boolean" }, "with-answers": { type: "boolean" },
+        "without-questions": { type: "boolean" }, "to-try": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" },
+      },
     });
     const { help, ...options } = values;
     return { word: help ? "help" : (positionals[0] ?? ""), behind: positionals.slice(1), options };

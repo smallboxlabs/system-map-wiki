@@ -1,9 +1,9 @@
 // Everything around a link: get one for this map, see what was sent, take one back, bring the files of a map here again, and open what somebody else
 // has sent. Nothing of a map leaves this computer before somebody has seen what would go, and has said yes.
 
-import { dayInWords, forOthers, inARow, nameIn, read, readQuestions, type SystemMap, whatItNames, whatStays } from "../core/index.ts";
+import { dayInWords, forOthers, inARow, nameIn, type Question, read, readQuestions, type SystemMap, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, openProject } from "../files/index.ts";
-import { isAddress, type Kept, type Mine, newKey, openLink, readKey, readLink, type Sent, SHORT, type Stands, textOfKey, wasOpened, whatIsMine } from "../links/index.ts";
+import { isAddress, type Kept, type Link, type Mine, newKey, type No, openLink, readKey, readLink, type Sent, SHORT, type Stands, textOfKey, wasOpened, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 
@@ -67,9 +67,19 @@ async function oneOf(me: Mine, all: readonly Kept[], said: string): Promise<Foun
 
 /* ---------- sending a map ---------- */
 
-export type Wanted = { isYes: boolean; withoutQuestions: boolean; insteadOf: string | undefined; /** The address of a hub of their own. It is said once, with the first map. */ hub: string | undefined };
+export type Wanted = {
+  isYes: boolean;
+  /** Only to look at it as others will see it, and to send nothing. */
+  isLook: boolean;
+  /** What goes along of what people have asked: only the questions, everything, or nothing. */
+  talk: "questions" | "all" | "none";
+  toTry: boolean;
+  insteadOf: string | undefined;
+  /** The address of a hub of their own. It is said once, with the first map. */
+  hub: string | undefined;
+};
 
-export async function link(files: Files, around: Around, { isYes, withoutQuestions, insteadOf, hub }: Wanted): Promise<boolean> {
+export async function link(files: Files, around: Around, { isYes, isLook, talk, toTry, insteadOf, hub }: Wanted): Promise<boolean> {
   const { say, complain, home, today } = around;
   const texts = await files.read();
   const { map, wrong } = read(texts.map);
@@ -77,8 +87,12 @@ export async function link(files: Files, around: Around, { isYes, withoutQuestio
     complain(`${some(wrong.length, "thing")} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it isn't sent. What it is: npx system-map-wiki check`);
     return false;
   }
-  const sent: Sent = { day: today(), ...forOthers({ map: texts.map, questions: withoutQuestions ? {} : texts.questions }) };
+  const sent: Sent = { day: today(), ...forOthers({ map: texts.map, questions: talk === "none" ? {} : texts.questions }, { withAnswers: talk === "all" }), ...(toTry && { toTry }) };
   const name = nameOf(map);
+  if (isLook) {
+    say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(sent, around)).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
+    return true;
+  }
 
   // so far nothing goes anywhere. Looking at one's own list says nothing about this map
   const file = keyFileIn(home);
@@ -95,8 +109,8 @@ export async function link(files: Files, around: Around, { isYes, withoutQuestio
     return false;
   }
 
-  const again = ["npx system-map-wiki link", withoutQuestions && "--without-questions", hub && `--hub ${hub}`].filter(Boolean).join(" ");
-  say(whatWouldGo(map, sent, me.hub.address));
+  const again = ["npx system-map-wiki link", talk === "none" && "--without-questions", talk === "all" && "--with-answers", toTry && "--to-try", hub && `--hub ${hub}`].filter(Boolean).join(" ");
+  say(whatWouldGo(map, sent, talk === "questions" ? readQuestions(texts.questions).questions : [], me.hub.address));
   if (before) say(`\n${stands === "nothing" ? `What you have sent before isn't there now: ${sentOn(before)}. ${NEVER_CAME} This goes to the same link, and opens again for everybody who has that link.` : `This takes the place of what you have sent before: ${sentOn(before)}. Everybody who has that link sees this version from then on.`}`);
   // whoever copies a project to begin another map has its address there too, and a folder can come from somebody else. A yes behind the command says nothing about that
   const isAnother = before !== null && insteadOf === undefined && before.name !== name;
@@ -104,7 +118,10 @@ export async function link(files: Files, around: Around, { isYes, withoutQuestio
   for (const same of before ? [] : all.filter((m) => m.name === name))
     say(`\nYou have sent a map with this name before: ${short(same)}, on ${dayInWords(same.day)}. This one gets a link of its own. To put it in the place of that one: ${again} --instead-of ${short(same)}`);
   const toDoIt = again + (before && (isAnother || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : "");
-  const agreed = await isAgreed(around, isYes && !isAnother, "\nSend it?", { no: "Nothing was sent.", toDoIt });
+  const isSaid = isYes && !isAnother;
+  const page = !isSaid && around.ask ? await openHere(sent, around) : null; // it stands open as long as somebody is asked
+  if (!isSaid) say(`\nTo see the page as they will: ${page ? `it stands here until you have answered:\n\n  ${page.address}` : `${again} --look`}`);
+  const agreed = await isAgreed(around, isSaid, "\nSend it?", { no: "Nothing was sent.", toDoIt }).finally(() => page?.close());
   if (agreed !== "yes") return agreed === "no";
 
   const from = itsKey === null ? sender(file.place, await file.make(key)) : me;
@@ -117,22 +134,26 @@ export async function link(files: Files, around: Around, { isYes, withoutQuestio
   return true;
 }
 
-function whatWouldGo(map: SystemMap, sent: Sent, hub: string): string {
+/** "talk" are the questions whose names and answers stay here. */
+function whatWouldGo(map: SystemMap, sent: Sent, talk: readonly Question[], hub: string): string {
   const { questions } = readQuestions(sent.questions);
   const { people, addresses, code } = whatItNames(map, questions, [sent.map, sent.questions]);
   const has = [some(map.parts.length, "part"), some(map.arrows.length, "arrow"), some(map.events.length, "event"), ...(map.words.length ? [some(map.words.length, "explained word")] : []), some(questions.length, "question")];
-  const stays = whatStays(map);
+  const stays = whatStays(map, talk);
+  const itsTalk = inARow(whatStays({ ...map, instructions: null, wiki: "" }, talk.length ? talk : questions));
   return [
     "This is what would go. Whoever has the link can read all of it:",
     "",
     `  ${map.name}`,
-    `  ${inARow(has)}${questions.length ? ", with what people have answered. To leave the questions out: --without-questions" : ""}`,
+    `  ${inARow(has)}${questions.length && !talk.length ? `, with ${itsTalk}` : ""}`,
     "",
+    ...(sent.toTry ? ["Whoever opens it can try to ask and answer there. That stays on their own page: nobody else sees it, and you don't get it.", ""] : []),
     `Who is named: ${inARow(people)}`,
     ...(addresses.length ? [`Addresses in it: ${inARow(addresses)}`] : []),
     ...(code.length ? [`Places in the code: ${inARow(code)}`] : []),
     "The words themselves can give away more, and only a person can tell. So read them once with the eyes of whoever gets the link.",
     ...(stays.length ? [`What stays here: ${inARow(stays)}`] : []),
+    ...(questions.length ? [`${talk.length ? `To send ${itsTalk}, too: --with-answers. ` : ""}To leave the questions out: --without-questions`] : []),
     "",
     `It would stand at ${hostOf(hub)}. It is locked on this computer before it goes, and the key stands only in the link. So nobody there can read it.`,
   ].join("\n");
@@ -215,13 +236,13 @@ export async function takeBack(files: Files | null, around: Around, names: reado
 export async function fetchMap(around: Around, name: string, isYes: boolean): Promise<boolean> {
   const me = await whoSends(around);
   if (!me) {
-    around.complain(`${NOTHING_YET}\nWhen you have sent it from another computer, copy your key from there first. Its place is the same on both: ${keyFileIn(around.home).place}`);
+    around.complain(`${NOTHING_YET}\nWhen you have sent it from another computer, copy your key from there first. Its place is the same on both: ${keyFileIn(around.home).place}\n${FROM_OTHERS}`);
     return false;
   }
-  const its = await oneOf(me, await me.all(), name);
+  const its = await oneOf(me, await me.all(), name).catch((e: Error) => Promise.reject(new Error(`${e.message}\n${FROM_OTHERS}`)));
   const { sent, version } = await me.get(its.address);
   if (settingsOf(sent).isNewer) {
-    around.complain(`A newer version of System Map Wiki has sent this map, and this one would lose something of it. Take the newest: npx system-map-wiki@latest fetch ${short(its)}`);
+    around.complain(NEWER + short(its));
     return false;
   }
   const [isLast, itsDay] = [its.version === version, dayInWords(sent.day)];
@@ -230,11 +251,35 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
     const agreed = await isAgreed(around, isYes, "\nBring it here all the same?", { no: "Nothing was written.", toDoIt: `npx system-map-wiki fetch ${short(its)}` });
     if (agreed !== "yes") return agreed === "no";
   }
-  const theirs = forOthers(sent); // the same as they have sent. Whatever somebody else has put there with the link stays out
-  bringMap(around.folder, { "system-map": theirs.map, ".system-map-wiki": theirs.questions });
+  bring(around, sent);
   await openProject(around.folder).keepAddress(its.address);
-  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, ${isLast ? "as you have sent it on" : "in the version of"} ${itsDay}.\nInstructions and the address of a wiki never go along, so they are only where you have sent it from.\nTo look at it: npx system-map-wiki\nTo send a new version to the same link: npx system-map-wiki link`);
+  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, ${isLast ? "as you have sent it on" : "in the version of"} ${itsDay}.\nIts instructions and the address of its wiki are only where you have sent it from. So is everything else that you didn't send, such as names and answers at the questions.\nTo look at it: npx system-map-wiki\nTo send a new version to the same link: npx system-map-wiki link`);
   return true;
+}
+
+/** The same for a map that somebody else has sent. From then on it is a map of one's own, and nothing in the folder says where it came from. */
+export async function fetchTheirs(around: Around): Promise<boolean> {
+  const sent = await pasted(around);
+  if ("cannot" in sent) {
+    around.complain(sent.cannot);
+    return false;
+  }
+  if (settingsOf(sent).isNewer) {
+    around.complain(NEWER.trim());
+    return false;
+  }
+  bring(around, sent);
+  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, as it was sent on ${dayInWords(sent.day)}. It is yours to change, and what they have sent stays as it is.\nSomebody else has written it. So look at it before an AI works with it: npx system-map-wiki`);
+  return true;
+}
+
+const NEWER = "A newer version of System Map Wiki has sent this map, and this one would lose something of it. Take the newest: npx system-map-wiki@latest fetch ";
+const FROM_OTHERS = "When somebody else has sent it, type only this, and it asks for the link: npx system-map-wiki fetch";
+
+/** Only what this command would have sent itself comes here. Whatever somebody has put there with another program stays out. */
+function bring({ folder }: Around, sent: Sent): void {
+  const { map, questions } = forOthers(sent, { withAnswers: true });
+  bringMap(folder, { "system-map": map, ".system-map-wiki": questions });
 }
 
 /** One after the other, so whatever goes wrong first is what somebody reads. */
@@ -247,17 +292,30 @@ async function each<From, To>(all: readonly From[], make: (one: From) => Promise
 /* ---------- opening what somebody else has sent ---------- */
 
 /** It asks for the link, because a command line is no place for a key: other programs can read it there, and it stays in the list of what was typed. */
+async function pasted({ paste }: Around): Promise<(Sent & { link: Link }) | No> {
+  const link = readLink(await paste("Paste the link that somebody has sent you, and press Enter: "));
+  if ("cannot" in link) return link;
+  const sent = await openLink(link);
+  return "cannot" in sent ? sent : { ...sent, link };
+}
+
 export async function open(around: Around): Promise<boolean> {
-  const its = readLink(await around.paste("Paste the link that somebody has sent you, and press Enter: "));
-  const sent = "cannot" in its ? its : await openLink(its);
-  if ("cannot" in its || "cannot" in sent) {
-    around.complain("cannot" in sent ? sent.cannot : "");
+  const sent = await pasted(around);
+  if ("cannot" in sent) {
+    around.complain(sent.cannot);
     return false;
   }
-  const { addresses } = await openDoor({ files: onlyToLookAt(sent), today: around.today, sent: sent.day });
-  await wasOpened(its);
-  around.say(`${nameIt(sent)}, as it was sent on ${dayInWords(sent.day)}\n\n  ${addresses[0]}\n\nIt was opened on this computer, and not by the page at ${hostOf(its.hub)}. Only this computer can see it, and nobody can change it. Ctrl+C closes it.`);
+  const { address } = await openHere(sent, around);
+  await wasOpened(sent.link);
+  around.say(`${nameIt(sent)}, as it was sent on ${dayInWords(sent.day)}\n\n  ${address}\n\nIt was opened on this computer, and not by the page at ${hostOf(sent.link.hub)}. Only this computer can see it, and nobody can change it. Ctrl+C closes it.`);
   return true;
+}
+
+/** The page of a map as somebody gets it who has the link, on this computer. */
+async function openHere(sent: Sent, { today }: Around) {
+  const { day, toTry } = sent;
+  const { addresses, close } = await openDoor({ files: onlyToLookAt(sent), today, sent: { day, ...(toTry && { toTry }) } });
+  return { address: addresses[0]!, close };
 }
 
 /** A map that stands in no folder. */

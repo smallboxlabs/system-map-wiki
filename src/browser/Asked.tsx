@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { type Answer, dayInWords, inShort, named, type Question, whoKnows } from "../core/index.ts";
 import { Cannot, Field, type Typed } from "./Fields.tsx";
 import { some, useHere } from "./here.ts";
-import { deleteQuestion, sendAnswer } from "./server.ts";
+import type { Ways } from "./server.ts";
 import { keyboardTo } from "./sight.ts";
 
 /** What somebody can do with a question that stands here. */
@@ -36,7 +36,7 @@ export function Asked({ of, doing }: { of: readonly Question[]; doing: Doing }) 
 const inARow = (names: string[]) => [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" or ");
 
 function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing }) {
-  const { map, questions, sent } = useHere();
+  const { map, questions, ways } = useHere();
   const first = inShort(q.words);
   const more = q.words.startsWith(first) ? q.words.slice(first.length).trim() : q.words; // what stands above already isn't said twice, when the words begin with it
   const isThere = questions.some((x) => x.id === q.id);
@@ -61,8 +61,8 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
           ) : (
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
-              {!sent && <Reply q={q} doing={doing} />}
-              {!sent && <Delete q={q} doing={doing} />}
+              {ways && <Reply q={q} ways={ways} doing={doing} />}
+              {ways && <Delete q={q} ways={ways} doing={doing} />}
             </>
           )}
         </>
@@ -84,7 +84,7 @@ const Said = ({ id, by: { who, day, words } }: { id?: string; by: Answer }) => (
   </div>
 );
 
-const Reply = ({ q, doing }: { q: Question; doing: Doing }) => (
+const Reply = ({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) => (
   <Field
     className="reply"
     field={q.id}
@@ -93,7 +93,7 @@ const Reply = ({ q, doing }: { q: Question; doing: Doing }) => (
     by="Answered by"
     does="Answer"
     typed={doing.typed}
-    send={(said) => sendAnswer(q.id, said)}
+    send={(said) => ways.answer(q.id, said)}
     onSaved={doing.onAnswered}
   />
 );
@@ -110,7 +110,7 @@ const TooLate = ({ words, onTaken }: { words: string; onTaken: () => void }) => 
 );
 
 /** It takes a second click, and that one says what goes with it. When somebody adds something in between, it begins again. */
-function Delete({ q, doing }: { q: Question; doing: Doing }) {
+function Delete({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) {
   const answers = q.answers.length;
   const [read, setRead] = useState<number | null>(null); // how many answers stood there at the first click
   const [cannot, setCannot] = useState("");
@@ -127,7 +127,7 @@ function Delete({ q, doing }: { q: Question; doing: Doing }) {
     keyboardTo(button.current);
   };
   const remove = async () => {
-    const sent = await deleteQuestion(q);
+    const sent = await ways.remove(q);
     if (!("cannot" in sent)) return doing.onDeleted(q);
     setCannot(sent.cannot);
     setRead(null);
