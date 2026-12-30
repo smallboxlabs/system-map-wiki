@@ -89,6 +89,50 @@ test("whoever has the link sees the map and what people have asked, and the hub 
   for (const words of ["meeting room", "Room 2"]) expect(everythingHeard(hub).filter((all) => all.includes(words))).toEqual([]);
 });
 
+test("where something in a map can't be read, the rest is shown, and the page, the words for an AI and the PDF say that something may be missing [system-map: arrows/open-this-link]", async ({ page, send }) => {
+  const robot = { "parts/robot.md": "---\ninside: bookings\nresponsible for: opening the doors\ncolour: red\n---\n# The robot\n" };
+  const NEWER = "This map was made with a newer version of System Map Wiki than this one, so something may be missing here.";
+  const OTHER = "Something in this map can't be read here, so it may be missing. Everything else is shown.";
+  const NOT_WHOLE = "Not everything in the files of this map could be read, so something may be missing here.";
+  const says = page.locator(".mistakes");
+  await page.addInitScript(() => (window.print = () => {}));
+  for (const [map, words, why] of [
+    [{ ...but(roomBooking, "map.json", `"format": 1`, `"format": 2`), ...robot }, NEWER, "This map is written in format 2, and this app reads format 1."],
+    [{ ...roomBooking, ...robot }, OTHER, "parts/robot.md, line 4"],
+  ] as const) {
+    await page.goto(await send({ map, questions: { ...rooms, "broken-1.json": "{" } }));
+    await expect(says.locator("summary")).toHaveText(words);
+    await expect(says.getByRole("listitem").first()).toBeHidden(); // whoever has got the map can't mend it, so what it is stands one click away
+    await seesNothingWrong(page, "a sent map with something that can't be read", NO_SKIPPING);
+    await says.locator("summary").click();
+    await expect(says).toContainText(why);
+    await expect(says).toContainText("broken-1.json, line 1");
+    await expect(says.getByText("npx system-map-wiki@latest open")).toHaveCount(words === NEWER ? 1 : 0);
+    await expect(theQuestion(page, "Room 2").or(page.getByRole("article"))).toBeVisible();
+
+    await page.getByRole("button", { name: "Copy AI" }).click();
+    await expect(page.getByRole("region", { name: "The explanation" })).toContainText(NOT_WHOLE);
+    await page.getByRole("button", { name: "Make a PDF" }).click();
+    await page.getByRole("button", { name: "Save the PDF" }).click();
+    await expect(page.locator(".paper .first")).toContainText(NOT_WHOLE);
+  }
+  await page.goto(await send());
+  await expect(page).toHaveTitle(NAME);
+  await expect(says).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy AI" }).click();
+  await expect(page.getByRole("region", { name: "The explanation" })).not.toContainText(NOT_WHOLE);
+});
+
+test("a map with thousands of things that can't be read says it as shortly as one with a few [system-map: parts/browser]", async ({ page, send }) => {
+  const map = { ...roomBooking, "arrows/x.md": `---\nfrom: [desk, ${Array.from({ length: 3000 }, (_, i) => `n${i}`).join(", ")}]\nto: calendar\ngets: x\n---\n# X\n`, "map.json": roomBooking["map.json"]!.replace("{", `{ "${"x".repeat(5000)}": 1,`) };
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto(await send({ map }));
+  await page.locator(".mistakes summary").click();
+  await expect(page.locator(".mistakes li").last()).toHaveText(/^And [\d,]+ more\.$/);
+  expect(await page.locator(".mistakes li").count()).toBeLessThanOrEqual(51);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
 test("somebody looks inside a part, takes the list, and every way on the page keeps the key", async ({ page, send }) => {
   const link = await send({ map: oldAndNew, questions: askedIn("examples/old-and-new") });
   await page.goto(link);

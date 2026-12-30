@@ -17,8 +17,9 @@ const short = ({ address }: Kept) => address.slice(0, SHORT);
 const hostOf = (hub: string) => new URL(hub).host;
 const sentOn = ({ name, day, isLost }: Found) => (day ? `${name}, sent on ${dayInWords(day)}${isLost ? ", and your list has lost it" : ""}` : "a map that your list has lost");
 const nameOf = (map: SystemMap) => [...nameIn(map.name)].slice(0, LONGEST_NAME).join("");
-/** What a map is called that has come from the hub. Nothing else of it is read here: a stranger can have made it so that this never ends. */
-const nameIt = ({ map }: Sent) => nameOf(read({ "map.json": map["map.json"] ?? "" }).map);
+/** What a map says about itself that has come from the hub. Nothing else of it is read here: a stranger can have made it so that this never ends. */
+const settingsOf = ({ map }: Sent) => read({ "map.json": map["map.json"] ?? "" }).map;
+const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
 
 function sender(place: string, text: string) {
   const its = readKey(text);
@@ -219,6 +220,10 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
   }
   const its = await oneOf(me, await me.all(), name);
   const { sent, version } = await me.get(its.address);
+  if (settingsOf(sent).isNewer) {
+    around.complain(`A newer version of System Map Wiki has sent this map, and this one would lose something of it. Take the newest: npx system-map-wiki@latest fetch ${short(its)}`);
+    return false;
+  }
   const [isLast, itsDay] = [its.version === version, dayInWords(sent.day)];
   if (!isLast) {
     around.say(its.version ? `What stands there isn't what you have sent last, on ${dayInWords(its.day)}. It is the version of ${itsDay}. Perhaps your last one didn't arrive.` : `Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of ${itsDay}.`);

@@ -42,8 +42,8 @@ export function CopyForAI({ level, onClosed }: { level: Level; onClosed: () => v
 const COPIED = "Copied. Paste it into a chat.";
 
 function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: string; isBack: boolean; onPaper: () => void; close: () => void }) {
-  const { map, questions, open, sent } = useHere();
-  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, isSent: sent !== "" }), [map, questions, level, open, day, sent]);
+  const { map, questions, open, sent, isWhole } = useHere();
+  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, isSent: sent !== "", isWhole }), [map, questions, level, open, day, sent, isWhole]);
   const [explanation, picture, toPaper] = [useRef<HTMLPreElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null)];
   const [canCopy, setCanCopy] = useState(takesPictures);
   const [says, setSays] = useState({ words: "", picture: "" }); // only the last one is on the clipboard, so only that one says so

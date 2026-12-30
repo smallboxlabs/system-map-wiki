@@ -278,6 +278,7 @@ main {
   cursor: pointer;
 }
 
+.mistakes p,
 .mistakes li {
   margin-top: 8px;
 }

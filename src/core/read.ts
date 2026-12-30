@@ -2,10 +2,10 @@
 // and what to write instead. docs/format.md has the rules, and the numbers here are the ones under "What `check` says" there.
 
 import type { Root } from "mdast";
-import { HIDDEN_LETTERS, readFacts, splitPage, type Facts } from "./facts.ts";
+import { HIDDEN_LETTERS, inARow, readFacts, splitPage, type Facts } from "./facts.ts";
 import { opensAt } from "./level.ts";
 import { blocksOf, eachNode, folderOf, leadsTo, linksFrom, linksIn, parse, urlsIn, wordsOf, type Here } from "./markdown.ts";
-import { type AnyPage, around, type Arrow, type Block, type Kind, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
+import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
 import { didYouMean } from "./names.ts";
 import { hiddenAt, onlySeen } from "./unseen.ts";
 
@@ -44,7 +44,7 @@ export function read(texts: Texts): Read {
 
   const of = <K extends Kind>(kind: K) => found.map((f) => f.page).filter((p): p is Extract<AnyPage, { kind: K }> => p.kind === kind);
   const map: SystemMap = {
-    name: settings.name, opens: settings.opens, responsible: settings.responsible, keptBy: settings.keptBy, wiki: settings.wiki,
+    name: settings.name, isNewer: settings.isNewer, opens: settings.opens, responsible: settings.responsible, keptBy: settings.keptBy, wiki: settings.wiki,
     parts: of("parts"), arrows: of("arrows"), events: of("events"),
     words: readWords(texts["words.md"], say),
     instructions: instructions?.page ?? null,
@@ -103,11 +103,14 @@ function addressIn(says: unknown): string {
   return `${m[1]}${m[2]}${port === (m[1] === "https:" ? ":443" : ":80") ? "" : port}`;
 }
 
-type Settings = Pick<SystemMap, "name" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean };
+type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean };
+const SETTINGS = ["format", "name", "opens", "responsible", "keptBy", "wiki"];
+/** An editor finds there what the file can say. It is no part of the map. */
+const SCHEMA = "$schema";
 
 function readSettings(text: string | undefined, say: Say): Settings {
   const line = (name: string) => lineWith(text ?? "", name);
-  const settings: Settings = { name: "A map without a name", opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false };
+  const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false };
   if (text === undefined) {
     say("map.json", 1, "The file isn't there. It says what the system is called, which part stands open, who is responsible for the whole, and who keeps the map.");
     return settings;
@@ -115,7 +118,11 @@ function readSettings(text: string | undefined, say: Say): Settings {
   const json = readJson("map.json", text, say);
   if (!json) return settings;
   settings.readable = true;
-  if (json.format !== undefined && json.format !== 1) say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads format 1.`);
+  settings.isNewer = Number.isSafeInteger(json.format) && Number(json.format) > FORMAT;
+  if (json.format !== undefined && json.format !== FORMAT)
+    say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads format ${FORMAT}.${settings.isNewer ? " So something on it may be missing here, or look like a mistake. A newer version of the app shows all of it." : ""}`);
+  for (const name of Object.keys(json).filter((name) => ![SCHEMA, ...SETTINGS].includes(name)))
+    say("map.json", line(name), `"${name}" is nothing that this file can say. There are ${inARow(SETTINGS)}.${didYouMean(name, SETTINGS)}`);
   const says = { name: "what the system is called", opens: "which part stands open", responsible: "who is responsible for the whole", keptBy: "who keeps the map" };
   for (const [name, what] of Object.entries(says) as [keyof typeof says, string][]) {
     const value = json[name];
@@ -131,7 +138,7 @@ function readSettings(text: string | undefined, say: Say): Settings {
 function readPlaces(text: string | undefined, say: Say) {
   const places: SystemMap["places"] = {};
   const placeLine = (name: string) => lineWith(text ?? "", name);
-  const json = text === undefined ? {} : (readJson("places.json", text, say) ?? {});
+  const { [SCHEMA]: _, ...json } = text === undefined ? {} : (readJson("places.json", text, say) ?? {});
   for (const [level, boxes] of Object.entries(json)) {
     if (typeof boxes !== "object" || boxes === null || Array.isArray(boxes)) {
       say("places.json", placeLine(level), `"${level}" can't be read. It has a place for every box, such as "page": [28, 24].`);

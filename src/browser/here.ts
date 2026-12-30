@@ -16,6 +16,8 @@ export type Here = {
   sent: string;
   /** All pictures of such a map. They were drawn beside the page already. */
   drawings: Drawings | null;
+  /** Could everything in the map's files be read? When not, whoever takes a picture along hears it too. */
+  isWhole: boolean;
   /** The page of the map that is open: "arrows/save-this". Nothing is the first page. */
   open: string;
   /** The question that is open there, by its name. */

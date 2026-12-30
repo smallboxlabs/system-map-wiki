@@ -59,7 +59,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, tro
   const page = pageAt(map, open);
   const [lit, setLit] = useState<readonly string[]>([]);
   const [first] = useState(() => new Map(questions.map((q) => [q.id, q.answers.length]))); // what stood there when somebody opened this page
-  const here = useMemo<Here>(() => ({ map, questions, shared, you, sent, drawings, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }), [map, questions, shared, you, sent, drawings, open, question, part, first, lit]);
+  const isWhole = wrong.length === 0;
+  const here = useMemo<Here>(
+    () => ({ map, questions, shared, you, sent, drawings, isWhole, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }),
+    [map, questions, shared, you, sent, drawings, isWhole, open, question, part, first, lit],
+  );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
   const [words, setWords] = useState<Record<string, string>>({}); // everything that somebody has typed and not yet saved
@@ -268,7 +272,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, tro
           </div>
         </header>
         <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
-        {wrong.length > 0 && <Mistakes of={wrong} />}
+        {!isWhole && <Mistakes of={wrong} />}
         <main>
           <div className="left">
             {view === "list" && <List />}
@@ -358,14 +362,27 @@ function NotThere({ address }: { address: string }) {
   return <Top above={address} title={"cannot" in found ? found.cannot : address} />;
 }
 
-/** One mistake doesn't hide the rest, and it doesn't hide itself either. */
+const MOST_MISTAKES = 50; // nobody reads more of them at once, and a stranger's map can have any number
+
+/** One mistake doesn't hide the rest, and it doesn't hide itself either. Whoever has got a map from somebody can't mend it, but they hear that something may be missing. */
 function Mistakes({ of }: { of: Remark[] }) {
+  const { map, sent } = useHere();
+  const says = map.isNewer
+    ? "This map was made with a newer version of System Map Wiki than this one, so something may be missing here."
+    : sent
+      ? "Something in this map can't be read here, so it may be missing. Everything else is shown."
+      : `${of.length === 1 ? "Something here is wrong" : `${of.length} things here are wrong`}. Everything else is shown.`;
   return (
-    <details className="mistakes" open={of.length <= 3}>
-      <summary>{of.length === 1 ? "Something here is wrong" : `${of.length} things here are wrong`}. Everything else is shown.</summary>
+    <details className="mistakes" open={!sent && of.length <= 3}>
+      <summary>{says}</summary>
+      {map.isNewer && (
+        <p>
+          The newest version shows all of it. On your own computer: <code>npx system-map-wiki@latest{sent && " open"}</code>
+        </p>
+      )}
       <ul>
-        {of.map((r) => (
-          <li key={`${r.file}:${r.line}:${r.says}`}>
+        {of.slice(0, MOST_MISTAKES).map((r, i) => (
+          <li key={i}>
             <code>
               {r.file}, line {r.line}
             </code>
@@ -373,6 +390,7 @@ function Mistakes({ of }: { of: Remark[] }) {
             {r.says}
           </li>
         ))}
+        {of.length > MOST_MISTAKES && <li>And {of.length - MOST_MISTAKES} more.</li>}
       </ul>
     </details>
   );

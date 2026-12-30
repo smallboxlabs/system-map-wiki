@@ -3,7 +3,7 @@
 // themselves give away, only a person can tell.
 
 import { splitPage, withoutRemarks } from "./facts.ts";
-import { allPages, type SystemMap, type Texts } from "./map.ts";
+import { allPages, FORMAT, type Remark, type SystemMap, type Texts } from "./map.ts";
 import { linksFrom, onlyWhatIsSeen } from "./markdown.ts";
 import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
 import { asSeen, INSTRUCTIONS, onlyWords, read } from "./read.ts";
@@ -39,7 +39,7 @@ export function forOthers({ map: texts, questions }: Files): Files {
   };
   return {
     map: {
-      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: 1, name, opens, responsible, keptBy }) }),
+      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: FORMAT, name, opens, responsible, keptBy }) }),
       ...(itsPlaces !== undefined && { "places.json": onlyThis(itsPlaces, places) }),
       ...(words !== undefined && { "words.md": onlyWords(onlyWhatIsSeen(asSeen(words), () => null)) }),
       ...Object.fromEntries(pages.map((page) => [`${page}.md`, itsWords(page)])),
@@ -62,12 +62,17 @@ function onlyThis(text: string, its: object): string {
 /** What of a map doesn't go, although the team can see it. */
 export const whatStays = ({ instructions, wiki }: SystemMap): string[] => [...(instructions ? ["the instructions for whoever keeps the map"] : []), ...(wiki ? ["the address of your wiki"] : [])];
 
-/** What somebody sees who has got a map. What is wrong with it isn't theirs to mend, and nothing in it leads to a wiki of whoever sent it. A stranger can have written it with anything. */
-export function readSent({ map, questions }: Files): { map: SystemMap; questions: Question[] } {
+/**
+ * What somebody sees who has got a map. Nothing in it leads to a wiki of whoever sent it. What is "wrong" isn't theirs to mend, but it says what they don't
+ * see: a newer version of this app can have written it, or another program. A stranger can have written all of it, with anything.
+ */
+export function readSent({ map: texts, questions }: Files): { map: SystemMap; questions: Question[]; wrong: Remark[] } {
   const asTyped = ({ who, words }: Answer) => ({ who: nameIn(who), words: clean(words) });
+  const [{ map, wrong }, asked] = [read(texts), readQuestions(questions)];
   return {
-    map: { ...read(map).map, wiki: "" },
-    questions: readQuestions(questions).questions.map((q) => ({ ...q, ...asTyped(q), answers: q.answers.map((a) => ({ ...a, ...asTyped(a) })) })),
+    map: { ...map, wiki: "" },
+    questions: asked.questions.map((q) => ({ ...q, ...asTyped(q), answers: q.answers.map((a) => ({ ...a, ...asTyped(a) })) })),
+    wrong: [...wrong, ...asked.wrong].map(({ file, line, says }) => ({ file: nameIn(file), line, says: nameIn(says) })),
   };
 }
 

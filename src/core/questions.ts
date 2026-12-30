@@ -1,6 +1,7 @@
 // What people ask and answer. It stands in the wiki and not on the map: a question names the page it is about, and that is all the two have
 // to do with each other. What somebody typed stays what they typed. The names, the day and the moment are told to it.
 
+import { inARow } from "./facts.ts";
 import { type AnyPage, around, pageAt, type Remark, type SystemMap, type Texts } from "./map.ts";
 import { findPage } from "./names.ts";
 import { onlySeen } from "./unseen.ts";
@@ -100,10 +101,21 @@ export function readQuestions(texts: Texts): { questions: Question[]; wrong: Rem
   for (const [file, text] of Object.entries(texts)) {
     const id = FILE.exec(file)?.[1];
     const said = id && parsed(text);
-    if (said && isQuestion(said)) questions.push({ id, ...said });
-    else wrong.push({ file, line: 1, says: "This question can't be read. Correct the file, or take it away." });
+    if (said && isQuestion(said)) {
+      questions.push({ id, ...said });
+      wrong.push(...unseenIn(said).map((says) => ({ file, line: 1, says })));
+    } else wrong.push({ file, line: 1, says: "This question can't be read. Correct the file, or take it away." });
   }
   return { questions: questions.sort((a, b) => (when(a) < when(b) ? -1 : 1)), wrong };
+}
+
+const AN_ANSWER = ["who", "day", "words"];
+const A_QUESTION = ["at", ...AN_ANSWER, "answers"];
+
+/** What a newer version of this app, or another program, has written into a question. It stays in the file, and nobody sees it. */
+function unseenIn(question: Omit<Question, "id">): string[] {
+  const others = (its: object, known: readonly string[], what: string) => Object.keys(its).filter((name) => !known.includes(name)).map((name) => `"${name}" is nothing that ${what} can say, so nobody sees it. There are ${inARow(known)}.`);
+  return [...new Set([...others(question, A_QUESTION, "a question"), ...question.answers.flatMap((a) => others(a, AN_ANSWER, "an answer"))])];
 }
 
 function parsed(text: string): unknown {
@@ -114,7 +126,7 @@ function parsed(text: string): unknown {
   }
 }
 
-const isAnswer = (x: unknown): x is Answer => typeof x === "object" && x !== null && ["who", "day", "words"].every((k) => typeof (x as Record<string, unknown>)[k] === "string");
+const isAnswer = (x: unknown): x is Answer => typeof x === "object" && x !== null && AN_ANSWER.every((k) => typeof (x as Record<string, unknown>)[k] === "string");
 const isQuestion = (x: unknown): x is Omit<Question, "id"> => isAnswer(x) && "at" in x && PLACE.test(String(x.at)) && "answers" in x && Array.isArray(x.answers) && x.answers.every(isAnswer);
 
 /* ---------- where they belong, and what is new ---------- */

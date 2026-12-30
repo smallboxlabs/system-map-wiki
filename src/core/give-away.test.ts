@@ -139,6 +139,16 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
 });
 
 describe("what comes from somebody else", () => {
+  test("is shown as far as it can be read, and what can't be read is named: a newer version can have made it, or another program [system-map: arrows/open-this-link]", () => {
+    const newer = { ...and(tiny, "arrows/a-room.md", ""), "map.json": tiny["map.json"]!.replace(`"format": 1`, `"format": 2`), "arrows/hidden\u202E.md": "x", "arrows/a-room.md": tiny["arrows/a-room.md"]!.replace("gets:", "price: 10 a month\ngets:"), "views/at-night.md": "# At night\n" };
+    const { map, questions, wrong } = readSent({ map: newer, questions: { "why-1.json": "{}" } });
+    expect([map.isNewer, map.arrows.length, questions]).toEqual([true, 1, []]);
+    expect(wrong.map((w) => `${w.file}: ${w.says}`)).toEqual([
+      expect.stringMatching(/^arrows\/a-room\.md: "price:" is no fact of an arrow/), expect.stringMatching(/^arrows\/hidden\.md: This is no page of a map/),
+      expect.stringMatching(/^map\.json: This map is written in format 2/), expect.stringMatching(/^views\/at-night\.md: This is no page of a map/), "why-1.json: This question can't be read. Correct the file, or take it away.",
+    ]);
+    expect(readSent({ map: tiny, questions: {} }).wrong).toEqual([]);
+  });
   test("has nothing in it that nobody can see, and turns no words round", () => {
     const map = and(tiny, "parts/desk.md", "\nThis is \u202Etxet\u202C, and \u2067more\u2069.\n");
     const { map: its, questions } = readSent({ map, questions: { "why-1.json": JSON.stringify({ at: "parts/desk", who: "An\u202Ena\n", day: "2026-12-30", words: "\u202Eyes\u0007", answers: [{ who: "Ben\u202E", day: "2026-12-30", words: "no\u2066" }] }) } });

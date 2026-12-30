@@ -649,7 +649,12 @@ test("a mistake in one file doesn't hide the rest [system-map: events/a-file-has
   await expect(inThePicture(page, READY)).toBeVisible();
   writeFileSync(file, before);
   await expect(mistakes).toHaveCount(0);
-  rmSync(path.join(copy.folder, "system-map/map.json"));
+  const settings = path.join(copy.folder, "system-map/map.json");
+  writeFileSync(settings, readFileSync(settings, "utf8").replace(`"format": 1`, `"format": 2`)); // a colleague has a newer version of the app
+  await expect(mistakes).toContainText("This map was made with a newer version of System Map Wiki than this one, so something may be missing here.");
+  await expect(mistakes).toContainText("The newest version shows all of it. On your own computer: npx system-map-wiki@latest");
+  await expect(inThePicture(page, READY)).toBeVisible();
+  rmSync(settings);
   await expect(mistakes).toContainText("system-map/map.json, line 1");
   await expect(inThePicture(page, READY)).toBeVisible();
 });

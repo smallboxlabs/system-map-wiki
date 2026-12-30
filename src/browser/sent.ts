@@ -57,7 +57,7 @@ export const readBeside = (sent: Sent): Promise<Now> =>
       done(now);
     };
     const timer = setTimeout(() => end({ all: null, trouble: TOO_LONG }), PATIENCE);
-    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, wrong: [], shared: false, you: "", sent: sent.day }, trouble: "" }));
+    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day }, trouble: "" }));
     reader.addEventListener("error", (e) => end({ all: null, trouble: e.message ? NOT_READABLE : HALF_THERE })); // a browser gives a reason when it has begun, and none when it couldn't
     reader.postMessage(sent);
   });

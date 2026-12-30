@@ -10,6 +10,8 @@ gets: the map, what is wrong with it, and what belongs to each box
 
 - The same texts always give the same answer, whoever asks.
 - A mistake never stops it. It comes back with the file, the line, and what to write instead. What is no mistake, and still worth a look, comes back too.
+- Whatever it doesn't know comes back in the same way, and it says when a map was made for a newer version of this app than this one. So nothing is left out without a word.
+  - Why: an older version can open a map that a newer one has made. What it leaves out may be just what somebody has to know, and they would never notice.
 - What somebody typed stays what they typed. It never becomes a heading or a rule.
 - It can tell one picture in words, to somebody who has never heard of the system: in full what stands in it, in short what stands around it, and of everything else the names. So they know what they haven't got.
 - For somebody who is about to send a map, it says who is named in it, and which addresses stand there.

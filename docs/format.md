@@ -245,13 +245,22 @@ What is sent is JSON, and says so: `Content-Type: application/json`. When someth
 **When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. Sign as Claude all the same: then it says for whom,
 `Claude, for Anna`, and doesn't look as if Anna had written it.
 
+## When the format changes
+
+`format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1. **The
+number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app reads
+every older format.
+
+**Whoever reads a map says what they couldn't read.** The wiki, an AI or a program of your own can meet a higher number than it knows, or something that isn't
+on this page. Then it shows the rest, and says that something may be missing. And it writes nothing of such a map anew, because that part would get lost.
+
 ## What `check` says
 
 Each of these comes with the file, the line, and what to write instead. **They are mistakes, and stop a build:**
 
 1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, with letters that can't be read or that
-   nobody can see, or with more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, or
-   has a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
+   nobody can see, or with more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, says
+   something that isn't on this page, or has a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
 2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off, or a `&` in
    front takes its first word.
 3. A name of a part or a page that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.

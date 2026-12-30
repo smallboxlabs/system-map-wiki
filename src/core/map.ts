@@ -61,6 +61,8 @@ export type AnyPage = Part | Arrow | Event;
 
 export type SystemMap = {
   name: string;
+  /** Is it written in a newer format than this app knows? Then something on it may be missing here. */
+  isNewer: boolean;
   /** The part that stands open when the map opens. */
   opens: string;
   responsible: string;
@@ -76,6 +78,9 @@ export type SystemMap = {
   /** For every level, the upper left corner of its boxes, in steps of ten pixels. */
   places: Record<string, Record<string, [number, number]>>;
 };
+
+/** The format that this app knows. docs/format.md says when the number goes up. */
+export const FORMAT = 1;
 
 /** The map, what is wrong with it, and what is worth a look. */
 export type Read = { map: SystemMap; wrong: Remark[]; look: Remark[] };

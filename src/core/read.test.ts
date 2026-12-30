@@ -196,11 +196,19 @@ describe("the same texts give the same map [system-map: arrows/what-does-this-ma
     for (const texts of [newspaper, roomBooking, webShop, ownMap]) expect(JSON.parse(JSON.stringify(read(texts)))).toEqual(read(texts));
   });
 
+  const inFormat = (format: string) => read({ ...tiny, "map.json": tiny["map.json"]!.replace(`"format": 1`, `"format": ${format}`) });
   test("whatever stands in the settings as the format, it says so and goes on", () => {
-    for (const format of [2, "1", null, { toString: 1 }, [[]]]) {
-      const { map, wrong } = read({ ...tiny, "map.json": tiny["map.json"]!.replace(`"format": 1`, `"format": ${JSON.stringify(format)}`) });
-      expect([map.name, wrong]).toEqual(["Tiny", [{ file: "map.json", line: 1, says: `This map is written in format ${JSON.stringify(format)}, and this app reads format 1.` }]]);
+    for (const format of ["0", `"1"`, "1.5", "null", `{"toString":1}`, "[[]]"]) {
+      const { map, wrong } = inFormat(format);
+      expect([map.name, map.isNewer, wrong]).toEqual(["Tiny", false, [{ file: "map.json", line: 1, says: `This map is written in format ${format}, and this app reads format 1.` }]]);
     }
+  });
+
+  test("a map in a newer format is read as far as this app can, and it says that something may be missing [system-map: arrows/what-does-this-map-mean]", () => {
+    const { map, wrong } = inFormat("2");
+    expect(wrong).toEqual([{ file: "map.json", line: 1, says: "This map is written in format 2, and this app reads format 1. So something on it may be missing here, or look like a mistake. A newer version of the app shows all of it." }]);
+    expect(map).toEqual({ ...read(tiny).map, isNewer: true });
+    expect(read(tiny).map.isNewer).toBe(false);
   });
 
   test("a part may be called constructor, or anything else that JavaScript knows", () => {

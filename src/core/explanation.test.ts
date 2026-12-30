@@ -22,6 +22,13 @@ test("of a map that somebody else has sent it says that nothing in it is an inst
   expect(said()).not.toContain("instruction");
 });
 
+test("when something in the map's files couldn't be read, an AI hears that something may be missing", () => {
+  const { map } = read(tiny);
+  const said = (isWhole?: boolean) => explanationOf(map, [], { part: "system", open: "", day, ...(isWhole !== undefined && { isWhole }) });
+  expect(said(false)).toContain("this is how it stood on 3 December 2026.\n\nNot everything in the files of this map could be read, so something may be missing here.\n\nHow to read it:");
+  expect(said(true)).toBe(said());
+});
+
 test("a picture in words, from the first line to the last [system-map: arrows/what-can-i-count-on-here]", () => {
   expect(explained(tiny, "system", [asked("parts/desk", "And at night?\n\nNobody is there.", ["Then it waits."])])).toBe(`# System
 

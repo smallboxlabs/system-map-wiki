@@ -3,14 +3,14 @@
 
 import { Fragment, type ReactNode, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { dutyOf, ended, inARow, inOneRow, level, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling } from "../core/index.ts";
+import { dutyOf, ended, inARow, inOneRow, level, NOT_WHOLE, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling } from "../core/index.ts";
 import { HereContext, titleOf, useHere, useLinks } from "./here.ts";
 import { Picture } from "./Picture.tsx";
 import { Said } from "./Said.tsx";
 
 export function Paper({ pictures, day }: { pictures: readonly string[]; day: string }) {
   const here = useHere();
-  const { map, questions } = here;
+  const { map, questions, isWhole } = here;
   const { title, tree, sheets, where, howToRead, words, of } = useMemo(() => paperOf(map, questions, pictures), [map, questions, pictures]);
 
   // the browser calls the file like the page, and the foot of every sheet says where it is from. The page can have got another name since the last time
@@ -30,6 +30,7 @@ export function Paper({ pictures, day }: { pictures: readonly string[]; day: str
           This is how the map stood on {day}. It goes on changing, and what holds now stands in the wiki.
           {sheets.length < of && ` Here ${sheets.length === 1 ? "is" : "are"} ${sheets.length} of its ${of} pictures.`}
         </p>
+        {!isWhole && <p>{NOT_WHOLE}</p>}
         <h2>What is in here</h2>
         <Contents of={[tree]} among={inOneRow(tree)} where={where} />
         <h2>How to read it</h2>

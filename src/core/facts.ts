@@ -96,7 +96,7 @@ export const ended = (words: string) => `${words}${!words || /[.!?…:]$/.test(w
 /** What a fact says, as a sentence. */
 export const sentence = (words: string) => ended(`${words.charAt(0).toUpperCase()}${words.slice(1)}`);
 
-export const inARow = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? ""));
+export const inARow = (words: readonly string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? ""));
 
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 /** "3 December 2026" */

@@ -437,6 +437,15 @@ describe("fetch", () => {
     expect(JSON.stringify(readdirSync(project, { recursive: true }))).not.toMatch(/claude|agents|instructions|settings/i);
     expect([Object.keys(textsOf(project)), askedIn(project)]).toEqual([Object.keys(shownIn(folder)), askedIn(folder)]);
   });
+  test("a map that a newer version of the app has sent isn't brought here, because this one would leave out what it doesn't know [system-map: parts/commands]", async () => {
+    const folder = copy();
+    const { address } = linkIn((await sayTo({}, folder, "link", ...ours(), "--yes")).says);
+    const newer = { ...shownIn(folder), "map.json": textsOf(folder)["map.json"]!.replace(`"format": 1`, `"format": 2`) };
+    await them().send(address, NAME, { day: "2026-12-30", map: newer, questions: {} }, { isNew: false });
+    const project = empty("a new project");
+    expect(await sayTo({}, project, "fetch", address, "--yes")).toEqual({ status: 1, says: "", complains: `A newer version of System Map Wiki has sent this map, and this one would lose something of it. Take the newest: npx system-map-wiki@latest fetch ${address.slice(0, 7)}` });
+    expect(readdirSync(project)).toEqual([]);
+  });
   test("where a map stands already, nothing is written over", async () => {
     const folder = copy();
     const { address } = linkIn((await sayTo({}, folder, "link", ...ours(), "--yes")).says);

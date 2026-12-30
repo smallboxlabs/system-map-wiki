@@ -178,6 +178,15 @@ describe("the files in which they stand [system-map: arrows/what-stands-there-no
     }
     expect(readQuestions({ ...files(good), "Broken One.json": textOf(good) }).wrong).toHaveLength(1);
   });
+  test("one that says something that this app doesn't know stands there, and what nobody can see of it is named [system-map: arrows/what-does-this-map-mean]", () => {
+    const its = { at: "parts/desk", who: "Anna", day: "2026-12-27", words: "Why?" };
+    const { questions, wrong } = readQuestions({ "a-1.json": JSON.stringify({ ...its, answers: [{ who: "Ben", day: "2026-12-27", words: "So.", liked: 3 }, { who: "Ben", day: "2026-12-27", words: "Or so.", liked: 1 }], mood: "good" }) });
+    expect(questions).toHaveLength(1);
+    expect(wrong).toEqual([
+      { file: "a-1.json", line: 1, says: `"mood" is nothing that a question can say, so nobody sees it. There are at, who, day, words and answers.` },
+      { file: "a-1.json", line: 1, says: `"liked" is nothing that an answer can say, so nobody sees it. There are who, day and words.` },
+    ]);
+  });
 
   test("what a newer version has written into one isn't lost when somebody answers", () => {
     const [newer] = readQuestions({ "a-1.json": JSON.stringify({ at: "parts/desk", who: "Anna", day: "2026-12-27", words: "Why?", answers: [{ who: "Ben", day: "2026-12-27", words: "So.", liked: 3 }], mood: "good" }) }).questions;

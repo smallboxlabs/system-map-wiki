@@ -29,7 +29,7 @@ Packed means gzip, and in it stands a text in UTF-8:
 { "is": "map", "day": "2026-12-30", "map": { "map.json": "…", "parts/desk.md": "…" }, "questions": { "how-long-mxmzv340.json": "…" } }
 ```
 
-`map` is the folder `system-map`, file by file, as [the format](format.md) says it, without what is only for the team: the address of its wiki, and its instructions. `questions` is the folder `.system-map-wiki`, and it is empty when somebody has left the questions out. Whoever finds something here that they don't know passes over it.
+`map` is the folder `system-map`, file by file, as [the format](format.md) says it, without what is only for the team: the address of its wiki, and its instructions. `questions` is the folder `.system-map-wiki`, and it is empty when somebody has left the questions out. Whoever finds something here that they don't know passes over it. When it is in the map itself, they show the rest, and say that something may be missing: [when the format changes](format.md#when-the-format-changes).
 
 A map can have 500,000 letters and 500 files, and no file more than 40,000 letters. Locked, it can have 128 kB. Something small that unpacks to more than that isn't unpacked any further.
 
