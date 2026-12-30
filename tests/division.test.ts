@@ -13,7 +13,7 @@ const code = Object.fromEntries(
     .map((f) => [f, readFileSync(path.join(root, f), "utf8")]),
 );
 
-test("no part uses another one without an arrow on the app's own map [system-map: parts/core, parts/drawing, parts/files]", () => {
+test("no part uses another one without an arrow on the app's own map [system-map: parts/core, parts/drawing, parts/files, parts/links]", () => {
   expect(Object.keys(code).length).toBeGreaterThan(20);
   expect(againstTheMap(code, map)).toEqual([]);
 });
@@ -53,6 +53,9 @@ describe("and it would notice", () => {
     ["src/drawing/x.ts", `const x = Math.random();`, /says Math\.random/],
     ["src/drawing/x.ts", `import x from "yaml";`, /drawing uses nothing/],
     ["src/server/x.ts", `const who = "Claude";`, /knows about Claude/],
+    ["src/commands/x.ts", `const x = await fetch("https://example.com");`, /only links sends something away/],
+    ["src/links/x.ts", `import { openProject } from "../files/index.ts";`, /no arrow from links to files/],
+    ["src/links/x.ts", `import { read } from "../core/index.ts";`, /no arrow from links to core/],
     ["src/helpers/x.ts", ``, /belongs to no part/],
     ["src/core/x.ts", `import { x } from "../helpers/x.ts";`, /belongs to no part/],
   ])("%s: %s", (file, text, says) => {

@@ -1,23 +1,30 @@
 // What stands beside the map and is no part of it: how to read it and how it stays up to date, and the instructions for everybody who changes it.
 
-import { opensAt, type Page } from "../core/index.ts";
+import { dayInWords, opensAt, type Page } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { useHere } from "./here.ts";
 import { Sections, Top } from "./Page.tsx";
 import { Said } from "./Said.tsx";
+import { IS_SENT } from "./sent.ts";
 import { IS_TO_TRY } from "./server.ts";
 
 export const HOW_TO_READ = "How to read this map";
 
-/** The way to the page of the app, for whoever has only seen the example. */
-export const WhatItIs = () => (
+/** The way to the page of the app, for whoever has only seen the example, or a map that somebody has sent. */
+export const WhatItIs = ({ children = "What System Map Wiki is, and how to get it" }: { children?: string }) => (
   <a href="https://smallboxlabs.me/system-map-wiki" target="_blank" rel="noreferrer">
-    What System Map Wiki is, and how to get it
+    {children}
+  </a>
+);
+
+export const Labs = () => (
+  <a href="https://smallboxlabs.me" target="_blank" rel="noreferrer">
+    Smallbox Labs
   </a>
 );
 
 export function About() {
-  const { map, shared, you } = useHere();
+  const { map, shared, you, sent } = useHere();
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
   const who = IS_TO_TRY ? "This is an example, so nobody else sees what you write here. In a wiki of your own, whoever can open it" : "Whoever can open this wiki";
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
@@ -44,10 +51,11 @@ export function About() {
           <span className="sign number">1</span> <strong>A number</strong> shows the order: 1 comes first.
         </li>
       </ul>
-      <h3>How it stays up to date</h3>
+      <h3>{sent ? "Where it comes from" : "How it stays up to date"}</h3>
       <p>
-        {`${who} can ask, answer and delete, under ${whose} Your team decides what the map says. When the map has the answer, the question is deleted.`}{" "}
-        {map.keptBy} can help you with the map.
+        {sent
+          ? `Somebody has sent this map, as it was on ${dayInWords(sent)}. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI, and make a PDF. Nobody can change anything here.`
+          : `${who} can ask, answer and delete, under ${whose} Your team decides what the map says. When the map has the answer, the question is deleted. ${map.keptBy} can help you with the map.`}
         {map.instructions && (
           <>
             {" "}
@@ -55,13 +63,14 @@ export function About() {
           </>
         )}
       </p>
+      {IS_SENT && (
+        <p>
+          The map was locked before it was sent here, and only its link opens it. <a href="/about">What we keep, and how to report a map</a>
+        </p>
+      )}
       <h3>About System Map Wiki</h3>
       <p>
-        Free and open source. Use it, change it, and build on it. Made by{" "}
-        <a href="https://smallboxlabs.me" target="_blank" rel="noreferrer">
-          Smallbox Labs
-        </a>
-        .{IS_TO_TRY && <> <WhatItIs /></>}
+        Free and open source. Use it, change it, and build on it. Made by <Labs />.{(IS_TO_TRY || sent) && <> <WhatItIs /></>}
       </p>
     </>
   );

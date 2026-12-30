@@ -1,17 +1,22 @@
 // The address of the page. Everything on the map has one of its own, so it can be sent to somebody, and the browser's Back works.
 
 import { useSyncExternalStore } from "react";
+import { BEFORE, IS_SENT } from "./sent.ts";
 import { addressIn, linkTo } from "./where.ts";
 
-/** Only the example that everybody can try online stands in a folder of a website. Its links begin with that folder, and everything else on the page doesn't know it. */
-const FOLDER = import.meta.env.BASE_URL.replace(/\/$/, "");
+/**
+ * What every link on this page begins with, and nothing else here knows it. In the example that everybody can try online it is the folder of the website
+ * in which it stands. In a map that somebody has sent it is the # and the key: so where on the map somebody is, the hub never hears.
+ */
+const FOLDER = IS_SENT ? BEFORE : import.meta.env.BASE_URL.replace(/\/$/, "");
 /** What stands in a link to an address of the wiki, such as "/arrows/save-this". */
 export const hrefOf = (address: string): string => linkTo(FOLDER, address);
 /** And the address that a link leads to. Null, when it leads out of the wiki. */
 export const addressAt = (link: Element | null | undefined): string | null => addressIn(FOLDER, link?.getAttribute("href") ?? "");
 
 const listening = new Set<() => void>();
-const now = () => addressIn(FOLDER, window.location.pathname + window.location.search) ?? "/";
+const here = () => addressIn(FOLDER, IS_SENT ? window.location.hash : window.location.pathname + window.location.search);
+const now = () => here() ?? "/";
 
 function listen(tell: () => void) {
   listening.add(tell);
@@ -21,6 +26,9 @@ function listen(tell: () => void) {
     window.removeEventListener("popstate", tell);
   };
 }
+
+/** Somebody puts another link into this window, and only its key is different: a browser takes that for the same page, so it has to be told to begin again. */
+if (IS_SENT) window.addEventListener("hashchange", () => here() === null && window.location.reload());
 
 export const useAddress = (): string => useSyncExternalStore(listen, now);
 

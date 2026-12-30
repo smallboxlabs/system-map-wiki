@@ -38,7 +38,7 @@ export function whereIs({ map, questions }: Known, address: string, open: string
 /** The address of a page, or of a question. It says which part is open only when it wouldn't open there by itself. */
 export const addressOf = (known: Known, page: string, part: string | null): string => `/${page}${part === whereIs(known, `/${page}`).part ? "" : `?inside=${part}`}`;
 
-/** What stands in a link to an address. "folder" is where on a website the wiki stands: nothing, when it has an address to itself, as every team's has. */
+/** What stands in a link to an address. "folder" is what comes before it: nothing, when the wiki has an address to itself, as every team's has. */
 export const linkTo = (folder: string, address: string): string => (folder ? folder + address.replace(/^\/(?=$|\?)/, "") : address);
 
 /** The address that a link leads to, or null when it leads out of the wiki. */

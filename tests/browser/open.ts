@@ -27,7 +27,7 @@ export function asAProgram(address: string) {
 /** A test fails when a page that it watches complains about anything, or asks somebody else. */
 export async function watching({}, use: (watched: (page: Page) => void) => Promise<void>) {
   const complaints: string[] = [];
-  const fine = /status of (?:404|409|422)|is not cross-origin isolated/; // a no that the page shows, and what Safari says about every page that keeps to itself
+  const fine = /status of (?:404|409|410|422)|is not cross-origin isolated/; // a no that the page shows, and what Safari says about every page that keeps to itself
   await use((page) => {
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && !fine.test(m.text()) && complaints.push(m.text()));
     page.on("pageerror", (e) => complaints.push(e.message));
@@ -96,7 +96,8 @@ export async function answerThere(page: Page, question: string, who: string, wor
   await expect(page.getByRole("status")).toHaveText("Saved.");
 }
 
-export async function seesNothingWrong(page: Page, where: string) {
-  const { violations } = await new AxeBuilder({ page }).setLegacyMode().analyze(); // without a second window, which only a page with others in it needs
+/** "but" are rules that this page can't keep, and whoever leaves one out says why. */
+export async function seesNothingWrong(page: Page, where: string, but: string[] = []) {
+  const { violations } = await new AxeBuilder({ page }).disableRules(but).setLegacyMode().analyze(); // without a second window, which only a page with others in it needs
   expect(violations.map((v) => `${where || "the first page"}: ${v.id}, ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }

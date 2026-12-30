@@ -1,7 +1,7 @@
 // The window in which somebody takes a picture of the map along: to an AI of theirs, or as a PDF. They see what they copy, before they copy it.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { explanationOf, type Level } from "../core/index.ts";
+import { dayInWords, explanationOf, type Level } from "../core/index.ts";
 import { copyPicture, copyWords, savePicture, takesPictures } from "./clipboard.ts";
 import { ForPaper } from "./ForPaper.tsx";
 import { todayInWords, useHere } from "./here.ts";
@@ -10,7 +10,8 @@ import { Picture } from "./Picture.tsx";
 import { keyboardTo } from "./sight.ts";
 
 export function CopyForAI({ level, onClosed }: { level: Level; onClosed: () => void }) {
-  const [day] = useState(todayInWords);
+  const { sent } = useHere();
+  const [day] = useState(() => (sent ? dayInWords(sent) : todayInWords()));
   const [side, setSide] = useState<"copy" | "paper" | "back">("copy");
   const its = useRef<HTMLDialogElement>(null);
   const isPrinting = useRef(false);
@@ -41,8 +42,8 @@ export function CopyForAI({ level, onClosed }: { level: Level; onClosed: () => v
 const COPIED = "Copied. Paste it into a chat.";
 
 function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: string; isBack: boolean; onPaper: () => void; close: () => void }) {
-  const { map, questions, open } = useHere();
-  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day }), [map, questions, level, open, day]);
+  const { map, questions, open, sent } = useHere();
+  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, isSent: sent !== "" }), [map, questions, level, open, day, sent]);
   const [explanation, picture, toPaper] = [useRef<HTMLPreElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null)];
   const [canCopy, setCanCopy] = useState(takesPictures);
   const [says, setSays] = useState({ words: "", picture: "" }); // only the last one is on the clipboard, so only that one says so

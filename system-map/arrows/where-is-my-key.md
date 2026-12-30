@@ -1,0 +1,14 @@
+---
+from: commands
+to: files
+when: somebody sends a map, or looks at what they have sent
+gets: their own key, and the address that this project has in the hub
+aside: yes
+---
+# Where is my key?
+
+## What the commands can count on
+
+- There is one key for everything that somebody sends from this computer. It is made with the first link, and never written over.
+- It is one file in the home folder, and stands in no project. So it can't get into git with one. On another computer, a copy of that file is all that somebody needs.
+- The project knows which address it has in the hub. That stands beside the questions, where git passes it over, so a colleague who sends the same project gets a link of their own.

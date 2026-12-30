@@ -79,3 +79,10 @@ export const ended = (words: string) => `${words}${!words || /[.!?…:]$/.test(w
 export const sentence = (words: string) => ended(`${words.charAt(0).toUpperCase()}${words.slice(1)}`);
 
 export const inARow = (words: string[]) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words.at(-1)}` : (words[0] ?? ""));
+
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+/** "3 December 2026" */
+export function dayInWords(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? day : DAY.format(date);
+}

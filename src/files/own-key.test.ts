@@ -1,0 +1,111 @@
+// Somebody's own key, the address that a project has in the hub, and the files of a map that somebody wants again.
+
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, describe, expect, test } from "vitest";
+import { bringMap, keyFileIn, openProject } from "./index.ts";
+
+const made: string[] = [];
+afterAll(() => made.forEach((f) => rmSync(f, { recursive: true, force: true, maxRetries: 5 })));
+const empty = () => {
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "a home ü ")));
+  made.push(folder);
+  return folder;
+};
+
+describe("somebody's own key [system-map: arrows/where-is-my-key]", () => {
+  test("is made once, in one file in the home folder, and never written over", async () => {
+    const home = empty();
+    const file = keyFileIn(home);
+    expect(await file.read()).toBe(null);
+    expect(readdirSync(home)).toEqual([]);
+    expect(await file.make("the first")).toBe("the first");
+    expect(await file.make("another")).toBe("the first");
+    expect(await keyFileIn(home).read()).toBe("the first");
+    expect(readdirSync(home)).toEqual([path.basename(file.place)]);
+    expect(path.dirname(file.place)).toBe(home);
+  });
+  test("only whoever owns it can read it, where a computer knows such a thing", async (t) => {
+    if (process.platform === "win32") return t.skip();
+    const file = keyFileIn(empty());
+    await file.make("mine");
+    expect(statSync(file.place).mode & 0o777).toBe(0o600);
+  });
+  test("when several programs make it in the same moment, all of them get the same one", async () => {
+    const home = empty();
+    const code = `const { keyFileIn } = await import(${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "index.ts")).href)}); process.stdout.write(await keyFileIn(process.argv[1]).make(process.argv[2]));`;
+    const said = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => new Promise<string>((done) => {
+        const program = spawn(process.execPath, ["--input-type=module", "-e", code, home, `key ${i}`], { stdio: ["ignore", "pipe", "inherit"] });
+        let says = "";
+        program.stdout.on("data", (d) => (says += d));
+        program.on("close", () => done(says));
+      })),
+    );
+    expect(new Set(said).size).toBe(1);
+    expect(said[0]).toMatch(/^key \d$/);
+  });
+  test("a home folder that isn't there, or can't be written, says so", async () => {
+    await expect(keyFileIn(path.join(empty(), "nowhere")).make("x")).rejects.toThrow("ENOENT");
+  });
+});
+
+describe("the address that a project has in the hub", () => {
+  const MAP = { "system-map": { "map.json": "{}" } };
+  test("stands beside the questions, is none, and git passes it over", async () => {
+    const folder = empty();
+    bringMap(folder, MAP);
+    const files = openProject(folder);
+    expect(await files.address()).toBe(null);
+    expect(existsSync(path.join(folder, ".system-map-wiki"))).toBe(false); // asking makes nothing
+    await files.keepAddress("6Tn4GkB2eHcSVRSQ5zbmNZ");
+    expect(await openProject(folder).address()).toBe("6Tn4GkB2eHcSVRSQ5zbmNZ");
+    expect((await files.read()).questions).toEqual({});
+    expect(readdirSync(path.join(folder, ".system-map-wiki")).sort()).toEqual([".gitignore", ".link"]);
+    await files.keepAddress(null);
+    await files.keepAddress(null);
+    expect(await files.address()).toBe(null);
+    expect(readdirSync(path.join(folder, ".system-map-wiki"))).toEqual([".gitignore"]);
+  });
+  test("goes nowhere through a link that leads somewhere else", async (t) => {
+    const [folder, elsewhere] = [empty(), empty()];
+    try {
+      symlinkSync(elsewhere, path.join(folder, ".system-map-wiki"), "junction");
+    } catch {
+      return t.skip();
+    }
+    await expect(openProject(folder).keepAddress("6Tn4GkB2eHcSVRSQ5zbmNZ")).rejects.toThrow("Nothing is written there.");
+    expect(readdirSync(elsewhere)).toEqual([]);
+  });
+});
+
+describe("the files of a map that somebody wants again", () => {
+  const SENT = { "system-map": { "map.json": "{}", "parts/desk.md": "# Desk\r\n" }, ".system-map-wiki": { "why-7f3a.json": "{ }" } };
+  test("come into a folder that has no map yet", async () => {
+    const folder = empty();
+    writeFileSync(path.join(folder, "notes.txt"), "mine");
+    bringMap(folder, SENT);
+    expect(await openProject(folder).read()).toEqual({ map: SENT["system-map"], questions: SENT[".system-map-wiki"] });
+    expect(readFileSync(path.join(folder, "notes.txt"), "utf8")).toBe("mine");
+  });
+  test("and nothing is written where one stands", () => {
+    for (const there of ["system-map", ".system-map-wiki"]) {
+      const folder = empty();
+      mkdirSync(path.join(folder, there));
+      expect(() => bringMap(folder, SENT)).toThrow(`There is a folder ${there} here already, and nothing is written over it.`);
+      expect(readdirSync(path.join(folder, there))).toEqual([]);
+      expect(readdirSync(folder)).toEqual([there]);
+    }
+  });
+  test("under the names that a map has, and never anywhere else", () => {
+    const folder = path.join(empty(), "inner");
+    mkdirSync(folder);
+    const bad = ["../out.md", "../../out.md", "parts/../../out.md", "/out.md", "C:/out.md", "parts\\..\\..\\out.md", ".git/config", ".gitignore", "parts/.hidden.md", "out.exe", "parts/a/b.md", "CON.md:x", "con .md", "", "parts/"];
+    bringMap(folder, { "system-map": { "map.json": "{}", ...Object.fromEntries(bad.map((name) => [name, "x"])) } });
+    expect(readdirSync(path.dirname(folder))).toEqual(["inner"]);
+    expect(readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => f.replaceAll("\\", "/")).sort()).toEqual(["system-map", "system-map/map.json"]);
+  });
+});

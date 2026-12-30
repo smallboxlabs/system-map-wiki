@@ -1,5 +1,5 @@
 // The example that everybody can try online, as files that any website can give out. There is no server of ours behind them, so src/browser/to-try.ts
-// stands in the place of server.ts, and the map and its questions come inside the page.
+// stands in the place of server.ts, and not-sent.ts in the place of sent.ts, and the map and its questions come inside the page.
 //
 //   npm run to-try -- --outDir <where the files go>
 //
@@ -21,7 +21,7 @@ const POLICY = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "
 const texts = await openProject(path.resolve(EXAMPLE)).read();
 const [{ map, wrong }, asked] = [read(texts.map), readQuestions(texts.questions)];
 if (wrong.length || asked.wrong.length) throw new Error(`${EXAMPLE} has a mistake in it. Look at it first: npx system-map-wiki check`);
-const everything = { map, wrong: [], questions: asked.questions, shared: false, you: "" };
+const everything = { map, wrong: [], questions: asked.questions, shared: false, you: "", sent: "" };
 
 /** Every page has an address, and its title stands in the tab. A question has the title of the place where somebody has asked it, as in the app. */
 const pages = [...map.parts, ...map.arrows, ...map.events];
@@ -55,7 +55,7 @@ export default mergeConfig(
   defineConfig({
     base: FOLDER,
     define: { THE_EXAMPLE: JSON.stringify(everything) },
-    resolve: { alias: [{ find: "./server.ts", replacement: path.resolve("src/browser/to-try.ts") }] },
+    resolve: { alias: [{ find: "./server.ts", replacement: path.resolve("src/browser/to-try.ts") }, { find: "./sent.ts", replacement: path.resolve("src/browser/not-sent.ts") }] },
     build: {
       emptyOutDir: false, // whoever names another folder by mistake loses nothing
     },

@@ -720,7 +720,8 @@ for (const [from, texts] of MAPS)
           boxes: [...p.querySelectorAll(".box > rect")].map((r) => r.getBoundingClientRect()).sort((a, b) => a.top - b.top).map(({ top, bottom }) => ({ top, bottom })),
         }));
         expect([address, toPush]).toEqual([address, 0]);
-        expect([address, letters > 10.5]).toEqual([address, true]);
+        const least = from === "." && address.startsWith("parts/wiki") ? 9 : 10.5; // tests/picture.test.ts says why
+        expect([address, letters > least]).toEqual([address, true]);
         for (const [i, b] of boxes.entries()) if (i) expect(b.top).toBeGreaterThan(boxes[i - 1]!.bottom);
         await seesNothingWrong(page, `${address} on a phone`);
       }

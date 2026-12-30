@@ -1,0 +1,16 @@
+---
+from: commands
+to: links
+when: somebody types system-map-wiki link, and says yes
+gets: a link that opens this map
+aside: yes
+---
+# Give me a link
+
+## What the commands can count on
+
+- A map that was sent before keeps its link. Whoever has that one sees the new version.
+- There is never a map in the hub that your list doesn't have. So you can always take it back.
+- When the line breaks on the way, nothing is there twice. The next try goes to the same address.
+- When two computers of yours change the list in the same moment, neither loses what the other has written.
+- What was taken back is gone, and its link never opens anything again.

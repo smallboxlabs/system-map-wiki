@@ -348,6 +348,29 @@ describe("shared with a team, it stands open for everybody who can reach this co
   });
 });
 
+describe("a map that somebody has sent, opened on one's own computer [system-map: arrows/open-the-wiki, parts/server]", () => {
+  const theirs = pretend(but(roomBooking, "map.json", `"format": 1,`, `"format": 1, "wiki": "https://map.our-team.example",`), { ...rooms, "broken-1.json": "{" });
+  const sent = () => door({ files: theirs, today: () => "2026-12-30", page, sent: "2026-12-28" });
+
+  test("it gives the map and the questions, with the day on which they were sent. Nothing leads to the team that has sent them", async () => {
+    const all = (await (await sent().request("/api/map", { headers: { host: HOST } })).json()) as Everything;
+    expect([all.sent, all.map.name, all.map.wiki, all.wrong, all.shared, all.questions.map((q) => q.id)]).toEqual(["2026-12-28", "An example: booking a meeting room", "", [], false, [TEN, FREE]]);
+    const own = (await (await get(pretend(roomBooking), "/api/map")).json()) as Everything;
+    expect(own.sent).toBe("");
+  });
+
+  test("nobody can ask, answer or delete, from the page or from a program", async () => {
+    const before = JSON.stringify([theirs.map, theirs.questions]);
+    const said = { at: "parts/desk", who: "Anna", words: "Why?" };
+    for (const [method, to, body] of [["POST", "", said], ["POST", `/${TEN}/answers`, said], ["DELETE", `/${TEN}?answers=0`, null], ["PUT", "", said]] as const)
+      for (const from of [{}, { origin: `http://${HOST}` }]) {
+        const answer = await sent().request(`/api/questions${to}`, { method, headers: { host: HOST, ...from, ...(body && { "content-type": "application/json" }) }, ...(body && { body: JSON.stringify(body) }) });
+        expect([method, to, answer.status, await answer.json()]).toEqual([method, to, 403, { cannot: "Somebody has sent this map to look at. Nothing can be changed here." }]);
+      }
+    expect(JSON.stringify([theirs.map, theirs.questions])).toBe(before);
+  });
+});
+
 describe("the team's login says who somebody is [system-map: parts/server, arrows/here-is-my-question, arrows/what-has-been-asked]", () => {
   const HEADER = "X-Forwarded-User";
   const behind = (files: Pretended, namesFrom = HEADER) => door({ files, today: () => "2026-12-27", moment: () => "7f3a", page, shared: true, namesFrom });

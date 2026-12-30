@@ -2,6 +2,7 @@
 // about the system. Where a browser remembers nothing, everything else works the same.
 
 import type { Question } from "../core/index.ts";
+import { IS_SENT } from "./sent.ts";
 import { IS_TO_TRY } from "./server.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
@@ -19,7 +20,7 @@ function get(what: string): unknown {
   }
 }
 function keep(what: string, says: unknown): void {
-  if (IS_TO_TRY) return; // what a visitor writes there is gone with the page, and so is this
+  if (IS_TO_TRY || IS_SENT) return; // what a visitor does there is gone with the page, and so is this
   try {
     localStorage.setItem(what, JSON.stringify(says));
   } catch {

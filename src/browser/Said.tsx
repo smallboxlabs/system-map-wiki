@@ -2,7 +2,7 @@
 
 import { Fragment } from "react";
 import type { Block, Item, Span } from "../core/index.ts";
-import { useLinks } from "./here.ts";
+import { useHere, useLinks } from "./here.ts";
 
 export function Said({ of }: { of: readonly Block[] }) {
   return of.map((block, i) => <OneBlock key={i} block={block} />);
@@ -104,10 +104,21 @@ function oneSpan(span: Span) {
   }
 }
 
-/** A link to a page of the map, or to the web. */
+/** A link to a page of the map, or to the web. Nobody has looked at a map first that somebody sends, so there a link to the web is only words and an address. */
 const Link = ({ to, of }: { to: string; of: readonly Span[] }) => {
+  const { sent } = useHere();
   const leadsTo = useLinks();
   const isOutside = /^https?:/i.test(to);
+  if (isOutside && sent) {
+    const isItsAddress = of.length === 1 && of[0]!.is === "text" && of[0]!.text === to;
+    return (
+      <>
+        {!isItsAddress && <><Spans of={of} />{" ("}</>}
+        <code>{to}</code>
+        {!isItsAddress && ")"}
+      </>
+    );
+  }
   return (
     <a href={isOutside ? to : leadsTo(to)} {...(isOutside && { target: "_blank", rel: "noreferrer" })}>
       <Spans of={of} />

@@ -3,12 +3,12 @@
 import type { Texts } from "../src/core/index.ts";
 import type { Files } from "../src/files/index.ts";
 
-export type Pretended = Files & { map: Texts; questions: Texts; readings: number };
+export type Pretended = Files & { map: Texts; questions: Texts; readings: number; sentTo: string | null };
 
 export function pretend(map: Texts, questions: Texts = {}): Pretended {
   const now = () => ({ map: { ...project.map }, questions: { ...project.questions } });
   const project: Pretended = {
-    folder: "nowhere", map: { ...map }, questions: { ...questions }, readings: 0,
+    folder: "nowhere", map: { ...map }, questions: { ...questions }, readings: 0, sentTo: null,
     look: () => JSON.stringify(now()),
     read: async () => {
       project.readings++;
@@ -22,6 +22,8 @@ export function pretend(map: Texts, questions: Texts = {}): Pretended {
       else project.questions[file] = becomes;
       return made;
     },
+    address: async () => project.sentTo,
+    keepAddress: async (address) => void (project.sentTo = address),
   };
   return project;
 }

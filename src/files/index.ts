@@ -2,11 +2,12 @@
 
 import { realpathSync, type Stats, statSync } from "node:fs";
 import path from "node:path";
-import { type Change, keep, pause } from "./keep.ts";
+import { type Change, keep, keepBeside, pause, textOf } from "./keep.ts";
 import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
-export { type Brought, copyOfOurs, forAProject } from "./ours.ts";
+export { type KeyFile, keyFileIn } from "./own-key.ts";
+export { type Brought, bringMap, copyOfOurs, forAProject } from "./ours.ts";
 export type { Texts } from "./texts.ts";
 
 /** What stands on the disk at one moment: "arrows/save-this.md" on the map, and "why-7f3a.json" with the questions. */
@@ -20,10 +21,14 @@ export type Files = {
   read(): Promise<OnTheDisk>;
   /** Reads, lets "make" say what to change about one question, and writes it. One comes after the other, so nobody's words are lost. */
   keep<Made extends { change: Change } | { cannot: string }>(make: (now: OnTheDisk) => Made): Promise<Made>;
+  /** The address that this project's map has in the hub, when it was sent there. It stands beside the questions, so git passes it over. */
+  address(): Promise<string | null>;
+  keepAddress(address: string | null): Promise<void>;
 };
 
 const MAP = "system-map";
 const QUESTIONS = ".system-map-wiki";
+const ADDRESS = ".link"; // it begins with a dot, so it is never read as a question
 const MOST_TRIES = 50;
 
 /** The folder of the project whose map is here, or the nearest one above. */
@@ -61,5 +66,10 @@ export function openProject(folder: string): Files {
     }
   };
 
-  return { folder, look, read, keep: (make) => keep(questions, async () => make(await read())) };
+  return {
+    folder, look, read,
+    keep: (make) => keep(questions, async () => make(await read())),
+    address: async () => (await textOf(path.join(questions, ADDRESS)))?.trim() || null,
+    keepAddress: (address) => keepBeside(questions, ADDRESS, address && `${address}\n`),
+  };
 }

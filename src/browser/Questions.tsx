@@ -8,7 +8,7 @@ import { IS_TO_TRY } from "./server.ts";
 import { TheTeams } from "./TheTeams.tsx";
 
 export function Questions() {
-  const { map, questions, shared, question: open, isNew } = useHere();
+  const { map, questions, shared, sent, question: open, isNew } = useHere();
   /** What a visitor has written in the example online is gone when they load it again, and then its own address would lead nowhere. Its place is always there. */
   const wayTo = (q: Question) => hrefOf(IS_TO_TRY && isNew(q) ? `/${q.at}` : `/questions/${q.id}`);
   const isLost = (at: string) => pageAt(map, at) === undefined;
@@ -20,14 +20,14 @@ export function Questions() {
   return (
     <nav className="list" aria-label="All questions">
       <h2>{questions.length ? "Questions" : "Nobody has asked anything yet"}</h2>
-      {!questions.length && <p>Click something on the map. At the foot of its page you can ask.</p>}
+      {!questions.length && !sent && <p>Click something on the map. At the foot of its page you can ask.</p>}
       {!shared && map.wiki && <p>Here stands only what was asked on this computer. What your team asks stands in <TheTeams at="questions" />.</p>}
       {groups.map(
         ({ heading, of }, i) =>
           of.length > 0 && (
             <section key={heading}>
               <h3>{heading}</h3>
-              {i === 1 && (
+              {i === 1 && !sent && (
                 <p className="quiet">
                   These are deleted when the map has the answer. For that, a developer types <code>/update-map</code> in the map's project, and says yes to what{" "}
                   {map.keptBy} would change. Where nobody has decided, the question stays.

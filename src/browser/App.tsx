@@ -1,8 +1,8 @@
 // The whole page: on the left the map, the same as a list, or the questions, and beside it the page of what was clicked.
 
 import { type MouseEvent, useEffect, useMemo, useState } from "react";
-import { findPage, inShort, level, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
-import { About, HOW_TO_READ, Instructions } from "./About.tsx";
+import { findPage, inShort, level, named, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
+import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
 import { answerAt, Asked, type Doing } from "./Asked.tsx";
@@ -14,6 +14,7 @@ import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepName, nameHere } from "./remembered.ts";
+import { IS_SENT } from "./sent.ts";
 import { type Everything, IS_TO_TRY, useWiki } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
 import { Start } from "./Start.tsx";
@@ -32,11 +33,17 @@ const ANSWERED = IS_TO_TRY ? HERE_NOW : "Saved.";
 
 export function App() {
   const { all, trouble, askNow } = useWiki();
-  return all ? <Wiki all={all} trouble={trouble} askNow={askNow} /> : <p className="wait">{trouble || "Reading the map"}</p>;
+  if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} />;
+  return (
+    <div className="wait">
+      <p>{trouble || "Reading the map"}</p>
+      {IS_SENT && trouble && <WhatItIs />}
+    </div>
+  );
 }
 
-function Wiki({ all: { map, wrong, questions, shared, you }, trouble, askNow }: { all: Everything; trouble: string; askNow: () => Promise<Everything | null> }) {
-  const [mine, setMine] = useState(() => askedHere(map.name)); // what somebody has asked in this browser
+function Wiki({ all: { map, wrong, questions, shared, you, sent }, trouble, askNow }: { all: Everything; trouble: string; askNow: () => Promise<Everything | null> }) {
+  const [mine, setMine] = useState(() => (sent ? [] : askedHere(map.name))); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
   useEffect(() => setEver((all) => [...without(all, questions), ...questions]), [questions]);
   const gone = without(ever, questions);
@@ -53,7 +60,7 @@ function Wiki({ all: { map, wrong, questions, shared, you }, trouble, askNow }: 
   const page = pageAt(map, open);
   const [lit, setLit] = useState<readonly string[]>([]);
   const [first] = useState(() => new Map(questions.map((q) => [q.id, q.answers.length]))); // what stood there when somebody opened this page
-  const here = useMemo<Here>(() => ({ map, questions, shared, you, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }), [map, questions, shared, you, open, question, part, first, lit]);
+  const here = useMemo<Here>(() => ({ map, questions, shared, you, sent, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }), [map, questions, shared, you, sent, open, question, part, first, lit]);
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
   const [words, setWords] = useState<Record<string, string>>({}); // everything that somebody has typed and not yet saved
@@ -116,7 +123,7 @@ function Wiki({ all: { map, wrong, questions, shared, you }, trouble, askNow }: 
   }, [question, questions]);
 
   const typed: Typed = {
-    words: (field) => words[field] ?? "",
+    words: (field) => named(words, field) ?? "",
     onWords: (field, now) => {
       setSaved("");
       setWords((all) => ({ ...all, [field]: now }));
@@ -219,7 +226,7 @@ function Wiki({ all: { map, wrong, questions, shared, you }, trouble, askNow }: 
   const now = beside ? "" : its;
   const inOneLine = title ?? (open || (partNamed(map, opensAt(map))?.title ?? map.name));
 
-  const stay = gone.filter((q) => words[q.id]?.trim()); // deleted while somebody was typing an answer
+  const stay = gone.filter((q) => named(words, q.id)?.trim()); // deleted while somebody was typing an answer
   const [wanted, wantedHere] = [known.questions.find((q) => q.id === question), questions.find((q) => q.id === question)];
   const isGone = question !== "" && !wantedHere && !stay.some((q) => q.id === question);
   return (
@@ -306,9 +313,14 @@ function Wiki({ all: { map, wrong, questions, shared, you }, trouble, askNow }: 
               )}
             </article>
             <div role="status">{news.length ? news.map((n) => <New key={n.question.id} {...n} />) : saved}</div>
-            {page && !beside && <Ask page={page} typed={typed} onAsked={onAsked} />}
+            {page && !beside && !sent && <Ask page={page} typed={typed} onAsked={onAsked} />}
           </div>
         </main>
+        {sent && (
+          <footer className="made">
+            <WhatItIs>System Map Wiki</WhatItIs>, built by <Labs />
+          </footer>
+        )}
         {isCopying && seen && <CopyForAI level={seen} onClosed={() => setIsCopying(false)} />}
       </div>
     </HereContext>

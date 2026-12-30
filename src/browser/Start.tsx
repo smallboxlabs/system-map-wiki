@@ -1,7 +1,7 @@
 // The first page.
 
-import { inShort, opensAt, partNamed, sentence } from "../core/index.ts";
-import { HOW_TO_READ, WhatItIs } from "./About.tsx";
+import { dayInWords, inShort, opensAt, partNamed, sentence } from "../core/index.ts";
+import { HOW_TO_READ, Labs, WhatItIs } from "./About.tsx";
 import { hrefOf } from "./address.ts";
 import { some, useHere } from "./here.ts";
 import { Top } from "./Page.tsx";
@@ -11,7 +11,7 @@ import { IS_TO_TRY } from "./server.ts";
 
 /** What the system is about, in the team's own words. When they tell it step by step, the picture has the same numbers. "gone" are questions that somebody asked here, and that stand there no more. */
 export function Start({ gone }: { gone: readonly Mine[] }) {
-  const { map, questions } = useHere();
+  const { map, questions, sent } = useHere();
   const whole = partNamed(map, opensAt(map)); // the part that stands open at first
   const answered = questions.filter((q) => q.answers.length);
   return (
@@ -24,7 +24,7 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
       ))}
       {whole && <div className="steps">{whole.before.length ? <Said of={whole.before} /> : <p>{sentence(whole.responsibleFor)}</p>}</div>}
       <h3>Now try it</h3>
-      <p>Click an arrow, and read what you can count on there. At the foot of its page you can ask. A question mark shows where somebody has asked something.</p>
+      <p>Click an arrow, and read what you can count on there. {!sent && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>
       {answered.length === 1 && (
         <p>
           1 question has an answer: <a href={hrefOf(`/questions/${answered[0]!.id}`)}>{inShort(answered[0]!.words)}</a>
@@ -42,6 +42,14 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
         <p>
           This map is an example. <WhatItIs />
         </p>
+      )}
+      {sent && (
+        <>
+          <p>Somebody has sent this map, as it was on {dayInWords(sent)}. You can look at all of it, and nobody can change it here.</p>
+          <p>
+            It was made with System Map Wiki, which is free and open source, and built by <Labs />. <WhatItIs />
+          </p>
+        </>
       )}
     </>
   );

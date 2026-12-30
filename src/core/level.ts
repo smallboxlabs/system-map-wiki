@@ -1,7 +1,7 @@
 // What is seen when a part is open: the parts inside it, and around them everything it deals with. See "What is seen when a part is open"
 // in docs/format.md.
 
-import { type AnyPage, around, type Arrow, pageAt, type Part, partNamed, partsIn, type SystemMap } from "./map.ts";
+import { type AnyPage, around, type Arrow, pageAt, type Part, partNamed, partsIn, placeOf, type SystemMap } from "./map.ts";
 
 export type Level = {
   /** The open part. It is the frame of the picture. */
@@ -64,7 +64,7 @@ const ONE_ROW = 6; // whoever places boxes by hand doesn't hit the same line. Bo
 
 /** Boxes as somebody reads them in a picture: row by row, and each row from the left. One that nobody has placed comes after them. */
 export function asTheyStand(map: SystemMap, picture: string, parts: readonly Part[]): Part[] {
-  const place = (p: Part) => map.places[picture]?.[p.name] ?? [Infinity, Infinity];
+  const place = (p: Part) => placeOf(map, picture, p.name) ?? [Infinity, Infinity];
   const rows: Part[][] = [];
   for (const p of parts.toSorted((a, b) => place(a)[1] - place(b)[1] || 0)) {
     const row = rows.at(-1);

@@ -95,3 +95,9 @@ export function around(map: SystemMap, name: string): Part[] {
   for (let p = partNamed(map, name); p && !out.includes(p); p = partNamed(map, p.inside)) out.push(p);
   return out;
 }
+
+/** What stands under a name, and never what every object in JavaScript has under it: a part can be called "constructor". */
+export const named = <T>(all: Readonly<Record<string, T>>, name: string): T | undefined => (Object.hasOwn(all, name) ? all[name] : undefined);
+
+/** Where the team has placed a box in the picture of what is inside a part. Null, when they haven't. */
+export const placeOf = (map: SystemMap, picture: string, box: string): readonly [number, number] | null => named(named(map.places, picture) ?? {}, box) ?? null;

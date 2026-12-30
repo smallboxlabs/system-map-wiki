@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { run } from "./run.ts";
 
@@ -25,4 +26,19 @@ const ask = (question: string) =>
   });
 
 const isSomebodyThere = process.stdin.isTTY && process.stdout.isTTY;
-process.exitCode = await run(process.argv.slice(2), { folder: process.cwd(), today, say: (text) => console.log(text), complain: (text) => console.error(text), ...(isSomebodyThere && { ask }) });
+
+/** The first line that comes. Another program can hand it over, and is asked nothing. */
+const paste = (question: string) =>
+  new Promise<string>((done) => {
+    const line = createInterface({ input: process.stdin, ...(isSomebodyThere && { output: process.stdout }) });
+    line.on("close", () => done(""));
+    line.question(question, (said) => {
+      done(said);
+      line.close();
+    });
+  });
+
+process.exitCode = await run(process.argv.slice(2), {
+  folder: process.cwd(), home: homedir(), today, paste,
+  say: (text) => console.log(text), complain: (text) => console.error(text), ...(isSomebodyThere && { ask }),
+});

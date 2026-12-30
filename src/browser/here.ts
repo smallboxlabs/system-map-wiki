@@ -11,6 +11,8 @@ export type Here = {
   shared: boolean;
   /** The name that the team's login gives whoever sits here. Empty when names are typed. */
   you: string;
+  /** The day on which somebody has sent this map: "2026-12-30". Then it is only to look at. Empty, when it is a project's own. */
+  sent: string;
   /** The page of the map that is open: "arrows/save-this". Nothing is the first page. */
   open: string;
   /** The question that is open there, by its name. */
@@ -36,15 +38,7 @@ export function useLinks() {
   return (page: string, address = `/${page}`) => (!paper ? hrefOf(address) : paper.has(page) ? `#${page}` : undefined);
 }
 
-const IN_WORDS = { day: "numeric", month: "long", year: "numeric" } as const;
-const DAY = new Intl.DateTimeFormat("en-GB", { ...IN_WORDS, timeZone: "UTC" });
-/** "3 December 2026" */
-export function dayInWords(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  return Number.isNaN(date.getTime()) ? day : DAY.format(date);
-}
-
 /** The day it is for whoever sits here. */
-export const todayInWords = (): string => new Intl.DateTimeFormat("en-GB", IN_WORDS).format(new Date());
+export const todayInWords = (): string => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
 
 export const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

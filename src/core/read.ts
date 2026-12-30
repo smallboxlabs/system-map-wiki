@@ -64,12 +64,17 @@ type Say = (file: string, line: number, says: string) => void;
 
 const tidy = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
 
-/** An object from JSON, or null, with what is wrong with it said. */
+/** An object from JSON. */
+export function inJson(text: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(tidy(text));
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+  throw new Error("It has to begin with { and end with }.");
+}
+
+/** The same, or null, with what is wrong with it said. */
 function readJson(file: string, text: string, say: Say): Record<string, unknown> | null {
   try {
-    const value: unknown = JSON.parse(tidy(text));
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
-    say(file, 1, "The file can't be read. It has to begin with { and end with }.");
+    return inJson(text);
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     say(file, Math.min(Number(/line (\d+)/.exec(why)?.[1] ?? 1), text.split(/\r\n?|\n/).length), `The file can't be read. ${why}`);
@@ -134,8 +139,9 @@ function readPlaces(text: string | undefined, say: Say) {
 
 function readWords(text: string | undefined, say: Say): SystemMap["words"] {
   const body = tidy(text ?? "");
-  const tree = parse(body);
+  const { tree, tooDeep } = parse(body);
   const here: Here = { to: () => null, line: (n) => n.position?.start.line ?? 1, urls: urlsIn(tree) };
+  if (tooDeep) say("words.md", here.line(tooDeep), TOO_DEEP);
   const words: SystemMap["words"] = [];
   for (const block of blocksOf(tree.children, here)) {
     if (block.is !== "list") continue;
@@ -153,6 +159,8 @@ function readWords(text: string | undefined, say: Say): SystemMap["words"] {
 
 /* ---------- one page ---------- */
 
+const TOO_DEEP = "Here stand more lists or quotes inside each other than anybody can follow. What stands deeper is left out.";
+
 const folderOf = (page: string) => page.slice(0, Math.max(0, page.indexOf("/")));
 
 /** What every page has: a title, words, and headings with words under them. Its facts come back as they stand there, or null when they never end. */
@@ -166,7 +174,7 @@ function readText(page: string, raw: string, isPage: (page: string) => boolean, 
   const { facts: yaml, open, bodyAt, bodyLine } = splitPage(text);
   if (open) say(file, 1, `The facts begin with "---", and have to end with a line "---" too.`);
 
-  const tree = parse(text.slice(bodyAt));
+  const { tree, tooDeep } = parse(text.slice(bodyAt));
   const lines = text.split("\n").length;
   const links: Link[] = [];
   const here: Here = {
@@ -180,6 +188,7 @@ function readText(page: string, raw: string, isPage: (page: string) => boolean, 
       return other !== undefined && isPage(other) ? other : null;
     },
   };
+  if (tooDeep) say(file, here.line(tooDeep), TOO_DEEP);
   eachNode(tree, (n) => {
     if (n.type === "link" || n.type === "definition") links.push({ url: n.url, line: here.line(n) });
   });

@@ -20,4 +20,4 @@ People who never open the code need a place where they can look and ask. Asking 
   - Turned down: send them on to the team's wiki. Then every computer would need its own way through the team's login.
 - It doesn't need the code. So one map can be about several repositories.
 - When the wiki is lost, the map isn't. Only what was still open is gone.
-- It sends nothing to us, or to anybody else.
+- It sends nothing to us, or to anybody else, until somebody asks for a [link](links.md). Then the map goes to [the hub](hub.md), and it is locked before it goes.

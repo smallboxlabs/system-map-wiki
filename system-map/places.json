@@ -2,18 +2,21 @@
   "system": {
     "people": [0, 2],
     "wiki": [35, 0],
-    "map": [43, 23],
-    "claude-code": [9, 28]
+    "map": [43, 25],
+    "claude-code": [9, 28],
+    "hub": [75, 2]
   },
   "wiki": {
-    "people": [0, 0],
-    "claude-code": [35, 0],
-    "map": [65, 0],
-    "browser": [0, 28],
-    "server": [48, 28],
-    "files": [83, 28],
-    "drawing": [5, 51],
-    "core": [34, 51],
-    "commands": [83, 51]
+    "people": [4, 8],
+    "claude-code": [61, 2],
+    "map": [62, 0],
+    "hub": [3, 2],
+    "browser": [15, 27],
+    "server": [52, 25],
+    "files": [87, 26],
+    "drawing": [27, 49],
+    "core": [55, 47],
+    "links": [2, 52],
+    "commands": [78, 52]
   }
 }

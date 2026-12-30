@@ -11,5 +11,6 @@ export default defineConfig({
     license: { fileName: "licenses.txt" }, // of everything of others that is in these files
     assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
     modulePreload: { polyfill: false },
+    chunkSizeWarningLimit: 700, // all of the page is one file, and packed it is 160 kB on its way
   },
 });

@@ -201,6 +201,6 @@ test("its files bring the licenses of everything in them, keep search engines aw
   }
   expect(textOf("arrows/here-is-a-request.html")).toContain("<title>Here is a request · An example: an old system and a new one</title>");
   for (const its of ["react-dom", "Inter Project Authors", "Newsreader Project Authors", "SIL OPEN FONT LICENSE"]) expect(textOf("licenses.txt")).toContain(its);
-  const here = [root, homedir(), "smallbox/", "/api/"].flatMap((p) => [p, p.replaceAll("\\", "/"), JSON.stringify(p).slice(1, -1)]);
+  const here = [root, homedir(), "smallbox/", "/api/", "Hub-Pass"].flatMap((p) => [p, p.replaceAll("\\", "/"), JSON.stringify(p).slice(1, -1)]);
   for (const file of files.filter((f) => !f.endsWith(".woff2"))) for (const its of here) expect([file, textOf(file).includes(its) ? its : ""]).toEqual([file, ""]);
 });

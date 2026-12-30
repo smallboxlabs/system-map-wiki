@@ -1,0 +1,24 @@
+---
+responsible for: keeping locked maps for whoever has a link
+note: can't read them
+code: ../system-map-wiki-hub/src
+---
+# The hub
+
+A small server on the internet, [systemmapwiki.me](https://systemmapwiki.me). It is there for one thing: somebody who can't open your wiki gets a link, and sees your map.
+
+## Why it is on its own
+
+Everything else on this map runs on computers of yours. The hub runs on ours. So it gets as little as possible, and nothing that it could read.
+
+## Rules
+
+- It gets nothing before somebody has asked for a link.
+- What it keeps is locked, and it never gets a key. So nobody can read a map there, also not whoever runs the hub, or breaks into it.
+  - Why: a map says how a system hangs together. That is nobody's business but yours and that of whoever you show it to.
+  - Turned down: accounts. People would have to believe that we don't look, and have one more password.
+- It doesn't know whose a map is, or which maps belong together.
+- A map stays until nobody has opened it for two years, and nobody has sent a new version. Then it goes by itself. The list of what you have sent stays for five years after you last used it.
+  - Why: people put a link into a document, and somebody opens it much later. And a list that went as early as a map would leave you with maps that you can't find any more.
+- What was reported to us, and shouldn't be there, we can take away. Whoever sent it reads why, the next time they send it.
+- Whoever runs a hub of their own can ask for a pass. Then only people who have it can send something there. Nobody needs one to open a link.

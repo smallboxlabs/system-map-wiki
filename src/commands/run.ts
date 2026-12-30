@@ -1,14 +1,13 @@
-// What somebody types in a terminal, or a team's build does: open the wiki, share it with a team, check the map, or begin with one.
+// What somebody types in a terminal, or a team's build does: open the wiki, share it with a team, check the map, begin with one, or get a link to it.
 
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { read, readQuestions, type Remark } from "../core/index.ts";
 import { copyOfOurs, findProject, openProject } from "../files/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
+import { type Around, some } from "./around.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
-
-/** Where a command is run: it is told everything that isn't in the project. "ask" is only there when somebody is, who can say yes. */
-export type Around = { folder: string; today: () => string; say: (text: string) => void; complain: (text: string) => void; ask?: (question: string) => Promise<boolean> };
+import { fetchMap, link, links, open, takeBack } from "./links.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
@@ -18,6 +17,15 @@ const HOW = `How it goes:
   npx system-map-wiki init    ${WHAT_IT_DOES}
   npx system-map-wiki share   opens it for your team: for everybody who can reach this computer
   npx system-map-wiki check   says what is wrong with the map: which file, which line, and what to write instead
+  npx system-map-wiki link    gives you a link to the map, for somebody who can't open your wiki
+
+It shows what would go, and nothing goes before a yes. The map is locked on this computer first, and only the link opens it. The next time, the
+same link gets the new version. --without-questions leaves out what people have asked. And around that:
+
+  npx system-map-wiki links                shows what you have sent, and the short name of each
+  npx system-map-wiki take-back            takes the map of this project back, or the ones whose short names you type behind it
+  npx system-map-wiki fetch <short name>   brings the files of a map that you have sent into this folder
+  npx system-map-wiki open                 asks for a link that somebody has sent you, and opens it on this computer
 
 A shared wiki stands at port 4747, or at the one you type behind it: share 8080. And you choose where the names come from:
 
@@ -43,13 +51,17 @@ export async function run(args: string[], around: Around): Promise<number> {
     say(HOW);
     return FINE;
   }
-  const place = placeIn(typed?.at);
-  const isShare = typed?.word === "share";
-  if (!typed || !["", "init", "share", "check"].includes(typed.word) || typed.more || (!isShare && (typed.at ?? typed.namesFrom) !== undefined) || (typed.yes && typed.word !== "init") || !place) {
+  if (typed?.word === "open" && typed.behind.length) {
+    complain("Don't type a link behind a command. Other programs on this computer can read it there, and it stays in the list of what you have typed. Type only this, and it asks for the link: npx system-map-wiki open");
+    return NOT_LIKE_THIS;
+  }
+  const place = placeIn(typed?.word === "share" ? typed.behind[0] : undefined);
+  if (!typed || !isKnown(typed) || !place) {
     complain(`"system-map-wiki ${args.join(" ")}" isn't anything it knows.\n\n${HOW}`);
     return NOT_LIKE_THIS;
   }
-  const { word, namesFrom } = typed;
+  const { word, behind, options } = typed;
+  const { yes: isYes = false, "names-from": namesFrom } = options;
   if (namesFrom !== undefined && !NAMES_A_HEADER.test(namesFrom)) {
     complain(`"${namesFrom}" is no place for a name. Take the header in which your login says who has signed in, such as ${USUAL}.`);
     return NOT_LIKE_THIS;
@@ -60,8 +72,13 @@ export async function run(args: string[], around: Around): Promise<number> {
   }
 
   try {
-    if (word === "init") return (await init({ ...around, say, complain }, typed.yes)) ? FINE : WRONG;
+    const told = { ...around, say, complain };
+    if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
+    if (word === "open") return (await open(told)) ? FINE : WRONG;
+    if (word === "fetch") return (await fetchMap(told, behind[0]!)) ? FINE : WRONG;
     const folder = findProject(around.folder);
+    if (word === "links") return (await links(folder === null ? null : openProject(folder), told)) ? FINE : WRONG;
+    if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, isYes)) ? FINE : WRONG;
     if (folder === null && word === "") {
       const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today });
       say(`There is no map in this folder yet. So this is the one of the app itself, and it says how the app works. It is a copy, so you can try everything there:\n\n  ${addresses[0]}\n\nOnly this computer can open it, and what you write there is gone when you close it with Ctrl+C.\n${BEGIN}`);
@@ -72,6 +89,7 @@ export async function run(args: string[], around: Around): Promise<number> {
       return WRONG;
     }
     const files = openProject(folder);
+    if (word === "link") return (await link(files, told, { isYes, withoutQuestions: options["without-questions"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
     const texts = await files.read();
     const { map, wrong, look } = read(texts.map);
     if (word === "") {
@@ -107,11 +125,37 @@ export async function run(args: string[], around: Around): Promise<number> {
 /** What a header can be called. Never one in which a password or a key stands: that would be on the page for everybody. */
 const NAMES_A_HEADER = /^(?!.*(?:authorization|cookie))[\w-]+$/i;
 
+type Options = { yes?: boolean; "names-from"?: string; "without-questions"?: boolean; "instead-of"?: string; hub?: string };
+type Typed = { word: string; behind: string[]; options: Options };
+
+/** What can stand behind each word: how many more words, at least and at most, and which options. */
+const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options)[] }> = {
+  "": {},
+  init: { options: ["yes"] },
+  share: { words: [0, 1], options: ["names-from"] },
+  check: {},
+  link: { options: ["yes", "without-questions", "instead-of", "hub"] },
+  links: {},
+  "take-back": { words: [0, 1000], options: ["yes"] },
+  fetch: { words: [1, 1] },
+  open: {},
+};
+
+function isKnown({ word, behind, options }: Typed): boolean {
+  if (!Object.hasOwn(KNOWN, word)) return false;
+  const { words: [least, most] = [0, 0], options: its = [] } = KNOWN[word]!;
+  return behind.length >= least && behind.length <= most && (Object.keys(options) as (keyof Options)[]).every((option) => its.includes(option));
+}
+
 /** What somebody has typed. Nothing, when there is a word with "--" that the wiki doesn't know, or one that says nothing. */
-function typedIn(args: string[]): { word: string; at: string | undefined; more: boolean; namesFrom: string | undefined; yes: boolean } | null {
+function typedIn(args: string[]): Typed | null {
   try {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { help: { type: "boolean", short: "h" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" } } });
-    return { word: values.help ? "help" : (positionals[0] ?? ""), at: positionals[1], more: positionals.length > 2, namesFrom: values["names-from"], yes: values.yes ?? false };
+    const { values, positionals } = parseArgs({
+      args, allowPositionals: true,
+      options: { help: { type: "boolean", short: "h" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, "without-questions": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" } },
+    });
+    const { help, ...options } = values;
+    return { word: help ? "help" : (positionals[0] ?? ""), behind: positionals.slice(1), options };
   } catch {
     return null;
   }
@@ -122,8 +166,6 @@ function placeIn(says = "4747"): { host: string; port: number } | null {
   const m = /^(?:(\d{1,3}(?:\.\d{1,3}){3}):)?(\d{1,5})$/.exec(says);
   return m && Number(m[2]) < 65_536 ? { host: m[1] ?? EVERY_WAY_IN, port: Number(m[2]) } : null;
 }
-
-const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 /** Without the signs that would do something to a terminal, or turn the direction of the words round. */
 const harmless = (text: string) => text.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, "");

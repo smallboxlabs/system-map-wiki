@@ -32,7 +32,7 @@ const nowhere = () => {
 async function sayTo(answers: boolean | undefined, folder: string, ...args: string[]) {
   const [says, complains]: [string[], string[]] = [[], []];
   const ask = answers === undefined ? {} : { ask: async (question: string) => (says.push(question), answers) };
-  const status = await run(args, { folder, today: () => "2026-12-27", say: (t) => says.push(t), complain: (t) => complains.push(t), ...ask });
+  const status = await run(args, { folder, home: folder, today: () => "2026-12-27", say: (t) => says.push(t), complain: (t) => complains.push(t), paste: async () => "", ...ask });
   return { status, says: says.join("\n"), complains: complains.join("\n") };
 }
 const say = (folder: string, ...args: string[]) => sayTo(undefined, folder, ...args);

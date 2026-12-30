@@ -2,6 +2,6 @@
   // The JavaScript that goes into the package. Node doesn't run TypeScript inside node_modules.
   "extends": "./tsconfig.json",
   "compilerOptions": { "noEmit": false, "rootDir": "src", "outDir": "dist" },
-  "include": ["src/commands/**/*.ts", "src/server/**/*.ts", "src/files/**/*.ts", "src/core/**/*.ts"],
+  "include": ["src/commands/**/*.ts", "src/server/**/*.ts", "src/files/**/*.ts", "src/links/**/*.ts", "src/core/**/*.ts"],
   "exclude": ["**/*.test.ts"]
 }

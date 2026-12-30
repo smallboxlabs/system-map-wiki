@@ -247,8 +247,9 @@ What is sent is JSON, and says so: `Content-Type: application/json`. When someth
 
 Each of these comes with the file, the line, and what to write instead. **They are mistakes, and stop a build:**
 
-1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, or with letters that can't be read. A
-   `map.json` that isn't there, leaves something out, or has a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
+1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, with letters that can't be read, or with
+   more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, or has a `wiki` that is no
+   address. A `map.json` or a `places.json` that can't be read.
 2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off.
 3. A name of a part or a page that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
 4. A part that stands inside itself. An `opens` that names no part.

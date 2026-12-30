@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Question, Remark, SystemMap } from "../core/index.ts";
+import { IS_SENT, useSent } from "./sent.ts";
 
 /**
  * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
- * team's login gives whoever sits here. It is empty when names are typed.
+ * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, to look at and not to
+ * change. It is empty when this is a project's own map.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string };
 /** What the server said last, and why there is nothing newer. */
 type Now = { all: Everything | null; trouble: string };
 
@@ -18,8 +20,10 @@ const EVERY = 1000;
 const SILENT = "System Map Wiki doesn't answer. What you see is the map as it was. Start it again in the project, with npx system-map-wiki, and this page goes on by itself.";
 const SILENT_TO_ALL = "The wiki doesn't answer. What you see is the map as it was, and this page goes on by itself when it does. If your team has a login, open the wiki in another window and sign in again.";
 
-/** What stands there now, and a way to ask for it at once, which gives the newest. */
-export function useWiki(): Now & { askNow: () => Promise<Everything | null> } {
+/** What stands there now, and a way to ask for it at once, which gives the newest. A map that somebody has sent comes from elsewhere, and stays as it is. */
+export const useWiki: () => Now & { askNow: () => Promise<Everything | null> } = IS_SENT ? useSent : useOurs;
+
+function useOurs() {
   const [now, setNow] = useState<Now>({ all: null, trouble: "" });
   const newest = useRef<Everything | null>(null);
   const askNow = useRef(async () => {});

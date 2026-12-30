@@ -1,11 +1,11 @@
-// What comes with the app itself: its own map, for whoever has none yet, and the folder that a project gets. Both stand beside the code, here and in
-// the package.
+// What the app brings along: its own map, for whoever has none yet, and the folder that a project gets. Both stand beside the code, here and in the
+// package. And a map that somebody has sent, when they want its files again.
 
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { textsIn } from "./texts.ts";
+import { type Texts, textsIn } from "./texts.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url)); // the same from src/files and from dist/files
 const FOR_A_PROJECT = ".claude/skills/update-map";
@@ -21,6 +21,20 @@ export function copyOfOurs(): string {
   for (const end of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(end, () => process.exit()); // otherwise Ctrl+C ends the app without an "exit"
   cpSync(path.join(APP, "system-map"), path.join(folder, "system-map"), { recursive: true });
   return folder;
+}
+
+/** The only names that the files of a map have. What comes from elsewhere is written under no other. */
+const OF_A_MAP = /^(?:(?:parts|arrows|events)\/)?[a-z0-9]+(?:-[a-z0-9]+)*\.(?:md|json)$/;
+
+/** Writes a whole map, by the names of its folders: { "system-map": { "map.json": ... } }. Only where none of those folders stands yet. */
+export function bringMap(to: string, folders: Record<string, Texts>): void {
+  for (const folder of Object.keys(folders)) if (existsSync(path.join(to, folder))) throw new Error(`There is a folder ${folder} here already, and nothing is written over it. Do this in an empty folder.`);
+  for (const [folder, texts] of Object.entries(folders))
+    for (const [name, text] of Object.entries(texts).filter(([name]) => OF_A_MAP.test(name))) {
+      const place = path.join(to, folder, name);
+      mkdirSync(path.dirname(place), { recursive: true });
+      writeFileSync(place, text, { flag: "wx" });
+    }
 }
 
 /** A file that a project gets, and what stands at its place now. */

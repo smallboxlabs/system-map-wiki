@@ -22,6 +22,8 @@ const broken: Record<string, Broken[]> = {
     ["no title", but(webShop, MONEY, "# Take the money", ""), MONEY, 7, /no title/],
     ["instructions without a title", and(webShop, "instructions.md", "## What belongs on it\n"), "instructions.md", 1, /no title/],
     ["two titles", and(webShop, MONEY, "\n# Again\n"), MONEY, "# Again", /second title/],
+    ["quotes inside each other, as only a program writes them", and(webShop, MONEY, `\n${">".repeat(300)} x\n`), MONEY, ">>>", /inside each other/],
+    ["and in the words", { ...webShop, "words.md": `- **van**: x\n\n${">".repeat(300)} x\n` }, "words.md", ">>>", /inside each other/],
     ["a file that is no page", and(webShop, "notes.txt", "x"), "notes.txt", 1, /no page/],
     ["capitals in a page's name", and(webShop, "parts/Van.md", "---\nresponsible for: x\n---\n# Van\n"), "parts/Van.md", 1, /small letters/],
     ["a page that an AI takes for its instructions", and(webShop, "parts/claude.md", "---\nresponsible for: x\n---\n# Claude\n"), "parts/claude.md", 1, /another name/],

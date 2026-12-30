@@ -1,4 +1,5 @@
-// Writes down what people ask and answer, all of it or nothing, and nobody ever sees half a file. It writes into this one folder only.
+// Writes down what people ask and answer, all of it or nothing, and nobody ever sees half a file. It writes into this one folder only, but for
+// somebody's own key.
 
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -12,17 +13,24 @@ const LEFT_BEHIND = 10_000; // whoever began to write so long ago has crashed
 
 export const pause = (most: number) => new Promise((done) => setTimeout(done, 1 + Math.random() * most));
 
-/** Lets "make" say what to change, and writes it. Nobody else writes here until that is done, so what "make" has read still holds. */
-export async function keep<Made extends { change: Change } | { cannot: string }>(folder: string, make: () => Promise<Made>): Promise<Made> {
+const HOLD = ".writing"; // while a file with this name is there, nobody else writes
+
+/** The folder is there, and git passes it over, so nobody has to tell it to. */
+function makeReady(folder: string): void {
   mkdirSync(folder, { recursive: true });
   if (!lstatSync(folder).isDirectory()) throw new Error(`${path.basename(folder)} leads to another folder. Nothing is written there.`);
-  const hold = path.join(folder, ".writing"); // while this file is there, nobody else writes
+  const ignored = path.join(folder, ".gitignore");
+  if (!existsSync(ignored)) writeFileSync(ignored, "*\n");
+}
+
+/** Lets "make" say what to change, and writes it. Nobody else writes here until that is done, so what "make" has read still holds. */
+export async function keep<Made extends { change: Change } | { cannot: string }>(folder: string, make: () => Promise<Made>): Promise<Made> {
+  makeReady(folder);
+  const hold = path.join(folder, HOLD);
   const me = randomUUID();
   const mine = `${hold}-${me}`;
   await take(hold, me);
   try {
-    const ignored = path.join(folder, ".gitignore");
-    if (!existsSync(ignored)) writeFileSync(ignored, "*\n"); // so git passes the folder over, and nobody has to tell it to
     const made = await make();
     if (!("change" in made)) return made;
     const { file, becomes } = made.change;
@@ -37,8 +45,19 @@ export async function keep<Made extends { change: Change } | { cannot: string }>
   }
 }
 
-function writeDown(file: string, text: string): void {
-  const to = openSync(file, "wx");
+/** What stands beside the questions and is none, in a file of its own that begins with a dot. Null: it goes. */
+export async function keepBeside(folder: string, name: string, text: string | null): Promise<void> {
+  const place = path.join(folder, name);
+  if (text === null) return whileBusy(() => rmSync(place, { force: true }));
+  makeReady(folder);
+  const mine = path.join(folder, `${HOLD}-${randomUUID()}`);
+  writeDown(mine, text);
+  await whileBusy(() => renameSync(mine, place));
+}
+
+/** Writes a file where nothing stands yet. "mode" says who may read it, where a computer has such a thing. */
+export function writeDown(file: string, text: string, mode?: number): void {
+  const to = openSync(file, "wx", mode);
   try {
     writeFileSync(to, text); // all of it, also when it takes several goes
     fsyncSync(to);
@@ -47,10 +66,10 @@ function writeDown(file: string, text: string): void {
   }
 }
 
-const codeOf = (e: unknown) => (e instanceof Error && "code" in e ? e.code : undefined);
+export const codeOf = (e: unknown) => (e instanceof Error && "code" in e ? e.code : undefined);
 
 /** What stands in a file, or null when there is none. */
-const textOf = (file: string): Promise<string | null> =>
+export const textOf = (file: string): Promise<string | null> =>
   whileBusy(() => {
     try {
       return readFileSync(file, "utf8");
@@ -99,7 +118,7 @@ function tidyUp(hold: string): void {
     return; // somebody else was faster
   }
   const folder = path.dirname(hold);
-  for (const name of readdirSync(folder).filter((n) => n.startsWith(".writing-"))) {
+  for (const name of readdirSync(folder).filter((n) => n.startsWith(`${HOLD}-`))) {
     const file = path.join(folder, name);
     const since = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
     if (file === away || Date.now() - since > LEFT_BEHIND) rmSync(file, { force: true });

@@ -6,7 +6,21 @@ import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import type { Block, Item, Span } from "./map.ts";
 
-export const parse = (markdown: string): Root => fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+const DEEPEST = 40; // a list in a list in a list is six. With thousands of them, which only a program writes, a browser falls over
+
+/** "tooDeep" is the first thing in which more would stand than anybody can follow. What is in there is left out. */
+export function parse(markdown: string): { tree: Root; tooDeep: Nodes | null } {
+  const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  let tooDeep: Nodes | null = null;
+  const look = (node: Nodes, depth: number): void => {
+    if (!("children" in node)) return;
+    if (depth < DEEPEST) return node.children.forEach((child) => look(child, depth + 1));
+    tooDeep ??= node;
+    node.children = [];
+  };
+  look(tree, 0);
+  return { tree, tooDeep };
+}
 
 /** Where a link leads: to the web, to a file of the project (seen from its folder), or nowhere that we follow. */
 type Leads = { web: string } | { file: string } | null;

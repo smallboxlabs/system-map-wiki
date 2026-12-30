@@ -1,0 +1,29 @@
+// What every command is told, and what several of them say or ask.
+
+/** Where a command is run: it is told everything that isn't in the project. */
+export type Around = {
+  folder: string;
+  /** Somebody's home folder. Their own key stands there. */
+  home: string;
+  today: () => string;
+  say: (text: string) => void;
+  complain: (text: string) => void;
+  /** Only there when somebody is, who can say yes. */
+  ask?: (question: string) => Promise<boolean>;
+  /** One line that somebody pastes, or that another program hands over. */
+  paste: (question: string) => Promise<string>;
+};
+
+/** "yes" can stand behind the command already. When nobody is there who could say it, they read how: "toDoIt" is what to type. */
+export async function isAgreed({ ask, say, complain }: Around, isYes: boolean, question: string, { no, toDoIt }: { no: string; toDoIt: string }): Promise<"yes" | "no" | "nobody"> {
+  if (isYes) return "yes";
+  if (!ask) {
+    complain(`Nobody is here to say yes. ${no} To do it without being asked: ${toDoIt} --yes`);
+    return "nobody";
+  }
+  if (await ask(question)) return "yes";
+  say(no);
+  return "no";
+}
+
+export const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

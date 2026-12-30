@@ -55,7 +55,8 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
     for (const [name, [texts, part]] of Object.entries({ ...ours, "web-shop": [webShop, "shop"], warehouse: [webShop, "warehouse"] } as const)) {
       const { picture } = drawn(texts, part, true);
       expect([name, wrongIn(picture)]).toEqual([name, []]);
-      expect([name, (phone / picture.width) * LOOKS.say.size >= 10]).toEqual([name, true]); // the letters beside an arrow
+      const least = name === "own wiki" ? 9 : 10; // eleven boxes and 21 lines. It is for whoever changes the app's code, and they seldom do that on a phone
+      expect([name, (phone / picture.width) * LOOKS.say.size >= least]).toEqual([name, true]); // the letters beside an arrow
       expect([name, picture.boxes.map((b) => b.id).sort()]).toEqual([name, drawn(texts, part).picture.boxes.map((b) => b.id).sort()]);
     }
   });
@@ -67,6 +68,11 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
       const [first] = picture.boxes;
       for (const b of picture.boxes) expect([b.id, b.x - first!.x, b.y - first!.y]).toEqual([b.id, (places[b.id]![0] - places[first!.id]![0]) * 10, (places[b.id]![1] - places[first!.id]![1]) * 10]);
     }
+  });
+
+  test("a part can have any name, also one that means something in JavaScript", () => {
+    const texts = { ...roomBooking, "parts/constructor.md": "---\ninside: bookings\nresponsible for: x\n---\n# C\n", "arrows/to-string.md": "---\nfrom: constructor\nto: desk\ngets: x\n---\n# Hello\n" };
+    for (const narrow of [false, true]) expect(drawn(texts, "bookings", narrow).picture.boxes.map((b) => b.id)).toContain("constructor");
   });
 
   test("the newspaper's fits into a picture 1,000 pixels wide", () => {

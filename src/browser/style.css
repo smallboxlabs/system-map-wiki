@@ -288,6 +288,18 @@ main {
   animation: come 0s 0.5s both; /* most of the time nobody has to wait */
 }
 
+.wait a {
+  display: inline-block;
+  margin-top: 12px;
+}
+
+/* under a map that somebody has sent: with what it was made. Where the page stands under the map, its first page says it */
+.made {
+  padding: 6px 34px 14px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
 @keyframes come {
   from {
     visibility: hidden;
@@ -1279,6 +1291,10 @@ input {
   .left {
     flex: 0 1 auto;
     max-height: 52%;
+  }
+
+  .made {
+    display: none;
   }
 
   .page {

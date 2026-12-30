@@ -1,11 +1,12 @@
 // Core's door. The other parts use what stands here, and nothing behind it.
 
 export { explanationOf } from "./explanation.ts";
-export { ended, inARow, sentence } from "./facts.ts";
+export { dayInWords, ended, inARow, sentence } from "./facts.ts";
+export { forOthers, type Names, readSent, whatItNames } from "./give-away.ts";
 export { inOneRow, type Level, level, openFor, opensAt, type Pictures, picturesFrom, wayTo, whereSeen } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
-  around, pageAt, partNamed, partsIn,
+  around, named, pageAt, partNamed, partsIn, placeOf,
 } from "./map.ts";
 export { findPage } from "./names.ts";
 export { type Paper, paperOf } from "./paper.ts";

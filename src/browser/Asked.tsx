@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type Answer, inShort, type Question, whoKnows } from "../core/index.ts";
+import { type Answer, dayInWords, inShort, named, type Question, whoKnows } from "../core/index.ts";
 import { Cannot, Field, type Typed } from "./Fields.tsx";
-import { dayInWords, some, useHere } from "./here.ts";
+import { some, useHere } from "./here.ts";
 import { deleteQuestion, sendAnswer } from "./server.ts";
 import { keyboardTo } from "./sight.ts";
 
@@ -27,7 +27,7 @@ export function Asked({ of, doing }: { of: readonly Question[]; doing: Doing }) 
     <section className="asked">
       <h3>{of.length === 1 ? "A question here" : `${of.length} questions here`}</h3>
       {of.map((q) => (
-        <One key={q.id} q={q} isOpen={doing.unfolded[q.id] ?? [alone, question].includes(q.id)} doing={doing} />
+        <One key={q.id} q={q} isOpen={named(doing.unfolded, q.id) ?? [alone, question].includes(q.id)} doing={doing} />
       ))}
     </section>
   );
@@ -36,7 +36,7 @@ export function Asked({ of, doing }: { of: readonly Question[]; doing: Doing }) 
 const inARow = (names: string[]) => [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" or ");
 
 function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing }) {
-  const { map, questions } = useHere();
+  const { map, questions, sent } = useHere();
   const first = inShort(q.words);
   const more = q.words.startsWith(first) ? q.words.slice(first.length).trim() : q.words; // what stands above already isn't said twice, when the words begin with it
   const isThere = questions.some((x) => x.id === q.id);
@@ -61,8 +61,8 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
           ) : (
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
-              <Reply q={q} doing={doing} />
-              <Delete q={q} doing={doing} />
+              {!sent && <Reply q={q} doing={doing} />}
+              {!sent && <Delete q={q} doing={doing} />}
             </>
           )}
         </>
