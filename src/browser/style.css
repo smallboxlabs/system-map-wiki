@@ -1485,11 +1485,21 @@ input {
   visibility: hidden;
 }
 
+/* whoever prints the page itself, without our button: where something of ours stands the browser leaves out its own line, and that one has the address in it */
+@page {
+  @top-left {
+    content: "";
+  }
+
+  @bottom-left {
+    content: "";
+  }
+}
+
 @page paper {
   size: portrait;
   margin: 15mm 15mm 18mm;
 
-  /* where something of ours stands the browser leaves out its own line, and that one has the address of the wiki in it */
   @top-left {
     content: "";
   }

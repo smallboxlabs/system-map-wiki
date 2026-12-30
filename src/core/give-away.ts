@@ -1,9 +1,11 @@
-// A map that goes out of the house, and one that comes in. Before it goes, somebody should know who is named in it, and what leads into their own
-// network. This finds what has a place of its own on a map. What the words themselves give away, only a person can tell.
+// A map that goes out of the house, and one that comes in. What goes is what the page shows, and nothing that nobody would see. And before it goes,
+// somebody should know who is named in it, and what leads into their own network. This finds what has a place of its own on a map. What the words
+// themselves give away, only a person can tell.
 
-import type { SystemMap, Texts } from "./map.ts";
-import { nameIn, type Question, readQuestions } from "./questions.ts";
-import { inJson, read } from "./read.ts";
+import { withoutRemarks } from "./facts.ts";
+import { allPages, type SystemMap, type Texts } from "./map.ts";
+import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
+import { read } from "./read.ts";
 
 export type Names = {
   /** In the order in which they come, each once. */
@@ -16,21 +18,57 @@ export type Names = {
 
 const ADDRESS = /https?:\/\/[^\s<>()[\]"'`]+|[\p{L}\d._%+-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+|(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\d|\.\d)(?::\d+)?/giu;
 
-/** The files of a map for somebody who isn't in the team. Where the team opens its wiki is nobody else's business, and they couldn't open it anyway. */
-export function forOthers(texts: Texts): Texts {
-  const { wiki, ...others } = inJson(texts["map.json"] ?? "{}");
-  return wiki === undefined ? texts : { ...texts, "map.json": `${JSON.stringify(others, null, 2)}\n` };
+/** The files of a map, and the questions at it. */
+type Files = { map: Texts; questions: Texts };
+
+/**
+ * The files for somebody who isn't in the team. The team's instructions stay here, and so does the address of its wiki: nobody else could open it. And
+ * so does everything that somebody can have written into a file, and that no page shows.
+ */
+export function forOthers({ map: texts, questions }: Files): Files {
+  const { map } = read(texts);
+  const { name, opens, responsible, keptBy, places } = map;
+  const [settings, itsPlaces, words] = [texts["map.json"], texts["places.json"], texts["words.md"]];
+  return {
+    map: {
+      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: 1, name, opens, responsible, keptBy }) }),
+      ...(itsPlaces !== undefined && { "places.json": onlyThis(itsPlaces, places) }),
+      ...(words !== undefined && { "words.md": words }),
+      ...Object.fromEntries(allPages(map).map(({ page }) => [`${page}.md`, withoutRemarks(texts[`${page}.md`]!)])),
+    },
+    questions: Object.fromEntries(readQuestions(questions).questions.map((q) => {
+      const { at, answers } = q;
+      return [fileOf(q), onlyThis(questions[fileOf(q)]!, { at, ...said(q), answers: answers.map(said) })];
+    })),
+  };
 }
 
-/** What somebody sees who has got a map. What is wrong with it isn't theirs to mend, and nothing in it leads to a wiki of whoever sent it. */
-export const readSent = ({ map, questions }: { map: Texts; questions: Texts }): { map: SystemMap; questions: Question[] } => ({ map: { ...read(map).map, wiki: "" }, questions: readQuestions(questions).questions });
+const said = ({ who, day, words }: Answer): Answer => ({ who, day, words });
+
+/** A file of JSON in which nothing else stands. When that is so already, it stays as somebody has written it. */
+function onlyThis(text: string, its: object): string {
+  const bare = (json: string) => json.replace(/\s+/g, "");
+  return bare(text) === bare(JSON.stringify(its)) ? text : `${JSON.stringify(its, null, 2)}\n`;
+}
+
+/** What of a map doesn't go, although the team can see it. */
+export const whatStays = ({ instructions, wiki }: SystemMap): string[] => [...(instructions ? ["the instructions for whoever keeps the map"] : []), ...(wiki ? ["the address of your wiki"] : [])];
+
+/** What somebody sees who has got a map. What is wrong with it isn't theirs to mend, and nothing in it leads to a wiki of whoever sent it. A stranger can have written it with anything. */
+export function readSent({ map, questions }: Files): { map: SystemMap; questions: Question[] } {
+  const asTyped = ({ who, words }: Answer) => ({ who: nameIn(who), words: clean(words) });
+  return {
+    map: { ...read(map).map, wiki: "" },
+    questions: readQuestions(questions).questions.map((q) => ({ ...q, ...asTyped(q), answers: q.answers.map((a) => ({ ...a, ...asTyped(a) })) })),
+  };
+}
 
 /** "texts" is everything that goes, as it stands in the files. */
 export function whatItNames(map: SystemMap, questions: readonly Question[], texts: readonly Texts[]): Names {
   const each = (all: readonly string[]) => [...new Set(all.map(nameIn).filter(Boolean))];
-  const said = questions.flatMap((q) => [q.who, ...q.answers.map((a) => a.who)]);
+  const asked = questions.flatMap((q) => [q.who, ...q.answers.map((a) => a.who)]);
   return {
-    people: each([map.responsible, map.keptBy, ...map.parts.map((p) => p.talkTo), ...said]).filter((name) => !/^nobody\b/i.test(name)),
+    people: each([map.responsible, map.keptBy, ...map.parts.map((p) => p.talkTo), ...asked]).filter((name) => !/^nobody\b/i.test(name)),
     addresses: each(texts.flatMap((of) => Object.values(of)).flatMap((text) => text.match(ADDRESS) ?? []).map((a) => a.replace(/[.,;:!?*_~]+$/, ""))),
     code: each(map.parts.flatMap((p) => p.code)),
   };

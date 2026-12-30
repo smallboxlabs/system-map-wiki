@@ -23,6 +23,8 @@ export type Files = {
   keep<Made extends { change: Change } | { cannot: string }>(make: (now: OnTheDisk) => Made): Promise<Made>;
   /** The address that this project's map has in the hub, when it was sent there. It stands beside the questions, so git passes it over. */
   address(): Promise<string | null>;
+  /** The file in which it stands. */
+  addressStands: string;
   keepAddress(address: string | null): Promise<void>;
 };
 
@@ -67,7 +69,7 @@ export function openProject(folder: string): Files {
   };
 
   return {
-    folder, look, read,
+    folder, look, read, addressStands: path.join(questions, ADDRESS),
     keep: (make) => keep(questions, async () => make(await read())),
     address: async () => (await textOf(path.join(questions, ADDRESS)))?.trim() || null,
     keepAddress: (address) => keepBeside(questions, ADDRESS, address && `${address}\n`),

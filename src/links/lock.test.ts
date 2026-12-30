@@ -1,14 +1,13 @@
 // What is locked today has to open in every later version, so some of this is written down letter by letter: whoever makes one of those tests fail
 // has made links that people have already sent somewhere lead to nothing.
 
+import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
-import { ADDRESS, byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
-import { keyTo, listOf, lock, NO_MAP, proofFor, unlock } from "./lock.ts";
+import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
+import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
 
-const OURS = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
-const AT = "6Tn4GkB2eHcSVRSQ5zbmNZ";
 const EASY = "1111111111111111111112"; // a key to try with: the number 1
 
 const locked = async (text: string, key = EASY) => lock(text, key);
@@ -24,7 +23,7 @@ async function lockedByHand(packed: Uint8Array<ArrayBuffer>, format = 1): Promis
 describe("letters [system-map: parts/links]", () => {
   test("bytes become letters and digits, always as many, and the same bytes again", () => {
     fc.assert(
-      fc.property(fc.constantFrom(ADDRESS, OWN).chain((size) => fc.uint8Array({ minLength: size, maxLength: size })), (bytes) => {
+      fc.property(fc.constantFrom(KEY, OWN).chain((size) => fc.uint8Array({ minLength: size, maxLength: size })), (bytes) => {
         const letters = inLetters(bytes);
         expect(letters).toMatch(/^[1-9A-HJ-NP-Za-km-z]+$/);
         expect(letters).toHaveLength(bytes.length === OWN ? 44 : 22);
@@ -38,37 +37,9 @@ describe("letters [system-map: parts/links]", () => {
     for (const wrong of ["", "1", "1".repeat(21), "1".repeat(23), `${"1".repeat(21)}0`, `${"1".repeat(21)}-`, `${"1".repeat(21)}ä`, "z".repeat(22), "YcVfxkQb6JRzqk5kF2tNLw"]) expect([wrong, inBytes(wrong, KEY)]).toEqual([wrong, null]);
   });
   test("by chance they are never the same", () => {
-    const all = Array.from({ length: 500 }, () => byChance(ADDRESS));
+    const all = Array.from({ length: 500 }, () => byChance(KEY));
     expect(new Set(all).size).toBe(500);
-    expect(all.filter((a) => inBytes(a, ADDRESS) === null)).toEqual([]);
-  });
-});
-
-describe("the keys that come from somebody's own one", () => {
-  test("are the same ones in every version", async () => {
-    expect([await keyTo(OURS, AT), await proofFor(OURS, AT), await listOf(OURS)]).toMatchInlineSnapshot(`
-      [
-        "BQciwU3iSS9Pna4Bf952B6",
-        "892Qv1gPNqnwWhzLumSfsYkEVy1nTMSTa7BjYrhvd5an",
-        "L9VmcmZo1RMR4shG6vpF89",
-      ]
-    `);
-  });
-  test("are what HKDF makes of it, as docs/links.md says it for others", async () => {
-    const { hkdfSync } = await import("node:crypto");
-    const made = (forWhat: string, size: number) => inLetters(new Uint8Array(hkdfSync("sha256", inBytes(OURS, OWN)!, new Uint8Array(), `system-map-wiki 1: ${forWhat}`, size)));
-    expect(await keyTo(OURS, AT)).toBe(made(`opens ${AT}`, 16));
-    expect(await proofFor(OURS, AT)).toBe(made(`changes ${AT}`, 32));
-    expect(await listOf(OURS)).toBe(made("the list", 16));
-  });
-  test("are different for every address, for every purpose and for everybody", async () => {
-    const [own, other] = [byChance(OWN), byChance(OWN)];
-    const [here, there] = [byChance(ADDRESS), byChance(ADDRESS)];
-    const all = await Promise.all([keyTo(own, here), keyTo(own, there), keyTo(other, here), listOf(own), listOf(other)]);
-    expect(new Set([...all, ...(await Promise.all([proofFor(own, here), proofFor(own, there), proofFor(other, here)]))]).size).toBe(8);
-  });
-  test("don't come from something else than a key", async () => {
-    for (const wrong of ["", "a key", EASY]) await expect(keyTo(wrong, AT)).rejects.toThrow("no key of System Map Wiki");
+    expect(all.filter((a) => inBytes(a, KEY) === null)).toEqual([]);
   });
 });
 
@@ -81,7 +52,7 @@ describe("locking and opening [system-map: arrows/open-this-link]", () => {
       }),
       { numRuns: 60 },
     );
-    const long = "Ä 記事 🙂\r\n".repeat(60_000);
+    const long = "Ä 記事 🙂\r\n".repeat(50_000);
     expect(await unlock(await locked(long), EASY)).toEqual({ text: long });
   });
   test("a packet from the first day opens [system-map: parts/links]", async () => {
@@ -121,16 +92,21 @@ describe("locking and opening [system-map: arrows/open-this-link]", () => {
 
   test("something small that would unpack to something huge isn't unpacked", async () => {
     const huge = await lockedByHand(new Uint8Array(gzipSync(Buffer.alloc(200_000_000, "a"))));
-    expect(huge.length).toBeLessThan(256 * 1024);
+    expect(huge.length).toBeLessThan(256 * 1024); // the hub of a stranger can give out more than ours takes
     const before = process.memoryUsage().rss;
     expect(await unlock(huge, EASY)).toEqual({ cannot: NO_MAP });
     expect(process.memoryUsage().rss - before).toBeLessThan(120_000_000);
   });
   test("what nobody could open again isn't locked", async () => {
-    await expect(locked("a".repeat(1_000_001))).rejects.toThrow("This is too large for a link");
-    const noise = Array.from({ length: 6000 }, () => byChance(OWN)).join("");
+    await expect(locked("a".repeat(500_000))).resolves.toBeInstanceOf(Uint8Array);
+    await expect(locked("a".repeat(500_001))).rejects.toThrow("This is too large for a link");
+    const noise = Array.from({ length: 3000 }, () => byChance(OWN)).join("");
     await expect(locked(noise)).resolves.toBeInstanceOf(Uint8Array);
-    await expect(locked(noise + noise)).rejects.toThrow(/^This is too large for a link\. It can have a million letters, a thousand pages, and 256 kB when it is packed\./);
+    await expect(locked(noise + noise)).rejects.toThrow(/^This is too large for a link\. It can have 500,000 letters, 500 pages, and 128 kB when it is packed\./);
+  });
+  test("its version is its SHA-256, so everybody who has it can say it [system-map: arrows/give-me-a-link]", async () => {
+    const its = await locked("x");
+    expect(await versionOf(its)).toBe(createHash("sha256").update(its).digest("hex"));
   });
   test("what was packed wrongly, or is no text, is no map either", async () => {
     for (const packed of [new Uint8Array(0), Uint8Array.of(1, 2, 3), new Uint8Array(gzipSync(Uint8Array.of(0xff, 0xfe, 0x80))), new Uint8Array(gzipSync("half of it")).slice(0, 15)]) expect(await unlock(await lockedByHand(packed), EASY)).toEqual({ cannot: NO_MAP });

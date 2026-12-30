@@ -17,6 +17,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki share` opens it for everybody who can reach this computer. It says so, and at which address. Behind a login it can be told to take the names from there.
 - `npx system-map-wiki check` says what is wrong with a map: which file, which line, and what to write instead. It also says what stands on something else in a picture. It stops a build only when the map itself is wrong.
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. The next time, the same link gets the new version.
-- `links` shows what you have sent. `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours.
+- `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
+  - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
+- `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, `fetch` says so first.
 - `open` asks for a link that somebody has sent you, and opens it on this computer, without the hub's page.
   - Why it asks: a command line is no place for a key. Other programs on this computer can read it there, and it stays in the list of what was typed.

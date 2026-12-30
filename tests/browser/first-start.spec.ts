@@ -45,7 +45,9 @@ test("init brings a project the folder that Claude needs [system-map: parts/comm
   for (const file of files) expect(readFileSync(path.join(folder, SKILL, file), "utf8")).toBe(readFileSync(path.join(root, SKILL, file), "utf8"));
 });
 
-test("what the page has from others comes with their licenses", () => {
+test("what the page has from others comes with their licenses, also what runs beside it, and each of them once", () => {
   const licenses = readFileSync(path.join(root, "dist/page/licenses.txt"), "utf8");
-  for (const theirs of ["react", "react-dom", "scheduler", "yaml", "@fontsource-variable/inter", "@fontsource-variable/newsreader"]) expect(licenses).toContain(`\n## ${theirs} - `);
+  const beside = ["yaml", "mdast-util-from-markdown", "mdast-util-gfm", "micromark-extension-gfm", "micromark", "unist-util-visit-parents"];
+  for (const theirs of ["react", "react-dom", "scheduler", "@fontsource-variable/inter", "@fontsource-variable/newsreader", ...beside]) expect(licenses.split(`\n## ${theirs} - `)).toHaveLength(2);
+  expect(licenses.split("Permission is hereby granted, free of charge").length).toBeGreaterThan(20); // and not only their names
 });

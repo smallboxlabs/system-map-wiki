@@ -14,11 +14,18 @@ It is the only part that sends something away from your computer. So whoever wan
 - The map is locked before it goes. The key stands in the link, behind the #, and a browser never sends that part to a server.
 - Every other key is made from [your own one](../arrows/where-is-my-key.md): the one in a link, and the proof that a map is yours. Your own one goes nowhere.
   - Why: so there is one thing to look after, and no account.
-  - Turned down: send your own key along with every map. Then the hub would have what changes all of them, and could see which ones belong together.
-- The list of what you have sent stands in the hub too, and is locked like a map. So on another computer your key is enough, and you have all of them again.
+  - Turned down: send your own key along with every map. Then the hub would have what changes all of them.
+- An address says itself whose it is. Its first seven letters are by chance, and are the map's short name. The others are made from the proof. So the hub can tell who may change what stands there, and has to remember nobody.
+  - Why: a link that somebody has taken back still stands in old documents, with its key. It must never open something of somebody else.
+  - Turned down: the hub remembers who came first. When it loses that, or gets an older state back, whoever comes next has the address.
+- The list of what you have sent stands in the hub too, and is locked like a map. So on another computer your key is enough, and you have all of them again. And should the list ever be gone, your key and a short name are still enough to take that map back.
+- What a newer version of this app has written into the list stays there, also when an older one changes it.
+  - Why: somebody can have both, on two computers, or in two projects.
 - What was locked once is opened by every later version of this app.
   - Why: a link that somebody put into a document has to work in three years.
 - It takes only what browsers and Node bring along: HKDF, AES-GCM and gzip. Nothing about it is our own invention.
 - What isn't a map isn't shown as one. Something small that unpacks to something huge isn't unpacked.
   - Why: anybody can send something to the hub, and nobody there can look at it first.
+- A link can lead to a hub of somebody else. That one can't send this computer on to another address, and what it says stands behind its name.
+  - Why: whoever sends such a link chooses where it leads, and that can be a place that only this computer can reach.
 - It doesn't know what a map means. It gets the texts, and hands them on.

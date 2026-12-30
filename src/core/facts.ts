@@ -1,6 +1,6 @@
 // The facts on top of a page: one on each line, between two lines of three hyphens.
 
-import { isMap, isScalar, isSeq, LineCounter, parseDocument } from "yaml";
+import { isMap, isScalar, isSeq, Lexer, LineCounter, parseDocument } from "yaml";
 import type { Kind } from "./map.ts";
 
 type Known = { one: string; facts: string[]; must: string[]; lists: string[] };
@@ -24,6 +24,17 @@ export function splitPage(text: string): { facts: string; open: boolean; bodyAt:
   const open = /^\uFEFF?---[ \t]*(?:\r\n|\n|\r)/.exec(text);
   return { facts: "", open: open !== null, bodyAt: open?.[0].length ?? (text.startsWith("\uFEFF") ? 1 : 0), bodyLine: open ? 2 : 1 };
 }
+
+/** The page without remarks among its facts. What stands there behind a # is only for whoever opens the file, and no page shows it. */
+export function withoutRemarks(page: string): string {
+  const { facts } = splitPage(page);
+  const from = page.indexOf(facts, /[\r\n]+/.exec(page)?.index ?? 0);
+  const signs = [...new Lexer().lex(facts)]; // it says every sign as it stands there, and in between what comes next
+  const isRemark = (sign: string, i: number) => sign.startsWith("#") && signs[i - 1] !== WORDS_COME;
+  return page.slice(0, from) + signs.filter((sign, i) => !BETWEEN_SIGNS.includes(sign) && !isRemark(sign, i)).join("") + page.slice(from + facts.length);
+}
+const WORDS_COME = "\x1f";
+const BETWEEN_SIGNS = [WORDS_COME, "\x02", "\x18"];
 
 export function readFacts(kind: Kind, yaml: string): Facts {
   const { one, facts, must, lists } = FACTS[kind];

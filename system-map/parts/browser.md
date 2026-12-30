@@ -27,3 +27,7 @@ People who never open the code read the map here, and ask here. So it has to be 
 - The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing. It remembers nothing.
 - A link to another website stands on such a page as words, with its address. Nobody can click it.
   - Why: anybody can send a map, and nobody has looked at it first. So it can't be used to lead people somewhere bad.
+- What somebody copies or drags out of such a page is only words, and on paper no address stands at the edge.
+  - Why: every link on it has the key in it. A browser puts that into whatever somebody pastes, and prints it.
+- Such a map is read beside the page, and all its pictures are drawn there once. When that isn't done after ten seconds, it is stopped, and the page says so.
+  - Why: a stranger can make a map with which it never ends. The whole window would stand still.

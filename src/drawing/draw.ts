@@ -152,14 +152,16 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled
   const corners: Spot[] = [[frame.x, frame.y], [frame.x + frame.w, frame.y], [frame.x + frame.w, frame.y + frame.h], [frame.x, frame.y + frame.h]];
   const edges = corners.map((from, i): Line => ({ from, to: corners[(i + 1) % 4]! }));
   const everyLine = [...lines].flatMap(([id, its]) => its.map((line) => ({ id, line })));
+  const boxMarks = boxes.map((b) => around([b.x + b.w, b.y], MARK));
+  const firstSteps = [...steps.values(), ...boxes.map(stepsAt)].map(([first]) => around(first!, MARK));
 
   /** What it costs when words stand here. */
   const cost = (area: Rect, own: string, isInside: boolean, me: Placed | undefined, least: number, sum: number): number => {
     if (sum >= least) return sum;
     for (const b of boxes) if (hit(area, b, 6)) sum += 1000;
     if (sum >= least) return sum;
-    for (const b of boxes) if (hit(area, around([b.x + b.w, b.y], MARK), 3)) sum += 1000;
-    for (const [first] of [...steps.values(), ...boxes.map(stepsAt)]) if (hit(area, around(first!, MARK), 3)) sum += 600;
+    for (const mark of boxMarks) if (hit(area, mark, 3)) sum += 1000;
+    for (const step of firstSteps) if (hit(area, step, 3)) sum += 600;
     if (hit(area, frame.name, 8)) sum += 1000;
     for (const o of [...titles.values(), ...notes.values(), ...boxNotes.values()]) if (o !== me && hit(area, o.area, 8)) sum += 1000;
     for (const { id, line } of everyLine) if (through(line, area, id === own ? BESIDE / 2 : 10)) sum += 600;

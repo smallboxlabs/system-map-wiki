@@ -69,7 +69,7 @@ export const clean = (typed: string): string =>
     .replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g, "\n")
     .toWellFormed()
     .replace(UNSEEN, "")
-    .replace(/[^\S\n]+$/gm, "")
+    .replace(/(?<![^\S\n])[^\S\n]+$/gm, "") // it begins only where the empty space does. Otherwise a long one in the middle takes minutes
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 

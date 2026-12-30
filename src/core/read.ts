@@ -64,7 +64,8 @@ type Say = (file: string, line: number, says: string) => void;
 
 /* ---------- the settings, the places and the words ---------- */
 
-const tidy = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+/** One kind of line end, and no marks that turn the words behind them round: with those a page shows something else than what stands there. */
+const tidy = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
 
 /** An object from JSON. */
 export function inJson(text: string): Record<string, unknown> {
@@ -107,7 +108,7 @@ function readSettings(text: string | undefined, say: Say): Settings {
   const json = readJson("map.json", text, say);
   if (!json) return settings;
   settings.readable = true;
-  if (json.format !== undefined && json.format !== 1) say("map.json", line("format"), `This map is written in format ${String(json.format)}, and this app reads format 1.`);
+  if (json.format !== undefined && json.format !== 1) say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads format 1.`);
   const says = { name: "what the system is called", opens: "which part stands open", responsible: "who is responsible for the whole", keptBy: "who keeps the map" };
   for (const [name, what] of Object.entries(says) as [keyof typeof says, string][]) {
     const value = json[name];

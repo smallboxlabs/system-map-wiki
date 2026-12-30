@@ -61,8 +61,8 @@ describe("the address that a project has in the hub", () => {
     const files = openProject(folder);
     expect(await files.address()).toBe(null);
     expect(existsSync(path.join(folder, ".system-map-wiki"))).toBe(false); // asking makes nothing
-    await files.keepAddress("6Tn4GkB2eHcSVRSQ5zbmNZ");
-    expect(await openProject(folder).address()).toBe("6Tn4GkB2eHcSVRSQ5zbmNZ");
+    await files.keepAddress("6Tn4GkBybTYQUi2Vr2ZREa");
+    expect(await openProject(folder).address()).toBe("6Tn4GkBybTYQUi2Vr2ZREa");
     expect((await files.read()).questions).toEqual({});
     expect(readdirSync(path.join(folder, ".system-map-wiki")).sort()).toEqual([".gitignore", ".link"]);
     await files.keepAddress(null);
@@ -77,7 +77,7 @@ describe("the address that a project has in the hub", () => {
     } catch {
       return t.skip();
     }
-    await expect(openProject(folder).keepAddress("6Tn4GkB2eHcSVRSQ5zbmNZ")).rejects.toThrow("Nothing is written there.");
+    await expect(openProject(folder).keepAddress("6Tn4GkBybTYQUi2Vr2ZREa")).rejects.toThrow("Nothing is written there.");
     expect(readdirSync(elsewhere)).toEqual([]);
   });
 });
@@ -100,12 +100,15 @@ describe("the files of a map that somebody wants again", () => {
       expect(readdirSync(folder)).toEqual([there]);
     }
   });
-  test("under the names that a map has, and never anywhere else", () => {
+  test("under the names that a map has, never anywhere else, and never as a file that an AI or a program takes for its own", () => {
     const folder = path.join(empty(), "inner");
     mkdirSync(folder);
-    const bad = ["../out.md", "../../out.md", "parts/../../out.md", "/out.md", "C:/out.md", "parts\\..\\..\\out.md", ".git/config", ".gitignore", "parts/.hidden.md", "out.exe", "parts/a/b.md", "CON.md:x", "con .md", "", "parts/"];
-    bringMap(folder, { "system-map": { "map.json": "{}", ...Object.fromEntries(bad.map((name) => [name, "x"])) } });
+    const orders = ["claude.md", "CLAUDE.md", "agents.md", "gemini.md", "claude.local.md", "parts/claude.md", "arrows/agents.md", "events/gemini.md", "skills.md", "parts/settings.json"];
+    const bad = [...orders, "../out.md", "../../out.md", "parts/../../out.md", "/out.md", "C:/out.md", "parts\\..\\..\\out.md", ".git/config", ".gitignore", "parts/.hidden.md", "out.exe", "parts/a/b.md", "CON.md:x", "con .md", "", "parts/"];
+    const all = Object.fromEntries(bad.map((name) => [name, "x"]));
+    bringMap(folder, { "system-map": { "map.json": "{}", "parts/agents-in-the-field.md": "# A", "settings.json": "{}", "why-7f3a.json": "{}", ...all }, ".system-map-wiki": { ...all, "why-7f3a.json": "{}" } });
     expect(readdirSync(path.dirname(folder))).toEqual(["inner"]);
-    expect(readdirSync(folder, { recursive: true, encoding: "utf8" }).map((f) => f.replaceAll("\\", "/")).sort()).toEqual(["system-map", "system-map/map.json"]);
+    const come = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/"));
+    expect(come.sort()).toEqual([".system-map-wiki/why-7f3a.json", "system-map/map.json", "system-map/parts/agents-in-the-field.md"]);
   });
 });

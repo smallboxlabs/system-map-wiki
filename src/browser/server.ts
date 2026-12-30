@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Question, Remark, SystemMap } from "../core/index.ts";
-import { IS_SENT, useSent } from "./sent.ts";
+import type { Sent as SentMap } from "../links/index.ts";
+import { IS_SENT, readBeside, useSent } from "./sent.ts";
 
 /**
  * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
@@ -10,6 +11,8 @@ import { IS_SENT, useSent } from "./sent.ts";
  * change. It is empty when this is a project's own map.
  */
 export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string };
+/** What the server says. When somebody has opened a link with it, on their own computer, it has only the texts, and the page reads them. */
+type Said = Omit<Everything, "sent"> | { theirs: SentMap };
 /** What the server said last, and why there is nothing newer. */
 type Now = { all: Everything | null; trouble: string };
 
@@ -53,10 +56,14 @@ function follow(tell: (news: Partial<Now>) => void) {
       if (over) return;
       if (answer.status === 304) return tell({ trouble: "" });
       if (answer.status === 404) stop(); // there is no wiki behind this page, as on the hub. It says so once, and asking again would change nothing
-      const said = await saidBy<Everything>(answer, "map");
+      const said = await saidBy<Said>(answer, "map", "theirs");
       if ("cannot" in said) return tell({ trouble: said.cannot });
+      if ("theirs" in said) {
+        stop(); // it stays as it was sent
+        return tell(await readBeside(said.theirs));
+      }
       shared = said.shared;
-      tell({ all: said, trouble: "" });
+      tell({ all: { ...said, sent: "" }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });
@@ -84,9 +91,9 @@ function follow(tell: (news: Partial<Now>) => void) {
 }
 
 /** What the wiki has said. Something else can answer in its place, such as a login that somebody has to go through again. That is no answer. */
-async function saidBy<Said extends object>(answer: Response, has: keyof Said & string): Promise<Said | { cannot: string }> {
+async function saidBy<Said extends object>(answer: Response, ...has: string[]): Promise<Said | { cannot: string }> {
   const said = (await answer.json()) as Said | { cannot: string };
-  if (has in said || "cannot" in said) return said;
+  if ([...has, "cannot"].some((name) => name in said)) return said;
   throw new Error("It isn't the wiki that has answered.");
 }
 

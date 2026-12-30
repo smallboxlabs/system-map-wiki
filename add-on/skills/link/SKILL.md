@@ -14,7 +14,7 @@ What was typed behind the command: "$ARGUMENTS"
 ## Send a map
 
 1. **Which one?** The folder that has `system-map` in it. When there are several, and nobody has said which, ask.
-2. **See what would go.** Type this in that folder: `npx -y system-map-wiki@0.2.0 link`. It sends nothing. It says how much would go, who is named, and which addresses and places in the code are in it.
+2. **See what would go.** Type this in that folder: `npx -y system-map-wiki@0.2.0 link`. It sends nothing. It says how much would go, who is named, which addresses and places in the code are in it, and what stays here.
 3. **Read all of it with the eyes of a stranger,** the pages and the questions. The program finds names and addresses only where they have a place of their own. Look in the sentences for what isn't for outside: colleagues and customers, what somebody has said about somebody else, passwords, a weak spot that could be used, a plan that isn't public yet.
 4. **Say it in a few lines, and wait for a yes:** what the map is called, what you have found, and what you would take out. Say that whoever has the link can read the map, also when it is passed on, and that a mail or a chat which carries the link can read it too. When the map belongs to a company, ask whether they may send it. And when it takes the place of an older one: everybody who has that link sees the new one from then on.
 5. **When something was changed after that,** begin again at 2. The yes is for what they have seen.
@@ -24,10 +24,11 @@ With the first map comes the key of their own. Tell them where it is, and that t
 
 ## The ones that were sent
 
-- **Which ones are there?** `npx -y system-map-wiki@0.2.0 links` says it: the short name, the day and the link of each.
+- **Which ones are there?** `npx -y system-map-wiki@0.2.0 links` says it: the short name of each, what it is called, the day, and whether something is wrong with it. It shows no links, because whoever has one can read that map. When they want the link of one, `npx -y system-map-wiki@0.2.0 links <short name>` shows it.
 - **A new version** goes the same way as the first one, and the link stays. To keep the old one beside it, copy only its `system-map` into a new folder, and send it from there.
+- **When the map that was sent from this folder has another name,** the program doesn't take `--yes` for a yes. Ask which it is. The same map under a new name: then the command that it prints sends it. Another map, because somebody has copied the folder: then delete `.system-map-wiki/.link` there and begin again, so it gets a link of its own.
 - **Take one back:** `npx -y system-map-wiki@0.2.0 take-back <short name>` says which one it would be. After the yes, the same with `--yes`. The link opens nothing any more. What somebody has seen by then, nobody can take back.
-- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map.
+- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions, which never go along.
 
 A map goes by itself when nobody has opened it for two years.
 

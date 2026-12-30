@@ -10,12 +10,13 @@ import { askedIn, oldAndNew } from "../maps.ts";
 
 const day = process.argv[2]!;
 const own = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
-const address = "6Tn4GkB2eHcSVRSQ5zbmNZ";
 const questions = askedIn("examples/old-and-new");
 const { map } = read(oldAndNew);
 
 const hub = await aHub();
-await whatIsMine(own, { address: hub.address }).send(address, map.name, { day, map: oldAndNew, questions });
+const mine = whatIsMine(own, { address: hub.address });
+const address = await mine.addressOf("6Tn4GkB");
+await mine.send(address, map.name, { day, map: oldAndNew, questions }, { isNew: true });
 const standsAt = Object.fromEntries([...hub.there].map(([at, { locked }]) => [at, locked.toString("base64")]));
 await hub.close();
 

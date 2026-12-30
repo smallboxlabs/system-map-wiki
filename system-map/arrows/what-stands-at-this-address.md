@@ -14,4 +14,5 @@ aside: yes
 
 ## What the hub can count on
 
-- It never hears the key, or where on the map somebody is.
+- It never hears the key, or where on the map somebody is. One case is different: a program on the way has written the # of a link as `%23`. Then a browser takes the key for a part of the address, and sends it. The page puts the # back at once. The hub itself writes no address down, but the company whose computers it runs on does, for about a month.
+  - Turned down: not to open such a link. The key was on its way by then, and only the person who wants to read the map would lose something.

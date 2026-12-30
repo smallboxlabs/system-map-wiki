@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { and, but, newspaper, oldAndNew, ownMap, roomBooking, webShop, withWindowsLineEnds } from "../../tests/maps.ts";
+import { and, but, newspaper, oldAndNew, ownMap, roomBooking, tiny, webShop, withWindowsLineEnds } from "../../tests/maps.ts";
 import { allPages, pageAt, partNamed, type Arrow, type Block, type Event, type Texts } from "./map.ts";
 import { linksIn, wordsOf } from "./markdown.ts";
 import { read, stepsIn } from "./read.ts";
@@ -159,6 +159,13 @@ describe("the same texts give the same map [system-map: arrows/what-does-this-ma
 
   test("and it goes through JSON unharmed, so it can go through the server's door as it is", () => {
     for (const texts of [newspaper, roomBooking, webShop, ownMap]) expect(JSON.parse(JSON.stringify(read(texts)))).toEqual(read(texts));
+  });
+
+  test("whatever stands in the settings as the format, it says so and goes on", () => {
+    for (const format of [2, "1", null, { toString: 1 }, [[]]]) {
+      const { map, wrong } = read({ ...tiny, "map.json": tiny["map.json"]!.replace(`"format": 1`, `"format": ${JSON.stringify(format)}`) });
+      expect([map.name, wrong]).toEqual(["Tiny", [{ file: "map.json", line: 1, says: `This map is written in format ${JSON.stringify(format)}, and this app reads format 1.` }]]);
+    }
   });
 
   test("a part may be called constructor, or anything else that JavaScript knows", () => {

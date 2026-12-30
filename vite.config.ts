@@ -1,4 +1,39 @@
-import { defineConfig } from "vite";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+
+/** Vite writes down the licenses of everything of others that is in the page, and leaves out what runs beside it. So those come here, in the same form. */
+function besideThePage(): { listen: Plugin; writeDown: Plugin } {
+  const folders = new Set<string>();
+  return {
+    listen: {
+      name: "what-runs-beside-the-page",
+      generateBundle(_, bundle) {
+        for (const its of Object.values(bundle)) if (its.type === "chunk") for (const id of its.moduleIds) folders.add(/^.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+/.exec(id)?.[0] ?? "");
+      },
+    },
+    writeDown: {
+      name: "licenses-of-what-runs-beside-the-page",
+      writeBundle({ dir }) {
+        const list = path.join(dir!, LICENSES);
+        const all = existsSync(list) ? readFileSync(list, "utf8") : "";
+        const others = [...folders].filter(Boolean).sort().map((folder) => {
+          const { name, version, license } = JSON.parse(readFileSync(path.join(folder, "package.json"), "utf8")) as Record<string, string>;
+          const file = readdirSync(folder).find((f) => /^(?:licen[sc]e|copying)/i.test(f));
+          return { name: `## ${name} - ${version}`, says: `(${license})\n\n${file ? `${readFileSync(path.join(folder, file), "utf8").trim()}\n` : ""}` };
+        });
+        writeFileSync(list, all + others.filter(({ name }) => !all.includes(`\n${name} `)).map(({ name, says }) => `\n${name} ${says}`).join(""));
+      },
+    },
+  };
+}
+
+/** One package asks the page itself what a sign such as &amp; is, and there is no page for what runs beside it. It brings another way along, the one that Node takes. */
+const withoutAPage: Plugin = { name: "without-a-page", enforce: "pre", resolveId: (id) => (id === "decode-named-character-reference" ? fileURLToPath(import.meta.resolve(id)) : null) };
+
+const LICENSES = "licenses.txt";
+const beside = besideThePage();
 
 // The page. It goes to dist/page, where the server takes it from.
 export default defineConfig({
@@ -8,9 +43,10 @@ export default defineConfig({
   build: {
     outDir: "../../dist/page",
     emptyOutDir: true,
-    license: { fileName: "licenses.txt" }, // of everything of others that is in these files
+    license: { fileName: LICENSES }, // of everything of others that is in these files
     assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
     modulePreload: { polyfill: false },
-    chunkSizeWarningLimit: 700, // all of the page is one file, and packed it is 160 kB on its way
   },
+  plugins: [beside.writeDown],
+  worker: { plugins: () => [withoutAPage, beside.listen] },
 });

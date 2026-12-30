@@ -8,7 +8,7 @@ import path from "node:path";
 /** The file of one question, and what it will say. Null: it goes. */
 export type Change = { file: string; becomes: string | null };
 
-const QUESTION = /^[a-z0-9]+(?:-[a-z0-9]+)*\.json$/;
+export const QUESTION = /^[a-z0-9]+(?:-[a-z0-9]+)*\.json$/;
 const LEFT_BEHIND = 10_000; // whoever began to write so long ago has crashed
 
 export const pause = (most: number) => new Promise((done) => setTimeout(done, 1 + Math.random() * most));

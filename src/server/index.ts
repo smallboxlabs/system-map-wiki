@@ -10,7 +10,7 @@ import { createAdaptorServer } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { answer, ask, fileOf, nameIn, type Question, read, readQuestions, readSent, type Remark, type SystemMap, textOf, whoWrites } from "../core/index.ts";
+import { answer, ask, fileOf, nameIn, type Question, read, readQuestions, type Remark, type SystemMap, textOf, whoWrites } from "../core/index.ts";
 import type { Files } from "../files/index.ts";
 
 /** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */
@@ -21,10 +21,9 @@ function moments(): () => string {
 
 /**
  * What the page gets: the whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is
- * the name that the team's login gives whoever asks. It is empty when names are typed. "sent" is the day on which somebody has sent this map, to look at
- * and not to change. It is empty when this is a project's own map.
+ * the name that the team's login gives whoever asks. It is empty when names are typed.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string };
 
 type Behind = {
   files: Files;
@@ -37,7 +36,7 @@ type Behind = {
   shared?: boolean;
   /** The header in which the team's login says who has signed in. Names come from there then, and nothing gets in without one. Otherwise they are typed. */
   namesFrom?: string;
-  /** The day on which somebody has sent this map. Then it is there to look at, and nothing can be changed. */
+  /** The day on which somebody has sent this map. Then it is there to look at, and nothing can be changed. The page gets its texts and reads them itself. */
   sent?: string;
 };
 
@@ -51,7 +50,7 @@ const POLICY = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "
 
 export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent = "" }: Behind): Hono {
   const app = new Hono();
-  const now = readingWhenNew(files, shared, sent);
+  const now = readingWhenNew(files, shared);
   const you = (c: Context) => (namesFrom ? nameFrom(c, namesFrom) : "");
 
   app.use(async (c, next) => {
@@ -79,10 +78,15 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     const isStrange = (from !== undefined && !(from && ours.includes(from))) || ["cross-site", "same-site"].includes(c.req.header("sec-fetch-site") ?? "");
     if (isStrange && c.req.path.startsWith("/api/")) return no(c, shared ? `${STRANGE} If this is your team's wiki, the address that you have opened has to stand in ${IN_THE_MAP}` : STRANGE);
     if (namesFrom && !you(c)) return no(c, NAMELESS);
-    if (sent && !["GET", "HEAD"].includes(c.req.method)) return no(c, "Somebody has sent this map to look at. Nothing can be changed here.");
+    if (sent && c.req.path.startsWith("/api/")) return given(c);
     if (c.req.method === "POST" && !/^application\/json\b/i.test(c.req.header("content-type") ?? "")) return c.json({ cannot: `Send it as JSON, and say so: "Content-Type: application/json".` }, 415);
     await next();
   });
+  /** A stranger can have made this map, also so that reading it never ends. So it isn't read here: the page does that, and can stop. */
+  const given = async (c: Context) => {
+    if (c.req.method !== "GET" || c.req.path !== "/api/map") return no(c, "Somebody has sent this map to look at. Nothing can be changed here.");
+    return c.json({ theirs: { day: sent, ...(await files.read()) } });
+  };
   app.use(bodyLimit({ maxSize: MOST_BYTES, onError: (c) => c.json({ cannot: "That is more than fits through this door." }, 413) }));
 
   app.get("/api/map", async (c) => {
@@ -185,7 +189,7 @@ const tagOf = (text: string) => `"${createHash("sha256").update(text).digest("ba
 type Now = { stamp: string; tag: string; everything: string; all: Everything; asked: string };
 
 /** The map and the questions as they stand now. They are read only when a look says that something is different, and once for all who ask in that moment. */
-function readingWhenNew(files: Files, shared: boolean, sent: string): () => Promise<Now> {
+function readingWhenNew(files: Files, shared: boolean): () => Promise<Now> {
   let last: Now | null = null;
   let reading: Promise<Now> | null = null;
 
@@ -194,7 +198,7 @@ function readingWhenNew(files: Files, shared: boolean, sent: string): () => Prom
     const texts = await files.read();
     const [onMap, asked] = [read(texts.map), readQuestions(texts.questions)];
     const wrong = [...inFolder("system-map", onMap.wrong), ...inFolder(".system-map-wiki", asked.wrong)];
-    const all: Everything = { map: onMap.map, wrong, questions: asked.questions, ...(sent && { ...readSent(texts), wrong: [] }), shared, you: "", sent };
+    const all: Everything = { map: onMap.map, wrong, questions: asked.questions, shared, you: "" };
     const everything = JSON.stringify(all);
     return (last = { stamp, tag: tagOf(everything), everything, all, asked: `${JSON.stringify({ map: all.map.name, questions: all.questions }, null, 2)}\n` });
   };

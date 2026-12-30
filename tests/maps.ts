@@ -35,6 +35,9 @@ export const tiny: Texts = {
   "events/two-ask.md": "1. One [asks](../arrows/a-room.md).\n2. [The desk](../parts/desk.md) says no to the other.\n\n# Two ask\n",
 };
 
+/** Somebody can write one so that reading it takes half an hour. */
+export const neverEnds: Texts = { ...tiny, "parts/desk.md": `${tiny["parts/desk.md"]}\n${"*a_ ".repeat(110_000)}\n` };
+
 /** The same texts, with something else in one of them. It has to be there, or the test tests nothing. */
 export function but(texts: Texts, file: string, old: string | RegExp, now: string): Texts {
   const text = texts[file];

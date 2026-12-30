@@ -14,10 +14,11 @@ Everything else on this map runs on computers of yours. The hub runs on ours. So
 ## Rules
 
 - It gets nothing before somebody has asked for a link.
-- What it keeps is locked, and it never gets a key. So nobody can read a map there, also not whoever runs the hub, or breaks into it.
+- What it keeps is locked, and it never keeps a key. So nobody can read a map there, also not whoever runs the hub, or breaks into it.
   - Why: a map says how a system hangs together. That is nobody's business but yours and that of whoever you show it to.
   - Turned down: accounts. People would have to believe that we don't look, and have one more password.
-- It doesn't know whose a map is, or which maps belong together.
+- Nobody tells it whose a map is, or which maps belong together. Whoever watches it while somebody sends one could work out the second, because the list of that person changes with it. The hub writes nothing down about that.
+- One person can't use up the room for everybody. There is a limit for each day and each place that something comes from. And a part of the room is only for maps that are there already, so they can still be changed when no new one gets in.
 - A map stays until nobody has opened it for two years, and nobody has sent a new version. Then it goes by itself. The list of what you have sent stays for five years after you last used it.
   - Why: people put a link into a document, and somebody opens it much later. And a list that went as early as a map would leave you with maps that you can't find any more.
 - What was reported to us, and shouldn't be there, we can take away. Whoever sent it reads why, the next time they send it.

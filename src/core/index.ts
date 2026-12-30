@@ -2,7 +2,7 @@
 
 export { explanationOf } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
-export { forOthers, type Names, readSent, whatItNames } from "./give-away.ts";
+export { forOthers, type Names, readSent, whatItNames, whatStays } from "./give-away.ts";
 export { inOneRow, type Level, level, openFor, opensAt, type Pictures, picturesFrom, wayTo, whereSeen } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,

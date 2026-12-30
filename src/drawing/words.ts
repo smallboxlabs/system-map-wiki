@@ -41,20 +41,26 @@ function widthOfLetter(letter: string, letters: readonly number[]): number {
 /** Breaks words into lines. A word that is longer than a line is cut, and three dots say that there is more than there is room for. */
 export function broken(text: string, look: Look, most: { letters: number; width: number; lines: number }): string[] {
   const fits = (line: string) => [...line].length <= most.letters && widthOf(line, look) <= most.width;
+  /** As many letters of a word as there is room for, and one at least. */
+  const start = (word: string) => {
+    let its = "";
+    for (const letter of word) {
+      if (its && !fits(its + letter)) break;
+      its += letter;
+    }
+    return its;
+  };
   const lines: string[] = [];
   for (let word of text.split(/\s+/).filter(Boolean)) {
+    if (lines.length > most.lines) break; // nobody sees the others
     const longer = lines.length ? `${lines.at(-1)} ${word}` : "";
     if (longer && fits(longer)) {
       lines[lines.length - 1] = longer;
       continue;
     }
-    while (!fits(word)) {
-      const letters = [...word];
-      let n = Math.max(1, letters.length - 1);
-      while (n > 1 && !fits(letters.slice(0, n).join(""))) n--;
-      if (letters.length === 1) break;
-      lines.push(letters.slice(0, n).join(""));
-      word = letters.slice(n).join("");
+    for (let its = start(word); its !== word && lines.length <= most.lines; its = start(word)) {
+      lines.push(its);
+      word = word.slice(its.length);
     }
     lines.push(word);
   }

@@ -2,10 +2,13 @@
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { inflateSync } from "node:zlib";
 import { type Page, test as plain } from "@playwright/test";
-import { newAddress, newKey, whatIsMine } from "../../src/links/index.ts";
+import { newKey, whatIsMine } from "../../src/links/index.ts";
+import { openDoor } from "../../src/server/index.ts";
 import { aHub, type Hub } from "../a-hub.ts";
-import { and, askedIn, but, oldAndNew, roomBooking, root } from "../maps.ts";
+import { pretend } from "../a-project.ts";
+import { and, askedIn, but, neverEnds, oldAndNew, roomBooking, root } from "../maps.ts";
 import { allQuestions, expect, inThePicture, look, seesNothingWrong, theField, theList, theQuestion, theWay, watching } from "./open.ts";
 
 const PAGE = path.join(root, "dist/page");
@@ -23,7 +26,7 @@ const test = plain.extend<{ hub: Hub; send: (given?: Given) => Promise<string>; 
   /** Sends a map as the command does, and gives the link. */
   send: async ({ hub }, use) => {
     const mine = whatIsMine(newKey(), { address: hub.address });
-    await use(({ map = roomBooking, questions = rooms, day = "2026-12-28" } = {}) => mine.send(newAddress(), "A map", { day, map, questions }));
+    await use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28" } = {}) => mine.send(await mine.newAddress(), "A map", { day, map, questions }, { isNew: true }));
   },
   watched: watching,
   // the hub comes first, so it is closed last
@@ -33,6 +36,10 @@ const test = plain.extend<{ hub: Hub; send: (given?: Given) => Promise<string>; 
     await use(page);
   },
 });
+
+/** An address where nothing stands. */
+const nowhere = () => whatIsMine(newKey(), { address: "https://hub.example" }).newAddress();
+const TOO_LONG = "This map takes too long to read, so the page has stopped. Ask whoever has sent it for a smaller one.";
 
 /** Every page of a sent map has an address behind the #. That rule takes such a link for one that skips something on the same page. */
 const NO_SKIPPING = ["skip-link"];
@@ -44,6 +51,15 @@ const everythingHeard = (hub: Hub) => hub.heard.map((h) => `${h.method} ${h.url}
 const askedForMaps = (hub: Hub) => hub.heard.filter((h) => h.path.startsWith("/api/") && h.method !== "PUT").map((h) => `${h.method} ${h.path}`);
 /** A program that looks after the page says so. This is somebody. */
 const asSomebody = (page: Page) => page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
+
+/** At which heights something stands on the first page of a PDF. */
+function heightsOnFirstPage(file: Buffer): number[] {
+  const raw = file.toString("latin1");
+  const its = /\/Type \/Page\b[^]*?\/Contents (\d+) 0 R/.exec(raw)![1];
+  const { index, 0: head, 1: length } = new RegExp(`\\n${its} 0 obj\\s*<<[^>]*?/Length (\\d+)[^>]*>>\\s*stream\\n`).exec(raw)!;
+  const drawn = inflateSync(file.subarray(index + head.length, index + head.length + Number(length))).toString("latin1");
+  return [...new Set([...drawn.matchAll(/ (-?[\d.]+) Tm/g)].map(([, height]) => Math.round(Number(height))))];
+}
 
 test("whoever has the link sees the map and what people have asked, and the hub never hears the key [system-map: arrows/open-this-link, parts/links, parts/browser]", async ({ page, hub, send }) => {
   const link = await send();
@@ -107,7 +123,7 @@ test("a link that isn't whole, or doesn't fit, says what to do", async ({ page, 
     [`${address}#`, "This link isn't complete."],
     [link.slice(0, -3), "This link isn't complete."],
     [`${address}#${keyIn(await send())}`, "This key doesn't open the map. Perhaps a letter of the link got lost on its way, so ask for the whole link again."],
-    [`${hub.address}/${newAddress()}#${keyIn(link)}`, "There is no map here any more. Whoever sent it has taken it back, or nobody has opened it for two years. Ask them for a new link."],
+    [`${hub.address}/${await nowhere()}#${keyIn(link)}`, "There is no map here any more. Whoever sent it has taken it back, or nobody has opened it for two years. Ask them for a new link."],
   ] as const;
   for (const [its, says] of wrong) {
     await page.goto("about:blank"); // as somebody opens a link
@@ -118,7 +134,7 @@ test("a link that isn't whole, or doesn't fit, says what to do", async ({ page, 
 });
 
 test("an address that is no link at all says so, and the page doesn't ask again and again", async ({ page, hub }) => {
-  for (const at of ["/x", `/${newAddress().slice(1)}#x`, "/parts/desk"]) {
+  for (const at of ["/x", `/${(await nowhere()).slice(1)}#x`, "/parts/desk"]) {
     const before = hub.heard.length;
     await page.goto(`${hub.address}${at}`);
     await expect(page.locator(".wait")).toContainText("There is nothing here.");
@@ -208,6 +224,138 @@ test("how to read it, a picture for an AI, and a PDF: all of them say on which d
   expect(inside.filter((to) => !to.startsWith("#") || to.includes(keyIn(link)))).toEqual([]); // whoever gets the PDF doesn't get the link with it
 });
 
+test.describe("whoever takes a piece of it along doesn't take the link with it [system-map: parts/browser]", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+  const WORDS = "First somebody asks, and then they get an answer.";
+  const map = and(roomBooking, "parts/desk.md", "\nFirst [somebody asks](../arrows/i-need-a-room-at-ten.md), and then they get an answer.\n");
+  /** Somebody marks these words, and their way to another page of the map is one of them. */
+  const mark = (page: Page) =>
+    page.evaluate((words) => {
+      const its = [...document.querySelectorAll("article p")].find((p) => p.textContent === words)!;
+      if (!its.querySelector("a[href*='#']")) throw new Error("There is no link in it.");
+      getSelection()!.selectAllChildren(its);
+    }, WORDS);
+
+  test("copied words come without the links in them, and Copy AI and the picture go on as before", async ({ page, send }) => {
+    const copied = () => page.evaluate(async () => Promise.all((await navigator.clipboard.read()).flatMap((all) => all.types.map(async (type) => [type, type.startsWith("text/") ? await (await all.getType(type)).text() : ""]))));
+    await page.goto(`${await send({ map })}/parts/desk`);
+    await expect(page.getByRole("article")).toContainText(WORDS);
+    await mark(page);
+    await page.keyboard.press("Control+C");
+    expect(await copied()).toEqual([["text/plain", WORDS]]);
+
+    await page.getByRole("button", { name: "Copy AI" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Copy the explanation" }).click();
+    await expect.poll(async () => (await copied())[0]![1]).toContain("Somebody else has sent it.");
+    await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new Error("Not here")))); // and as it goes in a browser that doesn't let a page do that
+    await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({ "text/plain": "something else" })]));
+    await page.getByRole("dialog").getByRole("button", { name: "Copy the explanation" }).click();
+    await expect.poll(async () => (await copied())[0]![1]).toContain("Somebody else has sent it.");
+  });
+
+  test("words and arrows can't be dragged into another window", async ({ page, send }) => {
+    await page.goto(`${await send({ map })}/parts/desk`);
+    await expect(page.getByRole("article")).toContainText(WORDS);
+    await page.evaluate(() => {
+      const w = window as unknown as { drags: boolean[] };
+      w.drags = [];
+      window.addEventListener("dragstart", (e) => void w.drags.push(e.defaultPrevented));
+    });
+    const pull = async (what: ReturnType<Page["locator"]>) => {
+      const at = (await what.boundingBox())!;
+      await page.mouse.move(at.x + 8, at.y + at.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(at.x + 90, at.y + 60, { steps: 6 });
+      await page.mouse.up();
+    };
+    await mark(page);
+    await pull(page.locator("article p", { hasText: "First somebody asks" }));
+    await pull(page.locator("article a", { hasText: "somebody asks" }));
+    expect(await page.evaluate(() => (window as unknown as { drags: boolean[] }).drags)).toEqual([true, true]);
+  });
+
+  test("a browser that prints the page itself leaves out its own line, which has the whole link in it", async ({ page, send }) => {
+    const link = await send({ map });
+    await page.goto(link);
+    await expect(page).toHaveTitle(NAME);
+    /** The browser's own lines are the only ones with an address that begins like this. In a PDF their letters are numbers, so they are counted: every line stands at a height of its own. */
+    const heights = async () => {
+      const file = await page.pdf({ displayHeaderFooter: true, margin: { top: "20mm", bottom: "20mm", left: "20mm", right: "20mm" } });
+      return heightsOnFirstPage(file);
+    };
+    const withRule = await heights();
+    await page.evaluate(() => {
+      for (const sheet of document.styleSheets) for (let i = sheet.cssRules.length - 1; i >= 0; i--) if (sheet.cssRules[i] instanceof CSSPageRule && !(sheet.cssRules[i] as CSSPageRule).selectorText) sheet.deleteRule(i);
+    });
+    const without = await heights();
+    expect(without.length).toBeGreaterThan(withRule.length); // without our rule there are more: this test would notice it
+  });
+});
+
+test.describe("a map that somebody has made so that nobody can read it", () => {
+  test("one that never ends: the page goes on, and says after a while that it has stopped [system-map: parts/browser]", async ({ page, hub, send }) => {
+    await page.clock.install();
+    await asSomebody(page);
+    const link = await send({ map: neverEnds });
+    hub.heard.length = 0;
+    await page.goto(link);
+    await expect(page.locator(".wait")).toBeVisible();
+    await expect.poll(() => askedForMaps(hub).length).toBe(1);
+    await page.clock.runFor(9_000);
+    await expect(page.locator(".wait")).not.toContainText(TOO_LONG); // and the page has answered, so it doesn't stand still
+    await page.clock.runFor(2_000);
+    await expect(page.locator(".wait")).toContainText(TOO_LONG);
+    expect(hub.there.get(`maps/${new URL(link).pathname.slice(1)}`)!.opened).toBe(0); // nobody has seen it
+  });
+
+  test("where a part of the page doesn't arrive, it says that, and loading it again helps", async ({ page, send }) => {
+    page.removeAllListeners("console"); // the browser says that a file is missing, and that is what is tried here
+    await page.route("**/beside-*.js", (route) => route.abort());
+    await page.goto(await send());
+    await expect(page.locator(".wait")).toContainText("A part of this page didn't arrive. Look whether you are online, and load it again.");
+    await page.unroute("**/beside-*.js");
+    await page.reload();
+    await expect(page).toHaveTitle(NAME);
+  });
+});
+
+test.describe("opened by the program on their own computer, without our page [system-map: arrows/open-the-wiki]", () => {
+  const opened = async (page: Page, map: Record<string, string>, look: (address: string, asked: string[]) => Promise<void>) => {
+    const app = await openDoor({ files: pretend(map, rooms), today: () => "2026-12-30", sent: "2026-12-28", page: PAGE, port: 47_900 });
+    const asked: string[] = [];
+    page.on("request", (r) => void asked.push(`${r.method()} ${new URL(r.url()).pathname}`));
+    try {
+      await look(app.addresses[0]!, asked);
+    } finally {
+      await page.goto("about:blank");
+      await app.close();
+    }
+  };
+
+  test("it shows the same, nothing can be changed, and it asks only once", async ({ page }) => {
+    await opened(page, roomBooking, async (address, asked) => {
+      await page.goto(`${address}/arrows/which-rooms-are-free`);
+      await expect(page).toHaveTitle(`Which rooms are free? · ${NAME}`);
+      await expect(theQuestion(page, "Room 2 was free")).toContainText("1 answer");
+      await expect(page.locator("form, input, textarea")).toHaveCount(0);
+      await page.getByRole("button", { name: "How to read this map" }).click();
+      await expect(page.getByRole("article")).toContainText("28 December 2026");
+      await page.waitForTimeout(1500); // an own wiki is asked once a second
+      expect(asked.filter((its) => its.includes("/api/"))).toEqual(["GET /api/map"]);
+    });
+  });
+
+  test("and it stops there, too, when the map never ends", async ({ page }) => {
+    await page.clock.install();
+    await opened(page, neverEnds, async (address, asked) => {
+      await page.goto(address);
+      await expect.poll(() => asked.filter((its) => its.includes("/assets/beside-")).length).toBe(1);
+      await page.clock.runFor(11_000);
+      await expect(page.locator(".wait")).toContainText(TOO_LONG);
+    });
+  });
+});
+
 test("a map full of tricks does nothing: none of it runs, nobody else is asked, and its names mislead nothing", async ({ page, send }) => {
   page.on("dialog", (d) => {
     throw new Error(`It says ${d.message()}`);
@@ -258,8 +406,10 @@ test("a map that can't be read says so, or shows what there is. Nobody waits for
 
 test("a map that was sent on the first day opens in this version, too", async ({ page, hub }) => {
   const { own, address, says, standsAt } = JSON.parse(readFileSync(path.join(root, "tests/sent/2026-12-30.json"), "utf8")) as { own: string; address: string; says: { name: string; questions: number }; standsAt: Record<string, string> };
-  for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, { hash: "", locked: Buffer.from(locked, "base64"), version: '"1"', opened: 0 });
-  await page.goto((await whatIsMine(own, { address: hub.address }).all()).find((m) => m.address === address)!.link);
+  for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, { locked: Buffer.from(locked, "base64"), opened: 0 });
+  const theirs = whatIsMine(own, { address: hub.address });
+  expect((await theirs.all()).map((m) => m.address)).toContain(address);
+  await page.goto(await theirs.linkTo(address));
   await expect(page).toHaveTitle(says.name);
   await expect(page.getByRole("button", { name: /^Questions/ })).toHaveText(`Questions ${says.questions}`);
 });
@@ -275,11 +425,11 @@ test("where the page never begins, such as in an old browser, somebody reads tha
 
 test("a new version comes with the same link", async ({ page, hub }) => {
   const mine = whatIsMine(newKey(), { address: hub.address });
-  const address = newAddress();
-  const link = await mine.send(address, NAME, { day: "2026-12-28", map: roomBooking, questions: rooms });
+  const address = await mine.newAddress();
+  const link = await mine.send(address, NAME, { day: "2026-12-28", map: roomBooking, questions: rooms }, { isNew: true });
   await page.goto(link);
   await expect(page).toHaveTitle(NAME);
-  await mine.send(address, NAME, { day: "2027-01-04", map: but(roomBooking, "map.json", NAME, "Rooms, as they are now"), questions: {} });
+  await mine.send(address, NAME, { day: "2027-01-04", map: but(roomBooking, "map.json", NAME, "Rooms, as they are now"), questions: {} }, { isNew: false });
   await page.reload();
   await expect(page).toHaveTitle("Rooms, as they are now");
   await expect(page.getByRole("article")).toContainText("as it was on 4 January 2027");

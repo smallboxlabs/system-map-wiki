@@ -23,7 +23,7 @@ const HOW = `How it goes:
 It shows what would go, and nothing goes before a yes. The map is locked on this computer first, and only the link opens it. The next time, the
 same link gets the new version. --without-questions leaves out what people have asked. And around that:
 
-  npx system-map-wiki links                shows what you have sent, and the short name of each
+  npx system-map-wiki links                shows what you have sent, and the short name of each. Behind a short name it shows that link
   npx system-map-wiki take-back            takes the map of this project back, or the ones whose short names you type behind it
   npx system-map-wiki fetch <short name>   brings the files of a map that you have sent into this folder
   npx system-map-wiki open                 asks for a link that somebody has sent you, and opens it on this computer
@@ -76,9 +76,9 @@ export async function run(args: string[], around: Around): Promise<number> {
     const told = { ...around, say, complain };
     if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
     if (word === "open") return (await open(told)) ? FINE : WRONG;
-    if (word === "fetch") return (await fetchMap(told, behind[0]!)) ? FINE : WRONG;
+    if (word === "fetch") return (await fetchMap(told, behind[0]!, isYes)) ? FINE : WRONG;
     const folder = findProject(around.folder);
-    if (word === "links") return (await links(folder === null ? null : openProject(folder), told)) ? FINE : WRONG;
+    if (word === "links") return (await links(folder === null ? null : openProject(folder), told, behind)) ? FINE : WRONG;
     if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, isYes)) ? FINE : WRONG;
     if (folder === null && word === "") {
       const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today });
@@ -137,9 +137,9 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   share: { words: [0, 1], options: ["names-from"] },
   check: {},
   link: { options: ["yes", "without-questions", "instead-of", "hub"] },
-  links: {},
+  links: { words: [0, 1000] },
   "take-back": { words: [0, 1000], options: ["yes"] },
-  fetch: { words: [1, 1] },
+  fetch: { words: [1, 1], options: ["yes"] },
   open: {},
 };
 

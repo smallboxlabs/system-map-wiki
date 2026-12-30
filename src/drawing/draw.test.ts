@@ -20,6 +20,12 @@ describe("words", () => {
     expect(broken("a".repeat(60), "duty", most)).toEqual(["a".repeat(26), "a".repeat(26), "a".repeat(8)]);
     expect(broken("  ", "duty", most)).toEqual([]);
   });
+  test("without an end are cut at once, too, and nobody waits for them", () => {
+    const began = performance.now();
+    expect(broken("a".repeat(400_000), "name", { letters: 16, width: 200, lines: 2 })).toEqual(["a".repeat(16), `${"a".repeat(14)} …`]);
+    expect(broken("a ".repeat(200_000), "name", { letters: 16, width: 200, lines: 1 })).toHaveLength(1);
+    expect(performance.now() - began).toBeLessThan(1000);
+  });
   test("say with three dots that there is more", () => {
     expect(broken("one two three four five six", "duty", { letters: 9, width: 238, lines: 2 })).toEqual(["one two", "three …"]);
   });

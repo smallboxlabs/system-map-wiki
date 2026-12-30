@@ -2,8 +2,8 @@
 // in the browser. The key stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { readSent } from "../core/index.ts";
-import { type Link, NO_KEY, openLink, readLink, wasOpened } from "../links/index.ts";
+import type { readSent } from "../core/index.ts";
+import { type Link, NO_KEY, openLink, readLink, type Sent, wasOpened } from "../links/index.ts";
 import type { Everything } from "./server.ts";
 
 // Some programs write the # as %23. A browser sends that along, and whoever copies the address again would spread it. So the page opens once more, as it should be
@@ -16,8 +16,19 @@ export const IS_SENT: boolean = !("cannot" in its) || its.cannot === NO_KEY;
 /** What every address on this page begins with. */
 export const BEFORE = "cannot" in its ? "#" : `#${its.key}`;
 
-export function useSent(): { all: Everything | null; trouble: string; askNow: () => Promise<Everything | null> } {
-  const [now, setNow] = useState<{ all: Everything | null; trouble: string }>({ all: null, trouble: "" });
+// Every link on this page has the key in it, and a browser puts it into whatever somebody pastes or drags. So only the words go along
+if (IS_SENT) {
+  document.addEventListener("dragstart", (e) => e.preventDefault());
+  document.addEventListener("copy", (e) => {
+    e.clipboardData?.setData("text/plain", String(getSelection()));
+    e.preventDefault();
+  });
+}
+
+type Now = { all: Everything | null; trouble: string };
+
+export function useSent(): Now & { askNow: () => Promise<Everything | null> } {
+  const [now, setNow] = useState<Now>({ all: null, trouble: "" });
   useEffect(() => void getIt().then(setNow), []);
   const isOpen = now.all !== null;
   useEffect(() => {
@@ -26,17 +37,30 @@ export function useSent(): { all: Everything | null; trouble: string; askNow: ()
   return { ...now, askNow: async () => now.all };
 }
 
-const NOT_READABLE = "This map can't be read. Ask whoever has sent it.";
-
-async function getIt() {
+async function getIt(): Promise<Now> {
   const sent = "cannot" in its ? its : await openLink(its);
-  if ("cannot" in sent) return { all: null, trouble: sent.cannot };
-  try {
-    return { all: { ...readSent(sent), wrong: [], shared: false, you: "", sent: sent.day }, trouble: "" };
-  } catch {
-    return { all: null, trouble: NOT_READABLE }; // somebody has made it so that nobody can read it, and nobody waits for it
-  }
+  return "cannot" in sent ? { all: null, trouble: sent.cannot } : readBeside(sent);
 }
+
+const PATIENCE = 10_000;
+const TOO_LONG = "This map takes too long to read, so the page has stopped. Ask whoever has sent it for a smaller one.";
+const NOT_READABLE = "This map can't be read. Ask whoever has sent it.";
+const HALF_THERE = "A part of this page didn't arrive. Look whether you are online, and load it again.";
+
+/** What this map says. It is read beside the page, so nobody sits in front of a window that stands still when somebody has made it so that this never ends. */
+export const readBeside = (sent: Sent): Promise<Now> =>
+  new Promise((done) => {
+    const reader = new Worker(new URL("./beside.ts", import.meta.url));
+    const end = (now: Now) => {
+      clearTimeout(timer);
+      reader.terminate();
+      done(now);
+    };
+    const timer = setTimeout(() => end({ all: null, trouble: TOO_LONG }), PATIENCE);
+    reader.addEventListener("message", ({ data }: MessageEvent<ReturnType<typeof readSent>>) => end({ all: { ...data, wrong: [], shared: false, you: "", sent: sent.day }, trouble: "" }));
+    reader.addEventListener("error", (e) => end({ all: null, trouble: e.message ? NOT_READABLE : HALF_THERE })); // a browser gives a reason when it has begun, and none when it couldn't
+    reader.postMessage(sent);
+  });
 
 /** A window that nobody has looked at yet is no visit, and a program that only looks after the page isn't one either. */
 function whenSeen(tell: () => void): () => void {

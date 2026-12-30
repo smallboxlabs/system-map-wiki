@@ -1,11 +1,11 @@
 // Keys and addresses in letters and digits, as many as a link has to have. No sign stands among them at which a chat would cut a link off, or which a
 // command would take for something else, and no two that look alike. Others call this base 58.
 
-const LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+export const LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const EACH = BigInt(LETTERS.length);
 
-/** How many bytes there are in an address, and in the key that stands in a link. In letters both are 22 long. */
-export const [ADDRESS, KEY] = [16, 16];
+/** How many bytes there are in the key that stands in a link: 22 letters. */
+export const KEY = 16;
 /** And in somebody's own key, and in the proof that something is theirs: 44 letters. */
 export const OWN = 32;
 

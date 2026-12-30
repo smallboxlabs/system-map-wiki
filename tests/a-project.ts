@@ -8,7 +8,7 @@ export type Pretended = Files & { map: Texts; questions: Texts; readings: number
 export function pretend(map: Texts, questions: Texts = {}): Pretended {
   const now = () => ({ map: { ...project.map }, questions: { ...project.questions } });
   const project: Pretended = {
-    folder: "nowhere", map: { ...map }, questions: { ...questions }, readings: 0, sentTo: null,
+    folder: "nowhere", map: { ...map }, questions: { ...questions }, readings: 0, sentTo: null, addressStands: "nowhere",
     look: () => JSON.stringify(now()),
     read: async () => {
       project.readings++;

@@ -128,6 +128,12 @@ describe("whatever somebody types [system-map: arrows/what-does-this-map-mean, p
     );
   });
 
+  test("also when it is a long empty place: nobody waits for it", () => {
+    const began = performance.now();
+    const its = ask(read(tiny).map, {}, { at: "parts/desk", who: `Anna${" ".repeat(400_000)}.`, words: `Why?${" ".repeat(400_000)}`, day: "2026-12-30", moment: "x" });
+    expect(its).toMatchObject({ who: "Anna .", words: "Why?" });
+    expect(performance.now() - began).toBeLessThan(1000);
+  });
   test("but for what nobody can see", () => {
     expect(clean("  a\r\nb \t c\u0000\u001b[2J \n\n\n\n d\u202E ")).toBe("a\nb \t c[2J\n\n d");
     expect(clean("\uD83D half of a sign")).toBe("half of a sign"); // some programs stop at such a half

@@ -5,12 +5,13 @@
 ## A link
 
 ```
-https://systemmapwiki.me/6Tn4GkB2eHcSVRSQ5zbmNZ#BQciwU3iSS9Pna4Bf952B6
+https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT
 ```
 
-- **In front of the #** stands the hub, and an address there: 16 bytes by chance.
-- **Behind it** stands the key: 16 bytes. A browser never sends to a server what stands behind a #.
-- Behind the key there can be a place on the map, as in the wiki's own addresses: `…#BQciwU3iSS9Pna4Bf952B6/arrows/save-this`.
+- **In front of the #** stands the hub, and an address there: 22 letters. The first 7 are by chance, and they are the short name of this map. The other 15 are made from the proof that the address is somebody's, so an address says itself whose it is.
+- **Behind it** stands the key: 16 bytes, or 22 letters. A browser never sends to a server what stands behind a #.
+- Behind the key there can be a place on the map, as in the wiki's own addresses: `…#4hA3gDjHv5HPTZp6xE1aLT/arrows/save-this`.
+- Mails and chats put things into a link on its way, such as a slash or `?from=chat` in front of the #, or a full stop behind the key. All of that is passed over.
 
 Bytes are written in the letters `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`, which others call base 58: as one large number, and always with as many letters, so there can be a `1` or more in front. 16 bytes are 22 letters, and 32 bytes are 44.
 
@@ -28,25 +29,33 @@ Packed means gzip, and in it stands a text in UTF-8:
 { "is": "map", "day": "2026-12-30", "map": { "map.json": "…", "parts/desk.md": "…" }, "questions": { "how-long-mxmzv340.json": "…" } }
 ```
 
-`map` is the folder `system-map`, file by file, as [the format](format.md) says it, without the address of the team's wiki. `questions` is the folder `.system-map-wiki`, and it is empty when somebody has left the questions out. Whoever finds something here that they don't know passes over it.
+`map` is the folder `system-map`, file by file, as [the format](format.md) says it, without what is only for the team: the address of its wiki, and its instructions. `questions` is the folder `.system-map-wiki`, and it is empty when somebody has left the questions out. Whoever finds something here that they don't know passes over it.
 
-A map can have a million letters and a thousand files, and 256 kB when it is locked. Something small that unpacks to more than that isn't unpacked any further.
+A map can have 500,000 letters and 500 files, and 128 kB when it is locked. Something small that unpacks to more than that isn't unpacked any further.
 
 ## The keys
 
-Somebody has one key of their own, 32 bytes by chance, in the file `.system-map-wiki-key.json` in their home folder. It goes nowhere. Every other key is made from it with HKDF-SHA-256, without a salt, and with one of these texts as its info:
+Somebody has one key of their own, 32 bytes by chance, in the file `.system-map-wiki-key.json` in their home folder. It goes nowhere. Every other key is made from it with HKDF-SHA-256, without a salt, and with one of these texts as its info. `6Tn4GkB` is the short name of the map:
 
 | Info | Bytes | What it is |
 |---|---|---|
-| `system-map-wiki 1: opens <address>` | 16 | the key in the link to this address |
-| `system-map-wiki 1: changes <address>` | 32 | the proof that this address is theirs |
-| `system-map-wiki 1: the list` | 16 | the address of the list of what they have sent |
+| `system-map-wiki: opens maps/6Tn4GkB` | 16 | the key in the link to this map |
+| `system-map-wiki: changes maps/6Tn4GkB` | 32 | the proof that this map is theirs |
+| `system-map-wiki: the list` | 16 | its last 7 letters are the short name of the list of what they have sent |
 
-The hub gets the proof, and keeps only its SHA-256. A proof is good for one address, and says nothing about the key that it was made from, or about another map of the same person.
+**An address** is the short name, and behind it the last 15 letters of a SHA-256: the one of the short name and the proof in letters, one written after the other. So the hub can tell from the address alone whether a proof fits it. It has to remember nobody, and when a map is gone, nothing of it has to stay there. Whoever wants to change a map of somebody else would have to find a proof that fits its address. No quicker way is known than to try about 2^88 of them, and each try counts for that one address only.
 
-The list is locked in the same way as a map, and its key and its proof are made with the same two lines, from its own address. In it stands `{ "is": "list", "maps": [{ "address": "…", "name": "…", "day": "2026-12-30" }] }`.
+A proof is good for one address. It says nothing about the key that it was made from, or about another map of the same person.
 
-To try a program of your own: from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the address `6Tn4GkB2eHcSVRSQ5zbmNZ` come the key `BQciwU3iSS9Pna4Bf952B6` and the proof `892Qv1gPNqnwWhzLumSfsYkEVy1nTMSTa7BjYrhvd5an`. Its list stands at `L9VmcmZo1RMR4shG6vpF89`.
+**The list** is locked in the same way as a map. Its address, its key and its proof are made like those of a map, with `lists/` in place of `maps/`. This stands in it:
+
+```json
+{ "is": "list", "maps": [{ "address": "6Tn4GkBybTYQUi2Vr2ZREa", "name": "…", "day": "2026-12-30", "version": "…" }] }
+```
+
+`version` is the SHA-256 of the locked map that was sent last, in hexadecimal digits. So a program can tell when something else stands there. What a program doesn't know in the list, or at one of its maps, it writes back as it was: a newer one may need it.
+
+**To try a program of your own:** from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the short name `6Tn4GkB` come the key `4hA3gDjHv5HPTZp6xE1aLT`, the proof `5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y` and the address `6Tn4GkBybTYQUi2Vr2ZREa`. The list of this key stands at `aPitTR4rY1dn6hpcfUibEg`.
 
 ## What the hub is asked
 
@@ -54,26 +63,52 @@ A map stands at `/api/maps/<address>`, and a list at `/api/lists/<address>`.
 
 | Request | What it does |
 |---|---|
-| `GET` | gives what stands there, as `application/octet-stream`. The `ETag` is another one whenever something else stands there |
-| `HEAD` | says whether something stands there. Neither of these two counts as a visit |
+| `GET` | gives what stands there, as `application/octet-stream`. The `ETag` is its SHA-256, in hexadecimal digits |
+| `HEAD` | says whether something stands there, with the same `ETag`. Neither of these two counts as a visit |
 | `PUT` | puts something there, or in the place of what stands there. With `If-Match` only when nothing newer has come, and with `If-None-Match: *` only when nothing is there |
 | `DELETE` | takes it away |
 | `POST /api/maps/<address>/opened` | says that somebody has the map on their screen, so it stays for two more years |
 
-`PUT` and `DELETE` need the proof, as `Authorization: Bearer <proof>`. The first proof that comes with an address is the one that counts there, also when nothing stands there any more: so nobody who still has an old link can put something else at its address. Some hubs also want a pass with a `PUT`, as `Hub-Pass`. A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked: 401 without a proof or a pass, 403 with the wrong one, 404 when nothing stands there, 410 when we have taken it away, because somebody has reported it, 412 when something newer stands there, 413 when it is too large, 429 when it was too much in a short time, 503 when the hub takes nothing now, and 507 when it is full.
+`PUT` and `DELETE` need the proof, as `Authorization: Bearer <proof>`. Some hubs also want a pass with a `PUT`, as `Hub-Pass`.
+
+A map stays for two years after somebody has opened it last, or sent it anew. A list stays for five years after it was used last.
+
+A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
+
+| Number | When |
+|---|---|
+| 401 | there is no proof, or not the pass that this hub wants |
+| 403 | the proof doesn't fit this address |
+| 404 | nothing stands there |
+| 410 | we have taken it away, because somebody has reported it |
+| 412 | something newer stands there, or something at all, where nothing should |
+| 413 | it is too large |
+| 429 | it was too much in a short time, or on this day |
+| 503 | the hub takes nothing now |
+| 507 | the hub is full |
 
 ## What somebody could see
 
-- **Whoever has the whole link** can open the map. That is what a link is for. It also means that the program which carries it could: a mail or a chat, and what looks at links there to find bad ones. It stays in the list of pages that a browser has opened.
-- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and doesn't know what the map is called, or whose it is. But when you look at your list, your computer asks whether each of your maps is still there. Whoever watches the hub at that moment could see that these belong together. It could give out an older version of a map, or none, and never a changed one.
+- **Whoever has the whole link** can open the map. That is what a link is for. It also means that whatever carries the link could: a mail, a chat, or an AI that has got the link for you. Some of them open links by themselves, to look for bad ones. The link also stays in the list of pages that a browser has opened.
+- **Whoever has only the front of a link** can't read the map. They can see whether one stands there, how large it is, and when it changes.
+- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and nobody tells it what the map is called, or whose it is. But whenever you send a map or take one back, your list changes with it. So whoever watches the hub could work out which maps belong together. It could give out an older version of a map, or none. A changed one can only come from somebody who also has the whole link.
+- **The company whose computers a hub runs on** may keep its own notes. For our hub that is Cloudflare. It keeps a part of all requests for at least a month: when something was asked for, at which address, and from where.
+- **A program that writes the # of a link as `%23`** makes the browser send the key along, as a part of the address. The hub's page puts the # back at once, and the map opens. But then the key has been where it should never be: in the hub's hands for that moment, and perhaps in those notes.
 - **Whoever can change the hub's page** could make it read the key, because the page opens the map in the browser of whoever has the link. If you don't want to believe that page, `npx system-map-wiki open` opens a link on your computer without it.
 
 Nobody who looks for holes in such things for a living has looked at this one yet.
 
+## When somebody has seen what they shouldn't
+
+- **A link:** take the map back, and send it again. It gets a new link then, and the old one opens nothing.
+- **Your own key:** take back everything that you have sent, delete the file with the key, and send your maps again. You get a new key with the first one. As long as something is still there that belongs to the old key, whoever has seen it can change it.
+
 ## When any of this changes
 
-It gets another number in the first byte, and what was locked before stays readable. In [`tests/sent`](../tests/sent) stand maps as they were sent on earlier days, and every version has to open them.
+What is locked in another way gets another number in its first byte, and what was locked before stays readable. In [`tests/sent`](../tests/sent) stand maps as they were sent on earlier days, and every version has to open them. The three texts for the keys have no number, and never change: another key would mean another link.
 
 ## A hub of your own
 
 Every program that answers these requests is one. Type its address once, with the first map from a computer, and it stands beside your key from then on: `npx system-map-wiki link --hub https://maps.our-team.example`. When it wants a pass, write it into that file as `"pass"`.
+
+Never give up the name under which it stood. Whoever has that name next could read the key of everybody who opens an old link.

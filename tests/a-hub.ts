@@ -8,11 +8,12 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { KINDS } from "./a-website.ts";
 
-const MOST = 256 * 1024;
+const MOST = 128 * 1024;
 /** The page may ask its own hub, and nobody else. */
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-type There = { hash: string; locked: Buffer; version: string; opened: number; why?: string };
+/** "why" stands there when somebody has reported it, and it was taken away. */
+type There = { locked: Buffer; opened: number; why?: string };
 /** Something that goes wrong on the way: before the hub has heard anything, or after it has done it and before anybody hears that. */
 export type Breaks = "before" | "after";
 
@@ -26,12 +27,24 @@ export type Hub = {
   break(how: Breaks, times: number, which?: (method: string, path: string) => boolean): void;
   /** Called before a request is done, so a test can do something in between. */
   before: ((method: string, path: string) => Promise<void> | void) | null;
-  /** What it says to everybody, whatever they ask, as when something else answers in its place. */
-  answers: { status: number; body: string; type: string } | null;
+  /** What it says to everybody, whatever they ask, as when something else answers in its place. Or only to those requests that "to" is true for. */
+  answers: { status: number; body: string; type: string; to?: (method: string, path: string) => boolean } | null;
   close(): Promise<void>;
 };
 
-const hashOf = (what: string | Buffer) => createHash("sha256").update(what).digest("base64url");
+const LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const sha256 = (what: string | Buffer) => createHash("sha256").update(what).digest("hex");
+export const etagOf = (locked: Buffer) => `"${sha256(locked)}"`;
+
+/** An address says itself whose it is: docs/links.md, "The keys". It is worked out here once more, so a mistake in the app doesn't fit itself. */
+export function fits(address: string, proof: string): boolean {
+  let left = BigInt(`0x${sha256(address.slice(0, 7) + proof)}`);
+  for (const letter of [...address.slice(7)].reverse()) {
+    if (letter !== LETTERS[Number(left % 58n)]) return false;
+    left /= 58n;
+  }
+  return address.length === 22;
+}
 
 /** "page" is the folder of the built page, for a hub that somebody opens in a browser. */
 export async function aHub({ pass = "", page = "" } = {}): Promise<Hub> {
@@ -46,7 +59,7 @@ export async function aHub({ pass = "", page = "" } = {}): Promise<Hub> {
       const broken = breaks.find((b) => b.left > 0 && b.which(method, at));
       if (broken) broken.left--;
       if (broken?.how === "before") return void request.socket.destroy();
-      if (hub.answers) return void answer.writeHead(hub.answers.status, { "Content-Type": hub.answers.type }).end(hub.answers.body);
+      if (hub.answers && (hub.answers.to?.(method, at) ?? true)) return void answer.writeHead(hub.answers.status, { "Content-Type": hub.answers.type }).end(hub.answers.body);
       if (page && !at.startsWith("/api/")) return void give(at, answer);
       await hub.before?.(method, at);
       const [status, says, more] = act(method, at, request.headers, body);
@@ -64,8 +77,6 @@ export async function aHub({ pass = "", page = "" } = {}): Promise<Hub> {
     answer.writeHead(200, { "Content-Type": KINDS[path.extname(its)] ?? "text/plain", "Content-Security-Policy": POLICY, "Referrer-Policy": "no-referrer" }).end(readFileSync(its));
   }
 
-  const was = new Map<string, string>(); // an address stays with whoever was there first, also when nothing stands there any more
-
   type Said = [number, object | Buffer, Record<string, string>?];
   function act(method: string, where: string, headers: IncomingMessage["headers"], body: Buffer): Said {
     const [, at, opened] = /^\/api\/((?:maps|lists)\/[1-9A-HJ-NP-Za-km-z]{22})(\/opened)?$/.exec(where) ?? [];
@@ -74,17 +85,16 @@ export async function aHub({ pass = "", page = "" } = {}): Promise<Hub> {
     if (is?.why) return [410, { cannot: is.why }];
     const proof = /^Bearer ([1-9A-HJ-NP-Za-km-z]{44})$/.exec(headers.authorization ?? "")?.[1];
     if (opened && method === "POST") return is ? (is.opened++, [200, {}]) : [404, { cannot: "There is no map here." }];
-    if (method === "GET" || method === "HEAD") return is ? [200, is.locked, { ETag: is.version }] : [404, { cannot: "There is no map here." }];
+    if (method === "GET" || method === "HEAD") return is ? [200, is.locked, { ETag: etagOf(is.locked) }] : [404, { cannot: "There is no map here." }];
     if (!proof) return [401, { cannot: "Whoever changes something here has to show that it is theirs." }];
     if (method === "PUT" && pass && headers["hub-pass"] !== pass) return [401, { cannot: "This hub takes maps only from people who have its pass." }];
-    if ((is?.hash ?? was.get(at) ?? hashOf(proof)) !== hashOf(proof)) return [403, { cannot: "Somebody else has put something here, so only they can change it." }];
+    if (!fits(at.split("/")[1]!, proof)) return [403, { cannot: "This address belongs to somebody else." }];
     if (method === "DELETE") return is ? (hub.there.delete(at), [200, {}]) : [404, { cannot: "There is no map here." }];
     if (method !== "PUT") return [405, { cannot: "Nobody can do that here." }];
     if (body.length > MOST) return [413, { cannot: "That is larger than this hub takes." }];
     const [instead, onlyNew] = [headers["if-match"], headers["if-none-match"] === "*"];
-    if ((instead && instead !== is?.version) || (onlyNew && is)) return [412, { cannot: "Something newer stands here." }];
-    was.set(at, hashOf(proof));
-    hub.there.set(at, { hash: hashOf(proof), locked: body, version: `"${hashOf(body).slice(0, 22)}"`, opened: is?.opened ?? 0 });
+    if ((instead && (!is || instead !== etagOf(is.locked))) || (onlyNew && is)) return [412, { cannot: "Something newer stands here." }];
+    hub.there.set(at, { locked: body, opened: is?.opened ?? 0 });
     return [200, {}];
   }
 

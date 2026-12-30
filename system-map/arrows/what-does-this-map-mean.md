@@ -13,4 +13,5 @@ gets: the map, what is wrong with it, and what belongs to each box
 - What somebody typed stays what they typed. It never becomes a heading or a rule.
 - It can tell one picture in words, to somebody who has never heard of the system: in full what stands in it, in short what stands around it, and of everything else the names. So they know what they haven't got.
 - For somebody who is about to send a map, it says who is named in it, and which addresses stand there.
+- What goes out of the house is what the page shows. The instructions stay here, and so do the address of the team's wiki, remarks among the facts, and whatever else nobody would see.
 - For a PDF it says which pictures come one after the other, and on which of them each thing is said in full. That is the first one that shows it, and further on it is only named.

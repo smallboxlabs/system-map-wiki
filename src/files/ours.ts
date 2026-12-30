@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { QUESTION } from "./keep.ts";
 import { type Texts, textsIn } from "./texts.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url)); // the same from src/files and from dist/files
@@ -23,14 +24,21 @@ export function copyOfOurs(): string {
   return folder;
 }
 
-/** The only names that the files of a map have. What comes from elsewhere is written under no other. */
-const OF_A_MAP = /^(?:(?:parts|arrows|events)\/)?[a-z0-9]+(?:-[a-z0-9]+)*\.(?:md|json)$/;
+type Folders = { "system-map": Texts; ".system-map-wiki"?: Texts };
 
-/** Writes a whole map, by the names of its folders: { "system-map": { "map.json": ... } }. Only where none of those folders stands yet. */
-export function bringMap(to: string, folders: Record<string, Texts>): void {
+/** The only names that the files of a map have, and those of its questions. What comes from elsewhere is written under no other. */
+const NAMES: Record<keyof Folders, RegExp> = {
+  "system-map": /^(?:map\.json|places\.json|words\.md|instructions\.md|(?:parts|arrows|events)\/[a-z0-9]+(?:-[a-z0-9]+)*\.md)$/,
+  ".system-map-wiki": QUESTION,
+};
+/** An AI takes these for its own instructions, wherever they stand. No page of a map can have such a name. */
+const FOR_AN_AI = /(?:^|\/)(?:claude|agents|gemini)\.md$/;
+
+/** Writes a whole map, by the names of its folders. Only where none of those folders stands yet. */
+export function bringMap(to: string, folders: Folders): void {
   for (const folder of Object.keys(folders)) if (existsSync(path.join(to, folder))) throw new Error(`There is a folder ${folder} here already, and nothing is written over it. Do this in an empty folder.`);
-  for (const [folder, texts] of Object.entries(folders))
-    for (const [name, text] of Object.entries(texts).filter(([name]) => OF_A_MAP.test(name))) {
+  for (const [folder, texts] of Object.entries(folders) as [keyof Folders, Texts][])
+    for (const [name, text] of Object.entries(texts).filter(([name]) => NAMES[folder].test(name) && !FOR_AN_AI.test(name))) {
       const place = path.join(to, folder, name);
       mkdirSync(path.dirname(place), { recursive: true });
       writeFileSync(place, text, { flag: "wx" });

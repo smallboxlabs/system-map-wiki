@@ -6,18 +6,22 @@ export type Texts = Record<string, string>;
 /** A map as it was sent, with what people had asked about it, and the day. */
 export type Sent = { day: string; map: Texts; questions: Texts };
 
-/** What somebody knows of a map that they have sent: where it stands, what it is called, and the day on which it last went. */
-export type Kept = { address: string; name: string; day: string };
+/** What somebody knows of a map that they have sent: where it stands, what it is called, the day on which it last went, and which version that was. */
+export type Kept = { address: string; name: string; day: string; version?: string };
+
+/** The list, and everything that a newer version of this app has written into it. That one needs it again, so whoever changes the list keeps all of it. */
+export type List = { maps: Kept[]; others: unknown[]; more: Record<string, unknown> };
+export const EMPTY: List = { maps: [], others: [], more: {} };
 
 export const textOfMap = (sent: Sent): string => JSON.stringify({ is: "map", ...sent });
-export const textOfList = (maps: readonly Kept[]): string => JSON.stringify({ is: "list", maps });
+export const textOfList = ({ maps, others, more }: List): string => JSON.stringify({ ...more, is: "list", maps: [...others, ...maps] });
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const MOST_FILES = 1000; // with many more, a browser would stand still for whoever opens it
+const MOST_FILES = 500; // with many more, a browser would stand still for whoever opens it
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string");
-const isKept = (x: unknown): x is Kept => isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string";
+const isKept = (x: unknown): x is Kept => isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && ["string", "undefined"].includes(typeof x.version);
 
 function parsed(text: string): Record<string, unknown> {
   try {
@@ -33,7 +37,7 @@ export function readMap(text: string): Sent | null {
   return is === "map" && typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions } : null;
 }
 
-export function readList(text: string): Kept[] | null {
-  const { is, maps } = parsed(text);
-  return is === "list" && Array.isArray(maps) && maps.every(isKept) ? maps.map(({ address, name, day }) => ({ address, name, day })) : null;
+export function readList(text: string): List | null {
+  const { is, maps, ...more } = parsed(text);
+  return is === "list" && Array.isArray(maps) ? { maps: maps.filter(isKept), others: maps.filter((one) => !isKept(one)), more } : null;
 }
