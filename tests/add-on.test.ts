@@ -155,9 +155,10 @@ describe("the menu [system-map: arrows/make-a-map-of-this]", () => {
     expect(textOf("add-on/types/index.d.ts")).toContain(`"${its.name}": { menu: Menu }`);
   });
 
-  test("it runs this version of the app, and only two of its commands. Neither of them says a link [system-map: parts/commands]", () => {
+  test("it runs this version of the app, and only four of its commands. None of them says a link [system-map: parts/commands]", () => {
     expect(JSON.parse(/^const APP = (\[.*\]);$/m.exec(menu)![1]!)).toEqual(["npx", "-y", "--prefix", ".", `system-map-wiki@${version}`]);
-    expect([...menu.matchAll(/\bapp\(\$, ([^)]*)\)/g)].map((m) => m[1])).toEqual(['"links", "--json"', '"links", short, "--open"']);
+    expect([...menu.matchAll(/\bapp\(\$, (.*?)\)\.then/g)].map((m) => m[1])).toEqual(['["links", "--json"]', "command(short)"]);
+    expect([...menu.matchAll(/command: \(short: string\) => \[(.*?)\]/g)].map((m) => m[1])).toEqual(['"links", short, "--open"', '"links", short, "--copy"', '"take-back", short, "--yes"']);
     expect(menu.match(/\$\.process\b/g)).toHaveLength(1);
     expect(menu).not.toMatch(/\$\.(?:http|fs|mcp|model|agent|tool)\b/); // it asks nobody else, and opens no file
   });

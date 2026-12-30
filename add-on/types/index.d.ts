@@ -14,7 +14,11 @@ export type Menu = {
   maps: readonly SentMap[];
   /** The first one that is on the screen. It moves when there are more than fit. */
   from: number;
-  /** Where the arrow stands: at the short name of a map, or at "more". */
+  /** The map that it is about, by its short name. All of them stand there when this is empty. */
+  its: string;
+  /** Whether it asks right now if that map should really go. */
+  asks: boolean;
+  /** Where the arrow stands: at the short name of a map, or at what else can be chosen. */
   at: string;
   /** What it is doing right now, or what went wrong. */
   says: string;

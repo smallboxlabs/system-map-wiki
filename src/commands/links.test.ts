@@ -38,13 +38,13 @@ const keyIn = (where: string) => (JSON.parse(readFileSync(path.join(where, KEY_F
 /** Somebody who has sent something before, or has copied their key from another computer. */
 const hasAKey = (where = home) => writeFileSync(path.join(where, KEY_FILE), textOfKey(newKey(), hub.address));
 
-type By = { answers?: boolean | undefined; pastes?: string; at?: string; today?: string; browse?: (address: string) => Promise<void> };
-/** "answers" is what somebody says when they are asked. Without it nobody is there. Without "browse" there is no browser either. */
-async function sayTo({ answers, pastes = "", at = home, today = "2026-12-30", browse }: By, folder: string, ...args: string[]) {
+type By = { answers?: boolean | undefined; pastes?: string; at?: string; today?: string; browse?: (address: string) => Promise<void>; copy?: (text: string) => Promise<void> };
+/** "answers" is what somebody says when they are asked. Without it nobody is there. Without "browse" there is no browser either, and without "copy" no clipboard. */
+async function sayTo({ answers, pastes = "", at = home, today = "2026-12-30", browse, copy: copies }: By, folder: string, ...args: string[]) {
   const [says, complains]: [string[], string[]] = [[], []];
   const ask = answers === undefined ? {} : { ask: async (question: string) => (says.push(question), answers) };
   const paste = async (question: string) => (says.push(question), pastes);
-  const status = await run(args, { folder, home: at, today: () => today, say: (t) => says.push(t), complain: (t) => complains.push(t), paste, ...ask, ...(browse && { browse }) });
+  const status = await run(args, { folder, home: at, today: () => today, say: (t) => says.push(t), complain: (t) => complains.push(t), paste, ...ask, ...(browse && { browse }), ...(copies && { copy: copies }) });
   return { status, says: says.join("\n"), complains: complains.join("\n") };
 }
 const ours = () => ["--hub", hub.address];
@@ -451,6 +451,33 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     expect((await sayTo({ browse: none }, empty("nowhere"), "links", short, "--open")).complains).toContain(`"${NAME}" can't be opened. It isn't there now.`);
     expect(asked).toHaveLength(1); // nobody's browser opens an empty page
     expect((await sayTo({ browse: none, at: empty("another home") }, empty("nowhere"), "links", short, "--open")).complains).toContain("Nobody has sent a map from this computer yet.");
+  });
+
+  test("--copy puts the link of one of them into the clipboard, and nothing says it [system-map: parts/commands]", async () => {
+    const folder = copy();
+    const { says: first } = await sayTo({ answers: true }, folder, "link", ...ours());
+    const { address, key } = linkIn(first);
+    const copied: string[] = [];
+    const { status, says, complains } = await sayTo({ copy: async (text) => void copied.push(text) }, empty("nowhere"), "links", address.slice(0, 7), "--copy");
+    expect([status, complains, copied]).toEqual([0, "", [`${hub.address}/${address}#${key}`]]); // all of it, and nothing around it
+    expect(says).toBe(`The link to "${NAME}" is copied. Whoever has it can read the map.`);
+  });
+
+  test("--copy says it when nothing here can copy, and when the link would open nothing", async () => {
+    const folder = copy();
+    const { address } = linkIn((await sayTo({ answers: true }, folder, "link", ...ours())).says);
+    const its = address.slice(0, 7);
+    for (const by of [{}, { copy: () => Promise.reject(new Error("no such program")) }]) {
+      const { status, says, complains } = await sayTo(by, folder, "links", its, "--copy");
+      expect([status, says]).toEqual([1, ""]);
+      expect(complains).toBe(`No program here could copy it. On Linux that is wl-clipboard or xclip. This shows its link, so you can copy it yourself: npx system-map-wiki links ${its}`);
+    }
+    hub.there.delete(`maps/${address}`);
+    const copied: string[] = [];
+    const { status, complains } = await sayTo({ copy: async (text) => void copied.push(text) }, folder, "links", its, "--copy");
+    expect([status, copied]).toEqual([1, []]);
+    expect(complains).toContain(`"${NAME}" can't be opened. It isn't there now.`);
+    expect(await sayTo({}, folder, "links", its, "--copy", "--open")).toMatchObject({ status: 2 });
   });
 
   test("one that isn't there any more says so, and can be taken off the list", async () => {

@@ -217,29 +217,47 @@ export async function linksForAProgram(around: Around): Promise<boolean> {
   return true;
 }
 
-/** Opens one of theirs in their browser, behind its link. Nothing here says the link, because whoever reads along could open the map with it. */
-export async function openOne(around: Around, name: string): Promise<boolean> {
-  const { say, complain, browse } = around;
+/** The link of one of theirs, for a program that takes it from here. Null, when it would open nothing, and then they have read why. */
+async function linkOf(around: Around, name: string): Promise<{ link: string; its: string; called: string; but: string } | null> {
   const me = await whoSends(around);
   if (!me) {
-    complain(NOTHING_YET);
-    return false;
+    around.complain(NOTHING_YET);
+    return null;
   }
-  const its = await oneOf(me, await me.all(), name);
-  const stands = (await me.look([its])).get(its.address)!;
-  const called = its.name ? `"${its.name}"` : "The map";
+  const one = await oneOf(me, await me.all(), name);
+  const stands = (await me.look([one])).get(one.address)!;
+  const called = one.name ? `"${one.name}"` : "";
   if (stands === "nothing" || stands === "taken away") {
-    complain(`${called} can't be opened. ${SAYS[stands]}`);
-    return false;
+    around.complain(`${called || "The map"} can't be opened. ${SAYS[stands]}`);
+    return null;
   }
-  const { address, came, close } = await leadOnce(await me.linkTo(its.address));
+  return { link: await me.linkTo(one.address), its: short(one), called, but: SAYS[stands] && ` ${SAYS[stands]}` };
+}
+
+/** Opens one of theirs in their browser. Nothing here says the link, because whoever reads along could open the map with it. */
+export async function openOne(around: Around, name: string): Promise<boolean> {
+  const { say, complain, browse } = around;
+  const one = await linkOf(around, name);
+  if (!one) return false;
+  const { address, came, close } = await leadOnce(one.link);
   await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
   if (!(await came)) {
-    complain(`No browser came for it. This shows its link, so you can open it yourself: npx system-map-wiki links ${short(its)}`);
+    complain(`No browser came for it. This shows its link, so you can open it yourself: npx system-map-wiki links ${one.its}`);
     return false;
   }
-  say([`${called} is open in your browser.`, SAYS[stands]].filter(Boolean).join(" "));
+  say(`${one.called || "The map"} is open in your browser.${one.but}`);
   return true;
+}
+
+/** Puts the link of one of theirs into their clipboard, and doesn't say it either. */
+export async function copyOne(around: Around, name: string): Promise<boolean> {
+  const { say, complain, copy } = around;
+  const one = await linkOf(around, name);
+  if (!one) return false;
+  const isCopied = await (copy?.(one.link) ?? Promise.reject(new Error("no clipboard"))).then(() => true, () => false);
+  if (isCopied) say(`The link to ${one.called || "the map"} is copied. Whoever has it can read the map.${one.but}`);
+  else complain(`No program here could copy it. On Linux that is wl-clipboard or xclip. This shows its link, so you can copy it yourself: npx system-map-wiki links ${one.its}`);
+  return isCopied;
 }
 
 /** Without a name it is the map of this project. */

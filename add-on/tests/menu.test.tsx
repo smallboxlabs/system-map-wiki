@@ -28,6 +28,8 @@ function computer(on: On) {
     commands: [] as object[],
     opened: [] as PaneOpenArgs[],
     closed: 0,
+    /** The quiet lines above the prompt. Claude doesn't get them. */
+    noted: [] as string[],
     goOn: async () => {
       world.waits.splice(0).forEach((go) => go());
       await Promise.resolve();
@@ -39,6 +41,7 @@ function computer(on: On) {
   on("ui.open", (_, e) => (world.opened.push(e), { value: { isPlaced: true } }));
   on("ui.close", () => ((world.closed += 1), { value: undefined }));
   on("ui.focus", { plugin: "*" }, () => ({}));
+  on("ui.log", (_, e) => (world.noted.push(e.text), { value: undefined }));
   on("process.run", async (_, e) => {
     world.ran.push({ argv: e.argv, cwd: e.init?.cwd });
     if (world.isSlow) await new Promise<void>((go) => world.waits.push(go));
@@ -50,21 +53,24 @@ function computer(on: On) {
 }
 
 type Drawn = { drawn: () => Promise<RenderElement> };
-type Node = string | { type?: string; props?: { width?: number; position?: string }; children?: Node[] };
+type Node = string | { type?: string; props?: { width?: number; position?: string; label?: string }; children?: Node[] };
 const wordsIn = (node: Node): string => {
   if (typeof node !== "object") return String(node ?? "");
-  const words = (node.children ?? []).map(wordsIn).join("");
+  const words = node.children?.length ? node.children.map(wordsIn).join("") : (node.props?.label ?? "");
   return typeof node.props?.width === "number" ? words.slice(0, node.props.width).padEnd(node.props.width) : words;
 };
 /** What stands there, line by line. The first column of a map is the one of the arrow. */
 async function lines(ui: Drawn): Promise<string[]> {
   return (((await ui.drawn()) as Node & object).children ?? []).map((row) => {
     if (typeof row !== "object" || !row.children?.some((part) => typeof part === "object" && part.type === "Button")) return wordsIn(row).trimEnd();
-    const arrow = row.children.find((part) => typeof part === "object" && part.props?.position === "absolute");
-    return ((arrow ? wordsIn(arrow) : " ") + wordsIn(row.children[0]!)).trimEnd();
+    const isArrow = (part: Node) => typeof part === "object" && part.props?.position === "absolute";
+    const arrow = row.children.find(isArrow);
+    return ((arrow ? wordsIn(arrow) : " ") + row.children.filter((part) => !isArrow(part)).map(wordsIn).join("")).trimEnd();
   });
 }
 const mapsIn = (all: string[]) => all.filter((line) => /^[> ] \d\. /.test(line));
+/** The sign at the end of each map says that something is behind it. */
+const withoutIt = (line: string) => line.replace(/ +\u25b8$/, "");
 
 type Engine = { command: { run: (typed: never) => Promise<CommandRunResult> }; ui: { focus: (e: never) => Promise<object> } };
 /** Somebody types it. The list comes a little later, because nobody has to wait for it. */
@@ -77,6 +83,10 @@ async function until(isSo: () => boolean | Promise<boolean>, what = () => "" as 
   }
   throw new Error(`It never came. ${await what()}`);
 }
+/** What was only begun gets the time to go on. */
+const ticks = async () => {
+  for (let i = 0; i < 40; i++) await Promise.resolve();
+};
 const says = (ui: Drawn, words: string) => until(async () => (await lines(ui)).join("\n").includes(words), async () => `The last words were:\n${(await lines(ui)).join("\n")}`);
 /** And waits for the list. */
 async function typeAndWait($: Engine, ui: Drawn): Promise<CommandRunResult> {
@@ -112,10 +122,10 @@ describe("the menu", () => {
       "Your maps",
       "Choose one, and it opens in your browser.",
       "",
-      "> 1.  How a payment arrives   4 January 2027",
-      "  2.  The bakery              30 December 2026",
+      "> 1.  How a payment arrives   4 January 2027     \u25b8",
+      "  2.  The bakery              30 December 2026   \u25b8",
       "",
-      "\u2191/\u2193 to navigate \u00b7 enter or click to open \u00b7 esc to cancel",
+      "\u2191/\u2193 to navigate \u00b7 enter or click to open \u00b7 \u2192 to share or delete \u00b7 esc to cancel",
     ]);
     await moveTo($, "7KpXw2R");
     expect(mapsIn(await lines(ui)).map((line) => line[0])).toEqual([" ", ">"]);
@@ -126,7 +136,7 @@ describe("the menu", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
     await typeAndWait($, ui);
-    expect((await ui.findAll({ type: "Button" })).map((b) => b.props.autoFocus)).toEqual([true, undefined]);
+    expect((await ui.findAll({ type: "Button" })).filter((b) => b.props.autoFocus).map((b) => b.props.label)).toEqual(["How a payment arrives"]);
   });
 
   test("the map that somebody chooses opens, and then the window is gone", async ($, on) => {
@@ -155,6 +165,24 @@ describe("the menu", () => {
     await world.goOn();
     await says(ui, "1.  A new one");
     expect(mapsIn(await lines(ui))).toHaveLength(3);
+  });
+
+  test("when it has looked twice, the first look doesn't take the place of the second one, also when it comes later", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    world.isSlow = true;
+    await type($);
+    await type($);
+    await until(() => world.waits.length === 2);
+    const [first, second] = world.waits.splice(0);
+    world.maps = [{ ...BAKERY, short: "9Qm4TzL", name: "A new one" }, BAKERY];
+    second!();
+    await says(ui, "A new one");
+    world.maps = [BAKERY];
+    first!();
+    await ticks();
+    expect(mapsIn(await lines(ui))).toHaveLength(2);
   });
 
   test("while it looks for them the first time, it says so", async ($, on) => {
@@ -216,10 +244,10 @@ describe("the menu", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(PLAIN);
     await typeAndWait($, ui);
-    expect((await lines(ui)).at(-1)).toBe("\u2191/\u2193 to navigate \u00b7 enter to open \u00b7 esc to cancel");
+    expect((await lines(ui)).at(-1)).toBe("\u2191/\u2193 to navigate \u00b7 enter to open \u00b7 \u2192 to share or delete \u00b7 esc to cancel");
     await moveTo($, "7KpXw2R");
     await ui.redraw({ ...SEAT, isFocused: false });
-    expect((await lines(ui)).slice(-3)).toEqual(["  2.  The bakery              30 December 2026", "", "/maps to choose one \u00b7 esc to cancel"]);
+    expect((await lines(ui)).slice(-3)).toEqual(["  2.  The bakery              30 December 2026   \u25b8", "", "/maps to choose one \u00b7 esc to cancel"]);
   });
 
   for (const surface of ["desktop", "vscode", "mobile"] as const) {
@@ -311,6 +339,14 @@ describe("whoever has sent many", () => {
     }
   });
 
+  test("in a narrow window the days are left out, because they stand behind the sign, too", async ($, on) => {
+    computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(low(14, 40));
+    await typeAndWait($, ui);
+    expect(mapsIn(await lines(ui))).toEqual(["  1.  How a payment arrives   \u25b8", "  2.  The bakery              \u25b8"]);
+  });
+
   test("a name that is too long is cut, and the days stand below each other", async ($, on) => {
     const world = computer(on);
     world.maps = [{ ...BAKERY, name: "Who may open the meeting rooms, and what happens when two people want the same one" }, { ...BAKERY, short: "9Qm4TzL", name: "\u4ed5\u4e8b\u306e\u5730\u56f3" }];
@@ -318,12 +354,165 @@ describe("whoever has sent many", () => {
     const ui = await $.ui.mount(low(14, 60));
     await typeAndWait($, ui);
     const [first, second] = mapsIn(await lines(ui));
-    expect(first).toBe("  1.  Who may open the meeting rooms, an   30 December 2026");
+    expect(first).toBe("  1.  Who may open the meeting rooms   30 December 2026   \u25b8");
+    expect(first!.length).toBe(60 - 1); // the sign has an empty place behind it, so it is easier to hit
     expect(second!.indexOf("30 December")).toBe(first!.indexOf("30 December"));
     world.maps = world.maps.slice(1);
     await typeAndWait($, ui);
     const boxes = await ui.findAll({ type: "Box" });
     expect(boxes.some((box) => box.props.width === 10)).toBe(true); // five signs, and each of them is two wide
+  });
+});
+
+describe("behind a map, where the right arrow leads, and a click on the sign at its end", () => {
+  const behind = async ($: Engine, ui: Drawn & { press: (what: { key: string }) => Promise<unknown> }, short = "7KpXw2R") => {
+    await typeAndWait($, ui);
+    await ui.press({ key: `behind ${short}` });
+  };
+  const HOW = "\u2191/\u2193 to navigate \u00b7 enter or click to choose \u00b7 \u2190 back \u00b7 esc to cancel";
+
+  test("stands what else can be done with it, and which one it is", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await behind($, ui);
+    expect(await lines(ui)).toEqual(["The bakery", "Sent on 30 December 2026.", "", "> 1.  Copy a link to read", "  2.  Delete this map", "", HOW]);
+    expect((await ui.findAll({ type: "Button" })).filter((b) => b.props.autoFocus).map((b) => b.props.label)).toEqual(["Copy a link to read"]);
+    expect([world.ran.length, world.closed]).toEqual([1, 0]); // nothing has happened yet
+  });
+
+  test("the link is copied, and then the window is gone. One quiet line says so, and shows no link", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await behind($, ui);
+    world.isSlow = true;
+    await ui.press({ key: "copy" });
+    await says(ui, "Copying the link ...");
+    expect(world.ran.at(-1)!.argv.slice(-3)).toEqual(["links", "7KpXw2R", "--copy"]);
+    expect([world.closed, world.noted]).toEqual([0, []]);
+    await world.goOn();
+    await until(() => world.closed === 1);
+    await until(() => world.noted.length === 1);
+    expect(world.noted).toEqual(['The link is copied. Whoever has it can read "The bakery".']);
+  });
+
+  test("before it deletes a map, it asks once more, and the first answer is no", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await behind($, ui);
+    await ui.press({ key: "delete" });
+    expect(await lines(ui)).toEqual(['Delete "The bakery"?', "Nobody can open it with its link any more. The files of the map stay in their folder.", "", "> 1.  No, keep it", "  2.  Yes, delete it", "", HOW]);
+    expect((await ui.findAll({ type: "Button" })).filter((b) => b.props.autoFocus).map((b) => b.props.label)).toEqual(["No, keep it"]);
+    await ui.press({ key: "keep" });
+    expect((await lines(ui)).slice(0, 5)).toEqual(["The bakery", "Sent on 30 December 2026.", "", "  1.  Copy a link to read", "> 2.  Delete this map"]);
+    expect(world.ran.map(({ argv }) => argv.at(-1))).toEqual(["--json"]);
+  });
+
+  test("after the yes it is deleted, and gone from the list without a new look", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await behind($, ui);
+    await ui.press({ key: "delete" });
+    world.isSlow = true;
+    await ui.press({ key: "really" });
+    await says(ui, "Deleting it ...");
+    expect(world.ran.at(-1)!.argv.slice(-3)).toEqual(["take-back", "7KpXw2R", "--yes"]);
+    await world.goOn();
+    await until(() => world.closed === 1);
+    await until(() => world.noted.length === 1);
+    expect(world.noted).toEqual(['"The bakery" is deleted. Its link opens nothing any more.']);
+    await type($); // the app hasn't answered yet
+    expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  How a payment arrives   4 January 2027"]);
+    await world.goOn(); // and the app had looked just before it was gone
+    await ticks();
+    expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  How a payment arrives   4 January 2027"]);
+  });
+
+  test("when it can't be deleted or copied, the window stays, says why, and the map is still there", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await behind($, ui);
+    world.breaks = "No program here could copy it.";
+    await ui.press({ key: "copy" });
+    await says(ui, "No program here could copy it.");
+    await ui.press({ key: "delete" });
+    expect((await lines(ui)).at(-1)).toBe(HOW); // what went wrong before has nothing to do with it
+    world.breaks = "The hub can't be reached.";
+    await ui.press({ key: "really" });
+    await says(ui, "The hub can't be reached.");
+    expect([world.closed, world.noted]).toEqual([0, []]);
+    world.breaks = "";
+    await typeAndWait($, ui); // and /maps begins at the list again
+    expect(mapsIn(await lines(ui))).toHaveLength(2);
+  });
+
+  test("a map that isn't there any more says so there, and can be deleted", async ($, on) => {
+    const world = computer(on);
+    world.maps = [{ ...BAKERY, wrong: "It isn't there now. Either it never arrived, or nobody has opened it for two years." }];
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await behind($, ui);
+    expect((await lines(ui)).slice(0, 2)).toEqual(["The bakery", "Sent on 30 December 2026. It isn't there now. Either it never arrived, or nobody has opened it for two years."]);
+  });
+
+  test("the way with the arrow keys leads from map to map, and never to the signs", async ($, on) => {
+    const moved: (string | undefined)[] = [];
+    computer(on);
+    on("ui.focus", { plugin: "*" }, async (_, e, next) => (moved.push(e.element), next(e)));
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await typeAndWait($, ui);
+    await moveTo($, "3wPaNDY");
+    const at = async () => mapsIn(await lines(ui)).findIndex((line) => line.startsWith(">")) + 1;
+    expect(await at()).toBe(1);
+    await moveTo($, "behind 3wPaNDY"); // down from the first one: the sign comes next in the row, and the arrow goes on to the second map
+    expect(await at()).toBe(2);
+    await moveTo($, "behind 7KpXw2R"); // down from the last one
+    expect(await at()).toBe(1);
+    await moveTo($, "behind 7KpXw2R"); // up from the first one
+    expect(await at()).toBe(2);
+    await moveTo($, "behind 3wPaNDY"); // and up again
+    expect(await at()).toBe(1);
+  });
+
+  test("a list that comes late changes nothing there, unless the map is gone", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await typeAndWait($, ui);
+    for (const [now, first] of [[[PAYMENTS, BAKERY], "The bakery"], [[PAYMENTS], "Your maps"]] as const) {
+      world.isSlow = true;
+      await type($);
+      await ui.press({ key: "behind 7KpXw2R" });
+      world.maps = [...now];
+      await world.goOn();
+      await ticks();
+      expect((await lines(ui))[0]).toBe(first);
+    }
+  });
+
+  test("it fits into a low window too: the empty lines go first, and what deleting means stays the longest", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    for (const [room, wide] of [[4, 100], [5, 100], [6, 100], [6, 60], [6, 40], [8, 40], [16, 30]] as const) {
+      const ui = await $.ui.mount(low(room, wide));
+      await behind($, ui);
+      for (const what of ["read", "delete"]) {
+        if (what === "delete") await ui.press({ key: "delete" });
+        const all = await lines(ui);
+        const high = all.reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / wide)), 0);
+        if (high > room) throw new Error(`${what} in ${room} lines of ${wide}: ${high}\n${all.join("\n")}`);
+        expect(all.filter((line) => /^[> ] \d\. /.test(line))).toHaveLength(2);
+        if (what === "delete" && room > 5) expect(all.join("\n")).toContain("Nobody can open it");
+        if (what === "read") expect(all.join("\n")).toContain("esc to cancel"); // and there it is the keys
+      }
+      await ui.unmount();
+    }
+    expect(world.closed).toBe(0);
   });
 });
 
@@ -343,7 +532,7 @@ describe("when something is wrong", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
     await typeAndWait($, ui);
-    expect(mapsIn(await lines(ui))).toEqual(["  1.  The bakery   It isn't there now"]);
+    expect(mapsIn(await lines(ui))).toEqual(["  1.  The bakery   It isn't there now   \u25b8"]);
   });
 
   test("when a map doesn't open, the window stays and says why, without what npm says around it", async ($, on) => {
@@ -405,6 +594,6 @@ describe("the app that it runs", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
     await typeAndWait($, ui);
-    expect(mapsIn(await lines(ui))).toEqual(["  1.  The bakery   30 December 2026"]);
+    expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  The bakery   30 December 2026"]);
   });
 });

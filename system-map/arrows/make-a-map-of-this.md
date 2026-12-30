@@ -20,7 +20,8 @@ aside: yes
   - Why: a wrong picture that somebody can correct brings more to light than an empty page and ten questions.
 - Claude says what this doesn't show. A map can be clear, and still be wrong about the system. Only somebody who knows the system can tell.
 - Nothing is sent before they have seen what would go, and what in it may not be for others, and have said yes.
-- Every map that they send stands on a list of their own by itself. In a terminal, `/maps` opens that list as a menu, and the map that they choose opens in their browser. Claude isn't asked for that, and nobody has to write a link down to find a map again.
+- Every map that they send stands on a list of their own by itself. In a terminal, `/maps` opens that list as a menu, and the map that they choose opens in their browser. The right arrow leads to what else can be done with it: copy its link, or delete it. Claude isn't asked for any of that, and nobody has to write a link down to find a map again.
+- Before the menu deletes a map, it asks once more. Its link opens nothing any more then, for nobody. The files of the map stay in their folder.
 - In plain words they can also ask Claude which maps they have sent, send a new version to the same link, or take a map back.
 
 ## When it goes wrong

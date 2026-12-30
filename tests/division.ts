@@ -17,7 +17,7 @@ const SENDS = ["links", "browser"];
 
 /** One brings Claude its folder, and the other its add-on. Nothing else in the app knows who Claude is. */
 const KNOW_CLAUDE = ["src/commands/init.ts", "src/commands/add-on.ts"];
-const START_A_PROGRAM = ["src/commands/add-on.ts", "src/commands/browser.ts"]; // Claude Code, and somebody's browser
+const START_A_PROGRAM = ["src/commands/add-on.ts", "src/commands/browser.ts", "src/commands/clipboard.ts"]; // Claude Code, somebody's browser, and what fills their clipboard
 
 const withoutComments = (code: string) => code.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");
 const importsIn = (code: string) => [...code.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*(["'`])([^"'`]+)\1/g)].map((m) => m[2]!);

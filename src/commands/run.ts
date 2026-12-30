@@ -8,7 +8,7 @@ import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
 import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
-import { fetchMap, fetchTheirs, link, links, linksForAProgram, open, openOne, takeBack } from "./links.ts";
+import { copyOne, fetchMap, fetchTheirs, link, links, linksForAProgram, open, openOne, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
 import { questions, WHAT_A_FILE_SAYS } from "./questions.ts";
 
@@ -34,7 +34,8 @@ same link gets the new version. What you type behind it says how it goes:
 And around that:
 
   npx system-map-wiki links                shows what you have sent, and the short name of each. Behind a short name it shows that link,
-                                           and with --open behind that, it opens the map in your browser instead
+                                           with --open behind that it opens the map in your browser instead, and with --copy the link
+                                           goes into your clipboard
   npx system-map-wiki take-back            takes the map of this project back, or the ones whose short names you type behind it
   npx system-map-wiki open                 asks for a link that somebody has sent you, and opens it on this computer
   npx system-map-wiki fetch                asks for one, too, and brings the files of that map into this folder, so you can go on with it
@@ -103,6 +104,7 @@ export async function run(args: string[], around: Around): Promise<number> {
     if (word === "open") return (await open(told)) ? FINE : WRONG;
     if (word === "links" && options.json) return (await linksForAProgram(told)) ? FINE : WRONG;
     if (word === "links" && options.open) return (await openOne(told, behind[0]!)) ? FINE : WRONG;
+    if (word === "links" && options.copy) return (await copyOne(told, behind[0]!)) ? FINE : WRONG;
     if (word === "fetch") return (await (behind[0] === undefined ? fetchTheirs(told) : fetchMap(told, behind[0], isYes))) ? FINE : WRONG;
     const folder = findProject(around.folder);
     if (word === "links") return (await links(folder === null ? null : openProject(folder), told, behind)) ? FINE : WRONG;
@@ -158,7 +160,7 @@ export async function run(args: string[], around: Around): Promise<number> {
 /** What a header can be called. Never one in which a password or a key stands: that would be on the page for everybody. */
 const NAMES_A_HEADER = /^(?!.*(?:authorization|cookie))[\w-]+$/i;
 
-type Options = { yes?: boolean; "names-from"?: string; look?: boolean; "with-answers"?: boolean; "without-questions"?: boolean; "to-try"?: boolean; "instead-of"?: string; hub?: string; open?: boolean; json?: boolean };
+type Options = { yes?: boolean; "names-from"?: string; look?: boolean; "with-answers"?: boolean; "without-questions"?: boolean; "to-try"?: boolean; "instead-of"?: string; hub?: string; open?: boolean; copy?: boolean; json?: boolean };
 type Typed = { word: string; behind: string[]; options: Options };
 
 /** What can stand behind each word: how many more words, at least and at most, and which options. */
@@ -170,7 +172,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   check: {},
   questions: { words: [0, 1] },
   link: { words: [0, 1], options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub"] },
-  links: { words: [0, 1000], options: ["open", "json"] },
+  links: { words: [0, 1000], options: ["open", "copy", "json"] },
   "take-back": { words: [0, 1000], options: ["yes"] },
   fetch: { words: [0, 1], options: ["yes"] },
   open: {},
@@ -179,7 +181,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
 function isKnown({ word, behind, options }: Typed): boolean {
   if (!Object.hasOwn(KNOWN, word)) return false;
   if (word === "link" && behind.length && !options.yes) return false; // what stands behind it says what a yes was for
-  if (word === "links" && ((options.open && (behind.length !== 1 || options.json)) || (options.json && behind.length))) return false; // one map opens, and a program gets the whole list
+  if (word === "links" && Object.keys(options).length && (Object.keys(options).length > 1 || behind.length !== (options.json ? 0 : 1))) return false; // one map opens, or one link is copied, and a program gets the whole list
   const { words: [least, most] = [0, 0], options: its = [] } = KNOWN[word]!;
   return behind.length >= least && behind.length <= most && (Object.keys(options) as (keyof Options)[]).every((option) => its.includes(option));
 }
@@ -191,7 +193,7 @@ function typedIn(args: string[]): Typed | null {
       args, allowPositionals: true,
       options: {
         help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, look: { type: "boolean" }, "with-answers": { type: "boolean" },
-        "without-questions": { type: "boolean" }, "to-try": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" }, open: { type: "boolean" }, json: { type: "boolean" },
+        "without-questions": { type: "boolean" }, "to-try": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" }, open: { type: "boolean" }, copy: { type: "boolean" }, json: { type: "boolean" },
       },
     });
     const { help, version, ...options } = values;
