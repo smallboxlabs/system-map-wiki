@@ -283,6 +283,22 @@ main {
   margin-top: 8px;
 }
 
+/* what some words mean here. It is folded away, and as quiet as everything that only some people need */
+.words-here {
+  margin-top: 20px;
+}
+
+.words-here summary {
+  width: fit-content;
+  color: var(--quiet);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.words-here ul {
+  margin-top: 6px;
+}
+
 .wait {
   padding: 18px 34px;
   color: var(--quiet);

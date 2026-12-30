@@ -1,6 +1,6 @@
 // Core's door. The other parts use what stands here, and nothing behind it.
 
-export { explanationOf, NOT_WHOLE } from "./explanation.ts";
+export { explanationOf, NOT_WHOLE, wordsOnPage } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
 export { forOthers, type Names, readSent, whatItNames, whatStays } from "./give-away.ts";
 export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { and, askedIn, but, newspaper, oldAndNew, ownMap, roomBooking, tiny, webShop } from "../../tests/maps.ts";
-import { explanationOf } from "./explanation.ts";
+import { explanationOf, wordsOnPage } from "./explanation.ts";
 import { level } from "./level.ts";
 import { type Arrow, pageAt, partsIn, type SystemMap, type Texts } from "./map.ts";
 import { wordsOf } from "./markdown.ts";
@@ -27,6 +27,21 @@ test("when something in the map's files couldn't be read, an AI hears that somet
   const said = (isWhole?: boolean) => explanationOf(map, [], { part: "system", open: "", day, ...(isWhole !== undefined && { isWhole }) });
   expect(said(false)).toContain("this is how it stood on 3 December 2026.\n\nNot everything in the files of this map could be read, so something may be missing here.\n\nHow to read it:");
   expect(said(true)).toBe(said());
+});
+
+test("a page says which words on it have a meaning of their own: in its title, its facts and its text, at the beginning of a word [system-map: arrows/what-can-i-count-on-here]", () => {
+  const on = (page: string, words: string[], more: Texts = {}) => {
+    const { map } = read({ ...tiny, "words.md": `# Words\n\n${words.map((w) => `- **${w}**: its meaning.`).join("\n")}\n`, ...more });
+    return wordsOnPage(map, pageAt(map, page)!).map((w) => w.word);
+  };
+  expect(on("arrows/a-room", ["room", "said", "yes", "Count", "desk"])).toEqual(["room", "said", "yes", "Count"]); // its title, a promise, a fact and a heading
+  expect(on("parts/desk", ["yes", "first", "Ben", "rooms"])).toEqual(["yes", "first"]); // whom people can ask is no word with a meaning
+  expect(on("events/two-ask", ["no", "ask", "two"])).toEqual(["no", "ask", "two"]);
+  const desk = (words: string) => ({ "parts/desk.md": `${tiny["parts/desk.md"]}\n${words}\n` });
+  expect(on("parts/desk", ["ready"], desk("It is already there."))).toEqual([]);
+  expect(on("parts/desk", ["article", "ready"], desk("Two Articles, already ready."))).toEqual(["article", "ready"]);
+  expect(on("parts/desk", ["記事"], desk("この記事は"))).toEqual(["記事"]); // in some languages nothing stands between two words
+  expect(on("parts/desk", ["put aside"], desk("It is `put aside`."))).toEqual(["put aside"]);
 });
 
 test("a picture in words, from the first line to the last [system-map: arrows/what-can-i-count-on-here]", () => {

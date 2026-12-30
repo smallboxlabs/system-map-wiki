@@ -11,6 +11,8 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - The page shows what the map says now. When the map changes, an open page follows by itself, within two seconds.
 - Where somebody has asked something, there is a question mark. The question and its answers stand right there.
 - The first page says what the system is about: what stands before the first heading, on the page of the part that the map opens at. When it tells that step by step, the picture has the same numbers.
+- When a word has a meaning of its own in this system, every page that uses it says which, one click away.
+  - Why: "ready" means something else to everybody who reads it, and nobody notices.
 - The first page says how many questions have an answer. Whether the map has that answer already, the wiki can't know.
 - When a box is taken off the map, the questions that stood there stay, in a list of their own.
 - A mistake in one file doesn't hide the rest. The page shows everything else, and says which file and which line is wrong.

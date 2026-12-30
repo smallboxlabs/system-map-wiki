@@ -69,9 +69,9 @@ test("whatever the app needs from others comes with it, just as it was tested: n
   expect(theirs.sort()).toEqual(allOf(lock, Object.keys(its.dependencies)).map((f) => `${f} ${lock.packages[f]!.version}`).sort());
 });
 
-test("the package has the app's own map and the folder for a project in it, and nothing that only we need [system-map: parts/files]", () => {
+test("the package has the app's own map in it, the folder for a project and the schemas, and nothing that only we need [system-map: parts/files]", () => {
   const inIt = all.filter((f) => !f.startsWith("node_modules/"));
-  const wanted = ["system-map", ".claude/skills/update-map"].flatMap((folder) => readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(root, path.join(f.parentPath, f.name)).split(path.sep).join("/")));
+  const wanted = ["system-map", ".claude/skills/update-map", "docs/schema"].flatMap((folder) => readdirSync(path.join(root, folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(root, path.join(f.parentPath, f.name)).split(path.sep).join("/")));
   expect(wanted.length).toBeGreaterThan(30);
   expect(wanted.filter((f) => !inIt.includes(f))).toEqual([]);
   expect(inIt.filter((f) => !wanted.includes(f) && !/^(?:dist\/|(?:package\.json|README\.md|LICENSE)$)/.test(f))).toEqual([]);

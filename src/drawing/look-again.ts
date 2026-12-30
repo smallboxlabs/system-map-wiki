@@ -28,6 +28,11 @@ export function boxesOnEachOther(d: Drawn): string[] {
   return d.boxes.flatMap((a, i) => d.boxes.slice(i + 1).filter((b) => hit(a, b)).map((b) => `${a.id} stands on ${b.id}`));
 }
 
+/** What stands outside stands beside the frame. On its line, or in it, it looks as if it belonged there. */
+export function onTheFrame(d: Drawn): string[] {
+  return d.boxes.filter((b) => !b.inside && hit(b, d.frame)).map((b) => `${b.id} stands ${within(b, d.frame) ? "in the frame" : "on the line of the frame"}, and belongs outside of it`);
+}
+
 /** Every box holds its own words, and nothing stands outside of the picture. */
 export function wordsOutside(d: Drawn): string[] {
   const all: Rect = { x: 0, y: 0, w: d.width, h: d.height };

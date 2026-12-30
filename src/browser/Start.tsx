@@ -4,7 +4,7 @@ import { dayInWords, inShort, opensAt, partNamed, sentence } from "../core/index
 import { HOW_TO_READ, Labs, WhatItIs } from "./About.tsx";
 import { hrefOf } from "./address.ts";
 import { some, useHere } from "./here.ts";
-import { Top } from "./Page.tsx";
+import { Top, WordsHere } from "./Page.tsx";
 import type { Mine } from "./remembered.ts";
 import { Said } from "./Said.tsx";
 import { IS_TO_TRY } from "./server.ts";
@@ -23,6 +23,7 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
         </p>
       ))}
       {whole && <div className="steps">{whole.before.length ? <Said of={whole.before} /> : <p>{sentence(whole.responsibleFor)}</p>}</div>}
+      {whole && <WordsHere on={whole} />}
       <h3>Now try it</h3>
       <p>Click an arrow, and read what you can count on there. {!sent && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>
       {answered.length === 1 && (

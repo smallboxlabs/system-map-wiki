@@ -12,6 +12,8 @@ One small text file for every box, for every arrow, and for everything that happ
 ## Rules
 
 - It can be read without the wiki. Every file is ordinary Markdown.
+- Another program, or another AI, can write one and read one too. What stands in the files is said in words in `docs/format.md`, and for programs in `docs/schema`.
+  - Why: a map outlives the program that somebody has made it with.
 - Claude writes it. A developer can change it in an editor too.
 - It says what holds now. What held before stands in its history in git.
 - A reason stands right under the rule or the promise that it belongs to. So does an idea that was turned down, and why.

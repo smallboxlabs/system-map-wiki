@@ -1,7 +1,7 @@
 // The page of what was clicked: what it says, and everything that belongs to it.
 
 import { Fragment, type ReactNode, useMemo } from "react";
-import { type AnyPage, around, type Arrow, ended, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence } from "../core/index.ts";
+import { type AnyPage, around, type Arrow, ended, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, wordsOnPage } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { titleOf, useHere } from "./here.ts";
 import { Said } from "./Said.tsx";
@@ -18,6 +18,7 @@ export function Page({ page, children }: { page: AnyPage; children: ReactNode })
         {page.kind !== "arrows" && <Said of={page.before} />}
         <Sections of={page.sections} />
       </div>
+      <WordsHere on={page} />
       {children}
       {page.kind === "parts" && <WhatBelongsToIt part={page} />}
       <Links heading="What happens here" to={events} />
@@ -50,6 +51,25 @@ export const Sections = ({ of }: { of: readonly Section[] }) =>
       <Said of={s.of} />
     </Under>
   ));
+
+/** What some words on a page mean in this system. It is one click away, so it holds up nobody who knows them. */
+export function WordsHere({ on }: { on: AnyPage }) {
+  const { map } = useHere();
+  const words = useMemo(() => wordsOnPage(map, on), [map, on]);
+  if (!words.length) return null;
+  return (
+    <details className="words-here">
+      <summary>What some words mean here</summary>
+      <ul>
+        {words.map(({ word, means }) => (
+          <li key={word}>
+            <strong>{word}</strong>: {means}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 const Fact = ({ heading, says }: { heading: string; says: string }) =>
   says && (

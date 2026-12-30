@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { level, pictureOf, read, type Texts } from "../src/core/index.ts";
-import { boxesOnEachOther, draw, type Drawn, LOOKS, wordsOutside, type Words, wrongIn } from "../src/drawing/index.ts";
+import { boxesOnEachOther, draw, type Drawn, LOOKS, onTheFrame, wordsOutside, type Words, wrongIn } from "../src/drawing/index.ts";
 import { damaged } from "./damage.ts";
 import { newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
 
@@ -30,7 +30,10 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
   } as const;
 
   test("no arrow goes through a box, and no words stand on anything", () => {
-    for (const [name, [texts, part]] of Object.entries(ours)) expect([name, wrongIn(drawn(texts, part).picture)]).toEqual([name, []]);
+    for (const [name, [texts, part]] of Object.entries(ours)) {
+      const { picture } = drawn(texts, part);
+      expect([name, wrongIn(picture), onTheFrame(picture)]).toEqual([name, [], []]);
+    }
   });
 
   test("nothing on them has moved since somebody looked at them", async () => {

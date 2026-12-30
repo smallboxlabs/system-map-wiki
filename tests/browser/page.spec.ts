@@ -659,6 +659,23 @@ test("a mistake in one file doesn't hide the rest [system-map: events/a-file-has
   await expect(inThePicture(page, READY)).toBeVisible();
 });
 
+test("what a word means here stands one click away, on every page that uses it [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+  await page.goto(`${copy.address}/${READY}`);
+  const words = page.getByRole("article").locator("details", { hasText: "What some words mean here" });
+  await expect(words.getByRole("listitem").first()).toBeHidden(); // whoever knows them isn't held up
+  await words.locator("summary").click();
+  await expect(words.getByRole("listitem").filter({ hasText: /^ready:/ })).toHaveText("ready: the pipeline found the article good enough, so it can go on to the backend. It doesn't say that readers can see it.");
+  await seesNothingWrong(page, "a page with its words");
+  await page.goto(copy.address); // the first page tells the story, and its words come with it
+  await expect(words.locator("summary")).toBeVisible();
+  await page.goto(`${copy.address}/parts/readers`);
+  await expect(page.getByRole("article")).toBeVisible();
+  rmSync(path.join(copy.folder, "system-map/words.md"));
+  await page.goto(`${copy.address}/${READY}`);
+  await expect(page.locator("#title")).toBeVisible();
+  await expect(words).toHaveCount(0);
+});
+
 test("every page has an address of its own, and the browser's Back works [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
   await page.goto(copy.address);
   await inThePicture(page, READY).getByText("Which articles are ready?").click();

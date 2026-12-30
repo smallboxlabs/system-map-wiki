@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://systemmapwiki.me/format/1/arrow.schema.json",
+  "title": "The facts of an arrow",
+  "description": "What a page in the folder arrows says about who asks whom. It stands between two lines of three hyphens, on top of the page, and is YAML in which everything is text (the failsafe schema of YAML), so \"yes\" stays a word.",
+  "type": "object",
+  "properties": {
+    "from": {
+      "description": "The part that asks or tells, or a list of them.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "to": {
+      "$ref": "#/$defs/name",
+      "description": "The part that is asked or told."
+    },
+    "when": {
+      "$ref": "#/$defs/words",
+      "description": "When it happens."
+    },
+    "gets": {
+      "$ref": "#/$defs/words",
+      "description": "What comes back, or what is different afterwards."
+    },
+    "note": {
+      "$ref": "#/$defs/words",
+      "description": "A few words that stand at the arrow."
+    },
+    "aside": {
+      "enum": [
+        "yes",
+        "no"
+      ],
+      "description": "\"yes\" for something beside the main way, and left out for everything else."
+    }
+  },
+  "required": [
+    "from",
+    "to",
+    "gets"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "words": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

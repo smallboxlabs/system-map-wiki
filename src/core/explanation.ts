@@ -4,7 +4,7 @@
 
 import { ended, inARow, sentence } from "./facts.ts";
 import { opensAt } from "./level.ts";
-import { type Page, pageAt, type Part, partNamed, partsIn, type SystemMap } from "./map.ts";
+import { type AnyPage, type Page, pageAt, type Part, partNamed, partsIn, type SystemMap } from "./map.ts";
 import { plain } from "./markdown.ts";
 import type { Question } from "./questions.ts";
 import { CALLED, dutyOf, type Telling, tellingOf } from "./telling.ts";
@@ -91,8 +91,21 @@ export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, sto
   ]);
 }
 
-/** What the words mean that stand in this text. */
-export const wordsIn = (map: SystemMap, text: string): SystemMap["words"] => map.words.filter(({ word }) => text.toLowerCase().includes(word.toLowerCase()));
+/** Where a word can begin. In some languages nothing stands between two words, and their letters have no large and small form. */
+const BEGINS = /(?<![\p{Lu}\p{Ll}\p{N}])\S/gu;
+
+/** What the words mean that stand in this text. "Articles" has "article" in it, and "already" doesn't have "ready". */
+export function wordsIn(map: SystemMap, text: string): SystemMap["words"] {
+  const all = text.toLowerCase();
+  const begins = [...all.matchAll(BEGINS)].map((m) => m.index);
+  return map.words.filter(({ word }) => begins.some((at) => all.startsWith(word.toLowerCase(), at)));
+}
+
+/** The same for one page of the map: its title, what it says, and its facts. Whom people can ask, and where something is in the code, are no words with a meaning. */
+export function wordsOnPage(map: SystemMap, page: AnyPage): SystemMap["words"] {
+  const facts = page.kind === "parts" ? [page.responsibleFor, page.note] : page.kind === "arrows" ? [page.note, page.when, page.gets] : [];
+  return wordsIn(map, [page.title, ...facts, ...wordsOn(page)].filter(Boolean).join("\n"));
+}
 
 type Some = string | false | undefined;
 const paragraphs = (all: readonly Some[]): string => all.filter(Boolean).join("\n\n");

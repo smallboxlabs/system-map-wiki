@@ -73,6 +73,23 @@ describe("check [system-map: parts/commands]", () => {
     expect(says).toMatch(/places\.json:2 {2}On the picture of ".*", ".*" stands on .*\. Move a box a little, or take fewer words\./);
   });
 
+  test("a box from outside that stands on the frame of the open part, or in it, as if it belonged there [system-map: arrows/where-does-it-all-stand]", async () => {
+    const folder = copy();
+    const places = path.join(folder, "system-map", "places.json");
+    const all = JSON.parse(readFileSync(places, "utf8")) as Record<string, Record<string, [number, number]>>;
+    const says = async (colleague: [number, number], more = {}) => {
+      writeFileSync(places, JSON.stringify({ ...all, system: { ...all.system, colleague, ...more } }, null, 2));
+      return (await say(folder, "check")).says;
+    };
+    expect(await says(all.system!.colleague!)).not.toContain("the frame");
+    const [left, top] = all.system!.page!;
+    expect(await says([left, top - 9])).toContain(`On the picture of "Room booking", colleague stands on the line of the frame, and belongs outside of it. Move a box a little, or take fewer words.`);
+    expect(await says([left + 40, top + 1], { bookings: [left + 90, top] })).toContain(`On the picture of "Room booking", colleague stands in the frame, and belongs outside of it.`);
+    // an overview has no frame, so everything can stand anywhere there
+    change(folder, "parts/system", "---\n", "---\noverview: yes\n");
+    expect(await says([left, top - 9])).not.toContain("the frame");
+  });
+
   test("signs that would do something to a terminal are taken out", async () => {
     const folder = copy();
     change(folder, "parts/desk", "inside: bookings", "inside: a\u001b[2Jb\u202Ec\u0007");

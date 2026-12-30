@@ -28,7 +28,8 @@
   "files": [
     "dist",
     "system-map",
-    ".claude/skills/update-map"
+    ".claude/skills/update-map",
+    "docs/schema"
   ],
   "sideEffects": [
     "*.css"
@@ -59,6 +60,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "~19.3.4",
     "@types/react-dom": "~19.3.0",
+    "ajv": "~8.21.0",
     "fast-check": "~5.0.1",
     "react": "~19.3.1",
     "react-dom": "~19.3.1",

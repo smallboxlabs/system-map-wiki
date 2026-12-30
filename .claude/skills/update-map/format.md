@@ -80,7 +80,7 @@ Every open page shows what was free a moment ago. Somebody has to have the last 
 `## Rules` is a list, and every line is one rule. "Why it is on its own" is a free heading, and worth having.
 
 **When something stands inside a part, its page begins with what its picture explains.** It says "its picture" and not "this picture", because the page
-also opens beside the wider one, where the part is a closed box.
+also opens beside the wider one, where the part is a closed box. A part with nothing inside has no picture of its own, so its page speaks of none.
 
 ## An arrow: `arrows/`
 
@@ -166,7 +166,7 @@ links have to lead somewhere. A map works without it.
 ## Words: `words.md`
 
 A list, each with its word in bold: `- **taken**: somebody else has the room for that hour.` Wherever the word stands on a page, its
-meaning is one click away.
+meaning is one click away. When people use one word for two things, say both, and who means which. Which of them holds is a question.
 
 ## `map.json`
 
@@ -183,7 +183,7 @@ meaning is one click away.
 `name` stands in the tab of the browser. `opens` is the part that stands open when the map opens: the whole system that the team is building. It can
 stand inside of a wider one. Then the map still opens here, and the names above the picture lead out. The words under its title are the first thing
 people read, so they say in everyday words what the system is about. What stands outside of it is not ours. `responsible` is one person, never two.
-When nobody has said who it is, write that, and don't guess. `keptBy` is who writes in what was decided. All of them have to be there but `format`,
+When nobody has said who it is, write that, `nobody has said yet`, and don't guess. `keptBy` is who writes in what was decided. All of them have to be there but `format`,
 which is 1 when it is left out.
 
 When the whole team shares one wiki, one more line says where: `"wiki": "http://192.168.1.20:4747"`. It is the address that people open, with nothing
@@ -247,12 +247,23 @@ What is sent is JSON, and says so: `Content-Type: application/json`. When someth
 
 ## When the format changes
 
-`format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1. **The
-number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app reads
-every older format.
+`format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1.
+**The number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app
+reads every older format.
 
-**Whoever reads a map says what they couldn't read.** The wiki, an AI or a program of your own can meet a higher number than it knows, or something that isn't
-on this page. Then it shows the rest, and says that something may be missing. And it writes nothing of such a map anew, because that part would get lost.
+**Whoever reads a map says what they couldn't read.** The wiki, an AI or a program of your own can meet a higher number than it knows, or something
+that isn't on this page. Then it shows the rest, and says that something may be missing. And it writes nothing of such a map anew, because that part
+would get lost.
+
+## The same for programs
+
+[`docs/schema`](https://github.com/smallboxlabs/system-map-wiki/tree/main/docs/schema) says as [JSON Schema](https://json-schema.org) what can stand
+in each file: one for `map.json`, one for `places.json`, one for a question, and one each for the facts of a part, an arrow and an event. Each has an
+address of its own, such as `https://systemmapwiki.me/format/1/map.schema.json`. An editor helps while you type when `map.json` or `places.json` names
+its address, as `"$schema"`.
+
+A schema knows one file at a time, and only its form. Whether a name leads to a part, whether a story has its places, and whether a promise names
+somebody at its arrow, `check` says.
 
 ## What `check` says
 
@@ -274,6 +285,6 @@ Each of these comes with the file, the line, and what to write instead. **They a
 - An arrow where nobody can read what can be counted on.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
 - Steps on the first page that stand under a heading, because nobody sees them at the start.
-- Something that stands on something else in a picture, such as words on an arrow. Then a box has to move a little.
+- Something that stands on something else in a picture, such as words on an arrow, or a box from outside on the frame. Then a box has to move a little.
 
 It looks at the map alone. What the code does, and what people ask, it doesn't know.
