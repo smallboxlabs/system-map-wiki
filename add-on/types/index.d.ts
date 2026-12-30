@@ -10,12 +10,12 @@ export type SentMap = {
 };
 
 export type Menu = {
-  /** Nothing of it is there before somebody has typed /maps, and after they have hidden it. */
-  shows: "nothing" | "button" | "list";
   /** As they were when somebody looked last. */
   maps: readonly SentMap[];
   /** The first one that is on the screen. It moves when there are more than fit. */
   from: number;
+  /** Where the arrow stands: at the short name of a map, or at "more". */
+  at: string;
   /** What it is doing right now, or what went wrong. */
   says: string;
 };

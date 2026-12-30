@@ -30,14 +30,14 @@ Claude Code gets the add-on then, or its newest version when you have it already
 /plugin install system-map --marketplace smallboxlabs/system-map-wiki
 ```
 
-It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newer. The menu `/maps` needs Claude Code 2.1.333.
+It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newer. The menu `/maps` needs Claude Code 2.1.337.
 
 ## What it brings
 
 - `/system-map:make` makes a map, or changes one. You can also just ask for a map.
 - `/system-map:together` explores something with you while the map grows. You can also just say that you want to.
 - `/system-map:link` gets a link to a map. It also sends a new version to the same link, and takes a map back.
-- `/maps` opens a menu with the maps that you have sent, right above the line where you type. A click opens one in your browser, or its number on the keyboard does. Claude has no part in that, so you can do it while Claude is at work. You write nothing down for it: every map that you send stands on your list by itself. After the first time a small button stays there, until you click on "Hide". The menu is there only in a terminal.
+- `/maps` opens a menu with the maps that you have sent, like the one that Claude Code has behind `/model`. Choose one with the arrow keys and Enter, with its number, or with a click. It opens in your browser, and the menu is gone. Claude has no part in that, so you can do it while Claude is at work. You write nothing down for it: every map that you send stands on your list by itself. The menu is there only in a terminal.
 - A reader that knows nothing. `/system-map:make` calls it.
 
 It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with, also in a project that has another one. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
@@ -46,7 +46,7 @@ It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the 
 
 Claude Code asks you before it changes a file or runs a command, unless you have told it otherwise. A map has many small files. So press Shift+Tab until it says "accept edits", and it won't ask about each of them. Then nothing waits for you while you do something else.
 
-For six commands of this add-on it never asks, or it would in every round of a talk: they look at a map, open it, say what a link would send, and write questions beside the map. A small program in this folder, `without-asking.mjs`, says which six, and does nothing else. The only other one here is the menu, `hooks/menu.tsx`. It runs two commands of the app, and only when you open it or click on a map: one gets your list, and the other one opens a map. It never sees your key or a link.
+For six commands of this add-on it never asks, or it would in every round of a talk: they look at a map, open it, say what a link would send, and write questions beside the map. A small program in this folder, `without-asking.mjs`, says which six, and does nothing else. The only other one here is the menu, `hooks/menu.tsx`. It runs two commands of the app, and only when you open it or choose a map: one gets your list, and the other one opens a map. It never sees your key or a link.
 
 ## What leaves your computer
 

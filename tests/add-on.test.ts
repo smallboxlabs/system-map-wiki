@@ -1,5 +1,5 @@
 // The add-on for Claude Code is text, one small program and a menu. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
-// What the menu does when somebody clicks is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
+// What the menu does when somebody chooses a map is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
