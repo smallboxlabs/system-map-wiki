@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { and, but, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "../../tests/maps.ts";
-import { inOneRow, level, openFor, opensAt, type Pictures, picturesFrom, wayTo, whereSeen } from "./level.ts";
+import { inOneRow, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo, whereSeen } from "./level.ts";
 import { allPages, pageAt, partsIn, type Texts } from "./map.ts";
 import { read, stepsIn } from "./read.ts";
 
@@ -226,7 +226,7 @@ describe("which part has to be open to see a page [system-map: arrows/what-can-i
 });
 
 describe("where a step of a story is seen [system-map: arrows/what-can-i-count-on-here]", () => {
-  const at = (texts: Texts, part: string, ...places: string[]) => whereSeen(mapOf(texts), level(mapOf(texts), part), places);
+  const at = (texts: Texts, part: string, ...places: string[]) => whereSeen(seenIn(level(mapOf(texts), part)), places);
 
   test("at one place, so it has one number: the first of its arrows in this picture", () => {
     expect(at(ownMap, "system", "arrows/bring-the-map-up-to-date", "arrows/what-has-been-asked")).toBe("arrows/bring-the-map-up-to-date");
@@ -248,8 +248,18 @@ describe("where a step of a story is seen [system-map: arrows/what-can-i-count-o
     for (const texts of [newspaper, roomBooking, webShop, ownMap]) {
       const map = mapOf(texts);
       const stories = [...map.events.map((e) => [e.page, openFor(map, e)!, e.steps] as const), ["the first page", opensAt(map)!, stepsIn(map.parts.find((p) => p.name === opensAt(map))!.before)] as const];
-      expect(stories.flatMap(([page, part, steps]) => steps.flatMap((s, i) => (whereSeen(map, level(map, part), s.at) ? [] : [`${page}, step ${i + 1}`])))).toEqual([]);
+      expect(stories.flatMap(([page, part, steps]) => steps.flatMap((s, i) => (whereSeen(seenIn(level(map, part)), s.at) ? [] : [`${page}, step ${i + 1}`])))).toEqual([]);
     }
+  });
+  test("where a box has the mark for a question, it has the number of the step too", () => {
+    for (const map of [newspaper, roomBooking, webShop, ownMap].map(mapOf))
+      for (const seen of map.parts.map((p) => level(map, p.name)))
+        for (const { part, pages } of seen.boxes) expect(pages.map((page) => whereSeen(seenIn(seen), [page]))).toEqual(pages.map(() => `parts/${part}`));
+  });
+  test("every place has the numbers of its steps, in their order, and a step that nobody sees here has none", () => {
+    const steps = [["parts/desk"], ["arrows/i-need-a-room-at-ten"], ["arrows/write-this-name-down"], [], ["parts/calendar", "parts/desk"], ["parts/desk", "arrows/write-this-name-down"]].map((at) => ({ of: [], at, line: 1 }));
+    expect([...numbersIn(level(mapOf(roomBooking), "bookings"), steps)]).toEqual([["parts/desk", [1]], ["arrows/write-this-name-down", [3, 6]], ["parts/calendar", [5]]]);
+    expect([...numbersIn(level(mapOf(roomBooking), "system"), steps)]).toEqual([["parts/bookings", [1, 3, 5, 6]], ["arrows/i-need-a-room-at-ten", [2]]]);
   });
 });
 

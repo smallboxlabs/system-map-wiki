@@ -2,10 +2,12 @@
 // somebody should know who is named in it, and what leads into their own network. This finds what has a place of its own on a map. What the words
 // themselves give away, only a person can tell.
 
-import { withoutRemarks } from "./facts.ts";
+import { splitPage, withoutRemarks } from "./facts.ts";
 import { allPages, type SystemMap, type Texts } from "./map.ts";
+import { linksFrom, onlyWhatIsSeen } from "./markdown.ts";
 import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
-import { read } from "./read.ts";
+import { asSeen, INSTRUCTIONS, onlyWords, read } from "./read.ts";
+import { onlySeen } from "./unseen.ts";
 
 export type Names = {
   /** In the order in which they come, each once. */
@@ -29,12 +31,18 @@ export function forOthers({ map: texts, questions }: Files): Files {
   const { map } = read(texts);
   const { name, opens, responsible, keptBy, places } = map;
   const [settings, itsPlaces, words] = [texts["map.json"], texts["places.json"], texts["words.md"]];
+  const pages = allPages(map).map((p) => p.page);
+  const itsWords = (page: string) => {
+    const text = asSeen(texts[`${page}.md`]!);
+    const { bodyAt } = splitPage(text);
+    return withoutRemarks(text.slice(0, bodyAt)) + onlyWhatIsSeen(text.slice(bodyAt), linksFrom(page, (to) => pages.includes(to) || to === INSTRUCTIONS));
+  };
   return {
     map: {
       ...(settings !== undefined && { "map.json": onlyThis(settings, { format: 1, name, opens, responsible, keptBy }) }),
       ...(itsPlaces !== undefined && { "places.json": onlyThis(itsPlaces, places) }),
-      ...(words !== undefined && { "words.md": words }),
-      ...Object.fromEntries(allPages(map).map(({ page }) => [`${page}.md`, withoutRemarks(texts[`${page}.md`]!)])),
+      ...(words !== undefined && { "words.md": onlyWords(onlyWhatIsSeen(asSeen(words), () => null)) }),
+      ...Object.fromEntries(pages.map((page) => [`${page}.md`, itsWords(page)])),
     },
     questions: Object.fromEntries(readQuestions(questions).questions.map((q) => {
       const { at, answers } = q;
@@ -43,7 +51,7 @@ export function forOthers({ map: texts, questions }: Files): Files {
   };
 }
 
-const said = ({ who, day, words }: Answer): Answer => ({ who, day, words });
+const said = ({ who, day, words }: Answer): Answer => ({ who: onlySeen(who), day, words: onlySeen(words) });
 
 /** A file of JSON in which nothing else stands. When that is so already, it stays as somebody has written it. */
 function onlyThis(text: string, its: object): string {

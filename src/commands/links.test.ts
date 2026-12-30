@@ -53,6 +53,7 @@ const linkIn = (says: string) => {
 };
 const opens = async (says: string) => (await openLink(linkIn(says))) as Sent;
 const mapsThere = () => [...hub.there.keys()].filter((k) => k.startsWith("maps/")).map((k) => k.slice(5));
+const loseTheList = () => [...hub.there.keys()].filter((k) => k.startsWith("lists/")).forEach((k) => hub.there.delete(k));
 const linkFile = (folder: string) => path.join(folder, ".system-map-wiki", ".link");
 /** What a map shows. Its instructions are only for the team, and stay with it. */
 const shownIn = (folder: string) => {
@@ -147,6 +148,35 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     expect(linkIn((await sayTo({}, folder, "link", "--yes")).says).address).not.toBe(address);
   });
 
+  test("a folder from somebody else can't change a map of theirs by saying that it is its own, also when their list has lost it", async () => {
+    const { address } = linkIn((await sayTo({}, copy(), "link", ...ours(), "--yes")).says);
+    const before = hub.there.get(`maps/${address}`)!.locked;
+    const fromSomebodyElse = (says: string) => {
+      const folder = copy();
+      change(folder, "map.json", (text) => text.replace(NAME, "Something else"));
+      writeFileSync(linkFile(folder), says);
+      return folder;
+    };
+    for (const isLost of [false, true]) {
+      if (isLost) loseTheList();
+      for (const letters of [7, 14, 21, 22]) {
+        const folder = fromSomebodyElse(address.slice(0, letters));
+        const [asks, back] = [await sayTo({}, folder, "link"), await sayTo({}, folder, "take-back", "--yes")];
+        if (letters < 22) {
+          expect([letters, asks.says.includes("takes the place"), back]).toEqual([letters, false, { status: 1, says: "", complains: "The map of this project isn't among those that you have sent. All of them: npx system-map-wiki links" }]);
+          continue;
+        }
+        const its = `${NAME}, sent on 30 December 2026${isLost ? ", and your list has lost it" : ""}`;
+        const sends = await sayTo({}, folder, "link", "--yes");
+        expect(sends.says).toContain(`This takes the place of what you have sent before: ${its}. Everybody who has that link sees this version from then on.\nThat one is called "${NAME}", and this one "Something else".`);
+        expect([sends.status, sends.complains]).toEqual([1, `Nobody is here to say yes. Nothing was sent. To do it without being asked: npx system-map-wiki link --instead-of ${address.slice(0, 7)} --yes`]);
+        expect(back.says).toBe(`The link to this map would open nothing any more, for nobody:\n\n  ${address.slice(0, 7)}  ${its}\n\nThe map in this folder is called "Something else". So look whether you mean this one.`);
+        expect([back.status, back.complains]).toEqual([1, `Nobody is here to say yes. Nothing has changed. To do it without being asked: npx system-map-wiki take-back ${address.slice(0, 7)} --yes`]);
+      }
+      expect(hub.there.get(`maps/${address}`)!.locked).toBe(before);
+    }
+  });
+
   test("a colleague who has the same project gets a link of their own, also when the address came along", async () => {
     const folder = copy();
     const mine = await sayTo({}, folder, "link", ...ours(), "--yes");
@@ -180,8 +210,12 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
 
   test("it names every address that stands in the map, so somebody can see it before it goes", async () => {
     const folder = copy();
-    writeFileSync(path.join(folder, "system-map/words.md"), "- **board**: [here](http://10.0.0.7:8080/board), or write to anna@our-team.example.\n");
-    expect((await sayTo({ answers: false }, folder, "link")).says).toContain("Addresses in it: http://10.0.0.7:8080/board and anna@our-team.example\n");
+    const desk = path.join(folder, "system-map/parts/desk.md");
+    writeFileSync(desk, `${readFileSync(desk, "utf8")}\nThe board stands [here](http://10.0.0.7:8080/board), or write to anna@our-team.example.\n`);
+    writeFileSync(path.join(folder, "system-map/words.md"), "- **board**: [here](http://10.0.0.9/board).\n");
+    const { says } = await sayTo({ answers: false }, folder, "link");
+    expect(says).toContain("Addresses in it: http://10.0.0.7:8080/board and anna@our-team.example\n");
+    expect(says).not.toContain("10.0.0.9"); // no page shows where a link among the words leads, so it doesn't go
   });
 
   test("a map with a mistake isn't sent", async () => {
@@ -354,17 +388,24 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const folder = copy();
     const sent = await sayTo({}, folder, "link", ...ours(), "--yes");
     const { address } = linkIn(sent.says);
-    const loseTheList = () => [...hub.there.keys()].filter((k) => k.startsWith("lists/")).forEach((k) => hub.there.delete(k));
     loseTheList();
     expect((await sayTo({}, folder, "links")).says).toBe("You have sent nothing, or you have taken all of it back.");
-    expect((await sayTo({}, folder, "links", address.slice(0, 7))).says).toBe(`Whoever has a link can open its map:\n\n  a map that your list has lost\n  ${hub.address}/${address}#${linkIn(sent.says).key}`);
+    expect((await sayTo({}, folder, "links", address.slice(0, 7))).says).toBe(`Whoever has a link can open its map:\n\n  ${NAME}, sent on 30 December 2026, and your list has lost it\n  ${hub.address}/${address}#${linkIn(sent.says).key}`);
     const project = empty("a new project");
-    expect((await sayTo({}, project, "fetch", address.slice(0, 7))).says).toContain(`"${NAME}" stands in this folder now, in system-map, as you have sent it on 30 December 2026.`);
+    const asks = await sayTo({}, project, "fetch", address.slice(0, 7));
+    expect([asks.status, asks.says, readdirSync(project)]).toEqual([1, "Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of 30 December 2026.", []]);
+    expect((await sayTo({}, project, "fetch", address.slice(0, 7), "--yes")).says).toContain(`"${NAME}" stands in this folder now, in system-map, in the version of 30 December 2026.`);
     const again = await sayTo({ today: "2027-01-04" }, folder, "link", "--yes");
-    expect(again.says).toContain("This takes the place of what you have sent before: a map that your list has lost. Everybody who has that link sees this version from then on.");
+    expect(again.says).toContain(`This takes the place of what you have sent before: ${NAME}, sent on 30 December 2026, and your list has lost it. Everybody who has that link sees this version from then on.`);
     expect([linkIn(again.says).address, (await them().all()).map((m) => m.day), mapsThere()]).toEqual([address, ["2027-01-04"], [address]]);
     loseTheList();
-    expect((await sayTo({}, folder, "take-back", "--yes")).says).toContain(`  ${address.slice(0, 7)}  a map that your list has lost\n\nIt is gone.`);
+    const there = hub.there.get(`maps/${address}`)!;
+    hub.there.set(`maps/${address}`, { ...there, locked: Buffer.from("broken") });
+    const [broken, back] = [await sayTo({}, folder, "link", "--yes"), await sayTo({}, folder, "take-back", "--yes")];
+    expect([broken.status, broken.says]).toEqual([1, expect.stringContaining("Nobody can tell what that one is called, because it can't be opened. When it is another map, it needs a link of its own: delete ")]);
+    expect([back.status, back.says]).toEqual([1, expect.stringContaining(`  ${address.slice(0, 7)}  a map that your list has lost\n\nThe map in this folder is called "${NAME}". So look whether you mean this one.`)]);
+    hub.there.set(`maps/${address}`, there);
+    expect((await sayTo({}, folder, "take-back", "--yes")).says).toContain(`  ${address.slice(0, 7)}  ${NAME}, sent on 4 January 2027, and your list has lost it\n\nIt is gone.`);
     expect(mapsThere()).toEqual([]);
   });
   const hasAKeyOnce = () => existsSync(path.join(home, KEY_FILE)) || hasAKey();
@@ -414,7 +455,7 @@ describe("fetch", () => {
     expect(nobody.says).toBe("What stands there isn't what you have sent last, on 4 January 2027. It is the version of 30 December 2026. Perhaps your last one didn't arrive.");
     expect([nobody.status, nobody.complains, readdirSync(project)]).toEqual([1, `Nobody is here to say yes. Nothing was written. To do it without being asked: npx system-map-wiki fetch ${address.slice(0, 7)} --yes`, []]);
     expect((await sayTo({ answers: false }, project, "fetch", address)).says).toContain("Bring it here all the same?\nNothing was written.");
-    expect((await sayTo({}, project, "fetch", address, "--yes")).says).toContain("as you have sent it on 30 December 2026.");
+    expect((await sayTo({}, project, "fetch", address, "--yes")).says).toContain("in system-map, in the version of 30 December 2026.");
     expect(textsOf(project)).toEqual(shownIn(folder));
   });
 });

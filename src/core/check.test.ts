@@ -59,6 +59,8 @@ const broken: Record<string, Broken[]> = {
     ["a part that is half an overview", but(webShop, "parts/shop.md", "---\n", "---\noverview: perhaps\n"), "parts/shop.md", 2, /"overview:" is yes for a part that only shows separate systems/],
     ["no end to them", but(webShop, MONEY, /\n---\n# Take/, "\n# Take"), MONEY, 1, /end with a line/],
     ["words in place of them", but(webShop, MONEY, /^---\n[\s\S]*?\n---/, "---\njust words\n---"), MONEY, 2, /can't be read/],
+    ["a & in front of the words, because YAML takes that word for itself", but(webShop, MONEY, /^gets: .*$/m, "gets: &co says yes"), MONEY, "gets:", /^"gets:" loses its first word, because of the & in front\. Put its words in quotes\.$/],
+    ["the same in a list", but(webShop, "arrows/how-many-are-left.md", "from: [shop-front,", "from: [&x shop-front,"), "arrows/how-many-are-left.md", 2, /loses its first word/],
   ],
   "3. names that don't exist": [
     ["a part in a fact", but(webShop, MONEY, "to: payment-company", "to: payment-compny"), MONEY, 3, /"payment-compny".*payment-company/],

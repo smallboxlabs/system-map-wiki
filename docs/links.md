@@ -31,7 +31,7 @@ Packed means gzip, and in it stands a text in UTF-8:
 
 `map` is the folder `system-map`, file by file, as [the format](format.md) says it, without what is only for the team: the address of its wiki, and its instructions. `questions` is the folder `.system-map-wiki`, and it is empty when somebody has left the questions out. Whoever finds something here that they don't know passes over it.
 
-A map can have 500,000 letters and 500 files, and 128 kB when it is locked. Something small that unpacks to more than that isn't unpacked any further.
+A map can have 500,000 letters and 500 files, and no file more than 40,000 letters. Locked, it can have 128 kB. Something small that unpacks to more than that isn't unpacked any further.
 
 ## The keys
 
@@ -65,11 +65,11 @@ A map stands at `/api/maps/<address>`, and a list at `/api/lists/<address>`.
 |---|---|
 | `GET` | gives what stands there, as `application/octet-stream`. The `ETag` is its SHA-256, in hexadecimal digits |
 | `HEAD` | says whether something stands there, with the same `ETag`. Neither of these two counts as a visit |
-| `PUT` | puts something there, or in the place of what stands there. With `If-Match` only when nothing newer has come, and with `If-None-Match: *` only when nothing is there |
+| `PUT` | puts something there, or in the place of what stands there. With `If-Match` only when nothing newer has come, and with `If-None-Match: *` only when nothing is there. The answer has the new `ETag`, and `{ "room": 97 }` when it was written: so many percent of the hub are still free |
 | `DELETE` | takes it away |
 | `POST /api/maps/<address>/opened` | says that somebody has the map on their screen, so it stays for two more years |
 
-`PUT` and `DELETE` need the proof, as `Authorization: Bearer <proof>`. Some hubs also want a pass with a `PUT`, as `Hub-Pass`.
+`PUT` and `DELETE` need the proof, as `Authorization: Bearer <proof>`. Some hubs also want a pass with a `PUT`, as `Hub-Pass`. Without them, nothing is even read.
 
 A map stays for two years after somebody has opened it last, or sent it anew. A list stays for five years after it was used last.
 
@@ -91,7 +91,7 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 
 - **Whoever has the whole link** can open the map. That is what a link is for. It also means that whatever carries the link could: a mail, a chat, or an AI that has got the link for you. Some of them open links by themselves, to look for bad ones. The link also stays in the list of pages that a browser has opened.
 - **Whoever has only the front of a link** can't read the map. They can see whether one stands there, how large it is, and when it changes.
-- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and nobody tells it what the map is called, or whose it is. But whenever you send a map or take one back, your list changes with it. So whoever watches the hub could work out which maps belong together. It could give out an older version of a map, or none. A changed one can only come from somebody who also has the whole link.
+- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and nobody tells it what the map is called, or whose it is. But when you send a map, take one back, or look at what you have sent, your computer asks for your list and for your maps right after each other. So whoever watches the hub in that moment could work out which maps belong together. It could give out an older version of a map, or none. A changed one can only come from somebody who also has the whole link.
 - **The company whose computers a hub runs on** may keep its own notes. For our hub that is Cloudflare. It keeps a part of all requests for at least a month: when something was asked for, at which address, and from where.
 - **A program that writes the # of a link as `%23`** makes the browser send the key along, as a part of the address. The hub's page puts the # back at once, and the map opens. But then the key has been where it should never be: in the hub's hands for that moment, and perhaps in those notes.
 - **Whoever can change the hub's page** could make it read the key, because the page opens the map in the browser of whoever has the link. If you don't want to believe that page, `npx system-map-wiki open` opens a link on your computer without it.
@@ -101,7 +101,7 @@ Nobody who looks for holes in such things for a living has looked at this one ye
 ## When somebody has seen what they shouldn't
 
 - **A link:** take the map back, and send it again. It gets a new link then, and the old one opens nothing.
-- **Your own key:** take back everything that you have sent, delete the file with the key, and send your maps again. You get a new key with the first one. As long as something is still there that belongs to the old key, whoever has seen it can change it.
+- **Your own key:** take back everything that you have sent, delete the file with the key, and send your maps again. You get a new key with the first one. And tell everybody who has one of the old links: whoever has seen the old key can still put something of their own at each of those addresses, and the old link would open it.
 
 ## When any of this changes
 
@@ -109,6 +109,6 @@ What is locked in another way gets another number in its first byte, and what wa
 
 ## A hub of your own
 
-Every program that answers these requests is one. Type its address once, with the first map from a computer, and it stands beside your key from then on: `npx system-map-wiki link --hub https://maps.our-team.example`. When it wants a pass, write it into that file as `"pass"`.
+Every program that answers these requests is one. Type its address once, with the first map from a computer, and it stands beside your key from then on: `npx system-map-wiki link --hub https://maps.our-team.example`. When it wants a pass, write it into that file as `"pass"`. A pass can be long, because nobody has to remember it.
 
 Never give up the name under which it stood. Whoever has that name next could read the key of everybody who opens an old link.

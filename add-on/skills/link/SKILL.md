@@ -28,7 +28,7 @@ With the first map comes the key of their own. Tell them where it is, and that t
 - **A new version** goes the same way as the first one, and the link stays. To keep the old one beside it, copy only its `system-map` into a new folder, and send it from there.
 - **When the map that was sent from this folder has another name,** the program doesn't take `--yes` for a yes. Ask which it is. The same map under a new name: then the command that it prints sends it. Another map, because somebody has copied the folder: then delete `.system-map-wiki/.link` there and begin again, so it gets a link of its own.
 - **Take one back:** `npx -y system-map-wiki@0.2.0 take-back <short name>` says which one it would be. After the yes, the same with `--yes`. The link opens nothing any more. What somebody has seen by then, nobody can take back.
-- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions, which never go along.
+- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions, which never go along. When it says that something else stands there than what they have sent last, or that nobody can tell, say that to them, and add `--yes` only after they have said yes.
 
 A map goes by itself when nobody has opened it for two years.
 

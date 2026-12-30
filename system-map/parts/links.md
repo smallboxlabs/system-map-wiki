@@ -24,7 +24,7 @@ It is the only part that sends something away from your computer. So whoever wan
 - What was locked once is opened by every later version of this app.
   - Why: a link that somebody put into a document has to work in three years.
 - It takes only what browsers and Node bring along: HKDF, AES-GCM and gzip. Nothing about it is our own invention.
-- What isn't a map isn't shown as one. Something small that unpacks to something huge isn't unpacked.
+- What isn't a map isn't shown as one. Something small that unpacks to something huge isn't unpacked. And no page can be so long that a browser stands still with it.
   - Why: anybody can send something to the hub, and nobody there can look at it first.
 - A link can lead to a hub of somebody else. That one can't send this computer on to another address, and what it says stands behind its name.
   - Why: whoever sends such a link chooses where it leads, and that can be a place that only this computer can reach.

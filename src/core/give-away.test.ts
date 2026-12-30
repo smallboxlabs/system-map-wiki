@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { and, askedIn, newspaper, oldAndNew, ownMap, roomBooking, tiny, withWindowsLineEnds } from "../../tests/maps.ts";
 import { forOthers, read, readQuestions, readSent, type Texts, whatItNames, whatStays } from "./index.ts";
@@ -66,6 +67,70 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
       expect(read(its.map).map).toEqual(read(map).map);
       expect(readQuestions(its.questions).questions).toMatchObject([{ at: "parts/note", who: "Carla", words: "Why?", answers: [{ who: "Anna", words: "So." }] }]);
     }
+  });
+  const words = (body: string) => ({ ...page("responsible for: x"), "parts/note.md": `---\ninside: system\nresponsible for: x\n---\n# Note\n\n${body}\n` });
+  test.each([
+    ["the title of a link", 'See [the desk](desk.md "SECRET"), and [the board](https://board.example/x "SECRET").'],
+    ["what a link to a page has behind it", "See [the desk](desk.md#SECRET)."],
+    ["where a link leads that the wiki doesn't follow", "See [the *notes*](../../notes/SECRET.md), and [write](mailto:SECRET@our-team.example)."],
+    ["a link that is written once and used by its name", 'See [the board][SECRET], [SECRET 2][] and [the desk][d].\n\n[SECRET]: https://board.example/x "SECRET"\n[SECRET 2]: desk.md\n[d]: desk.md\n'.replace("[SECRET 2][]", "[it][SECRET 2]")],
+    ["one that nobody uses", "Words.\n\n[old]: https://intranet.example/SECRET\n\nMore words."],
+    ["a remark that is written as such a link", "- one\n\n[//]: # (SECRET)\n\n- two"],
+    ["the address of a picture, and its title", '![A *small* [picture]](https://intranet.example/SECRET.png "SECRET") and [![one](SECRET.png)](desk.md) and ![two][p]\n\n[p]: https://intranet.example/SECRET.png'],
+    ["the language of a piece of code", "```js SECRET\nx\n```\n\n- ~~~SECRET\n  y\n  ~~~"],
+  ])("and that is also %s", (_, body) => {
+    for (const map of [words(body), withWindowsLineEnds(words(body)), words(`> ${body.replaceAll("\n", "\n> ")}`)]) {
+      expect(read(map).wrong).toEqual([]);
+      expect(JSON.stringify(map)).toContain("SECRET");
+      const its = goes(map).map;
+      expect(JSON.stringify(its)).not.toContain("SECRET");
+      expect(read(its).map).toEqual(read(map).map);
+    }
+  });
+  test("and in words.md it is everything beside its words, and where a link in there leads", () => {
+    const shown = "- **Desk**: where [people](SECRET.md) sit.\n  Also at night.\n  - and here\n";
+    for (const text of [`# Words\n\nSECRET ends in May.\n\n${shown}`, `${shown}- SECRET wants to leave\n- **Board**: ours\n`, `## SECRET\n\n> SECRET\n\n| SECRET |\n|---|\n| x |\n\n${shown}`, `---\nnote: SECRET\n---\n\n${shown}`, `# SECRET\n\n${shown}`]) {
+      const map = { ...tiny, "words.md": text };
+      const its = goes(map).map;
+      expect(its["words.md"]).not.toContain("SECRET");
+      expect(its["words.md"]).toContain("sit.\n  Also at night.\n  - and here");
+      expect(read(its).map).toEqual(read(map).map);
+    }
+  });
+  test("a mark that turns words round hides nothing: not in front of the facts, and not in them", () => {
+    const text = page("# SECRET\nresponsible for: x")["parts/note.md"]!;
+    for (const now of [`\u202A${text}`, text.replace("---", "-\u202A--"), `\uFEFF${text}`]) {
+      const map = { ...tiny, "parts/note.md": now };
+      expect(read(map).wrong).toEqual([]);
+      expect(goes(map).map["parts/note.md"]).toBe("---\ninside: system\nresponsible for: x\n---\n# Note\n".replace("system\n", "system\n\n"));
+    }
+  });
+  test("letters that nobody can see stay here: in the questions, in the names, and in the words", () => {
+    const SECRET = [..."SECRET"].map((l) => String.fromCodePoint(0xe0000 + l.codePointAt(0)!)).join("");
+    const map = { ...tiny, "map.json": tiny["map.json"]!.replace("Tiny", `Tiny${SECRET}`), "words.md": `- **Desk**: ours${SECRET}\n`, "parts/note.md": `---\ninside: system\nresponsible for: x${SECRET}\n---\n# Note\n\nMore.${SECRET}\n` };
+    const asked = { "why-1.json": JSON.stringify({ at: "parts/note", who: `Carla${SECRET}`, day: "2026-12-30", words: `Why?${SECRET}`, answers: [{ who: "Anna", day: "2026-12-30", words: `So.${SECRET}` }] }) };
+    const its = JSON.stringify(goes(map, asked));
+    expect(its).not.toMatch(/[\u{E0000}-\u{E007F}]|udb40/iu);
+    for (const word of ["Tiny", "ours", "More.", "Carla", "Why?", "So."]) expect(its).toContain(word);
+  });
+  test("whatever somebody writes: it is read the same way afterwards, and what no page shows has gone", async () => {
+    const pieces = ["\u{E0053}\u{E0045}", "\u{1F3F4}", "&#xE0053;", "[a", "[a]", "](desk.md", "](../../SECRET.md", "](mailto:SECRET", "](https://a.example/", ' "SECRET"', ")", "[b][c]", "[c]", "\n\n[c]: desk.md\n", "\n\n[c]: ../../SECRET\n", "\n\n[//]: # (SECRET)\n", "![", "!", "*", "_", "`", "```SECRET\n", "\n```\n", "\n", "\n\n", "\n- ", "\n1. ", "\n> ", "    ", "| a | b |\n|---|---|\n", "|", "\\", "&amp;", "<b>", "<https://b.example>", " www.c.example ", "[^d]", "\n\n[^d]: ", "word", " ", "~~", "# ", "\n## "];
+    await fc.assert(
+      fc.property(fc.array(fc.constantFrom(...pieces), { maxLength: 14 }), (its) => {
+        const { "map.json": settings, "parts/system.md": system, "parts/desk.md": desk } = tiny;
+        const map = { "map.json": settings!, "parts/system.md": system!, "parts/desk.md": desk!, "parts/note.md": words(its.join(""))["parts/note.md"]! };
+        const there = goes(map).map;
+        const seen = (texts: Texts) => {
+          const { map: of, wrong } = read(texts);
+          return { of: JSON.stringify(of, (name, value) => (name === "line" ? 0 : value)), isWrong: wrong.length > 0 }; // it can stand in another line of the file
+        };
+        const before = seen(map);
+        expect(seen(there).of).toBe(before.of);
+        expect(there["parts/note.md"]).not.toMatch(/[\u{E0000}-\u{E007F}]/u);
+        if (!before.isWrong && !before.of.includes("SECRET")) expect(there["parts/note.md"]).not.toContain("SECRET");
+      }),
+      { numRuns: Number(process.env.RUNS ?? 400) },
+    );
   });
   test("what stands there as words stays, also when it looks like a remark", () => {
     for (const map of [page(`responsible for: "the board # 7"`), page("responsible for: |\n  # 7 is ours\n  and more"), page("responsible for: board#7"), and(tiny, "parts/desk.md", "\n# 7\n\n<!-- everybody sees this -->\n")])

@@ -41,7 +41,7 @@ export function App() {
   );
 }
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent }, trouble, askNow }: { all: Everything; trouble: string; askNow: () => Promise<Everything | null> }) {
+function Wiki({ all: { map, wrong, questions, shared, you, sent, drawings }, trouble, askNow }: { all: Everything; trouble: string; askNow: () => Promise<Everything | null> }) {
   const [mine, setMine] = useState(() => (sent ? [] : askedHere(map.name))); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
   useEffect(() => setEver((all) => [...without(all, questions), ...questions]), [questions]);
@@ -59,7 +59,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent }, trouble, askN
   const page = pageAt(map, open);
   const [lit, setLit] = useState<readonly string[]>([]);
   const [first] = useState(() => new Map(questions.map((q) => [q.id, q.answers.length]))); // what stood there when somebody opened this page
-  const here = useMemo<Here>(() => ({ map, questions, shared, you, sent, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }), [map, questions, shared, you, sent, open, question, part, first, lit]);
+  const here = useMemo<Here>(() => ({ map, questions, shared, you, sent, drawings, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }), [map, questions, shared, you, sent, drawings, open, question, part, first, lit]);
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
   const [words, setWords] = useState<Record<string, string>>({}); // everything that somebody has typed and not yet saved

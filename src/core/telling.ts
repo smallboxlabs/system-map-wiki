@@ -39,7 +39,8 @@ export function tellingOf(map: SystemMap, questions: readonly Question[], name: 
     return inThere.length ? `${inARow(inThere.map(title))} (inside ${title(box)})` : title(box);
   };
   const told = [part, partNamed(map, opensAt(map))!].flatMap((p) => stepsIn(p.before)).flatMap((s) => s.at);
-  const nth = ({ arrow }: { arrow: string }) => (told.includes(arrow) ? told.indexOf(arrow) : told.length);
+  const first = new Map(told.map((page, i) => [page, i] as const).reverse());
+  const nth = ({ arrow }: { arrow: string }) => first.get(arrow) ?? told.length;
   const arrows = seen.arrows.toSorted((a, b) => nth(a) - nth(b)).map(({ arrow: page, from, to }) => {
     const arrow = pageAt(map, page) as Arrow;
     const facts = [arrow.note && sentence(arrow.note), arrow.when && `When: ${ended(arrow.when)}`, arrow.gets && `What comes back: ${ended(arrow.gets)}`, arrow.aside ? "It is beside the main way." : ""];

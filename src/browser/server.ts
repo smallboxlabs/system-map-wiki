@@ -3,16 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import type { Question, Remark, SystemMap } from "../core/index.ts";
 import type { Sent as SentMap } from "../links/index.ts";
+import type { Drawings } from "./beside.ts";
 import { IS_SENT, readBeside, useSent } from "./sent.ts";
 
 /**
  * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
  * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, to look at and not to
- * change. It is empty when this is a project's own map.
+ * change, and "drawings" are its pictures. With a project's own map, the day is empty and there are none: each is drawn when somebody looks at it.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; drawings: Drawings | null };
 /** What the server says. When somebody has opened a link with it, on their own computer, it has only the texts, and the page reads them. */
-type Said = Omit<Everything, "sent"> | { theirs: SentMap };
+type Said = Omit<Everything, "sent" | "drawings"> | { theirs: SentMap };
 /** What the server said last, and why there is nothing newer. */
 type Now = { all: Everything | null; trouble: string };
 
@@ -63,7 +64,7 @@ function follow(tell: (news: Partial<Now>) => void) {
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "" }, trouble: "" });
+      tell({ all: { ...said, sent: "", drawings: null }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });

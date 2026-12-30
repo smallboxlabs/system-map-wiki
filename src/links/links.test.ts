@@ -105,9 +105,12 @@ describe("somebody sends a map [system-map: arrows/give-me-a-link, events/somebo
   });
 
   test("a map that is too large isn't sent, and stands on no list", async () => {
-    const noise = Array.from({ length: 6000 }, () => newKey()).join("");
-    await expect(sends("Too much", { ...payments, map: { "map.json": noise } })).rejects.toThrow("This is too large for a link");
+    const noise = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`parts/p${i}.md`, Array.from({ length: 850 }, () => newKey()).join("")]));
+    await expect(sends("Too much", { ...payments, map: noise })).rejects.toThrow("This is too large for a link");
     await expect(sends("Too many", { ...payments, map: Object.fromEntries(Array.from({ length: 501 }, (_, i) => [`parts/p${i}.md`, ""])) })).rejects.toThrow("This is too large for a link");
+    const long = "word ".repeat(8001);
+    await expect(sends("Too long", { ...payments, map: { ...payments.map, "parts/desk.md": long } })).rejects.toThrow("parts/desk.md is too long for a link. A page can have 40,000 letters");
+    await expect(sends("Too long", { ...payments, questions: { "a-1.json": long } })).rejects.toThrow("a-1.json is too long for a link");
     expect(hub.heard).toEqual([]);
   });
 

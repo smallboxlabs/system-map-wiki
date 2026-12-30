@@ -18,9 +18,10 @@ export const textOfList = ({ maps, others, more }: List): string => JSON.stringi
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOST_FILES = 500; // with many more, a browser would stand still for whoever opens it
+const LONGEST = 40_000; // and with a page that is much longer than this. Our longest one has 12,000 letters
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
-const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string");
+const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string" && text.length <= LONGEST);
 const isKept = (x: unknown): x is Kept => isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && ["string", "undefined"].includes(typeof x.version);
 
 function parsed(text: string): Record<string, unknown> {
@@ -30,6 +31,12 @@ function parsed(text: string): Record<string, unknown> {
   } catch {
     return {};
   }
+}
+
+/** Why nobody could open this when it is sent, or nothing. */
+export function tooLong({ map, questions }: Sent): string {
+  const [file] = [map, questions].flatMap((of) => Object.keys(of).filter((name) => of[name]!.length > LONGEST));
+  return file ? `${file} is too long for a link. A page can have ${LONGEST.toLocaleString("en")} letters, and more than that nobody reads.` : "";
 }
 
 export function readMap(text: string): Sent | null {

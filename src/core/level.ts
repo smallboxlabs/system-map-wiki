@@ -1,7 +1,7 @@
 // What is seen when a part is open: the parts inside it, and around them everything it deals with. See "What is seen when a part is open"
 // in docs/format.md.
 
-import { type AnyPage, around, type Arrow, pageAt, type Part, partNamed, partsIn, placeOf, type SystemMap } from "./map.ts";
+import { type AnyPage, around, type Arrow, type Part, partNamed, partsIn, placeOf, type SystemMap, type Told } from "./map.ts";
 
 export type Level = {
   /** The open part. It is the frame of the picture. */
@@ -89,23 +89,24 @@ export function level(map: SystemMap, part: string): Level {
     const outside = chain.filter((n) => !holding.has(n));
     return outside.length ? { box: outside.at(-1)!, inside: false } : null;
   };
+  const seen = new Map(map.parts.map(({ name }) => [name, seenAs(name)])); // each once, however many arrows name it
 
   const boxes = new Map<string, boolean>(partsIn(map, part).map((p) => [p.name, true]));
   const pages = new Map<string, string[]>(); // what a box stands for
   const standsFor = (box: string, { page }: AnyPage) => pages.set(box, [...(pages.get(box) ?? []), page]);
 
   for (const p of map.parts) {
-    const seen = seenAs(p.name);
-    if (!seen) continue;
-    standsFor(seen.box, p);
-    if (!seen.inside && isOutermost) boxes.set(seen.box, false);
+    const its = seen.get(p.name);
+    if (!its) continue;
+    standsFor(its.box, p);
+    if (!its.inside && isOutermost) boxes.set(its.box, false);
   }
 
   const arrows: Level["arrows"] = [];
   for (const arrow of map.arrows) {
-    const to = seenAs(arrow.to);
+    const to = seen.get(arrow.to);
     if (!to) continue;
-    const ends = arrow.from.map(seenAs).filter((e) => e !== null);
+    const ends = arrow.from.flatMap((name) => seen.get(name) ?? []);
     const from = ends.filter((e) => e.box !== to.box && (e.inside || to.inside || isOutermost));
     if (from.length) {
       for (const e of [...from, to]) if (!e.inside) boxes.set(e.box, false);
@@ -117,14 +118,26 @@ export function level(map: SystemMap, part: string): Level {
   return { part, boxes: inOrder.map((p) => ({ part: p.name, inside: boxes.get(p.name)!, pages: pages.get(p.name)! })), arrows };
 }
 
-/** Where a step of a story is seen in this picture: at the first of its arrows that stands here, and otherwise at the box where it happens. So it has one number. */
-export function whereSeen(map: SystemMap, { boxes, arrows }: Level, at: readonly string[]): string | null {
-  const arrow = at.find((page) => arrows.some((a) => a.arrow === page));
-  if (arrow) return arrow;
-  for (const page of at.map((p) => pageAt(map, p))) {
-    const ends = page?.kind === "arrows" ? [...page.from, page.to] : page?.kind === "parts" ? [page.name] : [];
-    const box = ends.length ? boxes.find((b) => ends.every((end) => around(map, end).some((p) => p.name === b.part))) : undefined;
-    if (box) return `parts/${box.part}`;
-  }
-  return null;
+/** Where every page is seen in this picture: an arrow that stands here at itself, and everything else at the box that stands for it. */
+export const seenIn = ({ boxes, arrows }: Level): ReadonlyMap<string, string> =>
+  new Map([...boxes.flatMap(({ part, pages }) => pages.map((page) => [page, `parts/${part}`] as const)), ...arrows.map(({ arrow }) => [arrow, arrow] as const)]);
+
+/** Where a step of a story is seen: at the first of its arrows that stands here, and otherwise at the first box. So it has one number. */
+export function whereSeen(seen: ReadonlyMap<string, string>, at: readonly string[]): string | null {
+  const places = at.flatMap((page) => seen.get(page) ?? []);
+  return places.find((place) => place.startsWith("arrows/")) ?? places[0] ?? null;
+}
+
+/** The numbers of a story's steps, at the places where this picture shows them. */
+export function numbersIn(level: Level, steps: readonly Told[]): ReadonlyMap<string, number[]> {
+  const seen = seenIn(level);
+  const numbers = new Map<string, number[]>();
+  steps.forEach(({ at }, i) => {
+    const place = whereSeen(seen, at);
+    if (place === null) return;
+    const its = numbers.get(place) ?? [];
+    its.push(i + 1);
+    numbers.set(place, its);
+  });
+  return numbers;
 }

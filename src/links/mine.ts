@@ -5,7 +5,7 @@ import { type Hub, keep, type Place, takeAway, versionAt, whatStandsAt } from ".
 import { listName, newName, SHORT, type Theirs, theirs } from "./keys.ts";
 import { linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, unlock, versionOf } from "./lock.ts";
-import { EMPTY, type Kept, type List, readList, readMap, type Sent, textOfList, textOfMap } from "./packets.ts";
+import { EMPTY, type Kept, type List, readList, readMap, type Sent, textOfList, textOfMap, tooLong } from "./packets.ts";
 
 /** What stands in the hub for a map that somebody has sent: what they have sent last, something else, or nothing. That can also be because we have taken it away. */
 export type Stands = "as sent" | "something else" | "nothing" | "taken away";
@@ -98,7 +98,7 @@ export function whatIsMine(own: string, hub: Hub): Mine {
 
     async send(address, name, sent, { isNew }) {
       const text = textOfMap(sent);
-      if (!readMap(text)) throw new Error(TOO_LARGE); // nobody could open it
+      if (!readMap(text)) throw new Error(tooLong(sent) || TOO_LARGE); // nobody could open it
       const { key, proof } = await its(address);
       const locked = await lock(text, key);
       const version = await versionOf(locked);

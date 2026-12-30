@@ -3,7 +3,7 @@
 export { explanationOf } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
 export { forOthers, type Names, readSent, whatItNames, whatStays } from "./give-away.ts";
-export { inOneRow, type Level, level, openFor, opensAt, type Pictures, picturesFrom, wayTo, whereSeen } from "./level.ts";
+export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
   around, named, pageAt, partNamed, partsIn, placeOf,
@@ -14,3 +14,4 @@ export { pictureOf } from "./picture.ts";
 export { type Answer, answer, ask, fileOf, inShort, nameIn, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whoKnows, whoWrites } from "./questions.ts";
 export { read, stepsIn } from "./read.ts";
 export { dutyOf, type Telling } from "./telling.ts";
+export { onlySeen } from "./unseen.ts";

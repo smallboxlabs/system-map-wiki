@@ -3,6 +3,7 @@
 import { createContext, use } from "react";
 import { partNamed, type Question, type SystemMap } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
+import type { Drawings } from "./beside.ts";
 
 export type Here = {
   map: SystemMap;
@@ -13,6 +14,8 @@ export type Here = {
   you: string;
   /** The day on which somebody has sent this map: "2026-12-30". Then it is only to look at. Empty, when it is a project's own. */
   sent: string;
+  /** All pictures of such a map. They were drawn beside the page already. */
+  drawings: Drawings | null;
   /** The page of the map that is open: "arrows/save-this". Nothing is the first page. */
   open: string;
   /** The question that is open there, by its name. */

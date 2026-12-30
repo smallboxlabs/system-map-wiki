@@ -19,6 +19,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. The next time, the same link gets the new version.
 - `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
-- `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, `fetch` says so first.
+- `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, or when nobody can tell, `fetch` says so first.
+- When the map in a folder has another name than the one that it would replace or take back, a yes behind the command isn't enough. You read both names, and say which one you mean.
+  - Why: a folder can be a copy, or come from somebody else, and say that a map of yours is its own.
 - `open` asks for a link that somebody has sent you, and opens it on this computer, without the hub's page.
   - Why it asks: a command line is no place for a key. Other programs on this computer can read it there, and it stays in the list of what was typed.

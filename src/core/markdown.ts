@@ -5,21 +5,31 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import type { Block, Item, Span } from "./map.ts";
+import { onlySeen } from "./unseen.ts";
 
 const DEEPEST = 40; // a list in a list in a list is six. With thousands of them, which only a program writes, a browser falls over
 
-/** "tooDeep" is the first thing in which more would stand than anybody can follow. What is in there is left out. */
-export function parse(markdown: string): { tree: Root; tooDeep: Nodes | null } {
+/**
+ * "tooDeep" is the first thing in which more would stand than anybody can follow. What is in there is left out. "hidden" is the first one with letters
+ * that no screen shows: they can stand in a text as numbers, "&#917573;", so only now they are there to be taken out.
+ */
+export function parse(markdown: string): { tree: Root; tooDeep: Nodes | null; hidden: Nodes | null } {
   const tree = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
   let tooDeep: Nodes | null = null;
+  let hidden: Nodes | null = null;
   const look = (node: Nodes, depth: number): void => {
+    for (const [name, its] of Object.entries(node)) {
+      if (typeof its !== "string" || onlySeen(its) === its) continue;
+      Object.assign(node, { [name]: onlySeen(its) });
+      hidden ??= node;
+    }
     if (!("children" in node)) return;
     if (depth < DEEPEST) return node.children.forEach((child) => look(child, depth + 1));
     tooDeep ??= node;
     node.children = [];
   };
   look(tree, 0);
-  return { tree, tooDeep };
+  return { tree, tooDeep, hidden };
 }
 
 /** Where a link leads: to the web, to a file of the project (seen from its folder), or nowhere that we follow. */
@@ -38,6 +48,18 @@ export function leadsTo(folder: string, url: string): Leads {
   }
   return { file: way.join("/") };
 }
+
+/** What a link in a page becomes: an address on the web, another page of the map, or null, and then the wiki shows only its words. */
+export const linksFrom =
+  (page: string, isPage: (page: string) => boolean) =>
+  (url: string): string | null => {
+    const leads = leadsTo(folderOf(page), url);
+    if (!leads) return null;
+    if ("web" in leads) return leads.web;
+    const other = /^system-map\/(.*)\.md$/.exec(leads.file)?.[1];
+    return other !== undefined && isPage(other) ? other : null;
+  };
+export const folderOf = (page: string) => page.slice(0, Math.max(0, page.indexOf("/")));
 
 /** What has to be known to read the words of one page: where its links go, and which line of the file a node stands in. */
 export type Here = { to: (url: string) => string | null; line: (node: Nodes) => number; urls: Map<string, string> };
@@ -129,16 +151,18 @@ export function blocksOf(nodes: readonly Nodes[], here: Here): Block[] {
         out.push({ is: "line" });
         break;
       case "footnoteDefinition":
-        out.push(...blocksOf(n.children, here));
+        out.push(...withInFront(`[^${n.label ?? n.identifier}] `, blocksOf(n.children, here)));
     }
   return out;
 }
 
-function itemOf(nodes: readonly Nodes[], done: boolean | null, line: number, here: Here): Item {
-  const of = blocksOf(nodes, here);
-  const first = of[0];
-  if (done !== null && first?.is === "paragraph") first.of.unshift({ is: "text", text: done ? "[x] " : "[ ] " });
-  return { of, line };
+const itemOf = (nodes: readonly Nodes[], done: boolean | null, line: number, here: Here): Item => ({ of: done === null ? blocksOf(nodes, here) : withInFront(done ? "[x] " : "[ ] ", blocksOf(nodes, here)), line });
+
+function withInFront(text: string, of: Block[]): Block[] {
+  const [first, ...rest] = of;
+  const [begin, ...more] = first?.is === "paragraph" ? first.of : [];
+  if (first?.is !== "paragraph") return [{ is: "paragraph", of: [{ is: "text", text }] }, ...of];
+  return [{ is: "paragraph", of: begin?.is === "text" ? [{ is: "text", text: text + begin.text }, ...more] : [{ is: "text", text }, ...first.of] }, ...rest];
 }
 
 /** Every page and address that some words link to, each once. */
@@ -196,4 +220,36 @@ export function wordsOf(of: readonly (Block | Span | Item)[]): string {
   };
   const between = of.some((x) => !("is" in x) || ["paragraph", "heading", "list", "quote", "table"].includes(x.is)) ? " " : "";
   return of.map(said).join(between).replace(/\s+/g, " ").trim();
+}
+
+/* ---------- without what no page shows ---------- */
+
+const NOWHERE = "#";
+const asAddress = (url: string) => (/^[\w./:?=%#+~,;@-]+$/.test(url) ? url : `<${url.replace(/[\\<>&]/g, "\\$&")}>`);
+const A_REMARK = `[//]: ${NOWHERE} ()`; // it keeps the place of a link that is written once for the whole page, so everything around it is read as before
+
+/**
+ * The same words, without what stands only in the file: the title of a link, and where it leads when the wiki doesn't follow it, the address of a
+ * picture, the language of a piece of code, and links that are written once and used by their name. Everything else stays as somebody has written it.
+ */
+export function onlyWhatIsSeen(markdown: string, to: Here["to"]): string {
+  const { tree } = parse(markdown);
+  const urls = urlsIn(tree);
+  const cuts: { from: number; until: number; now: string }[] = [];
+  eachNode(tree, (n) => {
+    if (!n.position) return; // an address that stands there as it is, and becomes a link by itself
+    const [start, end] = [n.position.start.offset!, n.position.end.offset!];
+    const its = markdown.slice(start, end);
+    const put = (now: string, from = start, until = end) => markdown.slice(from, until) !== now && cuts.push({ from, until, now });
+    if (n.type === "definition") put(A_REMARK);
+    if (n.type === "image" || n.type === "imageReference") put(`![${(n.alt ?? "").replace(/\s+/g, " ").replace(/[\\[\]*_`<>&~!|]/g, "\\$&")}](${NOWHERE})`);
+    if (n.type === "code" && n.lang) put("", start + /^[`~]+/.exec(its)![0].length, start + /^.*/.exec(its)![0].length);
+    if ((n.type === "link" || n.type === "linkReference") && its.startsWith("[")) {
+      const url = n.type === "link" ? n.url : urls.get(n.identifier)!;
+      const leads = to(url);
+      const seen = leads === null ? NOWHERE : /^https?:/i.test(leads) ? url : url.replace(/[#?].*$/s, "");
+      if (n.type === "linkReference" || n.title || seen !== url) put(`](${asAddress(seen)})`, n.children.at(-1)?.position!.end.offset ?? start + 1);
+    }
+  });
+  return cuts.sort((a, b) => b.from - a.from).reduce((text, { from, until, now }) => text.slice(0, from) + now + text.slice(until), markdown);
 }

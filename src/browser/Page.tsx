@@ -1,7 +1,7 @@
 // The page of what was clicked: what it says, and everything that belongs to it.
 
-import { Fragment, type ReactNode } from "react";
-import { type AnyPage, around, type Arrow, ended, level, opensAt, type Part, partNamed, partsIn, type Section, sentence, whereSeen } from "../core/index.ts";
+import { Fragment, type ReactNode, useMemo } from "react";
+import { type AnyPage, around, type Arrow, ended, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { titleOf, useHere } from "./here.ts";
 import { Said } from "./Said.tsx";
@@ -80,33 +80,34 @@ function PartLink({ name }: { name: string }) {
   return partNamed(map, name) ? <a href={hrefOf(`/parts/${name}`)}>{titleOf(map, name)}</a> : <>{name}</>;
 }
 
-/** Where an arrow begins or ends. When the picture shows only the box around that part, the box is named too. */
-function End({ name }: { name: string }) {
+/** Who asks, and who is asked. When the picture shows only the box around one of them, the box is named too. */
+function FromTo({ arrow }: { arrow: Arrow }) {
   const { map, part } = useHere();
-  const box = part === null ? null : whereSeen(map, level(map, part), [`parts/${name}`]);
+  const seen = useMemo(() => (part === null ? null : seenIn(level(map, part))), [map, part]);
+  const end = (name: string) => {
+    const box = seen?.get(`parts/${name}`)?.slice("parts/".length) ?? name;
+    return (
+      <>
+        <PartLink name={name} />
+        {box !== name && <>, inside {titleOf(map, box)}</>}
+      </>
+    );
+  };
   return (
     <>
-      <PartLink name={name} />
-      {box !== null && box !== `parts/${name}` && <>, inside {titleOf(map, box.slice("parts/".length))}</>}
+      {arrow.from.map((name, i) => (
+        <Fragment key={name}>
+          {i > 0 && ", "}
+          {end(name)}
+        </Fragment>
+      ))}{" "}
+      <span role="img" aria-label="to">
+        →
+      </span>{" "}
+      {end(arrow.to)}
     </>
   );
 }
-
-/** Who asks, and who is asked. */
-const FromTo = ({ arrow }: { arrow: Arrow }) => (
-  <>
-    {arrow.from.map((name, i) => (
-      <Fragment key={name}>
-        {i > 0 && ", "}
-        <End name={name} />
-      </Fragment>
-    ))}{" "}
-    <span role="img" aria-label="to">
-      →
-    </span>{" "}
-    <End name={arrow.to} />
-  </>
-);
 
 const ArrowTop = ({ arrow }: { arrow: Arrow }) => (
   <>

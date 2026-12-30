@@ -207,6 +207,7 @@ test("how to read it, a picture for an AI, and a PDF: all of them say on which d
   await page.addInitScript(() => (window.print = () => void (document.title = `Printed: ${document.title}`)));
   const link = await send();
   await page.goto(link);
+  await expect(page.getByRole("article")).toBeVisible(); // it is read beside the page, and that takes a moment
   await seesNothingWrong(page, "a map that somebody has sent", NO_SKIPPING);
   await page.getByRole("button", { name: "How to read this map" }).click();
   await expect(page).toHaveURL(`${link}/about`);
@@ -301,11 +302,49 @@ test.describe("a map that somebody has made so that nobody can read it", () => {
     await page.goto(link);
     await expect(page.locator(".wait")).toBeVisible();
     await expect.poll(() => askedForMaps(hub).length).toBe(1);
-    await page.clock.runFor(9_000);
+    await page.clock.runFor(29_000);
     await expect(page.locator(".wait")).not.toContainText(TOO_LONG); // and the page has answered, so it doesn't stand still
     await page.clock.runFor(2_000);
     await expect(page.locator(".wait")).toContainText(TOO_LONG);
     expect(hub.there.get(`maps/${new URL(link).pathname.slice(1)}`)!.opened).toBe(0); // nobody has seen it
+  });
+
+  /** The longest time for which the window stood still, in milliseconds. */
+  const stoodStill = (page: Page) => page.evaluate(() => Math.max(0, ...(window as unknown as { tasks: number[] }).tasks));
+  const watchTasks = (page: Page) =>
+    page.addInitScript(() => {
+      const tasks: number[] = ((window as unknown as { tasks: number[] }).tasks = []);
+      new PerformanceObserver((its) => tasks.push(...its.getEntries().map((e) => e.duration))).observe({ type: "longtask", buffered: true });
+    });
+  const settings = roomBooking["map.json"]!.replace("system", "whole");
+  const whole = (words: string) => ({ "map.json": settings, "parts/whole.md": `---\nresponsible for: x\n---\n# The whole\n\n${words}\n` });
+
+  test("one with very many boxes and arrows in one picture: it is drawn beside the page, so the window never stands still [system-map: parts/browser]", async ({ page, send }) => {
+    const map: Record<string, string> = whole("Everything at once.");
+    for (let i = 0; i < 70; i++) {
+      map[`parts/p${i}.md`] = `---\ninside: whole\nresponsible for: doing the thing number ${i} for everybody\n---\n# Part ${i}\n`;
+      for (const to of [i + 1, i * 7 + 3]) map[`arrows/a${i}-${to}.md`] = `---\nfrom: p${i}\nto: p${to % 70}\ngets: an answer\n---\n# Arrow ${i} asks ${to}\n`;
+    }
+    await watchTasks(page);
+    await page.goto(await send({ map, questions: {} }));
+    await expect(page.locator(".picture .box")).toHaveCount(70, { timeout: 30_000 });
+    expect(await stoodStill(page)).toBeLessThan(1000);
+  });
+
+  test("one where an arrow begins at very many parts, parts stand deep in each other, and a story has very many steps [system-map: parts/browser]", async ({ page, send }) => {
+    const map: Record<string, string> = whole("1. [x](../arrows/x.md)\n".repeat(1500));
+    const names = Array.from({ length: 60 }, (_, i) => `e${i}`);
+    for (let i = 0; i < 60; i++) map[`parts/p${i}.md`] = `---\ninside: ${i ? `p${i - 1}` : "whole"}\nresponsible for: x\n---\n# P${i}\n`;
+    for (const name of names) map[`parts/${name}.md`] = `---\ninside: p59\nresponsible for: x\n---\n# ${name}\n`;
+    map["arrows/x.md"] = `---\nfrom: [${names.slice(1).join(", ")}, ${"nobody, e1, ".repeat(3000)}e2]\nto: e0\ngets: x\n---\n# Everybody asks\n`;
+    await watchTasks(page);
+    const link = await send({ map, questions: {} });
+    for (const at of ["", "/arrows/x", "/arrows/x?inside=p59"]) {
+      await page.goto("about:blank");
+      await page.goto(link + at);
+      await expect(page.locator("#title")).toBeVisible({ timeout: 30_000 });
+      expect(await stoodStill(page), at).toBeLessThan(1000);
+    }
   });
 
   test("where a part of the page doesn't arrive, it says that, and loading it again helps", async ({ page, send }) => {
@@ -350,7 +389,7 @@ test.describe("opened by the program on their own computer, without our page [sy
     await opened(page, neverEnds, async (address, asked) => {
       await page.goto(address);
       await expect.poll(() => asked.filter((its) => its.includes("/assets/beside-")).length).toBe(1);
-      await page.clock.runFor(11_000);
+      await page.clock.runFor(31_000);
       await expect(page.locator(".wait")).toContainText(TOO_LONG);
     });
   });

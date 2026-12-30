@@ -1,17 +1,19 @@
 // Reads a map's texts. It never stops on what a person wrote: what can be read is read, and what can't comes back with its file, its line,
 // and what to write instead. docs/format.md has the rules, and the numbers here are the ones under "What `check` says" there.
 
-import { readFacts, splitPage, type Facts } from "./facts.ts";
+import type { Root } from "mdast";
+import { HIDDEN_LETTERS, readFacts, splitPage, type Facts } from "./facts.ts";
 import { opensAt } from "./level.ts";
-import { blocksOf, eachNode, leadsTo, linksIn, parse, urlsIn, wordsOf, type Here } from "./markdown.ts";
+import { blocksOf, eachNode, folderOf, leadsTo, linksFrom, linksIn, parse, urlsIn, wordsOf, type Here } from "./markdown.ts";
 import { type AnyPage, around, type Arrow, type Block, type Kind, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
 import { didYouMean } from "./names.ts";
+import { hiddenAt, onlySeen } from "./unseen.ts";
 
 const PAGE = /^(parts|arrows|events)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/;
 /** Files that an AI takes for its own instructions, whatever stands in them. On Windows their letters may be small, too. */
 const TAKEN_FOR_ORDERS = /(?:^|\/)(?:claude|claude\.local|agents|gemini)\.md$/i;
 const MOST_BOXES = 20;
-const INSTRUCTIONS = "instructions";
+export const INSTRUCTIONS = "instructions";
 
 type Link = { url: string; line: number };
 /** A page, and what is only needed to say what is wrong with it. */
@@ -29,6 +31,8 @@ export function read(texts: Texts): Read {
   const { places, placeLine } = readPlaces(texts["places.json"], say);
   const found: Found[] = [];
   for (const file of files) {
+    const hidden = hiddenAt(texts[file]!);
+    if (hidden !== null) say(file, texts[file]!.slice(0, hidden).split(/\r\n?|\n/).length, HIDDEN_LETTERS);
     if (TAKEN_FOR_ORDERS.test(file)) say(file, 1, "An AI takes a file with this name for its instructions. Give the file another name. Its title can stay.");
     const m = PAGE.exec(file);
     if (m) found.push(readPage(m[1] as Kind, m[2]!, file, texts[file]!, isPage, say));
@@ -64,20 +68,23 @@ type Say = (file: string, line: number, says: string) => void;
 
 /* ---------- the settings, the places and the words ---------- */
 
-/** One kind of line end, and no marks that turn the words behind them round: with those a page shows something else than what stands there. */
-const tidy = (text: string) => text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
+/** A file as people see it. A mark at the very beginning, which some editors put there, isn't part of it either. */
+export const asSeen = (file: string) => onlySeen(file.replace(/^\uFEFF/, ""));
+/** And with one kind of line end. */
+const tidy = (file: string) => asSeen(file).replace(/\r\n?/g, "\n");
 
-/** An object from JSON. */
-export function inJson(text: string): Record<string, unknown> {
-  const value: unknown = JSON.parse(tidy(text));
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
-  throw new Error("It has to begin with { and end with }.");
-}
-
-/** The same, or null, with what is wrong with it said. */
+/** An object from JSON, or null, with what is wrong with it said. */
 function readJson(file: string, text: string, say: Say): Record<string, unknown> | null {
+  let hidden = false;
+  const words = (its: string) => {
+    hidden ||= onlySeen(its) !== its;
+    return onlySeen(its);
+  };
   try {
-    return inJson(text);
+    const value: unknown = JSON.parse(tidy(text), (_, its: unknown) => (typeof its === "string" ? words(its) : its));
+    if (hidden) say(file, 1, HIDDEN_LETTERS);
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+    throw new Error("It has to begin with { and end with }.");
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     say(file, Math.min(Number(/line (\d+)/.exec(why)?.[1] ?? 1), text.split(/\r\n?|\n/).length), `The file can't be read. ${why}`);
@@ -142,29 +149,43 @@ function readPlaces(text: string | undefined, say: Say) {
 
 function readWords(text: string | undefined, say: Say): SystemMap["words"] {
   const body = tidy(text ?? "");
-  const { tree, tooDeep } = parse(body);
+  const { tree, tooDeep, hidden } = parse(body);
   const here: Here = { to: () => null, line: (n) => n.position?.start.line ?? 1, urls: urlsIn(tree) };
   if (tooDeep) say("words.md", here.line(tooDeep), TOO_DEEP);
+  if (hidden) say("words.md", here.line(hidden), HIDDEN_LETTERS);
   const words: SystemMap["words"] = [];
-  for (const block of blocksOf(tree.children, here)) {
-    if (block.is !== "list") continue;
-    for (const item of block.items) {
-      const first = item.of[0]?.is === "paragraph" ? item.of[0].of : [];
-      if (first[0]?.is !== "strong") continue;
-      const word = wordsOf(first[0].of);
-      const before = words.find((w) => w.word.toLowerCase() === word.toLowerCase());
-      if (before) say("words.md", item.line, `"${word}" stands there twice. A word has one meaning.`); // 7
-      else words.push({ word, means: wordsOf([{ is: "paragraph", of: first.slice(1) }, ...item.of.slice(1)]).replace(/^:\s*/, "") });
-    }
+  for (const { word, means, line } of pointsWithAWord(tree, here)) {
+    const before = words.find((w) => w.word.toLowerCase() === word.toLowerCase());
+    if (before) say("words.md", line, `"${word}" stands there twice. A word has one meaning.`); // 7
+    else words.push({ word, means });
   }
   return words;
+}
+
+/** The points of words.md that begin with a bold word say what it means. "from" and "until" are where one stands. Nothing else in there is read. */
+const pointsWithAWord = (tree: Root, here: Here) =>
+  tree.children.flatMap((node) => {
+    const [list] = blocksOf([node], here);
+    if (node.type !== "list" || list?.is !== "list") return [];
+    return list.items.flatMap((item, i) => {
+      const [bold, ...rest] = item.of[0]?.is === "paragraph" ? item.of[0].of : [];
+      if (bold?.is !== "strong") return [];
+      const { start, end } = node.children[i]!.position!;
+      return [{ word: wordsOf(bold.of), means: wordsOf([{ is: "paragraph", of: rest }, ...item.of.slice(1)]).replace(/^:\s*/, ""), line: item.line, from: start.offset!, until: end.offset! }];
+    });
+  });
+
+/** The text of words.md with nothing but its words. When there is nothing else, it stays as somebody has written it. */
+export function onlyWords(text: string): string {
+  const { tree } = parse(text);
+  const points = pointsWithAWord(tree, { to: () => null, line: () => 1, urls: urlsIn(tree) }).map(({ from, until }) => text.slice(from, until));
+  const rest = points.reduce((left, its) => left.replace(its, () => ""), text).replace(/^\s*# Words[ \t]*(?=[\r\n]|$)/, "");
+  return rest.trim() ? `# Words\n\n${points.join("\n")}\n` : text;
 }
 
 /* ---------- one page ---------- */
 
 const TOO_DEEP = "Here stand more lists or quotes inside each other than anybody can follow. What stands deeper is left out.";
-
-const folderOf = (page: string) => page.slice(0, Math.max(0, page.indexOf("/")));
 
 /** What every page has: a title, words, and headings with words under them. Its facts come back as they stand there, or null when they never end. */
 function readText(page: string, raw: string, isPage: (page: string) => boolean, say: Say): { text: Text; yaml: string | null } {
@@ -177,21 +198,16 @@ function readText(page: string, raw: string, isPage: (page: string) => boolean, 
   const { facts: yaml, open, bodyAt, bodyLine } = splitPage(text);
   if (open) say(file, 1, `The facts begin with "---", and have to end with a line "---" too.`);
 
-  const { tree, tooDeep } = parse(text.slice(bodyAt));
+  const { tree, tooDeep, hidden } = parse(text.slice(bodyAt));
   const lines = text.split("\n").length;
   const links: Link[] = [];
   const here: Here = {
     urls: urlsIn(tree),
     line: (n) => Math.min((n.position?.start.line ?? 1) + bodyLine - 1, lines),
-    to: (url) => {
-      const leads = leadsTo(folderOf(page), url);
-      if (!leads) return null;
-      if ("web" in leads) return leads.web;
-      const other = /^system-map\/(.*)\.md$/.exec(leads.file)?.[1];
-      return other !== undefined && isPage(other) ? other : null;
-    },
+    to: linksFrom(page, isPage),
   };
   if (tooDeep) say(file, here.line(tooDeep), TOO_DEEP);
+  if (hidden) say(file, here.line(hidden), HIDDEN_LETTERS);
   eachNode(tree, (n) => {
     if (n.type === "link" || n.type === "definition") links.push({ url: n.url, line: here.line(n) });
   });
@@ -233,7 +249,7 @@ function pageOfKind(kind: Kind, page: Page, said: (fact: string) => string[], on
         code: said("code").map((c) => c.replace(/^\.\//, "").replace(/\/+$/, "")), overview: isYes("overview", "a part that only shows separate systems beside each other"),
       };
     case "arrows":
-      return { ...page, kind, from: said("from"), to: one("to"), when: one("when"), gets: one("gets"), note: one("note"), aside: isYes("aside", "something beside the main way") };
+      return { ...page, kind, from: [...new Set(said("from"))], to: one("to"), when: one("when"), gets: one("gets"), note: one("note"), aside: isYes("aside", "something beside the main way") };
     case "events":
       return { ...page, kind, inside: one("inside") || null, steps: stepsIn(page.before) };
   }

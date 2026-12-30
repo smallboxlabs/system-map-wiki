@@ -1,7 +1,8 @@
 // The facts on top of a page: one on each line, between two lines of three hyphens.
 
-import { isMap, isScalar, isSeq, Lexer, LineCounter, parseDocument } from "yaml";
+import { isCollection, isMap, isScalar, isSeq, Lexer, LineCounter, parseDocument } from "yaml";
 import type { Kind } from "./map.ts";
+import { onlySeen } from "./unseen.ts";
 
 type Known = { one: string; facts: string[]; must: string[]; lists: string[] };
 
@@ -10,6 +11,8 @@ export const FACTS: Record<Kind, Known> = {
   arrows: { one: "an arrow", facts: ["from", "to", "when", "gets", "note", "aside"], must: ["from", "to", "gets"], lists: ["from"] },
   events: { one: "an event", facts: ["inside"], must: [], lists: [] },
 };
+
+export const HIDDEN_LETTERS = "Here stand letters that nobody can see, and an AI reads them all the same. Take them out.";
 
 export type Facts = {
   /** What is said, always as a list, and in which line of the page. */
@@ -73,7 +76,11 @@ export function readFacts(kind: Kind, yaml: string): Facts {
       }
       if (isScalar(value) && value.comment != null && /\s#/.test(yaml.split("\n")[line - 2] ?? ""))
         wrong.push({ line, says: `"${name}:" is cut off by a #. Put its words in quotes.` });
-      const words = items.map((v) => (isScalar(v) && v.value != null ? String(v.value).replace(/\s+/g, " ").trim() : "")).filter(Boolean);
+      if ([doc.contents, key, value, ...items].some((its) => (isScalar(its) || isCollection(its)) && its.anchor !== undefined))
+        wrong.push({ line, says: `"${name}:" loses its first word, because of the & in front. Put its words in quotes.` });
+      const written = items.map((v) => (isScalar(v) && v.value != null ? String(v.value) : ""));
+      if (written.some((its) => onlySeen(its) !== its)) wrong.push({ line, says: HIDDEN_LETTERS });
+      const words = written.map((its) => onlySeen(its).replace(/\s+/g, " ").trim()).filter(Boolean);
       said.set(name, { value: words, line });
     }
   else if (doc.contents !== null && !mistake) wrong.push({ line: 2, says: `The facts can't be read. Each one is a line such as "${must[0] ?? facts[0]}: ..."` });

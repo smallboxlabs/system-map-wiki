@@ -95,7 +95,7 @@ export async function aHub({ pass = "", page = "" } = {}): Promise<Hub> {
     const [instead, onlyNew] = [headers["if-match"], headers["if-none-match"] === "*"];
     if ((instead && (!is || instead !== etagOf(is.locked))) || (onlyNew && is)) return [412, { cannot: "Something newer stands here." }];
     hub.there.set(at, { locked: body, opened: is?.opened ?? 0 });
-    return [200, {}];
+    return [200, { room: 99 }];
   }
 
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));

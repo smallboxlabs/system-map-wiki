@@ -1,7 +1,7 @@
 // The picture of one level. Where everything stands is drawing's answer, and here it is only shown.
 
 import { type CSSProperties, Fragment, useMemo } from "react";
-import { type Arrow, ended, type Level, opensAt, pageAt, partNamed, partsIn, pictureOf, type Question, questionsAt, stepsIn, whereSeen } from "../core/index.ts";
+import { type Arrow, ended, type Level, numbersIn, opensAt, pageAt, partNamed, partsIn, pictureOf, type Question, questionsAt, stepsIn } from "../core/index.ts";
 import { areaOf, draw, type Holds, LOOKS, type Words } from "../drawing/index.ts";
 import { some, titleOf, useHere, useLinks } from "./here.ts";
 import { insideOf } from "./where.ts";
@@ -12,16 +12,16 @@ const HEAD = { long: 9, half: 4.8 };
 const BESIDE = 6;
 
 export function Picture({ level }: { level: Level }) {
-  const { map, questions, open, lit, paper } = useHere();
+  const { map, questions, open, lit, paper, drawings } = useHere();
   const leadsTo = useLinks();
   const narrow = usePhone() && !paper;
-  const drawn = useMemo(() => draw({ ...pictureOf(map, level), narrow }), [map, level, narrow]);
+  const drawn = useMemo(() => drawings?.get(level.part)?.[narrow ? "narrow" : "wide"] ?? draw({ ...pictureOf(map, level), narrow }), [map, level, narrow, drawings]);
   const { frame } = drawn;
   const atFrame = questionsAt(questions, [`parts/${frame.id}`]);
   // the page that is open tells a story: its steps have their numbers here too
   const told = open ? pageAt(map, open) : partNamed(map, opensAt(map));
-  const steps = stepsIn(told?.before ?? []).map((s) => whereSeen(map, level, s.at));
-  const numbersAt = (page: string) => steps.flatMap((at, i) => (at === page ? [i + 1] : []));
+  const numbers = useMemo(() => numbersIn(level, stepsIn(told?.before ?? [])), [level, told]);
+  const numbersAt = (page: string) => numbers.get(page) ?? [];
   const litAt = (page: string) => (lit.includes(page) ? " lit" : "");
   /** A link is named with the words that are seen, so somebody can say them, and with what only the picture shows. */
   const link = (page: string, seen: string[], shown: string, asked: Question[]) => ({

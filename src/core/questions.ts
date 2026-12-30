@@ -3,6 +3,7 @@
 
 import { type AnyPage, around, pageAt, type Remark, type SystemMap, type Texts } from "./map.ts";
 import { findPage } from "./names.ts";
+import { onlySeen } from "./unseen.ts";
 
 export type Answer = { who: string; day: string; words: string };
 /** "at" is the page it is about, "arrows/save-this", also when that one is gone. */
@@ -60,15 +61,12 @@ function signed({ who: typed, day, words: said }: Answer): Answer | No {
   return { who, day, words };
 }
 
-/** What nobody can see: control characters, marks that turn the direction of the words round, and the sign for a letter that was lost. */
-const UNSEEN = /[\u0000-\u0008\u000E-\u001F\u007F-\u0084\u0086-\u009F\u202A-\u202E\u2066-\u2069\uFFFD]/g;
+/** Control characters, and the sign for a letter that was lost. */
+const NO_LETTERS = /[\u0000-\u0008\u000E-\u001F\u007F-\u0084\u0086-\u009F\uFFFD]/g;
 
 /** The words themselves: one kind of line end, nothing unseen, one empty line where there were several, and no empty space around them. */
 export const clean = (typed: string): string =>
-  typed
-    .replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g, "\n")
-    .toWellFormed()
-    .replace(UNSEEN, "")
+  onlySeen(typed.replace(/\r\n?|[\u000B\u000C\u0085\u2028\u2029]/g, "\n").toWellFormed().replace(NO_LETTERS, ""))
     .replace(/(?<![^\S\n])[^\S\n]+$/gm, "") // it begins only where the empty space does. Otherwise a long one in the middle takes minutes
     .replace(/\n{3,}/g, "\n\n")
     .trim();

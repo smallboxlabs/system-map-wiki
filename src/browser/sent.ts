@@ -2,8 +2,8 @@
 // in the browser. The key stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import type { readSent } from "../core/index.ts";
 import { type Link, NO_KEY, openLink, readLink, type Sent, wasOpened } from "../links/index.ts";
+import type { Beside } from "./beside.ts";
 import type { Everything } from "./server.ts";
 
 // Some programs write the # as %23. A browser sends that along, and whoever copies the address again would spread it. So the page opens once more, as it should be
@@ -42,7 +42,7 @@ async function getIt(): Promise<Now> {
   return "cannot" in sent ? { all: null, trouble: sent.cannot } : readBeside(sent);
 }
 
-const PATIENCE = 10_000;
+const PATIENCE = 30_000; // a large map takes four seconds on a computer, and a phone can be six times slower
 const TOO_LONG = "This map takes too long to read, so the page has stopped. Ask whoever has sent it for a smaller one.";
 const NOT_READABLE = "This map can't be read. Ask whoever has sent it.";
 const HALF_THERE = "A part of this page didn't arrive. Look whether you are online, and load it again.";
@@ -57,7 +57,7 @@ export const readBeside = (sent: Sent): Promise<Now> =>
       done(now);
     };
     const timer = setTimeout(() => end({ all: null, trouble: TOO_LONG }), PATIENCE);
-    reader.addEventListener("message", ({ data }: MessageEvent<ReturnType<typeof readSent>>) => end({ all: { ...data, wrong: [], shared: false, you: "", sent: sent.day }, trouble: "" }));
+    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, wrong: [], shared: false, you: "", sent: sent.day }, trouble: "" }));
     reader.addEventListener("error", (e) => end({ all: null, trouble: e.message ? NOT_READABLE : HALF_THERE })); // a browser gives a reason when it has begun, and none when it couldn't
     reader.postMessage(sent);
   });

@@ -10,9 +10,12 @@ import { type Around, isAgreed, some } from "./around.ts";
 const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
 const LONGEST_NAME = 100;
 
+/** A map of theirs that they mean. When their list has lost it, its name and its day come from the map itself, and are empty when that can't be opened. */
+type Found = Kept & { isLost?: true };
+
 const short = ({ address }: Kept) => address.slice(0, SHORT);
 const hostOf = (hub: string) => new URL(hub).host;
-const sentOn = ({ name, day }: Kept) => (day ? `${name}, sent on ${dayInWords(day)}` : "a map that your list has lost");
+const sentOn = ({ name, day, isLost }: Found) => (day ? `${name}, sent on ${dayInWords(day)}${isLost ? ", and your list has lost it" : ""}` : "a map that your list has lost");
 const nameOf = (map: SystemMap) => [...nameIn(map.name)].slice(0, LONGEST_NAME).join("");
 /** What a map is called that has come from the hub. Nothing else of it is read here: a stranger can have made it so that this never ends. */
 const nameIt = ({ map }: Sent) => nameOf(read({ "map.json": map["map.json"] ?? "" }).map);
@@ -33,21 +36,26 @@ async function whoSends({ home }: Around) {
 /* ---------- which one ---------- */
 
 /** A map of theirs that stands in the hub, and that their list has lost. Their own key finds it all the same, because an address says itself whose it is. */
-async function lost(me: Mine, letters: string): Promise<Kept | null> {
+async function lost(me: Mine, letters: string): Promise<Found | null> {
   const address = letters.length < SHORT ? "" : await me.addressOf(letters.slice(0, SHORT));
   if (!isAddress(address) || !address.startsWith(letters)) return null;
-  const its = { address, name: "", day: "" };
-  return (await me.look([its])).get(address) === "nothing" ? null : its;
+  const its: Found = { address, name: "", day: "", isLost: true };
+  if ((await me.look([its])).get(address) === "nothing") return null;
+  const there = await me.get(address).catch(() => null);
+  return there ? { ...its, name: nameIt(there.sent), day: there.sent.day } : its;
 }
 
-/** The map of this project, when they have sent it before. The address that stands beside it can also be a colleague's, who has the same project. */
-async function ofThisProject(files: Files | null, me: Mine, all: readonly Kept[]): Promise<Kept | null> {
+/**
+ * The map of this project, when they have sent it before. What stands beside it can also be a colleague's address, who has the same project, or something
+ * that somebody else has written there. Only a whole address says which map is meant: the short name of one is no secret.
+ */
+async function ofThisProject(files: Files | null, me: Mine, all: readonly Kept[]): Promise<Found | null> {
   const address = (await files?.address()) ?? "";
-  return all.find((m) => m.address === address) ?? lost(me, address);
+  return isAddress(address) ? (all.find((m) => m.address === address) ?? lost(me, address)) : null;
 }
 
 /** Which of them somebody means, who says the first letters of an address, or pastes the whole link. */
-async function oneOf(me: Mine, all: readonly Kept[], said: string): Promise<Kept> {
+async function oneOf(me: Mine, all: readonly Kept[], said: string): Promise<Found> {
   const letters = /([^/#?]+)(?:[#?].*)?$/.exec(said)?.[1] ?? "";
   const found = letters.length < FEWEST ? [] : all.filter((m) => m.address.startsWith(letters));
   const its = found.length === 1 ? found[0] : found.length ? null : await lost(me, letters);
@@ -89,9 +97,9 @@ export async function link(files: Files, around: Around, { isYes, withoutQuestio
   const again = ["npx system-map-wiki link", withoutQuestions && "--without-questions", hub && `--hub ${hub}`].filter(Boolean).join(" ");
   say(whatWouldGo(map, sent, me.hub.address));
   if (before) say(`\n${stands === "nothing" ? `What you have sent before isn't there now: ${sentOn(before)}. ${NEVER_CAME} This goes to the same link, and opens again for everybody who has that link.` : `This takes the place of what you have sent before: ${sentOn(before)}. Everybody who has that link sees this version from then on.`}`);
-  // whoever copies a project to begin another map has its address there too. A yes behind the command says nothing about that
-  const isAnother = before !== null && insteadOf === undefined && before.name !== "" && before.name !== name;
-  if (isAnother) say(`That one is called "${before.name}", and this one "${name}". When it is another map, it needs a link of its own: delete ${files.addressStands}, and send it then.`);
+  // whoever copies a project to begin another map has its address there too, and a folder can come from somebody else. A yes behind the command says nothing about that
+  const isAnother = before !== null && insteadOf === undefined && before.name !== name;
+  if (isAnother) say(`${before.name ? `That one is called "${before.name}", and this one "${name}".` : "Nobody can tell what that one is called, because it can't be opened."} When it is another map, it needs a link of its own: delete ${files.addressStands}, and send it then.`);
   for (const same of before ? [] : all.filter((m) => m.name === name))
     say(`\nYou have sent a map with this name before: ${short(same)}, on ${dayInWords(same.day)}. This one gets a link of its own. To put it in the place of that one: ${again} --instead-of ${short(same)}`);
   const toDoIt = again + (before && (isAnother || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : "");
@@ -177,7 +185,8 @@ export async function takeBack(files: Files | null, around: Around, names: reado
     return false;
   }
   const all = await me.all();
-  const found = names.length ? await each(names, (one) => oneOf(me, all, one)) : [await ofThisProject(files, me, all)].filter((m) => m !== null);
+  const itsOwn = names.length ? null : await ofThisProject(files, me, all);
+  const found = names.length ? await each(names, (one) => oneOf(me, all, one)) : itsOwn ? [itsOwn] : [];
   const these = [...new Map(found.map((m) => [m.address, m])).values()];
   if (!these.length) {
     complain("The map of this project isn't among those that you have sent. All of them: npx system-map-wiki links");
@@ -185,7 +194,10 @@ export async function takeBack(files: Files | null, around: Around, names: reado
   }
   const isOne = these.length === 1;
   say(`${isOne ? "The link to this map" : "The links to these maps"} would open nothing any more, for nobody:\n\n${these.map((m) => `  ${short(m)}  ${sentOn(m)}`).join("\n")}`);
-  const agreed = await isAgreed(around, isYes, `\nTake ${isOne ? "it" : "them"} back?`, { no: "Nothing has changed.", toDoIt: `npx system-map-wiki take-back ${these.map(short).join(" ")}` });
+  const here = itsOwn && nameOf(read((await files!.read()).map).map);
+  const isAnother = itsOwn !== null && itsOwn.name !== here;
+  if (isAnother) say(`\nThe map in this folder is called "${here}". So look whether you mean this one.`);
+  const agreed = await isAgreed(around, isYes && !isAnother, `\nTake ${isOne ? "it" : "them"} back?`, { no: "Nothing has changed.", toDoIt: `npx system-map-wiki take-back ${these.map(short).join(" ")}` });
   if (agreed !== "yes") return agreed === "no";
 
   const { gone, but } = await me.takeBack(these.map((m) => m.address));
@@ -207,15 +219,16 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
   }
   const its = await oneOf(me, await me.all(), name);
   const { sent, version } = await me.get(its.address);
-  if (its.version && its.version !== version) {
-    around.say(`What stands there isn't what you have sent last, on ${dayInWords(its.day)}. It is the version of ${dayInWords(sent.day)}. Perhaps your last one didn't arrive.`);
+  const [isLast, itsDay] = [its.version === version, dayInWords(sent.day)];
+  if (!isLast) {
+    around.say(its.version ? `What stands there isn't what you have sent last, on ${dayInWords(its.day)}. It is the version of ${itsDay}. Perhaps your last one didn't arrive.` : `Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of ${itsDay}.`);
     const agreed = await isAgreed(around, isYes, "\nBring it here all the same?", { no: "Nothing was written.", toDoIt: `npx system-map-wiki fetch ${short(its)}` });
     if (agreed !== "yes") return agreed === "no";
   }
   const theirs = forOthers(sent); // the same as they have sent. Whatever somebody else has put there with the link stays out
   bringMap(around.folder, { "system-map": theirs.map, ".system-map-wiki": theirs.questions });
   await openProject(around.folder).keepAddress(its.address);
-  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, as you have sent it on ${dayInWords(sent.day)}.\nInstructions and the address of a wiki never go along, so they are only where you have sent it from.\nTo look at it: npx system-map-wiki\nTo send a new version to the same link: npx system-map-wiki link`);
+  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, ${isLast ? "as you have sent it on" : "in the version of"} ${itsDay}.\nInstructions and the address of a wiki never go along, so they are only where you have sent it from.\nTo look at it: npx system-map-wiki\nTo send a new version to the same link: npx system-map-wiki link`);
   return true;
 }
 

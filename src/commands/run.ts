@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { read, readQuestions, type Remark } from "../core/index.ts";
+import { onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
 import { copyOfOurs, findProject, openProject } from "../files/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
@@ -169,5 +169,5 @@ function placeIn(says = "4747"): { host: string; port: number } | null {
   return m && Number(m[2]) < 65_536 ? { host: m[1] ?? EVERY_WAY_IN, port: Number(m[2]) } : null;
 }
 
-/** Without the signs that would do something to a terminal, or turn the direction of the words round. */
-const harmless = (text: string) => text.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, "");
+/** Without the signs that would do something to a terminal, and without what no terminal shows. */
+const harmless = (text: string) => onlySeen(text.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, ""));
