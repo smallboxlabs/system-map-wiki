@@ -138,7 +138,7 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     const yes = await sayTo({}, folder, "link", "--yes"); // as an AI does it, which has asked its person about "Payments" only
     expect(yes.says).toContain(`This takes the place of what you have sent before: ${NAME}, sent on 30 December 2026.`);
     expect(yes.says).toContain(`That one is called "${NAME}", and this one "Payments". When it is another map, it needs a link of its own: delete ${linkFile(folder)}, and send it then.`);
-    expect([yes.status, yes.complains]).toEqual([1, `Nobody is here to say yes. Nothing was sent. To do it without being asked: npx system-map-wiki link --instead-of ${address.slice(0, 7)} --yes`]);
+    expect([yes.status, yes.complains]).toEqual([1, `Nobody is here to say yes. Nothing was sent. After somebody has read this and said yes: npx system-map-wiki link --instead-of ${address.slice(0, 7)} --yes`]);
     expect((await sayTo({ answers: false }, folder, "link", "--yes")).says).toContain("Send it?\nNothing was sent."); // somebody who is there is asked all the same
     expect(hub.heard.slice(before).filter((h) => h.method === "PUT")).toEqual([]);
 
@@ -169,9 +169,9 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
         const its = `${NAME}, sent on 30 December 2026${isLost ? ", and your list has lost it" : ""}`;
         const sends = await sayTo({}, folder, "link", "--yes");
         expect(sends.says).toContain(`This takes the place of what you have sent before: ${its}. Everybody who has that link sees this version from then on.\nThat one is called "${NAME}", and this one "Something else".`);
-        expect([sends.status, sends.complains]).toEqual([1, `Nobody is here to say yes. Nothing was sent. To do it without being asked: npx system-map-wiki link --instead-of ${address.slice(0, 7)} --yes`]);
+        expect([sends.status, sends.complains]).toEqual([1, `Nobody is here to say yes. Nothing was sent. After somebody has read this and said yes: npx system-map-wiki link --instead-of ${address.slice(0, 7)} --yes`]);
         expect(back.says).toBe(`The link to this map would open nothing any more, for nobody:\n\n  ${address.slice(0, 7)}  ${its}\n\nThe map in this folder is called "Something else". So look whether you mean this one.`);
-        expect([back.status, back.complains]).toEqual([1, `Nobody is here to say yes. Nothing has changed. To do it without being asked: npx system-map-wiki take-back ${address.slice(0, 7)} --yes`]);
+        expect([back.status, back.complains]).toEqual([1, `Nobody is here to say yes. Nothing has changed. After somebody has read this and said yes: npx system-map-wiki take-back ${address.slice(0, 7)} --yes`]);
       }
       expect(hub.there.get(`maps/${address}`)!.locked).toBe(before);
     }
@@ -453,7 +453,7 @@ describe("fetch", () => {
     const project = empty("a new project");
     const nobody = await sayTo({}, project, "fetch", address);
     expect(nobody.says).toBe("What stands there isn't what you have sent last, on 4 January 2027. It is the version of 30 December 2026. Perhaps your last one didn't arrive.");
-    expect([nobody.status, nobody.complains, readdirSync(project)]).toEqual([1, `Nobody is here to say yes. Nothing was written. To do it without being asked: npx system-map-wiki fetch ${address.slice(0, 7)} --yes`, []]);
+    expect([nobody.status, nobody.complains, readdirSync(project)]).toEqual([1, `Nobody is here to say yes. Nothing was written. After somebody has read this and said yes: npx system-map-wiki fetch ${address.slice(0, 7)} --yes`, []]);
     expect((await sayTo({ answers: false }, project, "fetch", address)).says).toContain("Bring it here all the same?\nNothing was written.");
     expect((await sayTo({}, project, "fetch", address, "--yes")).says).toContain("in system-map, in the version of 30 December 2026.");
     expect(textsOf(project)).toEqual(shownIn(folder));

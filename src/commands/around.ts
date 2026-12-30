@@ -18,7 +18,7 @@ export type Around = {
 export async function isAgreed({ ask, say, complain }: Around, isYes: boolean, question: string, { no, toDoIt }: { no: string; toDoIt: string }): Promise<"yes" | "no" | "nobody"> {
   if (isYes) return "yes";
   if (!ask) {
-    complain(`Nobody is here to say yes. ${no} To do it without being asked: ${toDoIt} --yes`);
+    complain(`Nobody is here to say yes. ${no} After somebody has read this and said yes: ${toDoIt} --yes`); // an AI reads it too. "To do it without being asked" stood here, and one did it at once
     return "nobody";
   }
   if (await ask(question)) return "yes";

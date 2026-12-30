@@ -50,6 +50,8 @@ test("every command in it is one that this version knows, with this number [syst
 test("what goes without asking only looks: nothing in it sends something, or takes it away", () => {
   const goes = ["make", "link"].flatMap((skill) => (factsOf(`add-on/skills/${skill}/SKILL.md`)["allowed-tools"] as string).split(", "));
   expect(goes).toEqual(["check", "", "link", "links"].map((word) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`));
+  // and what stands for a yes needs one first: on 30 December 2026 a fresh Claude took a map back in the same turn in which it had looked which one it was
+  expect(textOf("add-on/skills/link/SKILL.md")).toContain("never type it in the same turn");
 });
 
 test("the reader has only the map: it can look at files, and is told nothing of the project [system-map: arrows/make-a-map-of-this]", () => {

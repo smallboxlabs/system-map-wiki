@@ -9,6 +9,8 @@ allowed-tools: Bash(npx -y system-map-wiki@0.2.0 link), Bash(npx -y system-map-w
 
 The map is locked on this computer, and then it goes to a server. Whoever has the link can open it there, and nobody else, because the key stands only in the link. There is no account. What makes a map theirs is a key of their own, in the file `.system-map-wiki-key.json` in their home folder. Never read that file, and never copy it anywhere: whoever has it can read and change all their maps.
 
+**`--yes` stands for an answer of theirs.** It has to come after you have shown them what the command would do, so never type it in the same turn. What they have asked for isn't that answer yet: they hadn't seen what exactly you would send, or which map you would take back.
+
 What was typed behind the command: "$ARGUMENTS"
 
 ## Send a map
@@ -27,7 +29,7 @@ With the first map comes the key of their own. Tell them where it is, and that t
 - **Which ones are there?** `npx -y system-map-wiki@0.2.0 links` says it: the short name of each, what it is called, the day, and whether something is wrong with it. It shows no links, because whoever has one can read that map. When they want the link of one, `npx -y system-map-wiki@0.2.0 links <short name>` shows it.
 - **A new version** goes the same way as the first one, and the link stays. To keep the old one beside it, copy only its `system-map` into a new folder, and send it from there.
 - **When the map that was sent from this folder has another name,** the program doesn't take `--yes` for a yes. Ask which it is. The same map under a new name: then the command that it prints sends it. Another map, because somebody has copied the folder: then delete `.system-map-wiki/.link` there and begin again, so it gets a link of its own.
-- **Take one back:** `npx -y system-map-wiki@0.2.0 take-back <short name>` says which one it would be. After the yes, the same with `--yes`. The link opens nothing any more. What somebody has seen by then, nobody can take back.
+- **Take one back:** `npx -y system-map-wiki@0.2.0 take-back <short name>` says which one it would be. Tell them its name and its day, ask, and stop there, also when they have just seen the whole list. After the yes, the same with `--yes`. That link is gone for good then. What somebody has seen by then, nobody can take back.
 - **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions, which never go along. When it says that something else stands there than what they have sent last, or that nobody can tell, say that to them, and add `--yes` only after they have said yes.
 
 A map goes by itself when nobody has opened it for two years.
