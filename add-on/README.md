@@ -1,14 +1,30 @@
 # The add-on for Claude Code
 
-**Claude makes a small map that explains one thing to somebody who can't ask you, and gives you a link to it.** You say what it is about:
+**Claude makes a small map that explains one thing, and gives you a link to it.** There are two ways.
+
+**You want to explain something to somebody who can't ask you:**
 
 > Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday.
 
-Claude reads your project, asks you what it can't find out, and draws the map. Then it tries it on a second Claude that has nothing but the map. What that one gets wrong, or has to guess, is still missing, so Claude mends it and tries again. You look at it in your browser. After your yes, you get a link. Marta opens it on her phone, and needs no account for that.
+Claude reads your project, asks you what it can't find out, and draws the map. Then it tries it on a second Claude that has nothing but the map. What that one gets wrong, or has to guess, is still missing, so Claude mends it and tries again. That takes a while, and you can do something else.
+
+**Or you want to understand something yourself:**
+
+> I don't really understand how our payments work. Let's explore that together.
+
+Claude draws the few boxes that you have spoken of, and you open them beside your talk. You say what is wrong with them, Claude changes the map, and asks you the next question. What neither of you knows stands on the map as a question.
+
+Both times you look at the map in your browser. After your yes, you get a link to it. Marta opens it on her phone, and needs no account for that.
 
 ## Get it
 
-Type this in Claude Code:
+Type this in a terminal, or in Claude Code with a `!` in front of it:
+
+```
+npx system-map-wiki add-on
+```
+
+Claude Code gets the add-on then, or its newest version when you have it already. In a Claude Code that is open, type `/reload-plugins` afterwards. You can also get it without that line, by typing this in Claude Code:
 
 ```
 /plugin install system-map --marketplace smallboxlabs/system-map-wiki
@@ -19,13 +35,14 @@ It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newe
 ## What it brings
 
 - `/system-map:make` makes a map, or changes one. You can also just ask for a map.
-- `/system-map:link` gets a link to it. It also says which maps you have sent, and takes them back.
+- `/system-map:together` explores something with you while the map grows. You can also just say that you want to.
+- `/system-map:link` gets a link to a map. It also says which maps you have sent, and takes them back.
 - A reader that knows nothing. `/system-map:make` calls it.
 
-There is no other program in it. It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm.
+There is no other program in it. It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
 
 ## What leaves your computer
 
-Your Claude reads and thinks as in all your work with it. Besides that, nothing goes anywhere before you say yes to a link. Then the map goes to systemmapwiki.me, and your code doesn't. The map is locked on your computer first, and the key stands only in your link. So whoever has the link can read the map, and we can't. [What stands behind a link](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md) says exactly how, and what somebody could see.
+Your Claude reads and thinks as in all your work with it. Besides that, nothing goes anywhere before you say yes to a link. Then the map goes to systemmapwiki.me, and your code doesn't. The questions on it go along, and not who has asked them or what people have answered, unless you say so. The map is locked on your computer first, and the key stands only in your link. So whoever has the link can read the map, and we can't. [What stands behind a link](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md) says exactly how, and what somebody could see.
 
 A map can be clear and still be wrong. So let somebody who knows your system look at it before you send it.

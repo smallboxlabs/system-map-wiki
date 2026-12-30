@@ -14,6 +14,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki` opens the wiki for you, on this computer only. Where there is no map yet, it opens a copy of this one, the app's own. You can try everything there, and what you write is gone when you close it.
   - Why: whoever types it for the first time has no map yet, and wants to see one.
 - `npx system-map-wiki init` brings a project the one folder that Claude needs. It shows the files first, writes them after a yes, and never writes over a file.
+- `npx system-map-wiki add-on` gives Claude Code [the add-on](claude-code.md), or its newest version. Claude Code does that itself, with its own commands. When it isn't there, or something else is missing, you read what to do.
+  - Why it asks nothing first: whoever types it wants just that. And nothing else here ever starts another program.
 - `npx system-map-wiki share` opens it for everybody who can reach this computer. It says so, and at which address. Behind a login it can be told to take the names from there.
 - `npx system-map-wiki check` says what is wrong with a map: which file, which line, and what to write instead. It also says what stands on something else in a picture. It stops a build only when the map itself is wrong.
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. While it waits for that, you can open the page as they will see it. `link --look` opens that page and sends nothing. The next time, the same link gets the new version.

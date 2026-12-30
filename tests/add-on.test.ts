@@ -10,14 +10,28 @@ import { root } from "./maps.ts";
 const textOf = (file: string) => readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
 const jsonOf = (file: string) => JSON.parse(textOf(file)) as Record<string, any>;
 const pages = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`).filter((f) => f.endsWith(".md"));
-const ours = pages.filter((f) => !f.endsWith("/format.md"));
+const SKILLS = ["make", "together", "link"];
+const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
+const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
 const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
 const its = jsonOf("add-on/.claude-plugin/plugin.json");
 const { version } = jsonOf("package.json");
 
-test("it has two skills and a reader, and the format as the app itself has it [system-map: parts/claude-code]", () => {
-  expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", "add-on/skills/link/SKILL.md", "add-on/skills/make/SKILL.md", "add-on/skills/make/format.md"]);
-  expect(textOf("add-on/skills/make/format.md")).toBe(textOf("docs/format.md"));
+test("it has three skills and a reader, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
+  expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", ...SKILLS.map((skill) => `add-on/skills/${skill}/SKILL.md`), ...Object.keys(COPIES)].sort());
+  for (const [copy, its] of Object.entries(COPIES)) expect([copy, textOf(copy)]).toEqual([copy, textOf(its)]);
+});
+
+test("every link in it leads to a page that comes along, or to one on the web, also in a Claude Code that has only this folder", () => {
+  const links = pages.flatMap((file) => [...textOf(file).replace(/^```[^]*?^```$/gm, "").replace(/`[^`\n]*`/g, "").matchAll(/\]\(([^)\s]+)\)/g)].map((m) => ({ file, to: m[1]! })));
+  expect(links.length).toBeGreaterThan(12);
+  expect(links.filter(({ file, to }) => !to.startsWith("https://") && !to.startsWith("#") && !pages.includes(path.posix.join(path.posix.dirname(file), to.split("#")[0]!)))).toEqual([]);
+});
+
+test("the page for every AI names no version, no agent and no command that only one of them has [system-map: parts/claude-code]", () => {
+  const page = textOf("docs/making-a-map.md");
+  expect(page).not.toMatch(/@\d|system-map:|Claude Code|\/update-map/);
+  expect(page.match(/Claude/g)).toHaveLength(1); // "a person, Claude, or any other AI"
 });
 
 test("whoever types its name in Claude Code gets it from this repository, in the version that belongs to this app", () => {
@@ -25,7 +39,7 @@ test("whoever types its name in Claude Code gets it from this repository, in the
   expect(list.plugins).toEqual([expect.objectContaining({ name: its.name, source: "./add-on" })]);
   expect(its.version).toBe(version);
   expect(textOf("add-on/README.md")).toContain(`/plugin install ${its.name} --marketplace smallboxlabs/system-map-wiki`);
-  for (const skill of ["make", "link"]) {
+  for (const skill of SKILLS) {
     const facts = factsOf(`add-on/skills/${skill}/SKILL.md`);
     expect(facts.name).toBe(skill);
     expect(facts.description.length).toBeLessThan(1024);
@@ -34,9 +48,12 @@ test("whoever types its name in Claude Code gets it from this repository, in the
 });
 
 test("every command in it is one that this version knows, with this number [system-map: parts/commands]", async () => {
-  const told = ours.flatMap((file) => [...textOf(file).matchAll(/npx (?:-y )?system-map-wiki(@[\d.]+)?((?: [\w<>=-]+)*)/g)].map((m) => ({ file, number: m[1], behind: (m[2] ?? "").trim() })));
+  const GET_IT = "npx system-map-wiki add-on"; // the one line without a number: it always gets the newest. It isn't tried here, because it would really start Claude Code
+  expect(textOf("add-on/README.md").split(GET_IT)).toHaveLength(2);
+  const withoutThose = (text: string) => text.replace(GET_IT, "").replace("Where they say `npx system-map-wiki`, type", "");
+  const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?system-map-wiki(@[\d.]+)?((?: [\w<>=-]+)*)/g)].map((m) => ({ file, number: m[1], behind: (m[2] ?? "").trim() })));
   expect(told.length).toBeGreaterThan(6);
-  expect(told.filter((t) => t.number !== `@${version}`)).toEqual([]);
+  expect(told.filter((t) => t.number !== `@${version}` || t.behind.startsWith("add-on"))).toEqual([]);
   for (const { file, behind } of told) {
     const said: string[] = [];
     const say = (text: string) => void said.push(text);
@@ -48,8 +65,8 @@ test("every command in it is one that this version knows, with this number [syst
 });
 
 test("what goes without asking only looks: nothing in it sends something, or takes it away", () => {
-  const goes = ["make", "link"].flatMap((skill) => (factsOf(`add-on/skills/${skill}/SKILL.md`)["allowed-tools"] as string).split(", "));
-  expect(goes).toEqual(["check", "", "link", "links"].map((word) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`));
+  const goes = SKILLS.flatMap((skill) => (factsOf(`add-on/skills/${skill}/SKILL.md`)["allowed-tools"] as string).split(", "));
+  expect(goes).toEqual(["check", "", "check", "", "link", "links"].map((word) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`));
   // and what stands for a yes needs one first: on 30 December 2026 a fresh Claude took a map back in the same turn in which it had looked which one it was
   expect(textOf("add-on/skills/link/SKILL.md")).toContain("never type it in the same turn");
 });

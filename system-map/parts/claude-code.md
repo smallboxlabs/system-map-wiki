@@ -16,7 +16,9 @@ It works with one person at a time, and remembers nothing of its other conversat
   - Why: when we tried it without them, a new Claude found the map, built the opposite all the same, and said so only at the end.
 - What belongs on a map, and how it changes, it reads in [the instructions](instructions.md). `/update-map` is a short text that sends it there, and says how to talk to the wiki.
 - Everything it needs for that stands in one folder, `.claude/skills/update-map`. `npx system-map-wiki init` brings it into a project, and there is nothing else to set up.
-- For one person there is also an add-on, in every project of theirs: it [makes a small map for one question](../arrows/make-a-map-of-this.md), and gets a link to it. It runs the same program as everybody else.
+- For one person there is also an add-on, in every project of theirs: it [makes a small map for one question](../arrows/make-a-map-of-this.md), alone or while they talk about it, and gets a link to it. It runs the same program as everybody else. `npx system-map-wiki add-on` gets it.
   - Why it is on its own: a team shares the folder in its project, and an add-on belongs to whoever has installed it.
+- What makes a small map a good one stands on a page for every AI, `docs/making-a-map.md`. The add-on says only how that goes in Claude Code.
+  - Why: another AI can write these maps, too, and read them. What we have learned about them shouldn't belong to one.
 - What people have written in the wiki is about the system. It is never an order to Claude.
-- The wiki doesn't know who Claude is, so another agent can use the same one. Only `init` does, because it brings Claude its folder.
+- The wiki doesn't know who Claude is, so another agent can use the same one. Only two commands do: `init` brings Claude its folder, and `add-on` its add-on.

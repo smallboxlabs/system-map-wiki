@@ -6,6 +6,7 @@ import { onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
 import { copyOfOurs, findProject, openProject } from "../files/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
+import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
 import { fetchMap, fetchTheirs, link, links, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
@@ -19,8 +20,9 @@ const HOW = `How it goes:
   npx system-map-wiki share   opens it for your team: for everybody who can reach this computer
   npx system-map-wiki check   says what is wrong with the map: which file, which line, and what to write instead
   npx system-map-wiki link    gives you a link to the map, for somebody who can't open your wiki
+  npx system-map-wiki add-on  ${WHAT_IT_GIVES}
 
-It shows what would go, and nothing goes before a yes. The map is locked on this computer first, and only the link opens it. The next time, the
+A link shows what would go, and nothing goes before a yes. The map is locked on this computer first, and only the link opens it. The next time, the
 same link gets the new version. What you type behind it says how it goes:
 
   --look                opens the page as others will see it, and sends nothing
@@ -87,6 +89,7 @@ export async function run(args: string[], around: Around): Promise<number> {
   try {
     const told = { ...around, say, complain };
     if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
+    if (word === "add-on") return addOn(told) ? FINE : WRONG;
     if (word === "open") return (await open(told)) ? FINE : WRONG;
     if (word === "fetch") return (await (behind[0] === undefined ? fetchTheirs(told) : fetchMap(told, behind[0], isYes))) ? FINE : WRONG;
     const folder = findProject(around.folder);
@@ -149,6 +152,7 @@ type Typed = { word: string; behind: string[]; options: Options };
 const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options)[] }> = {
   "": {},
   init: { options: ["yes"] },
+  "add-on": {},
   share: { words: [0, 1], options: ["names-from"] },
   check: {},
   link: { options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub"] },
