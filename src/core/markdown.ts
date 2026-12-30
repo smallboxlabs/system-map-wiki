@@ -1,10 +1,10 @@
 // From Markdown to plain data: what is a heading, a list or a link, and what is only words.
 
-import type { Nodes, Root } from "mdast";
+import type { List, Nodes, Root } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
-import type { Block, Item, Span } from "./map.ts";
+import type { Block, Item, Known, Span } from "./map.ts";
 import { onlySeen } from "./unseen.ts";
 
 const DEEPEST = 40; // a list in a list in a list is six. With thousands of them, which only a program writes, a browser falls over
@@ -135,9 +135,11 @@ export function blocksOf(nodes: readonly Nodes[], here: Here): Block[] {
       case "html":
         out.push({ is: "paragraph", of: [{ is: "text", text: n.value }] });
         break;
-      case "list":
-        out.push({ is: "list", numbered: n.ordered === true, items: n.children.map((i) => itemOf(i.children, i.checked ?? null, here.line(i), here)) });
+      case "list": {
+        const items = pointsOf(n).map((i) => itemOf(i.children, i.checked ?? null, here.line(i), here));
+        if (items.length) out.push({ is: "list", numbered: n.ordered === true, items });
         break;
+      }
       case "blockquote":
         out.push({ is: "quote", of: blocksOf(n.children, here) });
         break;
@@ -163,6 +165,31 @@ function withInFront(text: string, of: Block[]): Block[] {
   const [begin, ...more] = first?.is === "paragraph" ? first.of : [];
   if (first?.is !== "paragraph") return [{ is: "paragraph", of: [{ is: "text", text }] }, ...of];
   return [{ is: "paragraph", of: begin?.is === "text" ? [{ is: "text", text: text + begin.text }, ...more] : [{ is: "text", text }, ...first.of] }, ...rest];
+}
+
+/* ---------- how somebody knows it ---------- */
+
+const KNOWN_FROM = /^known from:\s*/i;
+const bare = (n: Nodes): string => ("value" in n ? n.value : "children" in n ? n.children.map(bare).join("") : "");
+/** Such a point stands under what it is about, and is no part of the words: docs/format.md, "How somebody knows it". */
+const saysHow = (n: Nodes) => n.type === "listItem" && n.children[0] !== undefined && KNOWN_FROM.test(bare(n.children[0]));
+/** The points of a list that belong to its words. */
+export const pointsOf = (list: List) => list.children.filter((i) => !saysHow(i));
+
+/** Everything that says how somebody knows what stands in here, in the order in which it stands there. "about" is the heading over it. */
+export function knownFromIn(node: Nodes, here: Here, about: string): Known[] {
+  if (!("children" in node)) return [];
+  if (saysHow(node)) return [{ about, from: withoutItsBegin(blocksOf(node.children, here)) }];
+  const its = node.type === "listItem" ? wordsOf(blocksOf(node.children.filter((n) => n.type !== "list"), here)) : about;
+  return node.children.flatMap((child) => knownFromIn(child, here, its));
+}
+
+function withoutItsBegin([first, ...rest]: Block[]): Block[] {
+  if (first?.is !== "paragraph") return rest;
+  const [begin, next, ...more] = first.of;
+  const isBold = begin !== undefined && "of" in begin && next?.is === "text"; // **Known from:** Anna
+  const of: Span[] = isBold ? [{ is: "text", text: next.text.trimStart() }, ...more] : begin?.is === "text" ? [{ is: "text", text: begin.text.replace(KNOWN_FROM, "") }, ...first.of.slice(1)] : first.of;
+  return [{ is: "paragraph", of: of.filter((span) => span.is !== "text" || span.text) }, ...rest];
 }
 
 /** Every page and address that some words link to, each once. */
@@ -229,16 +256,25 @@ const asAddress = (url: string) => (/^[\w./:?=%#+~,;@-]+$/.test(url) ? url : `<$
 const A_REMARK = `[//]: ${NOWHERE} ()`; // it keeps the place of a link that is written once for the whole page, so everything around it is read as before
 
 /**
- * The same words, without what stands only in the file: the title of a link, and where it leads when the wiki doesn't follow it, the address of a
+ * The same words, without what stands only in the file: how somebody knows a sentence, the title of a link, and where it leads when the wiki doesn't follow it, the address of a
  * picture, the language of a piece of code, and links that are written once and used by their name. Everything else stays as somebody has written it.
  */
 export function onlyWhatIsSeen(markdown: string, to: Here["to"]): string {
   const { tree } = parse(markdown);
   const urls = urlsIn(tree);
   const cuts: { from: number; until: number; now: string }[] = [];
+  let gone = 0; // everything in front of here is dealt with already
   eachNode(tree, (n) => {
     if (!n.position) return; // an address that stands there as it is, and becomes a link by itself
     const [start, end] = [n.position.start.offset!, n.position.end.offset!];
+    if (end <= gone) return;
+    if (saysHow(n)) {
+      const line = markdown.lastIndexOf("\n", start - 1) + 1;
+      const isAlone = !markdown.slice(line, start).trim();
+      gone = isAlone ? end + /^\r?\n?/.exec(markdown.slice(end))![0].length : end;
+      cuts.push({ from: isAlone ? line : start, until: gone, now: "" });
+      return;
+    }
     const its = markdown.slice(start, end);
     const put = (now: string, from = start, until = end) => markdown.slice(from, until) !== now && cuts.push({ from, until, now });
     if (n.type === "definition") put(A_REMARK);

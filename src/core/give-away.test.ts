@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { and, askedIn, newspaper, oldAndNew, ownMap, roomBooking, tiny, withWindowsLineEnds } from "../../tests/maps.ts";
-import { forOthers, read, readQuestions, readSent, type Texts, whatItNames, whatStays } from "./index.ts";
+import { forOthers, read, readQuestions, readSent, talkAt, type Texts, whatItNames, whatStays } from "./index.ts";
 
 const names = (map: Texts, asked: Texts = {}) => whatItNames(read(map).map, readQuestions(asked).questions, [map, asked]);
 
@@ -54,6 +54,16 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
     expect(whatStays(read(map).map)).toEqual(["the instructions for whoever keeps the map", "the address of your wiki"]);
     expect(whatStays(read(tiny).map)).toEqual([]);
   });
+  test("says nothing of how somebody knows a sentence, and leaves the rest as it was [system-map: arrows/what-does-this-map-mean]", () => {
+    const rules = (one: string, two: string) => ["", "## Rules", "", "- One key for each room.", ...(one ? [one] : []), "  - Why: two get lost.", "- Open until six.", ...(two ? [two] : []), "", "And more.", ""].join("\n");
+    const its = and(tiny, "parts/desk.md", rules("  - Known from: Dora, who has [the list](https://keys.example 'SECRET')\n    and `src/keys.ts`", "  - **Known from:** Dora\n\n    On 3 December 2026."));
+    for (const map of [its, withWindowsLineEnds(its)]) {
+      expect(goes(map).map["parts/desk.md"]!.replaceAll("\r\n", "\n")).toBe(and(tiny, "parts/desk.md", rules("", ""))["parts/desk.md"]);
+      expect(whatStays(read(map).map)).toEqual(["how you know some of it"]);
+      expect(names(goes(map).map)).toEqual(names(tiny));
+    }
+    expect(goes(and(tiny, "words.md", "- **key**: opens a room.\n  - Known from: Dora\n")).map["words.md"]).not.toContain("Dora");
+  });
   test("is what somebody wants to know, and not who has asked or what people have said to it, unless that is wished [system-map: arrows/what-does-this-map-mean, parts/commands]", () => {
     const one = (who: string, words: string) => ({ who, day: "2026-12-30", words });
     const asked = { "why-1.json": JSON.stringify({ at: "parts/desk", ...one("Carla", "Why?"), answers: [one("Dan", "Because Erik forgot it."), one("Claude, for Dan", "It waits on a branch.")] }), "so-2.json": JSON.stringify({ at: "parts/desk", ...one("Erik", "So?"), answers: [] }) };
@@ -63,8 +73,7 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
     expect(JSON.stringify([map, questions])).not.toMatch(/Carla|Dan|Erik|branch/);
     expect(names(map, questions).people).toEqual(names(tiny).people); // "Somebody" is no name
     const { questions: all } = readQuestions(asked);
-    expect(whatStays(read(tiny).map, all)).toEqual(["who has asked", "what people have answered"]);
-    expect(whatStays(read(tiny).map, all.slice(1))).toEqual(["who has asked"]);
+    expect([talkAt(all), talkAt(all.slice(1)), talkAt([])]).toEqual([["who has asked", "what people have answered"], ["who has asked"], []]);
   });
   test("is nothing that nobody would see: remarks among the facts, and what this app doesn't read", () => {
     const asked = { "why-1.json": JSON.stringify({ at: "parts/note", secret: "SECRET", who: "Carla", day: "2026-12-30", words: "Why?", answers: [{ who: "Anna", day: "2026-12-30", words: "So.", secret: "SECRET" }] }) };

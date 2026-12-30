@@ -1,7 +1,7 @@
 // The page of what was clicked: what it says, and everything that belongs to it.
 
 import { Fragment, type ReactNode, useMemo } from "react";
-import { type AnyPage, around, type Arrow, ended, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, wordsOnPage } from "../core/index.ts";
+import { type AnyPage, around, type Arrow, ended, inShort, type Known, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, wordsOnPage } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { titleOf, useHere } from "./here.ts";
 import { Said } from "./Said.tsx";
@@ -19,6 +19,7 @@ export function Page({ page, children }: { page: AnyPage; children: ReactNode })
         <Sections of={page.sections} />
       </div>
       <WordsHere on={page} />
+      <HowWeKnow of={page.knownFrom} />
       {children}
       {page.kind === "parts" && <WhatBelongsToIt part={page} />}
       <Links heading="What happens here" to={events} />
@@ -64,6 +65,24 @@ export function WordsHere({ on }: { on: AnyPage }) {
         {words.map(({ word, means }) => (
           <li key={word}>
             <strong>{word}</strong>: {means}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** How somebody knows what this page says. Hardly anybody asks, so it is one click away. */
+function HowWeKnow({ of }: { of: readonly Known[] }) {
+  if (!of.length) return null;
+  return (
+    <details className="words-here">
+      <summary>How we know this</summary>
+      <ul>
+        {of.map(({ about, from }, i) => (
+          <li key={i}>
+            "{inShort(about)}"
+            <Said of={from} />
           </li>
         ))}
       </ul>

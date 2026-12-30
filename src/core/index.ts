@@ -2,10 +2,10 @@
 
 export { explanationOf, NOT_WHOLE, wordsOnPage } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
-export { forOthers, type Names, readSent, whatItNames, whatStays } from "./give-away.ts";
+export { forOthers, type Names, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
 export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {
-  type AnyPage, type Arrow, type Block, type Item, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
+  type AnyPage, type Arrow, type Block, type Item, type Known, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
   around, named, pageAt, partNamed, partsIn, placeOf,
 } from "./map.ts";
 export { findPage } from "./names.ts";

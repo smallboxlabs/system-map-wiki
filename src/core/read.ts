@@ -4,8 +4,8 @@
 import type { Root } from "mdast";
 import { HIDDEN_LETTERS, inARow, readFacts, splitPage, type Facts } from "./facts.ts";
 import { opensAt } from "./level.ts";
-import { blocksOf, eachNode, folderOf, leadsTo, linksFrom, linksIn, parse, urlsIn, wordsOf, type Here } from "./markdown.ts";
-import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
+import { blocksOf, eachNode, folderOf, knownFromIn, leadsTo, linksFrom, linksIn, parse, pointsOf, urlsIn, wordsOf, type Here } from "./markdown.ts";
+import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Known, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
 import { didYouMean } from "./names.ts";
 import { hiddenAt, onlySeen } from "./unseen.ts";
 
@@ -177,7 +177,7 @@ const pointsWithAWord = (tree: Root, here: Here) =>
     return list.items.flatMap((item, i) => {
       const [bold, ...rest] = item.of[0]?.is === "paragraph" ? item.of[0].of : [];
       if (bold?.is !== "strong") return [];
-      const { start, end } = node.children[i]!.position!;
+      const { start, end } = pointsOf(node)[i]!.position!;
       return [{ word: wordsOf(bold.of), means: wordsOf([{ is: "paragraph", of: rest }, ...item.of.slice(1)]).replace(/^:\s*/, ""), line: item.line, from: start.offset!, until: end.offset! }];
     });
   });
@@ -223,16 +223,20 @@ function readText(page: string, raw: string, isPage: (page: string) => boolean, 
   let titleLine = 0;
   const before: Block[] = [];
   const sections: Section[] = [];
+  const knownFrom: Known[] = [];
   for (const node of tree.children) {
     if (node.type === "heading" && node.depth === 1) {
       if (!titleLine) [title, titleLine] = [wordsOf(blocksOf([node], here)), here.line(node)];
       else say(file, here.line(node), `This is a second title. A page has one, so begin this heading with "## ".`); // 1
     } else if (node.type === "heading" && node.depth === 2) sections.push({ name: wordsOf(blocksOf([node], here)), line: here.line(node), of: [] });
-    else (sections.at(-1)?.of ?? before).push(...blocksOf([node], here));
+    else {
+      (sections.at(-1)?.of ?? before).push(...blocksOf([node], here));
+      knownFrom.push(...knownFromIn(node, here, sections.at(-1)?.name ?? title));
+    }
   }
   if (!title) say(file, Math.min(bodyLine, lines), `The page has no title. Begin it with "# " and a name.`); // 1
 
-  return { text: { page: { page, name, title: title || name, before, sections }, file, titleLine: titleLine || 1, links }, yaml: open ? null : yaml };
+  return { text: { page: { page, name, title: title || name, before, sections, knownFrom }, file, titleLine: titleLine || 1, links }, yaml: open ? null : yaml };
 }
 
 function readPage(kind: Kind, name: string, file: string, raw: string, isPage: (page: string) => boolean, say: Say): Found {

@@ -58,7 +58,7 @@ When hardly anything is written down, begin with few promises and more questions
 
 1. Ask the question from above about the change. Most changes of the code change nothing here. What each picture is for stands on the page of its box, and holds until we decide something else.
 2. Show the words first: what you would change, why, and who relies on it. Then wait for a yes. This holds also when somebody has just said "put that on the map", because they haven't seen the words yet.
-3. Change only what was decided. The reason goes right under it. So does an idea that was turned down, when it shows what we gave up, or when somebody would otherwise have it again next year. Then look for sentences that aren't true any more because of it: in a word, on the first page, in a story, and in every other picture that says the same.
+3. Change only what was decided. The reason goes right under it. So does an idea that was turned down, when it shows what we gave up, or when somebody would otherwise have it again next year. And where somebody may ask one day how we know it, `Known from:` says so there: the file and its version, or the person and the day. Then look for sentences that aren't true any more because of it: in a word, on the first page, in a story, and in every other picture that says the same.
 4. Where nobody has decided, or two people say different things, ask. Don't choose.
 5. Say what could go, too: a box, an arrow, or a sentence that nobody would miss.
 6. Test a picture again when it has changed, with a question that it is there to answer.

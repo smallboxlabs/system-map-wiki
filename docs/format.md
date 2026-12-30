@@ -38,6 +38,9 @@ a map can have.
 - **It is saved as UTF-8,** as every editor does today.
 - **The why** stands right under the rule or the promise it belongs to, as a point of its own: `  - Why: ...`. An idea that was turned down
   is another one, `  - Turned down: ...`, with what it fell on. This is what stops somebody from trying it again next year.
+- **How somebody knows it** can stand there too, when others may ask one day: `  - Known from: src/bookings/desk.ts, at 4f2a9c1`, or
+  `  - Known from: the bookings developer, on 16 December 2026`. So it is a file and its version, a document, or a person and the day. The page has it
+  one click away at its foot, and not among its words. It doesn't go along when somebody gets a link to the map, or takes a picture or a PDF with them.
 
 As little as possible, without losing precision. What the code can answer is left out. A rule stands in full at the part that owns it.
 Another page can say it in short where its reader needs it, and links there. What it means for somebody outside is a promise, at the arrow.
@@ -232,6 +235,8 @@ What people ask stands in the wiki, and not on the map. On the computer that the
 - **An answer is added, and nothing is ever changed.** It isn't part of the map, and nobody has to agree with it.
 - **Nobody writes into these files.** Whoever wants to read or say something does it on the page, or asks the wiki. The team's one stands at the
   address in `map.json`. When there is none, `npx system-map-wiki`, typed in the project's folder, opens one and says at which address.
+- **Only a program that makes a whole new map** can put its questions there itself, as long as no wiki has opened that map yet. Then it also writes a
+  file `.gitignore` with a `*` in it into that folder, so that git passes it over.
 
 | Request | What it does |
 |---|---|

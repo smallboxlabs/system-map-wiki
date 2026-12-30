@@ -28,8 +28,11 @@ export type Item = { of: Block[]; line: number };
 
 export type Section = { name: string; line: number; of: Block[] };
 
+/** How somebody knows what a page says: a file and its version, or a person and the day. "about" are the words of the point that it stands under, or the heading. */
+export type Known = { about: string; from: Block[] };
+
 /** What every page has. Its name is its address: "arrows/save-this". */
-export type Page = { page: string; name: string; title: string; before: Block[]; sections: Section[] };
+export type Page = { page: string; name: string; title: string; before: Block[]; sections: Section[]; knownFrom: Known[] };
 
 export type Part = Page & {
   kind: "parts";

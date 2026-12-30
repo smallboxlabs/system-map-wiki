@@ -676,6 +676,25 @@ test("what a word means here stands one click away, on every page that uses it [
   await expect(words).toHaveCount(0);
 });
 
+test("how somebody knows a sentence stands one click away at the foot of its page, and in nothing that is taken along [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+  await page.goto(`${copy.address}/${READY}`);
+  const known = page.getByRole("article").locator("details", { hasText: "How we know this" });
+  await expect(page.locator("#title")).toBeVisible();
+  await expect(known).toHaveCount(0); // nobody has written it down there
+  const file = path.join(copy.folder, "system-map", `${READY}.md`);
+  writeFileSync(file, readFileSync(file, "utf8").replace(/^( {2}- Why: there has to be a newspaper)/m, "  - Known from: `src/pipeline/ready.ts`, at 4f2a9c1\n$1"));
+  await expect(known.locator("summary")).toBeVisible();
+  await expect(known.getByRole("listitem")).toBeHidden();
+  await known.locator("summary").click();
+  await expect(known.getByRole("listitem")).toContainText("An article comes as soon as it is ready");
+  await expect(known.getByRole("listitem")).toContainText("src/pipeline/ready.ts, at 4f2a9c1");
+  await expect(page.getByText("Known from:")).toHaveCount(0);
+  await seesNothingWrong(page, "a page that says how somebody knows it");
+  await page.getByRole("button", { name: "Copy AI" }).click();
+  await expect(page.getByRole("region", { name: "The explanation" })).toContainText("An article comes as soon as it is ready");
+  await expect(page.getByRole("region", { name: "The explanation" })).not.toContainText("4f2a9c1");
+});
+
 test("every page has an address of its own, and the browser's Back works [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
   await page.goto(copy.address);
   await inThePicture(page, READY).getByText("Which articles are ready?").click();

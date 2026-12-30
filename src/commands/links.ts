@@ -1,7 +1,7 @@
 // Everything around a link: get one for this map, see what was sent, take one back, bring the files of a map here again, and open what somebody else
 // has sent. Nothing of a map leaves this computer before somebody has seen what would go, and has said yes.
 
-import { dayInWords, forOthers, inARow, nameIn, type Question, read, readQuestions, type SystemMap, whatItNames, whatStays } from "../core/index.ts";
+import { dayInWords, forOthers, inARow, nameIn, read, readQuestions, type SystemMap, talkAt, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, openProject } from "../files/index.ts";
 import { isAddress, type Kept, type Link, type Mine, newKey, type No, openLink, readKey, readLink, type Sent, SHORT, type Stands, textOfKey, wasOpened, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
@@ -110,7 +110,7 @@ export async function link(files: Files, around: Around, { isYes, isLook, talk, 
   }
 
   const again = ["npx system-map-wiki link", talk === "none" && "--without-questions", talk === "all" && "--with-answers", toTry && "--to-try", hub && `--hub ${hub}`].filter(Boolean).join(" ");
-  say(whatWouldGo(map, sent, talk === "questions" ? readQuestions(texts.questions).questions : [], me.hub.address));
+  say(whatWouldGo(map, sent, talk === "all", me.hub.address));
   if (before) say(`\n${stands === "nothing" ? `What you have sent before isn't there now: ${sentOn(before)}. ${NEVER_CAME} This goes to the same link, and opens again for everybody who has that link.` : `This takes the place of what you have sent before: ${sentOn(before)}. Everybody who has that link sees this version from then on.`}`);
   // whoever copies a project to begin another map has its address there too, and a folder can come from somebody else. A yes behind the command says nothing about that
   const isAnother = before !== null && insteadOf === undefined && before.name !== name;
@@ -134,18 +134,17 @@ export async function link(files: Files, around: Around, { isYes, isLook, talk, 
   return true;
 }
 
-/** "talk" are the questions whose names and answers stay here. */
-function whatWouldGo(map: SystemMap, sent: Sent, talk: readonly Question[], hub: string): string {
+function whatWouldGo(map: SystemMap, sent: Sent, withAnswers: boolean, hub: string): string {
   const { questions } = readQuestions(sent.questions);
   const { people, addresses, code } = whatItNames(map, questions, [sent.map, sent.questions]);
   const has = [some(map.parts.length, "part"), some(map.arrows.length, "arrow"), some(map.events.length, "event"), ...(map.words.length ? [some(map.words.length, "explained word")] : []), some(questions.length, "question")];
-  const stays = whatStays(map, talk);
-  const itsTalk = inARow(whatStays({ ...map, instructions: null, wiki: "" }, talk.length ? talk : questions));
+  const talk = talkAt(questions);
+  const stays = [...whatStays(map), ...(withAnswers ? [] : talk)];
   return [
     "This is what would go. Whoever has the link can read all of it:",
     "",
     `  ${map.name}`,
-    `  ${inARow(has)}${questions.length && !talk.length ? `, with ${itsTalk}` : ""}`,
+    `  ${inARow(has)}${questions.length && withAnswers ? `, with ${inARow(talk)}` : ""}`,
     "",
     ...(sent.toTry ? ["Whoever opens it can try to ask and answer there. That stays on their own page: nobody else sees it, and you don't get it.", ""] : []),
     `Who is named: ${inARow(people)}`,
@@ -153,7 +152,7 @@ function whatWouldGo(map: SystemMap, sent: Sent, talk: readonly Question[], hub:
     ...(code.length ? [`Places in the code: ${inARow(code)}`] : []),
     "The words themselves can give away more, and only a person can tell. So read them once with the eyes of whoever gets the link.",
     ...(stays.length ? [`What stays here: ${inARow(stays)}`] : []),
-    ...(questions.length ? [`${talk.length ? `To send ${itsTalk}, too: --with-answers. ` : ""}To leave the questions out: --without-questions`] : []),
+    ...(questions.length ? [`${withAnswers ? "" : `To send ${inARow(talk)}, too: --with-answers. `}To leave the questions out: --without-questions`] : []),
     "",
     `It would stand at ${hostOf(hub)}. It is locked on this computer before it goes, and the key stands only in the link. So nobody there can read it.`,
   ].join("\n");

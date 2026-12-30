@@ -65,12 +65,17 @@ function onlyThis(text: string, its: object): string {
   return bare(text) === bare(JSON.stringify(its)) ? text : `${JSON.stringify(its, null, 2)}\n`;
 }
 
-/** What of a map doesn't go, although the team can see it. "talk" are the questions that go without their names and answers. */
-export const whatStays = ({ instructions, wiki }: SystemMap, talk: readonly Question[] = []): string[] => [
-  ...(instructions ? ["the instructions for whoever keeps the map"] : []),
-  ...(wiki ? ["the address of your wiki"] : []),
-  ...(talk.length ? ["who has asked"] : []),
-  ...(talk.some((q) => q.answers.length) ? ["what people have answered"] : []),
+/** What of a map doesn't go, although the team can see it. */
+export const whatStays = (map: SystemMap): string[] => [
+  ...(map.instructions ? ["the instructions for whoever keeps the map"] : []),
+  ...(map.wiki ? ["the address of your wiki"] : []),
+  ...(allPages(map).some((p) => p.knownFrom.length) ? ["how you know some of it"] : []),
+];
+
+/** What goes with these questions only when somebody wishes it. */
+export const talkAt = (questions: readonly Question[]): string[] => [
+  ...(questions.length ? ["who has asked"] : []),
+  ...(questions.some((q) => q.answers.length) ? ["what people have answered"] : []),
 ];
 
 /**

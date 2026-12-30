@@ -13,6 +13,9 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - The first page says what the system is about: what stands before the first heading, on the page of the part that the map opens at. When it tells that step by step, the picture has the same numbers.
 - When a word has a meaning of its own in this system, every page that uses it says which, one click away.
   - Why: "ready" means something else to everybody who reads it, and nobody notices.
+- Where somebody has written down how they know a sentence, its page says so, one click away: the file and its version, or the person and the day.
+  - Why: months later somebody doubts it. Then they can look there, and don't have to begin again.
+  - Turned down: show it right at the sentence. Most people never ask, and the picture and its words have to stay simple.
 - The first page says how many questions have an answer. Whether the map has that answer already, the wiki can't know.
 - When a box is taken off the map, the questions that stood there stay, in a list of their own.
 - A mistake in one file doesn't hide the rest. The page shows everything else, and says which file and which line is wrong.

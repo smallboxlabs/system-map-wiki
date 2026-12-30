@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { and, but, newspaper, oldAndNew, ownMap, roomBooking, tiny, webShop, withWindowsLineEnds } from "../../tests/maps.ts";
 import { allPages, pageAt, partNamed, type Arrow, type Block, type Event, type Texts } from "./map.ts";
-import { linksIn, wordsOf } from "./markdown.ts";
+import { linksIn, plain, wordsOf } from "./markdown.ts";
 import { read, stepsIn } from "./read.ts";
 
 const mapOf = (texts: Texts) => read(texts).map;
@@ -66,6 +66,19 @@ describe("what a map says", () => {
     expect(reasons?.is === "list" && reasons.items.map((i) => wordsOf(i.of).split(":")[0])).toEqual(["Why", "Turned down"]);
   });
 
+  test("how somebody knows a sentence stands beside the words, and not among them [system-map: arrows/what-can-i-count-on-here]", () => {
+    const says = "\n## Rules\n\n- One key for each room.\n  - Why: two get lost.\n  - Known from: [the list](https://keys.example), at 4f2a9c1\n- Open until **six**.\n  - **Known from:** Ben, on 3 December 2026\n    - and `src/desk.ts`\n- known from: the README\n";
+    const { map, wrong } = read(and(tiny, "parts/desk.md", says));
+    const desk = pageAt(map, "parts/desk")!;
+    expect(wrong).toEqual([]);
+    expect(plain(desk.sections.at(-1)!.of)).toBe("- One key for each room.\n  - Why: two get lost.\n- Open until six.");
+    expect(desk.knownFrom.map(({ about, from }) => [about, plain(from)])).toEqual([["One key for each room.", "the list, at 4f2a9c1"], ["Open until six.", "Ben, on 3 December 2026\n\n- and src/desk.ts"], ["Rules", "the README"]]);
+    expect(linksIn(desk.knownFrom.flatMap((k) => k.from))).toEqual(["https://keys.example"]);
+    expect(pageAt(read(tiny).map, "parts/desk")!.knownFrom).toEqual([]);
+    const only = read({ ...tiny, "events/two-ask.md": tiny["events/two-ask.md"]!.replace(/^(1\. .*)$/m, "$1\n   - Known from: Ben") }); // in a story, too
+    expect(only.map.events[0]!.steps).toMatchObject(read(tiny).map.events[0]!.steps.map(({ of, at }) => ({ of, at })));
+    expect(only.map.events[0]!.knownFrom).toHaveLength(1);
+  });
   test("an event, with the places where each step happens", () => {
     const event = pageAt(mapOf(newspaper), "events/fridays-article-is-ready-on-thursday") as Event;
     expect(event.inside).toBe("system");
