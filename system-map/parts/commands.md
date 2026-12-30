@@ -18,7 +18,13 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why it asks nothing first: whoever types it wants just that. And nothing else here ever starts another program.
 - `npx system-map-wiki share` opens it for everybody who can reach this computer. It says so, and at which address. Behind a login it can be told to take the names from there.
 - `npx system-map-wiki check` says what is wrong with a map: which file, which line, and what to write instead. It also says what stands on something else in a picture. It stops a build only when the map itself is wrong.
+- `npx system-map-wiki questions` gives everything that has been asked and answered on this computer. With a file behind it, it asks, answers and deletes what stands in there, all of it or nothing. An open page follows, and no wiki has to be open. When the map says that the team has a wiki of its own, the questions stand there, and the command only says where.
+  - Why: Claude can do the same through [the wiki's door](../arrows/what-has-been-asked.md). But then somebody has to allow every single call, and a rule that allows them all would allow much more.
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. While it waits for that, you can open the page as they will see it. `link --look` opens that page and sends nothing. The next time, the same link gets the new version.
+- A yes counts for what somebody has been shown. When Claude has shown it to you, the line for after your yes says which map that was. When something is different by then, nothing goes, and it is shown anew.
+  - Why: until somebody answers, a colleague can have changed the map, or asked something in it.
+- An older folder never takes the place of a newer version by itself. When somebody has sent the map again since, from another folder or another computer, you read that, and how to bring the newer version here first.
+  - Why: otherwise the last one wins, and nobody notices what is gone.
 - The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
   - Why: a talk has names in it, and things that somebody said only to their team.
 - `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.

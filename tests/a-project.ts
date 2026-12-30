@@ -23,6 +23,7 @@ export function pretend(map: Texts, questions: Texts = {}): Pretended {
       return made;
     },
     address: async () => project.sentTo,
+    version: async () => null,
     keepAddress: async (address) => void (project.sentTo = address),
   };
   return project;

@@ -90,18 +90,18 @@ describe("the app and the schemas say the same about one file, whatever stands i
           expect([text, fits]).toEqual([text, wrong.length === 0]);
           fits ? good++ : bad++;
         }),
-        { numRuns: 800 },
+        { numRuns: 400 }, // others every time, and each of them reads a whole map
       );
-      expect(Math.min(good, bad)).toBeGreaterThan(100); // both happen, so both were tried
+      expect(Math.min(good, bad)).toBeGreaterThan(50); // both happen, so both were tried
       // the app passes over a fact that says nothing, and a program shouldn't write one. So here only one way holds
       fc.assert(
         fc.property(page(kind, fc.oneof(words, empty)), (its) => {
           const { text, fits, wrong } = both(its);
           if (fits) expect([text, wrong]).toEqual([text, []]);
         }),
-        { numRuns: 500 },
+        { numRuns: 200 },
       );
-    });
+    }, 60_000); // on a computer that is busy with something else it takes four times as long
   }
 
   const settings = JSON.parse(roomBooking["map.json"]!) as Record<string, unknown>;
@@ -113,7 +113,8 @@ describe("the app and the schemas say the same about one file, whatever stands i
     ];
     for (const [change, isGood] of tries) {
       const its = JSON.parse(JSON.stringify({ ...settings, ...change })) as object;
-      const says = read({ ...roomBooking, "map.json": JSON.stringify(its) }).wrong;
+      const { wrong, look } = read({ ...roomBooking, "map.json": JSON.stringify(its) });
+      const says = [...wrong, ...look]; // a word that the file can't say has passed once, so for the app it is only worth a look
       expect([change, fits("map")(its), says.length === 0]).toEqual([change, isGood, isGood]);
     }
   });

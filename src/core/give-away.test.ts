@@ -87,6 +87,7 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
     const asked = { "why-1.json": JSON.stringify({ at: "parts/note", secret: "SECRET", who: "Carla", day: "2026-12-30", words: "Why?", answers: [{ who: "Anna", day: "2026-12-30", words: "So.", secret: "SECRET" }] }) };
     for (const map of [
       page("# SECRET\nresponsible for: x"), page("responsible for: x\n  # SECRET"), page("responsible for: x\ncode: [a, b] # SECRET"), page("responsible for: x\ncode:\n  - a\n  # SECRET\n  - b"), withWindowsLineEnds(page("# SECRET\nresponsible for: x")),
+      page("[draft]: SECRET\nresponsible for: x\ncode: [a, b]"), page("? { a: SECRET }\n: SECRET\nresponsible for: 'x: y'"), page("responsible for: &SECRET x\ncode: [&SECRET a, b]\nnote:"), page("responsible for: !SECRET x"),
       { ...tiny, "map.json": tiny["map.json"]!.replace("{", `{ "secret": "SECRET",`) }, { ...tiny, "map.json": tiny["map.json"]!.replace("{", `{ "name": "SECRET",`) }, // JSON takes the last one of two
       { ...tiny, "places.json": `{ "system": { "SECRET": [1, 2] }, "system": { "desk": [3, 4] } }` }, { ...tiny, "parts/.notes.md": "SECRET", "SECRET.txt": "SECRET" },
     ]) {
@@ -151,7 +152,11 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
         const there = goes(map).map;
         const seen = (texts: Texts) => {
           const { map: of, wrong } = read(texts);
-          return { of: JSON.stringify(of, (name, value) => (name === "line" ? 0 : value)), isWrong: wrong.length > 0 }; // it can stand in another line of the file
+          const asShown = function (this: { is?: string }, name: string, value: unknown) {
+            if (name === "line") return 0; // it can stand in another line of the file
+            return name === "text" && this.is === "text" ? (value as string).replace(/\s+/g, " ") : value; // a browser shows a line break as a space
+          };
+          return { of: JSON.stringify(of, asShown), isWrong: wrong.length > 0 };
         };
         const before = seen(map);
         expect(seen(there).of).toBe(before.of);

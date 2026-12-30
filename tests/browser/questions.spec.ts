@@ -124,7 +124,7 @@ test("one list has all of them: what waits for people, what waits for the map, a
   await expect(page.getByRole("button", { name: "Questions" })).toHaveText("Questions 2");
   await expect(allQuestions(page).getByRole("heading", { level: 3 })).toHaveText(["Nobody has answered yet", "Somebody has answered"]);
   await expect(allQuestions(page).getByRole("listitem")).toHaveText([/^\?\s*Nobody comes at ten.* at I need a room at ten$/, /^\?\s*Room 2 was free.* 1 answer, at Which rooms are free\?$/]);
-  await expect(allQuestions(page)).toContainText("These are deleted when the map has the answer. For that, a developer types /update-map in the map's project, and says yes to what Claude would change. Where nobody has decided, the question stays.");
+  await expect(allQuestions(page)).toContainText("These are deleted when the map has the answer. For that, a developer asks Claude to bring the map up to date, such as with /update-map, and says yes to what would change. Where nobody has decided, the question stays.");
   await copy.program.answer((await copy.program.all())[0]!, "Ben", "Until a quarter past.");
   await expect(allQuestions(page).getByRole("heading", { level: 3 })).toHaveText(["Somebody has answered"], within(2));
   await expect(allQuestions(page)).toContainText("These are deleted when the map has the answer.");

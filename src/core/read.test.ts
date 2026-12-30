@@ -91,6 +91,7 @@ describe("what a map says", () => {
     expect(map.words[0]?.means).toBe("one piece of news, with a number of its own.");
     expect(map.places.system?.backend).toEqual([4, 24]);
     expect(mapOf(and(newspaper, "words.md", "- just a line\n- a **bold** one\n- **late**: too late\n\nAnd a sentence.\n")).words.map((w) => w.word)).toEqual(["article", "its day", "ready", "problem", "late"]);
+    expect(mapOf({ ...tiny, "words.md": "# Words\n\n- **late:** too late\n- **soon** : in a day\n- **:** two dots\n" }).words).toEqual([{ word: "late", means: "too late" }, { word: "soon", means: "in a day" }, { word: ":", means: "two dots" }]); // the colon is no part of the word, unless it is the word
   });
 });
 

@@ -2,7 +2,7 @@
 name: together
 description: Explores something together with somebody, and draws a map of it while you talk. It begins with the few boxes that they have spoken of, and changes with every answer. Use it when somebody wants to understand a system, an organization or a plan and think about it with you, such as "let's explore together how our orders work", "I don't fully understand this, can we draw it as we go?" or "help me think through what I want to build". Also when they want to go on with such a map. When they only want a finished map for somebody else, /system-map:make makes it alone.
 argument-hint: "[what you want to understand]"
-allowed-tools: Bash(npx -y system-map-wiki@0.2.0 check), Bash(npx -y system-map-wiki@0.2.0)
+allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**), Bash(npx -y system-map-wiki@0.2.0 check), Bash(npx -y system-map-wiki@0.2.0), Bash(npx -y system-map-wiki@0.2.0 questions), Bash(npx -y system-map-wiki@0.2.0 questions to-ask.json)
 ---
 
 # Explore it together
@@ -26,9 +26,9 @@ Give them the address, and say that the page can stand beside this conversation.
 
 ## Every round
 
-1. **Hear what they have said,** and look at `GET /api/questions` too: they can also write on the page.
+1. **Hear what they have said,** and read the questions too, because they can also write on the page: `npx -y system-map-wiki@0.2.0 questions`, in the map's folder.
 2. **Change the map,** and run `check`. Do this before you answer, so that they see what you say. It is a sketch, and they are there. So nobody has to say yes to every change, and you can take each of them back.
-3. **What stays open goes to its place in the wiki, as a question,** signed as Claude. [The format](../make/format.md#questions) has the requests. Write the JSON into a file outside of the project first, and send that file: quotes and some letters don't survive a command line. When they answer one, put the answer on the map and delete the question.
+3. **What stays open becomes a question at its place,** signed as Claude. When they answer one, put the answer on the map, and the question goes. Write what there is to ask, to answer and to delete into one file, `to-ask.json`, in the map's folder. [The format](../make/format.md#in-a-terminal) says how. Then, in that folder: `npx -y system-map-wiki@0.2.0 questions to-ask.json`.
 4. **Say what is different now,** in a sentence or two, and ask one question. That is all. They are looking at a picture, and perhaps somebody reads your words aloud to them.
 
 When something needs more than a minute to find out, say what you are looking for, and what they can think about in the meantime.

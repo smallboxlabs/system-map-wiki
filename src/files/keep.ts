@@ -16,7 +16,7 @@ export const pause = (most: number) => new Promise((done) => setTimeout(done, 1 
 const HOLD = ".writing"; // while a file with this name is there, nobody else writes
 
 /** The folder is there, and git passes it over, so nobody has to tell it to. */
-function makeReady(folder: string): void {
+export function makeReady(folder: string): void {
   mkdirSync(folder, { recursive: true });
   if (!lstatSync(folder).isDirectory()) throw new Error(`${path.basename(folder)} leads to another folder. Nothing is written there.`);
   const ignored = path.join(folder, ".gitignore");
@@ -53,6 +53,12 @@ export async function keepBeside(folder: string, name: string, text: string | nu
   const mine = path.join(folder, `${HOLD}-${randomUUID()}`);
   writeDown(mine, text);
   await whileBusy(() => renameSync(mine, place));
+}
+
+/** A file that another program has written for this one. "leave" says what still stands in it afterwards. When that is nothing, the file goes. Null, when there is none. */
+export async function handedOver(place: string): Promise<{ text: string; leave: (rest: string | null) => Promise<void> } | null> {
+  const text = await textOf(place);
+  return text === null ? null : { text, leave: (rest) => whileBusy(() => (rest === null ? rmSync(place, { force: true }) : writeFileSync(place, rest))) };
 }
 
 /** Writes a file where nothing stands yet. "mode" says who may read it, where a computer has such a thing. */

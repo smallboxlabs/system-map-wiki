@@ -37,11 +37,11 @@ Packed means gzip, and in it stands a text in UTF-8:
 
 Whoever finds something here that they don't know passes over it. When it is in the map itself, they show the rest, and say that something may be missing: [when the format changes](format.md#when-the-format-changes).
 
-A map can have 500,000 letters and 500 files, and no file more than 40,000 letters. Locked, it can have 128 kB. Something small that unpacks to more than that isn't unpacked any further.
+A map can have 500,000 letters and 500 files, and no file more than 40,000 letters. Locked, it can have 128 kB. Something small that unpacks to more than that isn't unpacked any further. These limits can go up one day, so whoever opens a link then reads that the map is larger than their version can open, and not that it is none.
 
 ## The keys
 
-Somebody has one key of their own, 32 bytes by chance, in the file `.system-map-wiki-key.json` in their home folder. It goes nowhere. Every other key is made from it with HKDF-SHA-256, without a salt, and with one of these texts as its info. `6Tn4GkB` is the short name of the map:
+Somebody has one key of their own, 32 bytes by chance, in the file `.system-map-wiki-key.json` in their home folder. It goes nowhere. A build that sends a map for a team finds a key of the team's at the same place. Every other key is made from it with HKDF-SHA-256, without a salt, and with one of these texts as its info. `6Tn4GkB` is the short name of the map:
 
 | Info | Bytes | What it is |
 |---|---|---|
@@ -59,7 +59,7 @@ A proof is good for one address. It says nothing about the key that it was made 
 { "is": "list", "maps": [{ "address": "6Tn4GkBybTYQUi2Vr2ZREa", "name": "…", "day": "2026-12-30", "version": "…" }] }
 ```
 
-`version` is the SHA-256 of the locked map that was sent last, in hexadecimal digits. So a program can tell when something else stands there. What a program doesn't know in the list, or at one of its maps, it writes back as it was: a newer one may need it.
+`version` is the SHA-256 of the locked map that was sent last, in hexadecimal digits. So a program can tell when something else stands there, and when a folder has an older version than the one that was sent last. For that, the file `.system-map-wiki/.link` in a project has two lines: the address, and the version that this folder has. What a program doesn't know in the list, or at one of its maps, it writes back as it was: a newer one may need it.
 
 **To try a program of your own:** from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the short name `6Tn4GkB` come the key `4hA3gDjHv5HPTZp6xE1aLT`, the proof `5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y` and the address `6Tn4GkBybTYQUi2Vr2ZREa`. The list of this key stands at `aPitTR4rY1dn6hpcfUibEg`.
 

@@ -94,11 +94,26 @@ export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, sto
 /** Where a word can begin. In some languages nothing stands between two words, and their letters have no large and small form. */
 const BEGINS = /(?<![\p{Lu}\p{Ll}\p{N}])\S/gu;
 
-/** What the words mean that stand in this text. "Articles" has "article" in it, and "already" doesn't have "ready". */
+/** Letter by letter, so words that begin in the same way go the same way until they part. Where one ends, it says which. */
+type Way = { next: Map<string, Way>; word?: string };
+const LONGEST = 100; // no word has so many letters. A stranger can have sent one, and looking for it would take a minute
+
+/** What the words mean that stand in this text. "Articles" has "article" in it, and "already" doesn't have "ready". It takes about as long with 5,000 words as with five. */
 export function wordsIn(map: SystemMap, text: string): SystemMap["words"] {
+  const begin: Way = { next: new Map() };
+  for (const word of map.words.map((w) => w.word.toLowerCase()).filter((w) => w.length <= LONGEST)) {
+    let way = begin;
+    for (const letter of word.split("")) {
+      if (!way.next.has(letter)) way.next.set(letter, { next: new Map() });
+      way = way.next.get(letter)!;
+    }
+    way.word = word;
+  }
   const all = text.toLowerCase();
-  const begins = [...all.matchAll(BEGINS)].map((m) => m.index);
-  return map.words.filter(({ word }) => begins.some((at) => all.startsWith(word.toLowerCase(), at)));
+  const found = new Set<string>();
+  for (const { index } of all.matchAll(BEGINS))
+    for (let [at, way] = [index, begin.next.get(all[index]!)]; way; way = way.next.get(all[++at]!)) if (way.word !== undefined) found.add(way.word);
+  return map.words.filter(({ word }) => found.has(word.toLowerCase()));
 }
 
 /** The same for one page of the map: its title, what it says, and its facts. Whom people can ask, and where something is in the code, are no words with a meaning. */

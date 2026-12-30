@@ -18,7 +18,7 @@ export async function init(around: Around, isYes: boolean): Promise<boolean> {
     return true;
   }
   say(`To make a map of this project, Claude needs these files here:\n\n${missing}\nNothing else is changed.`);
-  const agreed = await isAgreed(around, isYes, "Shall I write them?", { no: "Nothing is written.", toDoIt: "npx system-map-wiki init" });
+  const agreed = await isAgreed(around, isYes, "Shall I write them?", { no: "Nothing is written.", toDoIt: "npx system-map-wiki init --yes" });
   if (agreed !== "yes") return agreed === "no";
   write();
   say(`Written. ${NOW}`);

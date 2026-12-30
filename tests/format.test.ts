@@ -1,18 +1,31 @@
 // docs/format.md shows real pages. They have to be the ones that stand in the examples.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { FACTS } from "../src/core/facts.ts";
+import { command, copyOf } from "./a-copy.ts";
 import { askedIn, newspaper, oldAndNew, ownMap, root, roomBooking } from "./maps.ts";
 
 const format = readFileSync(path.join(root, "docs/format.md"), "utf8").replace(/\r\n/g, "\n");
 
+const shown = [...format.matchAll(/^```(?:markdown|json)\n([^]*?)^```$/gm)].map((m) => m[1]!);
+const toDo = shown.filter((text) => text.startsWith("["));
+
 test("every example in the format is a file of the room booking, or the beginning of one", () => {
   const files = Object.values({ ...roomBooking, ...askedIn("examples/room-booking") });
-  const shown = [...format.matchAll(/^```(?:markdown|json)\n([^]*?)^```$/gm)].map((m) => m[1]!);
-  expect(shown.length).toBe(5);
-  for (const text of shown) expect([text.slice(0, 60), files.some((file) => file.startsWith(text))]).toEqual([text.slice(0, 60), true]);
+  expect(shown.length - toDo.length).toBe(5);
+  for (const text of shown.filter((text) => !toDo.includes(text))) expect([text.slice(0, 60), files.some((file) => file.startsWith(text))]).toEqual([text.slice(0, 60), true]);
+});
+
+test("and the one with what to do is something that can be done there [system-map: parts/commands]", async () => {
+  const { folder, throwAway } = copyOf("examples/room-booking");
+  try {
+    writeFileSync(path.join(folder, "to-ask.json"), toDo.join());
+    expect(await command(folder, ["questions", "to-ask.json"])).toMatchObject({ status: 0, complains: "", says: expect.stringMatching(/^Asked at .*\nAnswered: .*\nDeleted: .*\n/) });
+  } finally {
+    throwAway();
+  }
 });
 
 test("the examples have the same instructions as the app's own map [system-map: parts/instructions]", () => {

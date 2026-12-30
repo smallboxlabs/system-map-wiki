@@ -14,11 +14,11 @@ export type Around = {
   paste: (question: string) => Promise<string>;
 };
 
-/** "yes" can stand behind the command already. When nobody is there who could say it, they read how: "toDoIt" is what to type. */
+/** "yes" can stand behind the command already. When nobody is there who could say it, they read how: "toDoIt" is the whole line to type then. */
 export async function isAgreed({ ask, say, complain }: Around, isYes: boolean, question: string, { no, toDoIt }: { no: string; toDoIt: string }): Promise<"yes" | "no" | "nobody"> {
   if (isYes) return "yes";
   if (!ask) {
-    complain(`Nobody is here to say yes. ${no} After somebody has read this and said yes: ${toDoIt} --yes`); // an AI reads it too. "To do it without being asked" stood here, and one did it at once
+    complain(`Nobody is here to say yes. ${no} After somebody has read this and said yes: ${toDoIt}`); // an AI reads it too. "To do it without being asked" stood here, and one did it at once
     return "nobody";
   }
   if (await ask(question)) return "yes";

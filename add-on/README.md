@@ -39,7 +39,7 @@ It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newe
 - `/system-map:link` gets a link to a map. It also says which maps you have sent, and takes them back.
 - A reader that knows nothing. `/system-map:make` calls it.
 
-There is no other program in it. It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
+There is no other program in it. It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with. When that version is among the packages of your project already, `npx` takes it from there. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
 
 ## What leaves your computer
 

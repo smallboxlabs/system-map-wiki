@@ -1,6 +1,7 @@
+import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { and, askedIn, but, newspaper, oldAndNew, ownMap, roomBooking, tiny, webShop } from "../../tests/maps.ts";
-import { explanationOf, wordsOnPage } from "./explanation.ts";
+import { explanationOf, wordsIn, wordsOnPage } from "./explanation.ts";
 import { level } from "./level.ts";
 import { type Arrow, pageAt, partsIn, type SystemMap, type Texts } from "./map.ts";
 import { wordsOf } from "./markdown.ts";
@@ -42,6 +43,19 @@ test("a page says which words on it have a meaning of their own: in its title, i
   expect(on("parts/desk", ["article", "ready"], desk("Two Articles, already ready."))).toEqual(["article", "ready"]);
   expect(on("parts/desk", ["記事"], desk("この記事は"))).toEqual(["記事"]); // in some languages nothing stands between two words
   expect(on("parts/desk", ["put aside"], desk("It is `put aside`."))).toEqual(["put aside"]);
+});
+
+test("a search through the text finds the same as one for each word, and nobody can make it take a minute", () => {
+  const some = fc.string({ unit: fc.constantFrom("a", "b", "A", " ", "-", "É", "é", "記", "事", "👩", "7"), minLength: 1, maxLength: 4 });
+  const slow = ({ words }: Pick<SystemMap, "words">, text: string) => words.filter(({ word }) => [...text.toLowerCase().matchAll(/(?<![\p{Lu}\p{Ll}\p{N}])\S/gu)].some(({ index }) => text.toLowerCase().startsWith(word.toLowerCase(), index)));
+  const has = (words: string[]) => ({ ...read(tiny).map, words: words.map((word) => ({ word, means: "x" })) });
+  fc.assert(fc.property(fc.array(some, { maxLength: 8 }), fc.string({ unit: some, maxLength: 30 }), (words, text) => {
+      expect(wordsIn(has(words), text)).toEqual(slow(has(words), text));
+    }), { numRuns: 1000 });
+  const many = (n: number, from: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(from + i)); // a stranger can send a map with 5,000 words of one letter, and a page of 40,000 letters without a space
+  const begin = performance.now();
+  expect(wordsIn(has(many(5_000, 0x4e00)), many(5_000, 0x5e00).join("").repeat(8))).toHaveLength(5_000 - (0x5e00 - 0x4e00));
+  expect(performance.now() - begin).toBeLessThan(3_000); // it took twelve seconds, and now 30 thousandths of one
 });
 
 test("a picture in words, from the first line to the last [system-map: arrows/what-can-i-count-on-here]", () => {

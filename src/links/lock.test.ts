@@ -6,7 +6,7 @@ import { gzipSync } from "node:zlib";
 import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
-import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
+import { LARGER, lock, NO_MAP, unlock, versionOf } from "./lock.ts";
 
 const EASY = "1111111111111111111112"; // a key to try with: the number 1
 
@@ -94,8 +94,9 @@ describe("locking and opening [system-map: arrows/open-this-link]", () => {
     const huge = await lockedByHand(new Uint8Array(gzipSync(Buffer.alloc(200_000_000, "a"))));
     expect(huge.length).toBeLessThan(256 * 1024); // the hub of a stranger can give out more than ours takes
     const before = process.memoryUsage().rss;
-    expect(await unlock(huge, EASY)).toEqual({ cannot: NO_MAP });
+    expect(await unlock(huge, EASY)).toEqual({ cannot: LARGER });
     expect(process.memoryUsage().rss - before).toBeLessThan(120_000_000);
+    expect(LARGER).toBe("This map is larger than this version of System Map Wiki can open. Perhaps the newest one can."); // one day more may fit into a link
   });
   test("what nobody could open again isn't locked", async () => {
     await expect(locked("a".repeat(500_000))).resolves.toBeInstanceOf(Uint8Array);

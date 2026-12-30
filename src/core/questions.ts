@@ -40,6 +40,23 @@ export function answer(question: Question, said: Answer): Question | No {
   return "cannot" in by ? by : { ...question, answers: [...question.answers, by] };
 }
 
+/** What somebody does: ask at a page, answer a question, or delete one and say how many answers they have read. */
+export type Deed = { at: string; who: string; words: string } | { to: string; who: string; words: string } | { delete: string; answers: number };
+/** The question as it is afterwards, and what its file says then. Or why nothing is different. "gone": it isn't there any more. "newer": somebody has added something. */
+export type Done = { question: Question; change: { file: string; becomes: string | null } } | { cannot: string; because?: "gone" | "newer"; question?: Question };
+
+/** What comes of it, as the map and the questions stand now. The page, a program at the wiki's door and a command all go this way. */
+export function whatComesOf(map: SystemMap, there: Texts, deed: Deed, { day, moment }: { day: string; moment: string }): Done {
+  const written = (made: Question | No): Done => ("cannot" in made ? made : { question: made, change: { file: fileOf(made), becomes: textOf(made) } });
+  if ("at" in deed) return written(ask(map, there, { ...deed, day, moment }));
+  const question = readQuestions(there).questions.find((q) => q.id === ("to" in deed ? deed.to : deed.delete));
+  if (!question) return { cannot: "This question isn't there any more.", because: "gone" };
+  if ("to" in deed) return written(answer(question, { who: deed.who, words: deed.words, day }));
+  // Whoever deletes says how many answers they have read. So nothing goes that somebody has added in the meantime
+  if (question.answers.length !== deed.answers) return { cannot: "Somebody has added something in the meantime, so the question stays. Read it again.", because: "newer", question };
+  return { question, change: { file: fileOf(question), becomes: null } };
+}
+
 /** A name as it is kept: one line, and nothing in it that nobody can see. */
 export const nameIn = (typed: string): string => clean(typed).replace(/\s+/g, " ").trim();
 

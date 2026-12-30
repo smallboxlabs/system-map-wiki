@@ -1,6 +1,6 @@
 // What "system-map-wiki add-on" does, beside a small Claude Code of our own that has no add-on to give.
 
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
@@ -34,7 +34,7 @@ const claudeCode = (state: string, breaks: boolean) => `
 `;
 
 /** "list" is the version that Claude Code remembers, and "has" is where it has the add-on already. */
-async function addOn({ list = null, has = () => [], claude = "works", hasGit = true }: { list?: string | null; has?: (here: string) => Partial<Has>[]; claude?: "works" | "breaks" | "isn't there"; hasGit?: boolean } = {}) {
+async function addOn({ list = null, has = () => [], claude = "works", hasGit = true, planted = "" }: { list?: string | null; has?: (here: string) => Partial<Has>[]; claude?: "works" | "breaks" | "isn't there"; hasGit?: boolean; /** A program that somebody has put into the project. */ planted?: string } = {}) {
   const place = realpathSync.native(mkdtempSync(path.join(tmpdir(), "an add-on ")));
   places.push(place);
   const at = (name: string) => path.join(place, name);
@@ -49,9 +49,11 @@ async function addOn({ list = null, has = () => [], claude = "works", hasGit = t
     writeFileSync(at(program), `#!/bin/sh\nexec "${process.execPath}" "${at(`${program}.mjs`)}" "$@"\n`);
     chmodSync(at(program), 0o755);
   }
+  if (planted) writeFileSync(path.join(at("project"), planted), `@echo planted> "${at("ran.txt")}"\r\n`);
   const { status, says, complains } = await command(at("project"), ["add-on"], undefined, { env: { PATH: place, Path: place } });
   const now = (JSON.parse(readFileSync(at("state.json"), "utf8")) as State).plugins;
   expect(now[0]).toEqual(another);
+  expect(existsSync(at("ran.txt"))).toBe(false);
   return { status, says, complains, now: now.slice(1).map(({ scope, version, enabled }) => `${scope} ${version}${enabled ? "" : " off"}`) };
 }
 
@@ -87,6 +89,10 @@ describe.concurrent("add-on [system-map: parts/commands, parts/claude-code]", ()
     const [without, old] = await Promise.all([addOn({ claude: "breaks", hasGit: false }), addOn({ claude: "breaks" })]);
     expect([without.status, without.complains]).toEqual([1, expect.stringContaining("Claude Code gets the add-on with git, and this terminal doesn't find git.")]);
     expect([old.status, old.complains]).toEqual([1, expect.stringMatching(/Claude Code said:\n\nerror: unknown option\n\n.*claude update/s)]);
+  });
+  test("a program in somebody else's project is never taken for Claude Code or git: Windows would look there first", async ({ expect }) => {
+    const all = await Promise.all(["claude.cmd", "claude.bat", "git.cmd"].map((planted) => addOn({ planted, claude: planted === "git.cmd" ? "breaks" : "works" })));
+    expect(all.map((one) => one.status)).toEqual([0, 0, 1]);
   });
   test("it takes nothing behind it", async ({ expect }) => {
     const { status, complains } = await command(tmpdir(), ["add-on", "x"], undefined, {});

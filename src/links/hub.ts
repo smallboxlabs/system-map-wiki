@@ -1,7 +1,7 @@
 // How somebody talks to the hub. It keeps locked packets at addresses, and knows nothing about them. What it says no with is said on.
 
 import type { Kind } from "./keys.ts";
-import { MOST_BYTES, NO_MAP, versionOf } from "./lock.ts";
+import { LARGER, MOST_BYTES, versionOf } from "./lock.ts";
 
 export type Hub = {
   /** "https://systemmapwiki.me" */
@@ -82,7 +82,7 @@ export async function whatStandsAt(place: Place): Promise<There | null> {
   if (answer.status === 404) return null;
   if (!answer.ok || answer.headers.get("content-type") !== LOCKED) throw await whyNot(answer, place);
   const locked = await upTo(MOST_BYTES, answer).catch((cause) => Promise.reject(new Error(SILENT, { cause })));
-  if (!locked) throw new Error(NO_MAP);
+  if (!locked) throw new Error(LARGER);
   return { locked, version: await versionOf(locked) };
 }
 

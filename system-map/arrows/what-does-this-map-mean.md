@@ -12,9 +12,11 @@ gets: the map, what is wrong with it, and what belongs to each box
 - A mistake never stops it. It comes back with the file, the line, and what to write instead. What is no mistake, and still worth a look, comes back too.
 - Whatever it doesn't know comes back in the same way, and it says when a map was made for a newer version of this app than this one. So nothing is left out without a word.
   - Why: an older version can open a map that a newer one has made. What it leaves out may be just what somebody has to know, and they would never notice.
+- What it has let through once, it lets through in every later version, as long as the format keeps its number. Whatever a newer version notices besides is only worth a look.
+  - Why: a team's build gets the newest version by itself. It must never stop over a map that nobody has touched.
 - What somebody typed stays what they typed. It never becomes a heading or a rule.
 - It can tell one picture in words, to somebody who has never heard of the system: in full what stands in it, in short what stands around it, and of everything else the names. So they know what they haven't got.
-- For somebody who is about to send a map, it says who is named in it, and which addresses stand there.
+- For somebody who is about to send a map, it says who is named in it, which addresses stand there, and where the words say how somebody knows something.
 - Letters that no screen shows are left out, and `check` names them.
   - Why: somebody can write whole sentences with them. A person who looks at the page never knows, and an AI reads them.
 - What goes out of the house is what the page shows. Of a question that is what somebody wants to know, and who has said something about it only when that is wished. The instructions stay here, unless the map is there to try. How somebody knows a sentence stays here, and so do the address of the team's wiki, remarks among the facts, and whatever else nobody would see: where a link leads that the wiki doesn't follow, for example, or what stands in `words.md` beside its words.

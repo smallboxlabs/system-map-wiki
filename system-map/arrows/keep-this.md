@@ -9,4 +9,5 @@ gets: it is on the disk, or the reason why not
 ## What the server can count on
 
 - Either all of it is written, or nothing is.
+- Several can write at the same time, and nobody's words are lost. So the [command](../parts/commands.md) for questions writes here too, and nobody has to ask the server for it.
 - Nothing is ever written into the map's folder.

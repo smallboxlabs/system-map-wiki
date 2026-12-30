@@ -20,7 +20,7 @@ What was typed behind the command: "$ARGUMENTS"
 3. **Read all of it with the eyes of a stranger,** the pages and the questions. The program finds names and addresses only where they have a place of their own. Look in the sentences for what isn't for outside: colleagues and customers, what somebody has said about somebody else, passwords, a weak spot that could be used, a plan that isn't public yet.
 4. **Say it in a few lines, and wait for a yes:** what the map is called, what you have found, and what you would take out. Say that whoever has the link can read the map, also when it is passed on, and that a mail or a chat which carries the link can read it too. When the map belongs to a company, ask whether they may send it. And when it takes the place of an older one: everybody who has that link sees the new one from then on. When they want to see it first as others will, `npx -y system-map-wiki@0.2.0 link --look` opens that page here. Let it run in the background.
 5. **When something was changed after that,** begin again at 2. The yes is for what they have seen.
-6. **After the yes,** the same command with `--yes` behind it. Give them the link as it is printed, all of it. Write it nowhere else, not into a file of the project and not into a commit, because the key stands in it.
+6. **After the yes,** the same command with `--yes` behind it, and behind that the eight letters that it has printed there. They stand for what you have shown. When something is different by now, nothing goes, and it shows everything anew: then begin again at 3. Never leave the letters out. Give them the link as it is printed, all of it. Write it nowhere else, not into a file of the project and not into a commit, because the key stands in it.
 
 With the first map comes the key of their own. Tell them where it is, and that they should keep a copy of the file in a safe place, such as a password manager.
 
@@ -29,8 +29,9 @@ With the first map comes the key of their own. Tell them where it is, and that t
 - **Which ones are there?** `npx -y system-map-wiki@0.2.0 links` says it: the short name of each, what it is called, the day, and whether something is wrong with it. It shows no links, because whoever has one can read that map. When they want the link of one, `npx -y system-map-wiki@0.2.0 links <short name>` shows it.
 - **A new version** goes the same way as the first one, and the link stays. To keep the old one beside it, copy only its `system-map` into a new folder, and send it from there.
 - **When the map that was sent from this folder has another name,** the program doesn't take `--yes` for a yes. Ask which it is. The same map under a new name: then the command that it prints sends it. Another map, because somebody has copied the folder: then delete `.system-map-wiki/.link` there and begin again, so it gets a link of its own.
+- **When somebody has sent that map again since this folder has it,** from another folder or another computer, it says that too, and doesn't take `--yes` for a yes. What is new there would be gone. So say it to them, and suggest to bring that version here first.
 - **Take one back:** `npx -y system-map-wiki@0.2.0 take-back <short name>` says which one it would be. Tell them its name and its day, ask, and stop there, also when they have just seen the whole list. After the yes, the same with `--yes`. That link is gone for good then. What somebody has seen by then, nobody can take back.
-- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions, which never go along. When it says that something else stands there than what they have sent last, or that nobody can tell, say that to them, and add `--yes` only after they have said yes.
+- **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions. When it says that something else stands there than what they have sent last, or that nobody can tell, say that to them, and add `--yes` only after they have said yes.
 
 A map goes by itself when nobody has opened it for two years.
 
@@ -42,4 +43,4 @@ When they want to go on with that map themselves, `npx -y system-map-wiki@0.2.0 
 
 ## A map that others can try
 
-`npx -y system-map-wiki@0.2.0 link --to-try` lets everybody who opens the map ask and answer there. All of it stays on their own page, and nobody gets it. That is for an example. To hear what somebody thinks, they still have to tell it.
+`npx -y system-map-wiki@0.2.0 link --to-try` lets everybody who opens the map ask and answer there. All of it stays on their own page, and nobody gets it. The instructions for whoever keeps the map go along then. That is for an example. To hear what somebody thinks, they still have to tell it.

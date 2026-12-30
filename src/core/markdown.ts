@@ -176,6 +176,13 @@ const saysHow = (n: Nodes) => n.type === "listItem" && n.children[0] !== undefin
 /** The points of a list that belong to its words. */
 export const pointsOf = (list: List) => list.children.filter((i) => !saysHow(i));
 
+/** In the middle of a sentence "known from" is a word like others. With a colon behind it, or where a sentence begins, somebody says how they know something. */
+const AMONG_THE_WORDS = /known from:|(?:^|[\n(.!?])\s*known from\b/i;
+const inWords = (n: Nodes): string => (n.type === "inlineCode" ? "" : "value" in n ? n.value : "children" in n ? n.children.map(inWords).join("") : "");
+/** Where somebody says that, and not in a point of its own. So it belongs to the words, and goes wherever they go. */
+export const knownAmongTheWords = (n: Nodes): Nodes[] =>
+  saysHow(n) || !("children" in n) ? [] : n.type === "paragraph" || n.type === "heading" || n.type === "tableCell" ? (AMONG_THE_WORDS.test(inWords(n)) ? [n] : []) : n.children.flatMap(knownAmongTheWords);
+
 /** Everything that says how somebody knows what stands in here, in the order in which it stands there. "about" is the heading over it. */
 export function knownFromIn(node: Nodes, here: Here, about: string): Known[] {
   if (!("children" in node)) return [];

@@ -2,7 +2,7 @@
 // and what is wrong with it.
 
 import { describe, expect, test } from "vitest";
-import { and, but, lineOf, newspaper, ownMap, roomBooking, webShop } from "../../tests/maps.ts";
+import { and, but, lineOf, newspaper, ownMap, roomBooking, tiny, webShop } from "../../tests/maps.ts";
 import type { Texts } from "./map.ts";
 import { read } from "./read.ts";
 
@@ -35,7 +35,6 @@ const broken: Record<string, Broken[]> = {
     ["there is no map.json", without(webShop, "map.json"), "map.json", 1, /isn't there/],
     ["nobody is responsible for the whole", but(webShop, "map.json", `"responsible": "the lead developer",`, ""), "map.json", 1, /"responsible"/],
     ["a format this app doesn't know", but(webShop, "map.json", `"format": 1`, `"format": 2`), "map.json", `"format"`, /format 2/],
-    ["something in map.json that nobody reads", but(webShop, "map.json", `"format": 1,`, `"format": 1,\n  "responsable": "Anna",`), "map.json", `"responsable"`, /^"responsable" is nothing that this file can say\. There are format, name, opens, responsible, keptBy and wiki\. Did you mean responsible\?$/],
     ["the name of the one who is responsible is empty", but(webShop, "map.json", `"the lead developer"`, `"  "`), "map.json", `"responsible"`, /who is responsible for the whole/],
     ...["map.our-team.example", "ftp://map.our-team.example", "https://our-team.example/map", "https://map.our-team.example?x", "javascript:alert(1)", "https://a@b.example", "http://", " "].map((at): Broken => [`a wiki at "${at}"`, but(webShop, "map.json", `"format": 1,`, `"format": 1,\n  "wiki": ${JSON.stringify(at)},`), "map.json", `"wiki"`, /"wiki" is the address where your team opens its wiki/]),
     ["a wiki that isn't words", but(webShop, "map.json", `"format": 1,`, `"format": 1,\n  "wiki": 4747,`), "map.json", `"wiki"`, /"wiki" is the address where your team opens its wiki/],
@@ -60,8 +59,6 @@ const broken: Record<string, Broken[]> = {
     ["a part that is half an overview", but(webShop, "parts/shop.md", "---\n", "---\noverview: perhaps\n"), "parts/shop.md", 2, /"overview:" is yes for a part that only shows separate systems/],
     ["no end to them", but(webShop, MONEY, /\n---\n# Take/, "\n# Take"), MONEY, 1, /end with a line/],
     ["words in place of them", but(webShop, MONEY, /^---\n[\s\S]*?\n---/, "---\njust words\n---"), MONEY, 2, /can't be read/],
-    ["a & in front of the words, because YAML takes that word for itself", but(webShop, MONEY, /^gets: .*$/m, "gets: &co says yes"), MONEY, "gets:", /^"gets:" loses its first word, because of the & in front\. Put its words in quotes\.$/],
-    ["the same in a list", but(webShop, "arrows/how-many-are-left.md", "from: [shop-front,", "from: [&x shop-front,"), "arrows/how-many-are-left.md", 2, /loses its first word/],
   ],
   "3. names that don't exist": [
     ["a part in a fact", but(webShop, MONEY, "to: payment-company", "to: payment-compny"), MONEY, 3, /"payment-compny".*payment-company/],
@@ -164,6 +161,34 @@ describe("what is only worth a look", () => {
     expect(look(webShop)).toEqual([]);
     expect(look(but(webShop, DOOR, "## What the order service can count on", "## Notes"))).toEqual([nothing]);
     expect(look(but(webShop, DOOR, /(## What the order service can count on\n)[\s\S]*/, "## What the order service can count on\n"))).toEqual([nothing]);
+  });
+
+  // these came after 0.1.0, and what has passed once always passes
+  test("something in map.json that nobody reads, and what it could have meant", () => {
+    const says = `"responsable" is nothing that this file can say. There are format, name, opens, responsible, keptBy and wiki. Did you mean responsible?`;
+    expect(look(but(webShop, "map.json", `"format": 1,`, `"format": 1,\n  "responsable": "Anna",`))).toEqual([{ file: "map.json", line: 3, says }]);
+  });
+
+  test("a & or a ! in front of the words, because YAML takes that word for itself", () => {
+    const says = (fact: string, sign: string) => `"${fact}:" loses its first word, because of the ${sign} in front. Put its words in quotes.`;
+    const [one, list, other] = [but(webShop, MONEY, /^gets: .*$/m, "gets: &co says yes"), but(webShop, "arrows/how-many-are-left.md", "from: [shop-front,", "from: [&x shop-front,"), but(webShop, MONEY, /^gets: .*$/m, "gets: !important a yes")];
+    expect(look(one)).toEqual([{ file: MONEY, line: lineOf(one, MONEY, "gets:"), says: says("gets", "&") }]);
+    expect(look(list)).toEqual([{ file: "arrows/how-many-are-left.md", line: 2, says: says("from", "&") }]);
+    expect(look(other)).toEqual([{ file: MONEY, line: lineOf(other, MONEY, "gets:"), says: says("gets", "!") }]);
+  });
+
+  test("a line among the facts that says no fact, because no page shows it", () => {
+    const its = but(webShop, MONEY, /^gets: /m, "[draft]: 40 percent for us\ngets: ");
+    expect(look(its)).toEqual([{ file: MONEY, line: lineOf(its, MONEY, "[draft]"), says: "This line can't be read as a fact, so no page shows it. A fact begins with its name and a colon." }]);
+  });
+
+  test("how somebody knows a sentence, when it stands among the words, because then it goes along with a link", () => {
+    const says = `"Known from" stands among the words here, so whoever gets a link to the map reads it, too. In a point of its own it stays with you: "- Known from: ...".`;
+    const at = (words: string, file = "parts/desk.md", of: Texts = tiny) => look(and(of, file, `\n${words}\n`)).map((r) => ({ ...r, line: r.line - of[file]!.split("\n").length }));
+    for (const words of ["Known from: Dora", "One key.\nKnown from: Dora", "- One key.\n  Known from: Dora", "- One key. Known from: Dora", "- One key (known from Dora)", "- One key.\n\n  **Known from:** Dora", "- known from Dora", "> Known from: Dora", "| a |\n|---|\n| known from: Dora |"])
+      expect([words, at(words)]).toEqual([words, [{ file: "parts/desk.md", line: expect.any(Number), says }]]);
+    expect(at("- **key**: opens a room. Known from: Dora", "words.md", { ...tiny, "words.md": "# Words\n" })).toEqual([{ file: "words.md", line: 1, says }]);
+    for (const words of ["- One key.\n  - Known from: Dora", "- One key.\n  - **Known from:** Dora\n\n    Known from: Ben, too", "It is known from the start that one key is lost.", "Write it as `- Known from: ...`.", "```\nKnown from: x\n```"]) expect([words, at(words)]).toEqual([words, []]);
   });
 
   test("so many boxes on one level that a small screen can't show them, and whoever draws it decides what to do", () => {

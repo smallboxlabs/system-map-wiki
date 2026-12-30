@@ -64,9 +64,11 @@ test("every command in it is one that this version knows, with this number [syst
   }
 });
 
-test("what goes without asking only looks: nothing in it sends something, or takes it away", () => {
+test("what goes without asking only looks, or writes questions beside the map: nothing in it sends something, or takes a map away", () => {
   const goes = SKILLS.flatMap((skill) => (factsOf(`add-on/skills/${skill}/SKILL.md`)["allowed-tools"] as string).split(", "));
-  expect(goes).toEqual(["check", "", "check", "", "link", "links"].map((word) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`));
+  const app = (word: string) => `Bash(${`npx -y system-map-wiki@${version} ${word}`.trim()})`;
+  const onAMap = ["Read(${CLAUDE_PLUGIN_ROOT}/**)", ...["check", "", "questions", "questions to-ask.json"].map(app)]; // without the first one somebody is asked whether Claude may read our own pages. For a team's map the last two do nothing
+  expect(goes).toEqual([...onAMap, ...onAMap, app("link"), app("links")]);
   // and what stands for a yes needs one first: on 30 December 2026 a fresh Claude took a map back in the same turn in which it had looked which one it was
   expect(textOf("add-on/skills/link/SKILL.md")).toContain("never type it in the same turn");
 });

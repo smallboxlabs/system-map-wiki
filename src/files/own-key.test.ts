@@ -62,7 +62,9 @@ describe("the address that a project has in the hub", () => {
     expect(await files.address()).toBe(null);
     expect(existsSync(path.join(folder, ".system-map-wiki"))).toBe(false); // asking makes nothing
     await files.keepAddress("6Tn4GkBybTYQUi2Vr2ZREa");
-    expect(await openProject(folder).address()).toBe("6Tn4GkBybTYQUi2Vr2ZREa");
+    expect([await openProject(folder).address(), await files.version()]).toEqual(["6Tn4GkBybTYQUi2Vr2ZREa", null]);
+    await files.keepAddress("6Tn4GkBybTYQUi2Vr2ZREa", "7f3a");
+    expect([await files.address(), await openProject(folder).version()]).toEqual(["6Tn4GkBybTYQUi2Vr2ZREa", "7f3a"]);
     expect((await files.read()).questions).toEqual({});
     expect(readdirSync(path.join(folder, ".system-map-wiki")).sort()).toEqual([".gitignore", ".link"]);
     await files.keepAddress(null);
@@ -109,6 +111,7 @@ describe("the files of a map that somebody wants again", () => {
     bringMap(folder, { "system-map": { "map.json": "{}", "parts/agents-in-the-field.md": "# A", "settings.json": "{}", "why-7f3a.json": "{}", ...all }, ".system-map-wiki": { ...all, "why-7f3a.json": "{}" } });
     expect(readdirSync(path.dirname(folder))).toEqual(["inner"]);
     const come = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(folder, path.join(f.parentPath, f.name)).replaceAll("\\", "/"));
-    expect(come.sort()).toEqual([".system-map-wiki/why-7f3a.json", "system-map/map.json", "system-map/parts/agents-in-the-field.md"]);
+    expect(come.sort()).toEqual([".system-map-wiki/.gitignore", ".system-map-wiki/why-7f3a.json", "system-map/map.json", "system-map/parts/agents-in-the-field.md"]);
+    expect(readFileSync(path.join(folder, ".system-map-wiki/.gitignore"), "utf8")).toBe("*\n"); // that one is ours, and not theirs
   });
 });

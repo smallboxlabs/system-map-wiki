@@ -1,7 +1,7 @@
 // Locks a map, and opens it again. It is locked on one computer and opened on another, in Node or in a browser, and both use these lines. They take
 // only what both bring along. docs/links.md says how a locked map is written, so that somebody else can open one too.
 
-import { inBytes, KEY } from "./letters.ts";
+import { inBytes, inLetters, KEY } from "./letters.ts";
 
 export type No = { cannot: string };
 
@@ -16,6 +16,9 @@ export const utf8 = (text: string): Uint8Array<ArrayBuffer> => new TextEncoder()
 export const sha256 = async (bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> => new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 /** Which version of something this is. The hub says the same one for what stands there, and nobody has to believe it: whoever has the bytes can say it, too. */
 export const versionOf = async (locked: Uint8Array<ArrayBuffer>): Promise<string> => [...(await sha256(locked))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** A few letters that stand for these words, and for no others. So somebody can say yes to exactly them. */
+export const markOf = async (words: string): Promise<string> => inLetters(await sha256(utf8(words))).slice(0, 8);
 
 const aes = (key: Uint8Array<ArrayBuffer>, may: "encrypt" | "decrypt") => crypto.subtle.importKey("raw", key, "AES-GCM", false, [may]);
 const head = Uint8Array.of(FORMAT); // it isn't locked, but nobody can change it without being noticed
@@ -33,6 +36,8 @@ export async function lock(text: string, key: string): Promise<Uint8Array<ArrayB
 const DOESNT_FIT = "This key doesn't open the map. Perhaps a letter of the link got lost on its way, so ask for the whole link again.";
 const TOO_NEW = "This map was locked by a newer version of System Map Wiki than this one.";
 export const NO_MAP = "What stands here isn't a map.";
+/** The limits can go up one day, and then whoever has this version hears why a link doesn't open. */
+export const LARGER = "This map is larger than this version of System Map Wiki can open. Perhaps the newest one can.";
 const TOO_OLD = "This browser is too old to open the map. A newer one can.";
 
 export async function unlock(locked: Uint8Array<ArrayBuffer>, key: string): Promise<{ text: string } | No> {
@@ -47,14 +52,15 @@ export async function unlock(locked: Uint8Array<ArrayBuffer>, key: string): Prom
     return { cannot: DOESNT_FIT };
   }
   try {
-    return { text: await unpacked(packed) };
+    const text = await unpacked(packed);
+    return text === null ? { cannot: LARGER } : { text };
   } catch {
     return { cannot: NO_MAP };
   }
 }
 
-/** Something small can unpack to something huge, and whoever has sent it may have wanted that. So it stops in time. */
-async function unpacked(packed: ArrayBuffer): Promise<string> {
+/** Something small can unpack to something huge, and whoever has sent it may have wanted that. So it stops in time, and gives back null. */
+async function unpacked(packed: ArrayBuffer): Promise<string | null> {
   const parts = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   const letters = new TextDecoder("utf-8", { fatal: true });
   let text = "";
@@ -62,7 +68,7 @@ async function unpacked(packed: ArrayBuffer): Promise<string> {
     text += letters.decode(next.value, { stream: true });
     if (text.length > MOST_LETTERS) {
       await parts.cancel();
-      throw new Error("That is more than a map.");
+      return null;
     }
   }
   return text + letters.decode();

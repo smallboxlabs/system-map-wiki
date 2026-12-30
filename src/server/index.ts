@@ -10,11 +10,11 @@ import { createAdaptorServer } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { answer, ask, fileOf, nameIn, type Question, read, readQuestions, type Remark, type SystemMap, textOf, whoWrites } from "../core/index.ts";
+import { type Deed, nameIn, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
 import type { Files } from "../files/index.ts";
 
 /** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */
-function moments(): () => string {
+export function moments(): () => string {
   let last = 0;
   return () => (last = Math.max(last + 1, Date.now())).toString(36);
 }
@@ -109,35 +109,28 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     return name ? { ...said, who: whoWrites((await now()).all.map, name, typeof said.who === "string" ? said.who : "") } : said;
   };
 
+  const done = async (c: Context, deed: Deed) => {
+    const made = await files.keep((is) => whatComesOf(read(is.map).map, is.questions, deed, { day: today(), moment: moment() }));
+    if ("cannot" in made) return c.json({ cannot: made.cannot, question: made.question }, made.because === "gone" ? 404 : made.because === "newer" ? 409 : 422);
+    return c.json({ question: made.question }, "delete" in deed ? 200 : 201);
+  };
+
   app.post("/api/questions", async (c) => {
     const { at, who, words } = await saidIn(c);
     if (typeof at !== "string" || typeof who !== "string" || typeof words !== "string") return c.json({ cannot: `A question says "at", "who" and "words". "at" is the place on the map, such as "arrows/save-this".` }, 400);
-    const made = await files.keep((is) => written(ask(read(is.map).map, is.questions, { at, who, words, day: today(), moment: moment() })));
-    return "cannot" in made ? c.json(made, 422) : c.json({ question: made.question }, 201);
+    return done(c, { at, who, words });
   });
 
   app.post("/api/questions/:id{[a-z0-9-]+}/answers", async (c) => {
     const { who, words } = await saidIn(c);
     if (typeof who !== "string" || typeof words !== "string") return c.json({ cannot: `An answer says "who" and "words".` }, 400);
-    const made = await files.keep((is) => {
-      const question = find(is.questions, c.req.param("id"));
-      return question ? written(answer(question, { who, words, day: today() })) : { cannot: GONE, status: 404 as const };
-    });
-    return "cannot" in made ? c.json({ cannot: made.cannot }, "status" in made ? made.status : 422) : c.json({ question: made.question }, 201);
+    return done(c, { to: c.req.param("id"), who, words });
   });
 
-  // Whoever deletes says how many answers they have read. So nothing goes that somebody has added in the meantime.
   app.delete("/api/questions/:id{[a-z0-9-]+}", async (c) => {
     const answers = c.req.query("answers");
     if (!/^\d+$/.test(answers ?? "")) return c.json({ cannot: `Say how many answers you have read, such as "?answers=2".` }, 400);
-    const made = await files.keep((is) => {
-      const question = find(is.questions, c.req.param("id"));
-      if (!question) return { cannot: GONE, status: 404 as const };
-      if (question.answers.length !== Number(answers)) return { cannot: "Somebody has added something in the meantime, so the question stays. Read it again.", question, status: 409 as const };
-      return { change: { file: fileOf(question), becomes: null }, question };
-    });
-    if ("status" in made) return c.json({ cannot: made.cannot, question: "question" in made ? made.question : undefined }, made.status);
-    return c.json({ question: made.question });
+    return done(c, { delete: c.req.param("id"), answers: Number(answers) });
   });
 
   const index = serveStatic({ root: page, path: "index.html" });
@@ -155,15 +148,10 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
   return app;
 }
 
-const GONE = "This question isn't there any more.";
 const NAMELESS = "This wiki gets the names from your team's login, and you have come without one. Open it through the login. If you have done that, the login doesn't pass your name on.";
 const STRANGE = "Another web page gets nothing here.";
 const IN_THE_MAP = `system-map/map.json, such as "wiki": "https://map.our-team.example".`;
 const UNKNOWN = `This wiki doesn't know the name that you have opened it with. Its name stands in ${IN_THE_MAP}`;
-
-const find = (texts: Record<string, string>, id: string): Question | undefined => readQuestions(texts).questions.find((q) => q.id === id);
-
-const written = (made: Question | { cannot: string }) => ("cannot" in made ? made : { change: { file: fileOf(made), becomes: textOf(made) }, question: made });
 
 /** Nobody gets in with this. A person reads it on the page, and a program under "cannot". */
 const no = (c: Context, cannot: string) => (c.req.path.startsWith("/api/") ? c.json({ cannot }, 403) : c.text(cannot, 403));

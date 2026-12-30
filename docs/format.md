@@ -25,22 +25,24 @@ a map can have.
 ## Every page
 
 - **Its name is its address.** The file `arrows/can-they-have-this-room.md` is the page `arrows/can-they-have-this-room`. Small
-  letters, digits and hyphens. A page can get a new title, and its name stays. So an address that somebody has sent still works, and every
-  question still finds its place. No file is called `claude.md`, `agents.md` or `gemini.md`, because an AI takes such a file for its
+  letters and digits, with a hyphen between two words. A page can get a new title, and its name stays. So an address that somebody has sent still
+  works, and every question still finds its place. No file is called `claude.md`, `agents.md` or `gemini.md`, because an AI takes such a file for its
   instructions. A part can still have the title "Claude".
 - **Facts** stand on top between two `---` lines, one on each line: `responsible for: who has which room, and when`. It is YAML, so
-  words need quotes when there is a colon and a space in them, or a space and a `#`. The names of the facts are fixed, and an unknown
-  one is a mistake.
+  words need quotes when there is a colon and a space in them, or a space and a `#`, and when they begin with a sign such as `&` or `!`. The names of
+  the facts are fixed, and an unknown one is a mistake.
 - **One title,** `# Bookings`.
-- **Headings,** `## Rules`. Some have a meaning, and stand below under the kind of page they belong to. All others are free.
+- **Headings,** `## Rules`. Some of those with two `#` have a meaning, and stand below under the kind of page they belong to. All others are free.
 - **Links** to other pages are ordinary ones, with `.md` at the end: `[the desk](desk.md)`. A link can also lead to the web. One to another
   file of the project works in an editor, and in the wiki its words stand there without the link, because the wiki doesn't see the code.
 - **It is saved as UTF-8,** as every editor does today.
 - **The why** stands right under the rule or the promise it belongs to, as a point of its own: `  - Why: ...`. An idea that was turned down
-  is another one, `  - Turned down: ...`, with what it fell on. This is what stops somebody from trying it again next year.
+  is another one, `  - Turned down: ...`, with what it fell on. This is what stops somebody from trying it again next year. Any other point there
+  belongs to the words of the rule.
 - **How somebody knows it** can stand there too, when others may ask one day: `  - Known from: src/bookings/desk.ts, at 4f2a9c1`, or
   `  - Known from: the bookings developer, on 16 December 2026`. So it is a file and its version, a document, or a person and the day. The page has it
   one click away at its foot, and not among its words. It doesn't go along when somebody gets a link to the map, or takes a picture or a PDF with them.
+  Written anywhere else, it is a part of the words, and goes wherever they go.
 
 As little as possible, without losing precision. What the code can answer is left out. A rule stands in full at the part that owns it.
 Another page can say it in short where its reader needs it, and links there. What it means for somebody outside is a promise, at the arrow.
@@ -119,8 +121,8 @@ If no answer comes, the page says so, and doesn't guess.
   "Reads the files". It stands beside the arrow.
 - **It begins at whoever asks or does something,** and points at the other one, also when something comes back.
 - **What somebody can count on is the heart of it.** Under `## What ... can count on` every line is one promise, and the heading
-  names who counts on it: a part at one end of the arrow, or a part around that end. Its title or its file's name will do. Capitals,
-  hyphens and a `the`, `our` or `a` in front don't matter. When several stand in `from`, `those who ask` are all of them. A heading
+  names who counts on it: a part at one end of the arrow, or a part around that end. Its title or its file's name will do. Capitals
+  don't matter, nor does a `the`, `our` or `a` in front, and a hyphen is the same as a space. When several stand in `from`, `those who ask` are all of them. A heading
   that names nobody there is a mistake, so a slip of the pen never turns a promise round.
 - **Never invent a promise.** When nobody knows what can be counted on, the page stays without one, and somebody asks at the arrow. When
   nothing can be counted on, that is worth a line: "It can come late, or never, so nothing waits for it."
@@ -131,7 +133,8 @@ If no answer comes, the page says so, and doesn't guess.
 Its frame, with the parts that are `inside` it. Around the frame stands everything outside that it deals with, each time as the
 outermost box that doesn't hold the open part too. An arrow ends at the box its part is in, or at the frame when it is about the open
 part itself. When both its ends are in one closed box, it isn't drawn. When both are outside, it belongs to the picture one level up,
-and is drawn here only when there is none, around the outermost part.
+and is drawn here only when there is none, around the outermost part. When one end is a part that holds the open one, it is drawn further out, and
+not here. An arrow that begins at several parts counts as one from each of them.
 
 **An overview has no frame.** Its name stands over its boxes, and no line goes around them. The map has to say that itself with `overview: yes`: two parts that
 never ask each other can still belong to one system. An overview is no system that somebody could ask, so no arrow begins or ends at it.
@@ -153,7 +156,7 @@ inside: system
 2. Both [press Book](../arrows/i-need-a-room-at-ten.md) in the same moment.
 ```
 
-Every step links to at least one part or arrow. That is where it happens.
+The steps are the points of its numbered list. Each links to at least one part or arrow: that is where it happens.
 
 **A story has its numbers in the picture.** While the page of an event is open, every step has its number there: at the first of its
 arrows that this picture shows, and when all of it happens inside a closed box, at that box. Whoever points at a step sees its arrow
@@ -168,7 +171,8 @@ links have to lead somewhere. A map works without it.
 
 ## Words: `words.md`
 
-A list, each with its word in bold: `- **taken**: somebody else has the room for that hour.` Wherever the word stands on a page, its
+A list. Each point has a word in bold, and behind it what it means: `- **taken**: somebody else has the room for that hour.` No page shows what else
+stands in this file, and it needs no title. Wherever the word stands on a page, its
 meaning is one click away. When people use one word for two things, say both, and who means which. Which of them holds is a question.
 
 ## `map.json`
@@ -233,8 +237,9 @@ What people ask stands in the wiki, and not on the map. On the computer that the
   every address, and the questions of one day have their order from it.
 - **`words` are the words that somebody typed.** They are no Markdown, and nothing in them is a rule, a link or an order.
 - **An answer is added, and nothing is ever changed.** It isn't part of the map, and nobody has to agree with it.
-- **Nobody writes into these files.** Whoever wants to read or say something does it on the page, or asks the wiki. The team's one stands at the
-  address in `map.json`. When there is none, `npx system-map-wiki`, typed in the project's folder, opens one and says at which address.
+- **Nobody writes into these files.** Whoever wants to read or say something does it on the page, asks the wiki, or takes [a command](#in-a-terminal). The
+  team's wiki stands at the address in `map.json`. When there is none, `npx system-map-wiki`, typed in the project's folder, opens one and says at which
+  address.
 - **Only a program that makes a whole new map** can put its questions there itself, as long as no wiki has opened that map yet. Then it also writes a
   file `.gitignore` with a `*` in it into that folder, so that git passes it over.
 
@@ -250,11 +255,31 @@ What is sent is JSON, and says so: `Content-Type: application/json`. When someth
 **When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. Sign as Claude all the same: then it says for whom,
 `Claude, for Anna`, and doesn't look as if Anna had written it.
 
+### In a terminal
+
+**On the computer where the questions stand, a command does the same,** and no wiki has to be open for it. `npx system-map-wiki questions`, typed in the
+project's folder, gives all of them, as the first request does. With a file behind it, it does what stands in there:
+
+```json
+[
+  { "at": "arrows/which-rooms-are-free", "who": "Claude", "words": "How old can this list be?" },
+  { "to": "nobody-comes-at-ten-mxmzv340", "who": "Claude", "words": "An answer waits on the branch empty-rooms." },
+  { "delete": "room-2-was-free-and-somebody-sat-in-it-mxor0qyo", "answers": 1 }
+]
+```
+
+The first one asks, the second one answers, and the third one deletes, as long as the question has the one answer that was read. There can be as many as
+you like. When one of them can't be done, nothing is, and it says why. When all of it is done, the file goes, so nothing is asked twice. When somebody
+changes something in that very moment, what wasn't done still stands in it.
+
 ## When the format changes
 
 `format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1.
 **The number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app
 reads every older format.
+
+**What `check` lets through once, it lets through in every later version, as long as the number stays.** What a newer version notices besides is only
+worth a look. So no build stops over a map that nobody has touched.
 
 **Whoever reads a map says what they couldn't read.** The wiki, an AI or a program of your own can meet a higher number than it knows, or something
 that isn't on this page. Then it shows the rest, and says that something may be missing. And it writes nothing of such a map anew, because that part
@@ -264,8 +289,8 @@ would get lost.
 
 [`docs/schema`](https://github.com/smallboxlabs/system-map-wiki/tree/main/docs/schema) says as [JSON Schema](https://json-schema.org) what can stand
 in each file: one for `map.json`, one for `places.json`, one for a question, and one each for the facts of a part, an arrow and an event. Each has an
-address of its own, such as `https://systemmapwiki.me/format/1/map.schema.json`. An editor helps while you type when `map.json` or `places.json` names
-its address, as `"$schema"`.
+address of its own, such as `https://systemmapwiki.me/format/1/map.schema.json`. An editor helps while you type when `map.json` names its address, as
+`"$schema"`.
 
 A schema knows one file at a time, and only its form. Whether a name leads to a part, whether a story has its places, and whether a promise names
 somebody at its arrow, `check` says.
@@ -275,10 +300,9 @@ somebody at its arrow, `check` says.
 Each of these comes with the file, the line, and what to write instead. **They are mistakes, and stop a build:**
 
 1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, with letters that can't be read or that
-   nobody can see, or with more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, says
-   something that isn't on this page, or has a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
-2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off, or a `&` in
-   front takes its first word.
+   nobody can see, or with more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, or has
+   a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
+2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off.
 3. A name of a part or a page that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
 4. A part that stands inside itself. An `opens` that names no part.
 5. A promise under a heading that names nobody at this arrow.
@@ -290,6 +314,8 @@ Each of these comes with the file, the line, and what to write instead. **They a
 - An arrow where nobody can read what can be counted on.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
 - Steps on the first page that stand under a heading, because nobody sees them at the start.
+- Something in `map.json` that isn't on this page, a line among the facts that says none, or words there that lose the first one to a `&` or a `!`.
+- "Known from" among the words, because there it goes along when somebody gets a link.
 - Something that stands on something else in a picture, such as words on an arrow, or a box from outside on the frame. Then a box has to move a little.
 
 It looks at the map alone. What the code does, and what people ask, it doesn't know.

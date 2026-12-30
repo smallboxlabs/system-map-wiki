@@ -2,8 +2,8 @@
 // somebody should know who is named in it, and what leads into their own network. This finds what has a place of its own on a map. What the words
 // themselves give away, only a person can tell.
 
-import { splitPage, withoutRemarks } from "./facts.ts";
-import { allPages, FORMAT, type Remark, type SystemMap, type Texts } from "./map.ts";
+import { onlyFacts, splitPage } from "./facts.ts";
+import { allPages, FORMAT, type Kind, type Remark, type SystemMap, type Texts } from "./map.ts";
 import { linksFrom, onlyWhatIsSeen } from "./markdown.ts";
 import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
 import { asSeen, INSTRUCTIONS, onlyWords, read } from "./read.ts";
@@ -41,7 +41,8 @@ export function forOthers({ map: texts, questions }: Files, { withAnswers, withI
   const itsWords = (page: string) => {
     const text = asSeen(texts[`${page}.md`]!);
     const { bodyAt } = splitPage(text);
-    return withoutRemarks(text.slice(0, bodyAt)) + onlyWhatIsSeen(text.slice(bodyAt), linksFrom(page, (to) => pages.includes(to) || to === INSTRUCTIONS));
+    const top = text.slice(0, bodyAt);
+    return (page === INSTRUCTIONS ? top : onlyFacts(page.slice(0, page.indexOf("/")) as Kind, top)) + onlyWhatIsSeen(text.slice(bodyAt), linksFrom(page, (to) => pages.includes(to) || to === INSTRUCTIONS));
   };
   return {
     map: {

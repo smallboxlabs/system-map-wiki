@@ -1,0 +1,80 @@
+// The questions on this computer, for an AI or another program: it reads them, asks, answers and deletes, and no wiki has to be open for it.
+// What is to be done stands in a file, because quotes and some letters don't survive a command line, and because one rule can allow such a command.
+
+import path from "node:path";
+import { type Deed, read, readQuestions, whatComesOf } from "../core/index.ts";
+import { type Files, handedOver } from "../files/index.ts";
+import { moments } from "../server/index.ts";
+import type { Around } from "./around.ts";
+
+export const WHAT_A_FILE_SAYS = `  [
+    { "at": "arrows/save-this", "who": "...", "words": "..." },          asks at this place on the map
+    { "to": "<name of a question>", "who": "...", "words": "..." },      answers it
+    { "delete": "<name of a question>", "answers": 2 }                   deletes it, when it has the two answers that you have read
+  ]`;
+
+/** Whether all of it was done. "its" is the file with what to do. Without one, it gives all the questions. */
+export async function questions(files: Files, { folder, today, say, complain }: Around, its?: string): Promise<boolean> {
+  const there = await files.read();
+  const { map } = read(there.map);
+  if (map.wiki) {
+    complain(`This team's questions stand in its own wiki, and not on this computer: ${map.wiki}/api/questions\nHow a program asks and answers there: https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/format.md#questions`);
+    return false;
+  }
+  if (its === undefined) {
+    say(JSON.stringify({ map: map.name, questions: readQuestions(there.questions).questions }, null, 2));
+    return true;
+  }
+
+  const file = await handedOver(path.resolve(folder, its));
+  if (!file) {
+    complain(`There is no file ${its} here.`);
+    return false;
+  }
+  const deeds = deedsIn(file.text);
+  if (!deeds) {
+    complain(`Nothing is done, because ${its} isn't a list of what to do. In JSON it looks like this, with as many as you like:\n\n${WHAT_A_FILE_SAYS}`);
+    return false;
+  }
+
+  const moment = moments();
+  const when = () => ({ day: today(), moment: moment() });
+  const [then, no] = [{ ...there.questions }, [] as string[]]; // first only in mind, so that all of it is done, or nothing
+  for (const [i, deed] of deeds.entries()) {
+    const made = whatComesOf(map, then, deed, when());
+    if ("cannot" in made) no.push(`${i + 1}. ${made.cannot}`);
+    else if (made.change.becomes === null) delete then[made.change.file];
+    else then[made.change.file] = made.change.becomes;
+  }
+  if (no.length) {
+    complain(`Nothing is done, because of this in ${its}:\n\n${no.join("\n")}`);
+    return false;
+  }
+
+  const left: Deed[] = [];
+  for (const [i, deed] of deeds.entries()) {
+    const made = await files.keep((now) => whatComesOf(read(now.map).map, now.questions, deed, when()));
+    if ("cannot" in made) {
+      no.push(`${i + 1}. ${made.cannot}`);
+      left.push(deed);
+    } else say("at" in deed ? `Asked at ${made.question.at}: ${made.question.id}` : `${"to" in deed ? "Answered" : "Deleted"}: ${made.question.id}`);
+  }
+  await file.leave(left.length ? `${JSON.stringify(left, null, 2)}\n` : null); // what is done goes, or whoever hands it over again would ask it twice
+  if (left.length) complain(`This wasn't done, because somebody has changed something in this moment. It still stands in ${its}, and nothing else does:\n\n${no.join("\n")}`);
+  else say(`\n${its} has done its work, and is gone.`);
+  return !left.length;
+}
+
+const KINDS: Record<string, "string" | "number">[] = [{ at: "string", who: "string", words: "string" }, { to: "string", who: "string", words: "string" }, { delete: "string", answers: "number" }];
+
+/** What stands in the file, when it is a list of such things and of nothing else. Otherwise it may be any other file, and stays as it is. */
+function deedsIn(text: string): Deed[] | null {
+  let all: unknown;
+  try {
+    all = JSON.parse(text.replace(/^\uFEFF/, "")); // some programs on Windows begin a file with this mark
+  } catch {
+    return null;
+  }
+  const isDeed = (x: unknown) => typeof x === "object" && x !== null && KINDS.some((kind) => Object.keys(x).length === Object.keys(kind).length && Object.entries(kind).every(([name, is]) => typeof (x as Record<string, unknown>)[name] === is));
+  return Array.isArray(all) && all.length > 0 && all.every(isDeed) ? (all as Deed[]) : null;
+}

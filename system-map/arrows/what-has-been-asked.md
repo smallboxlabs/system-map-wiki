@@ -12,4 +12,5 @@ A plain web address, so nothing has to be installed for it. In a team it is the 
 
 - One call gives everything: who said what, on which day, and at which place on the map.
 - It can ask and answer in the same way, under its own name. When the names come from the team's login, the name of whoever let Claude in stands beside it.
+- On the computer where the questions stand, a [command](../parts/commands.md) gives and does the same, and Claude has to know no address for it.
 - A place is named by its file, such as `arrows/save-this`. A new title changes nothing about that.

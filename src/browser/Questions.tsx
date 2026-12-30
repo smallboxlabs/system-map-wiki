@@ -28,8 +28,8 @@ export function Questions() {
               <h3>{heading}</h3>
               {i === 1 && !sent && (
                 <p className="quiet">
-                  These are deleted when the map has the answer. For that, a developer types <code>/update-map</code> in the map's project, and says yes to what{" "}
-                  {map.keptBy} would change. Where nobody has decided, the question stays.
+                  These are deleted when the map has the answer. For that, a developer asks {map.keptBy} to bring the map up to date, such as with <code>/update-map</code>, and says yes to
+                  what would change. Where nobody has decided, the question stays.
                 </p>
               )}
               <ul className="all">

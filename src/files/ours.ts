@@ -5,11 +5,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { QUESTION } from "./keep.ts";
+import { makeReady, QUESTION } from "./keep.ts";
 import { type Texts, textsIn } from "./texts.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url)); // the same from src/files and from dist/files
 const FOR_A_PROJECT = ".claude/skills/update-map";
+
+/** Which version of the app this is: "0.2.0". */
+export const whichVersion = (): string => (JSON.parse(readFileSync(path.join(APP, "package.json"), "utf8")) as { version: string }).version;
 
 /** A project with a copy of the app's own map, for whoever has none yet. They can ask and answer there whatever they like. It goes when the app ends. */
 export function copyOfOurs(): string {
@@ -37,12 +40,15 @@ const FOR_AN_AI = /(?:^|\/)(?:claude|agents|gemini)\.md$/;
 /** Writes a whole map, by the names of its folders. Only where none of those folders stands yet. */
 export function bringMap(to: string, folders: Folders): void {
   for (const folder of Object.keys(folders)) if (existsSync(path.join(to, folder))) throw new Error(`There is a folder ${folder} here already, and nothing is written over it. Do this in an empty folder.`);
-  for (const [folder, texts] of Object.entries(folders) as [keyof Folders, Texts][])
-    for (const [name, text] of Object.entries(texts).filter(([name]) => NAMES[folder].test(name) && !FOR_AN_AI.test(name))) {
+  for (const [folder, texts] of Object.entries(folders) as [keyof Folders, Texts][]) {
+    const its = Object.entries(texts).filter(([name]) => NAMES[folder].test(name) && !FOR_AN_AI.test(name));
+    if (folder === ".system-map-wiki" && its.length) makeReady(path.join(to, folder));
+    for (const [name, text] of its) {
       const place = path.join(to, folder, name);
       mkdirSync(path.dirname(place), { recursive: true });
       writeFileSync(place, text, { flag: "wx" });
     }
+  }
 }
 
 /** A file that a project gets, and what stands at its place now. */

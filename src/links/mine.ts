@@ -22,8 +22,8 @@ export type Mine = {
   linkTo(address: string): Promise<string>;
   /** What stands in the hub for each of these, by their addresses. Asking doesn't count as a visit. */
   look(maps: readonly Kept[]): Promise<Map<string, Stands>>;
-  /** Locks a map, sends it, and gives the link. One that isn't new takes the place of what stands there, and whoever has the link gets this one from then on. */
-  send(address: string, name: string, sent: Sent, how: { isNew: boolean }): Promise<string>;
+  /** Locks a map, sends it, and gives the link, and which version this is. One that isn't new takes the place of what stands there, and whoever has the link gets this one from then on. */
+  send(address: string, name: string, sent: Sent, how: { isNew: boolean }): Promise<{ link: string; version: string }>;
   /** Their links open nothing any more, and they go from the list. "but" says why it didn't get any further, and "gone" are the ones that are gone all the same. */
   takeBack(addresses: readonly string[]): Promise<{ gone: string[]; but: string | null }>;
   /** A map of theirs as it stands in the hub, and which version that is. */
@@ -110,7 +110,7 @@ export function whatIsMine(own: string, hub: Hub): Mine {
         await keep(at(address), proof, locked); // first, so the list says what stands there, also when the hub doesn't take the new one
         await onTheList().catch((e) => Promise.reject(new Error(`The new version stands at its link. Only your list of what you have sent doesn't say so yet. ${whyIn(e)}`)));
       }
-      return linkTo({ hub: hub.address, address, key });
+      return { link: linkTo({ hub: hub.address, address, key }), version };
     },
 
     async takeBack(addresses) {

@@ -28,7 +28,7 @@ afterEach(() => hub.close());
 /** Somebody sends a map for the first time. */
 async function sends(name = "Payments", sent = payments, whose = mine) {
   const at = await whose.newAddress();
-  return { at, link: await whose.send(at, name, sent, NEW) };
+  return { at, link: (await whose.send(at, name, sent, NEW)).link };
 }
 const linkIn = (text: string) => {
   const link = readLink(text);
@@ -85,7 +85,8 @@ describe("somebody sends a map [system-map: arrows/give-me-a-link, events/somebo
   test("a new version keeps the link, and whoever has it sees the new one", async () => {
     const { at, link } = await sends();
     await sends("Rooms");
-    expect(await mine.send(at, "Payments, new", later, AGAIN)).toBe(link);
+    expect(await mine.send(at, "Payments, new", later, AGAIN)).toEqual({ link, version: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect((await mine.get(at)).version).toBe((await mine.all())[0]!.version);
     expect(await opens(link)).toEqual(later);
     expect((await mine.all()).map((m) => [m.name, m.day])).toEqual([["Payments, new", "2027-01-04"], ["Rooms", "2026-12-30"]]);
   });
@@ -141,7 +142,7 @@ describe("the line breaks", () => {
           if (method === "PUT" && path.startsWith("/api/maps/")) expect((await whatIsMine(own, { address: its.address }).all()).map((m) => m.address)).toContain(at);
         };
         its.break(how, 1, (method, path) => method === what && which(method, path));
-        const link = await whose.send(at, "Payments", payments, NEW);
+        const { link } = await whose.send(at, "Payments", payments, NEW);
         expect([how, what, await names(whose), await standsFor(at, whose)]).toEqual([how, what, ["Payments"], "as sent"]);
         expect(await opens(link)).toEqual(payments);
         expect(mapsIn(its)).toEqual([at]);
@@ -157,7 +158,7 @@ describe("the line breaks", () => {
     expect(hub.heard.filter((h) => isAMap(h.method, h.path))).toHaveLength(3);
     expect(await names()).toEqual(["Payments"]);
     expect(await standsFor(at)).toBe("nothing");
-    const link = await mine.send(at, "Payments", payments, AGAIN);
+    const { link } = await mine.send(at, "Payments", payments, AGAIN);
     expect(await opens(link)).toEqual(payments);
     expect(await names()).toEqual(["Payments"]);
   });
@@ -356,7 +357,7 @@ describe("a link to the hub of a stranger [system-map: parts/links]", () => {
     const packed = gzipSync(Buffer.alloc(300_000_000));
     const stranger = await aStranger((_, answer) => answer.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Encoding": "gzip" }).end(packed));
     const before = process.memoryUsage().rss;
-    expect(await openLink({ hub: stranger.address, address: await mine.newAddress(), key: byChance(KEY) })).toEqual({ cannot: "What stands here isn't a map." });
+    expect(await openLink({ hub: stranger.address, address: await mine.newAddress(), key: byChance(KEY) })).toEqual({ cannot: "This map is larger than this version of System Map Wiki can open. Perhaps the newest one can." });
     expect(process.memoryUsage().rss - before).toBeLessThan(100_000_000);
     stranger.close();
   });
@@ -381,7 +382,7 @@ describe("somebody opens a link [system-map: arrows/open-this-link, arrows/what-
     for (const [toTry, says] of [["true", { toTry: true }], ["false", {}], [`"yes"`, {}], ["1", {}]] as const)
       expect([toTry, await openLink(await putThere(`{"is":"map","day":"2026-12-30","map":{},"questions":{},"toTry":${toTry}}`))]).toEqual([toTry, { day: "2026-12-30", map: {}, questions: {}, ...says }]);
     const address = await mine.newAddress();
-    const link = await mine.send(address, "Payments", { ...payments, toTry: true }, { isNew: true });
+    const { link } = await mine.send(address, "Payments", { ...payments, toTry: true }, { isNew: true });
     expect(await opens(link)).toEqual({ ...payments, toTry: true });
     expect((await mine.get(address)).sent).toEqual({ ...payments, toTry: true });
   });

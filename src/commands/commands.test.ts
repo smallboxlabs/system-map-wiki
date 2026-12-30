@@ -22,6 +22,7 @@ function change(folder: string, page: string, old: string, now: string) {
 }
 
 /** A folder with nothing in it. */
+const VERSION = (JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { version: string }).version;
 const nowhere = () => {
   const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "a new project ü ")));
   copies.push({ folder, throwAway: () => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }) });
@@ -106,7 +107,11 @@ describe("what somebody types wrong", () => {
       expect(complains).toContain(`"system-map-wiki ${args.join(" ")}" isn't anything it knows.`);
       expect(complains).toContain("npx system-map-wiki check   says");
     }
-    for (const help of ["help", "--help", "-h"]) expect(await say(folder, help)).toEqual({ status: 0, complains: "", says: expect.stringContaining("npx system-map-wiki check   says") });
+    for (const help of ["help", "--help", "-h"]) expect(await say(folder, help)).toEqual({ status: 0, complains: "", says: expect.stringMatching(new RegExp(`^System Map Wiki ${VERSION}\\. How it goes:\n[^]*npx system-map-wiki check   says`)) });
+  });
+
+  test("and it says which version it is, so somebody can name it when something doesn't work", async () => {
+    for (const word of ["--version", "-v"]) expect(await say(nowhere(), word)).toEqual({ status: 0, complains: "", says: VERSION });
   });
 
   test("a project without a map: there is nothing to check or to share, and it says how to get one", async () => {

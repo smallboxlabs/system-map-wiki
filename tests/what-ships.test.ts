@@ -38,7 +38,7 @@ const notFree = (lock: Lock, names: string[]) =>
   });
 
 const lock = JSON.parse(readFileSync(path.join(root, "package-lock.json"), "utf8")) as Lock;
-const its = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { dependencies: Record<string, string>; license: string };
+const its = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { dependencies: Record<string, string>; license: string; exports: Record<string, string> };
 /** What the page is built from is inside the package too. */
 const inThePage = readdirSync(path.join(root, "src/browser"), { recursive: true, encoding: "utf8" })
   .filter((f) => /\.(?:tsx?|css)$/.test(f))
@@ -62,6 +62,10 @@ test("and it would notice one that isn't, however deep it stands", () => {
 
 const made = JSON.parse(execSync("npm pack --dry-run --json --ignore-scripts", { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 50_000_000 })) as Record<string, { files: { path: string }[] }>;
 const all = Object.values(made)[0]!.files.map((f) => f.path);
+
+test("another program can open nothing of it but the schemas: the app is a program and no library, so what stands inside can change on any day", () => {
+  expect(its.exports).toEqual({ "./package.json": "./package.json", "./docs/schema/*": "./docs/schema/*" });
+});
 
 test("whatever the app needs from others comes with it, just as it was tested: nobody can put something else there later", () => {
   const folders = [...new Set(all.flatMap((f) => /^(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+(?=\/package\.json$)/.exec(f)?.[0] ?? []))];

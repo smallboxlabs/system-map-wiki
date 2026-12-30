@@ -27,7 +27,7 @@ const test = plain.extend<{ hub: Hub; send: (given?: Given) => Promise<string>; 
   /** Sends a map as the command does, and gives the link. */
   send: async ({ hub }, use) => {
     const mine = whatIsMine(newKey(), { address: hub.address });
-    await use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28", ...toTry } = {}) => mine.send(await mine.newAddress(), "A map", { day, map, questions, ...toTry }, { isNew: true }));
+    await use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28", ...toTry } = {}) => (await mine.send(await mine.newAddress(), "A map", { day, map, questions, ...toTry }, { isNew: true })).link);
   },
   watched: watching,
   // the hub comes first, so it is closed last
@@ -645,7 +645,7 @@ test("where the page never begins, such as in an old browser, somebody reads tha
 test("a new version comes with the same link", async ({ page, hub }) => {
   const mine = whatIsMine(newKey(), { address: hub.address });
   const address = await mine.newAddress();
-  const link = await mine.send(address, NAME, { day: "2026-12-28", map: roomBooking, questions: rooms }, { isNew: true });
+  const { link } = await mine.send(address, NAME, { day: "2026-12-28", map: roomBooking, questions: rooms }, { isNew: true });
   await page.goto(link);
   await expect(page).toHaveTitle(NAME);
   await mine.send(address, NAME, { day: "2027-01-04", map: but(roomBooking, "map.json", NAME, "Rooms, as they are now"), questions: {} }, { isNew: false });

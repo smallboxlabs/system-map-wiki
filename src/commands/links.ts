@@ -1,9 +1,9 @@
 // Everything around a link: get one for this map, see what was sent, take one back, bring the files of a map here again, and open what somebody else
 // has sent. Nothing of a map leaves this computer before somebody has seen what would go, and has said yes.
 
-import { dayInWords, forOthers, inARow, nameIn, read, readQuestions, type SystemMap, talkAt, whatItNames, whatStays } from "../core/index.ts";
+import { dayInWords, forOthers, GOES_ALONG, inARow, nameIn, read, readQuestions, type SystemMap, talkAt, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, openProject } from "../files/index.ts";
-import { isAddress, type Kept, type Link, type Mine, newKey, type No, openLink, readKey, readLink, type Sent, SHORT, type Stands, textOfKey, wasOpened, whatIsMine } from "../links/index.ts";
+import { isAddress, type Kept, type Link, markOf, type Mine, newKey, type No, openLink, readKey, readLink, type Sent, SHORT, type Stands, textOfKey, wasOpened, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 
@@ -69,6 +69,8 @@ async function oneOf(me: Mine, all: readonly Kept[], said: string): Promise<Foun
 
 export type Wanted = {
   isYes: boolean;
+  /** What the yes was for: a few letters that this command has said when it showed what would go. Without them it is for whatever goes. */
+  yesTo: string | undefined;
   /** Only to look at it as others will see it, and to send nothing. */
   isLook: boolean;
   /** What goes along of what people have asked: only the questions, everything, or nothing. */
@@ -79,10 +81,10 @@ export type Wanted = {
   hub: string | undefined;
 };
 
-export async function link(files: Files, around: Around, { isYes, isLook, talk, toTry, insteadOf, hub }: Wanted): Promise<boolean> {
+export async function link(files: Files, around: Around, { isYes, yesTo, isLook, talk, toTry, insteadOf, hub }: Wanted): Promise<boolean> {
   const { say, complain, home, today } = around;
   const texts = await files.read();
-  const { map, wrong } = read(texts.map);
+  const { map, wrong, look } = read(texts.map);
   if (wrong.length) {
     complain(`${some(wrong.length, "thing")} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it isn't sent. What it is: npx system-map-wiki check`);
     return false;
@@ -104,21 +106,28 @@ export async function link(files: Files, around: Around, { isYes, isLook, talk, 
   const all = itsKey === null ? [] : await me.all();
   const before = itsKey === null ? null : insteadOf === undefined ? await ofThisProject(files, me, all) : await oneOf(me, all, insteadOf);
   const stands = before && (await me.look([before])).get(before.address)!;
+  const its = before && before.address === (await files.address()) ? await files.version() : null; // the version that this folder has
   if (before && stands === "taken away") {
     complain(`The hub has taken away what stood at the link to this map, because somebody has reported it, and nothing can stand there any more. Take it back first, and the next one gets a link of its own: npx system-map-wiki take-back ${short(before)}`);
     return false;
   }
 
   const again = ["npx system-map-wiki link", talk === "none" && "--without-questions", talk === "all" && "--with-answers", toTry && "--to-try", hub && `--hub ${hub}`].filter(Boolean).join(" ");
-  say(whatWouldGo(map, sent, talk === "all", me.hub.address));
+  const goAlong = look.filter(({ says }) => says === GOES_ALONG).map(({ file, line }) => `${file}:${line}`);
+  say(whatWouldGo(map, sent, { withAnswers: talk === "all", goAlong, hub: me.hub.address }));
   if (before) say(`\n${stands === "nothing" ? `What you have sent before isn't there now: ${sentOn(before)}. ${NEVER_CAME} This goes to the same link, and opens again for everybody who has that link.` : `This takes the place of what you have sent before: ${sentOn(before)}. Everybody who has that link sees this version from then on.`}`);
   // whoever copies a project to begin another map has its address there too, and a folder can come from somebody else. A yes behind the command says nothing about that
   const isAnother = before !== null && insteadOf === undefined && before.name !== name;
   if (isAnother) say(`${before.name ? `That one is called "${before.name}", and this one "${name}".` : "Nobody can tell what that one is called, because it can't be opened."} When it is another map, it needs a link of its own: delete ${files.addressStands}, and send it then.`);
+  const isOlder = before !== null && insteadOf === undefined && Boolean(before.version && its && before.version !== its);
+  if (isOlder) say(`\nSomebody has sent it again since this folder has it, from another folder or from another computer with your key. What is new in that version would be gone. To bring that one here first, type this in an empty folder: npx system-map-wiki fetch ${short(before)}`);
   for (const same of before ? [] : all.filter((m) => m.name === name))
     say(`\nYou have sent a map with this name before: ${short(same)}, on ${dayInWords(same.day)}. This one gets a link of its own. To put it in the place of that one: ${again} --instead-of ${short(same)}`);
-  const toDoIt = again + (before && (isAnother || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : "");
-  const isSaid = isYes && !isAnother;
+  const mark = await markOf(JSON.stringify([me.hub.address, before?.address, before?.version, sent.map, sent.questions, toTry]));
+  const isLate = isYes && yesTo !== undefined && yesTo !== mark;
+  if (isLate) say("\nThis isn't what the yes was for: something is different since then. So nothing was sent.");
+  const toDoIt = `${again}${before && (isAnother || isOlder || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : ""} --yes ${mark}`;
+  const isSaid = isYes && !isAnother && !isOlder && !isLate;
   const page = !isSaid && around.ask ? await openHere(sent, around) : null; // it stands open as long as somebody is asked
   if (!isSaid) say(`\nTo see the page as they will: ${page ? `it stands here until you have answered:\n\n  ${page.address}` : `${again} --look`}`);
   const agreed = await isAgreed(around, isSaid, "\nSend it?", { no: "Nothing was sent.", toDoIt }).finally(() => page?.close());
@@ -126,15 +135,16 @@ export async function link(files: Files, around: Around, { isYes, isLook, talk, 
 
   const from = itsKey === null ? sender(file.place, await file.make(key)) : me;
   const address = before?.address ?? (await from.newAddress());
-  await files.keepAddress(address); // first, so a line that breaks leads to the same address the next time
-  const its = await from.send(address, name, sent, { isNew: !before });
-  say(`\n${before ? "The new version stands at the same link:" : "Whoever has this link can open the map:"}\n\n  ${its}\n\nGive them all of it. Without what stands behind the #, nobody can open the map.`);
+  await files.keepAddress(address, its); // first, so a line that breaks leads to the same address the next time
+  const { link, version } = await from.send(address, name, sent, { isNew: !before });
+  await files.keepAddress(address, version);
+  say(`\n${before ? "The new version stands at the same link:" : "Whoever has this link can open the map:"}\n\n  ${link}\n\nGive them all of it. Without what stands behind the #, nobody can open the map.`);
   if (!before) say(`When the map changes, the same command sends the new version to the same link. To take it away: npx system-map-wiki take-back\nIt goes by itself when nobody has opened it for two years.`);
   if (itsKey === null) say(`\nThis was the first map from this computer, so you have a key of your own now: ${file.place}\nOnly with it can you change what you have sent, or take it back. Keep a copy of that file in a safe place, and show it to nobody.`);
   return true;
 }
 
-function whatWouldGo(map: SystemMap, sent: Sent, withAnswers: boolean, hub: string): string {
+function whatWouldGo(map: SystemMap, sent: Sent, { withAnswers, goAlong, hub }: { withAnswers: boolean; goAlong: string[]; hub: string }): string {
   const { questions } = readQuestions(sent.questions);
   const { people, addresses, code } = whatItNames(map, questions, [sent.map, sent.questions]);
   const has = [some(map.parts.length, "part"), some(map.arrows.length, "arrow"), some(map.events.length, "event"), ...(map.words.length ? [some(map.words.length, "explained word")] : []), some(questions.length, "question")];
@@ -146,10 +156,11 @@ function whatWouldGo(map: SystemMap, sent: Sent, withAnswers: boolean, hub: stri
     `  ${map.name}`,
     `  ${inARow(has)}${questions.length && withAnswers ? `, with ${inARow(talk)}` : ""}`,
     "",
-    ...(sent.toTry ? ["Whoever opens it can try to ask and answer there. That stays on their own page: nobody else sees it, and you don't get it.", ""] : []),
+    ...(sent.toTry ? ["Whoever opens it can try to ask and answer there. That stays on their own page: nobody else sees it, and you don't get it.", ...(map.instructions ? ["The instructions for whoever keeps the map go along, too."] : []), ""] : []),
     `Who is named: ${inARow(people)}`,
     ...(addresses.length ? [`Addresses in it: ${inARow(addresses)}`] : []),
     ...(code.length ? [`Places in the code: ${inARow(code)}`] : []),
+    ...(goAlong.length ? [`How you know something goes along here, because it stands among the words: ${inARow(goAlong)}. In a point of its own it stays with you: "- Known from: ...".`] : []),
     "The words themselves can give away more, and only a person can tell. So read them once with the eyes of whoever gets the link.",
     ...(stays.length ? [`What stays here: ${inARow(stays)}`] : []),
     ...(questions.length ? [`${withAnswers ? "" : `To send ${inARow(talk)}, too: --with-answers. `}To leave the questions out: --without-questions`] : []),
@@ -218,7 +229,7 @@ export async function takeBack(files: Files | null, around: Around, names: reado
   const here = itsOwn && nameOf(read((await files!.read()).map).map);
   const isAnother = itsOwn !== null && itsOwn.name !== here;
   if (isAnother) say(`\nThe map in this folder is called "${here}". So look whether you mean this one.`);
-  const agreed = await isAgreed(around, isYes && !isAnother, `\nTake ${isOne ? "it" : "them"} back?`, { no: "Nothing has changed.", toDoIt: `npx system-map-wiki take-back ${these.map(short).join(" ")}` });
+  const agreed = await isAgreed(around, isYes && !isAnother, `\nTake ${isOne ? "it" : "them"} back?`, { no: "Nothing has changed.", toDoIt: `npx system-map-wiki take-back ${these.map(short).join(" ")} --yes` });
   if (agreed !== "yes") return agreed === "no";
 
   const { gone, but } = await me.takeBack(these.map((m) => m.address));
@@ -247,11 +258,11 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
   const [isLast, itsDay] = [its.version === version, dayInWords(sent.day)];
   if (!isLast) {
     around.say(its.version ? `What stands there isn't what you have sent last, on ${dayInWords(its.day)}. It is the version of ${itsDay}. Perhaps your last one didn't arrive.` : `Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of ${itsDay}.`);
-    const agreed = await isAgreed(around, isYes, "\nBring it here all the same?", { no: "Nothing was written.", toDoIt: `npx system-map-wiki fetch ${short(its)}` });
+    const agreed = await isAgreed(around, isYes, "\nBring it here all the same?", { no: "Nothing was written.", toDoIt: `npx system-map-wiki fetch ${short(its)} --yes` });
     if (agreed !== "yes") return agreed === "no";
   }
   bring(around, sent);
-  await openProject(around.folder).keepAddress(its.address);
+  await openProject(around.folder).keepAddress(its.address, version);
   around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, ${isLast ? "as you have sent it on" : "in the version of"} ${itsDay}.\nIts instructions and the address of its wiki are only where you have sent it from. So is everything else that you didn't send, such as names and answers at the questions.\nTo look at it: npx system-map-wiki\nTo send a new version to the same link: npx system-map-wiki link`);
   return true;
 }
@@ -321,5 +332,5 @@ async function openHere(sent: Sent, { today }: Around) {
 const onlyToLookAt = ({ map, questions }: Sent): Files => ({
   folder: "", addressStands: "", look: () => "", read: async () => ({ map, questions }),
   keep: () => Promise.reject(new Error("This map was sent to look at, and nothing here can be changed.")),
-  address: async () => null, keepAddress: async () => {},
+  address: async () => null, version: async () => null, keepAddress: async () => {},
 });

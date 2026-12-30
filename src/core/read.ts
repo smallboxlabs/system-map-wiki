@@ -1,10 +1,11 @@
 // Reads a map's texts. It never stops on what a person wrote: what can be read is read, and what can't comes back with its file, its line,
-// and what to write instead. docs/format.md has the rules, and the numbers here are the ones under "What `check` says" there.
+// and what to write instead. docs/format.md has the rules, and the numbers here are the ones under "What `check` says" there. What has passed in a format
+// always passes in it, so whatever is noticed later is only worth a look.
 
 import type { Root } from "mdast";
 import { HIDDEN_LETTERS, inARow, readFacts, splitPage, type Facts } from "./facts.ts";
 import { opensAt } from "./level.ts";
-import { blocksOf, eachNode, folderOf, knownFromIn, leadsTo, linksFrom, linksIn, parse, pointsOf, urlsIn, wordsOf, type Here } from "./markdown.ts";
+import { blocksOf, eachNode, folderOf, knownAmongTheWords, knownFromIn, leadsTo, linksFrom, linksIn, parse, pointsOf, urlsIn, wordsOf, type Here } from "./markdown.ts";
 import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Known, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
 import { didYouMean } from "./names.ts";
 import { hiddenAt, onlySeen } from "./unseen.ts";
@@ -24,10 +25,11 @@ export function read(texts: Texts): Read {
   const wrong: Remark[] = [];
   const look: Remark[] = [];
   const say = (file: string, line: number, says: string) => void wrong.push({ file, line, says });
+  const mention = (file: string, line: number, says: string) => void look.push({ file, line, says });
 
   const files = Object.keys(texts).filter((f) => !/(?:^|\/)\./.test(f)).sort();
   const isPage = (page: string) => (page === INSTRUCTIONS || PAGE.test(`${page}.md`)) && Object.hasOwn(texts, `${page}.md`);
-  const settings = readSettings(texts["map.json"], say);
+  const settings = readSettings(texts["map.json"], say, mention);
   const { places, placeLine } = readPlaces(texts["places.json"], say);
   const found: Found[] = [];
   for (const file of files) {
@@ -35,18 +37,18 @@ export function read(texts: Texts): Read {
     if (hidden !== null) say(file, texts[file]!.slice(0, hidden).split(/\r\n?|\n/).length, HIDDEN_LETTERS);
     if (TAKEN_FOR_ORDERS.test(file)) say(file, 1, "An AI takes a file with this name for its instructions. Give the file another name. Its title can stay.");
     const m = PAGE.exec(file);
-    if (m) found.push(readPage(m[1] as Kind, m[2]!, file, texts[file]!, isPage, say));
+    if (m) found.push(readPage(m[1] as Kind, m[2]!, file, texts[file]!, isPage, say, mention));
     else if (!["map.json", "places.json", "words.md", `${INSTRUCTIONS}.md`].includes(file) && !TAKEN_FOR_ORDERS.test(file))
       say(file, 1, "This is no page of a map. A page stands in parts, arrows or events, and its name has small letters, digits and hyphens, with .md at the end.");
   }
 
-  const instructions = isPage(INSTRUCTIONS) ? readText(INSTRUCTIONS, texts[`${INSTRUCTIONS}.md`]!, isPage, say).text : null;
+  const instructions = isPage(INSTRUCTIONS) ? readText(INSTRUCTIONS, texts[`${INSTRUCTIONS}.md`]!, isPage, say, mention).text : null;
 
   const of = <K extends Kind>(kind: K) => found.map((f) => f.page).filter((p): p is Extract<AnyPage, { kind: K }> => p.kind === kind);
   const map: SystemMap = {
     name: settings.name, isNewer: settings.isNewer, opens: settings.opens, responsible: settings.responsible, keptBy: settings.keptBy, wiki: settings.wiki,
     parts: of("parts"), arrows: of("arrows"), events: of("events"),
-    words: readWords(texts["words.md"], say),
+    words: readWords(texts["words.md"], say, mention),
     instructions: instructions?.page ?? null,
     places,
   };
@@ -54,10 +56,10 @@ export function read(texts: Texts): Read {
   checkNames(map, found, settings, placeLine, say);
   checkLinks(instructions ? [...found, instructions] : found, texts, say);
   for (const f of found) {
-    if (f.page.kind === "arrows") checkPromises(map, f.page, f.file, say, look);
+    if (f.page.kind === "arrows") checkPromises(map, f.page, f.file, say, mention);
     if (f.page.kind === "events") checkSteps(f.page.steps, f.file, say);
-    if (f.page.kind === "parts") lookInside(map, f.page.name, f.file, look);
-    if (f.page.page === `parts/${opensAt(map)}`) lookAtTheStart(f.page, f.file, look);
+    if (f.page.kind === "parts") lookInside(map, f.page.name, f.file, mention);
+    if (f.page.page === `parts/${opensAt(map)}`) lookAtTheStart(f.page, f.file, mention);
   }
 
   const inOrder = (a: Remark, b: Remark) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line);
@@ -108,7 +110,7 @@ const SETTINGS = ["format", "name", "opens", "responsible", "keptBy", "wiki"];
 /** An editor finds there what the file can say. It is no part of the map. */
 const SCHEMA = "$schema";
 
-function readSettings(text: string | undefined, say: Say): Settings {
+function readSettings(text: string | undefined, say: Say, mention: Say): Settings {
   const line = (name: string) => lineWith(text ?? "", name);
   const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false };
   if (text === undefined) {
@@ -122,7 +124,7 @@ function readSettings(text: string | undefined, say: Say): Settings {
   if (json.format !== undefined && json.format !== FORMAT)
     say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads format ${FORMAT}.${settings.isNewer ? " So something on it may be missing here, or look like a mistake. A newer version of the app shows all of it." : ""}`);
   for (const name of Object.keys(json).filter((name) => ![SCHEMA, ...SETTINGS].includes(name)))
-    say("map.json", line(name), `"${name}" is nothing that this file can say. There are ${inARow(SETTINGS)}.${didYouMean(name, SETTINGS)}`);
+    mention("map.json", line(name), `"${name}" is nothing that this file can say. There are ${inARow(SETTINGS)}.${didYouMean(name, SETTINGS)}`);
   const says = { name: "what the system is called", opens: "which part stands open", responsible: "who is responsible for the whole", keptBy: "who keeps the map" };
   for (const [name, what] of Object.entries(says) as [keyof typeof says, string][]) {
     const value = json[name];
@@ -154,12 +156,13 @@ function readPlaces(text: string | undefined, say: Say) {
   return { places, placeLine };
 }
 
-function readWords(text: string | undefined, say: Say): SystemMap["words"] {
+function readWords(text: string | undefined, say: Say, mention: Say): SystemMap["words"] {
   const body = tidy(text ?? "");
   const { tree, tooDeep, hidden } = parse(body);
   const here: Here = { to: () => null, line: (n) => n.position?.start.line ?? 1, urls: urlsIn(tree) };
   if (tooDeep) say("words.md", here.line(tooDeep), TOO_DEEP);
   if (hidden) say("words.md", here.line(hidden), HIDDEN_LETTERS);
+  for (const n of knownAmongTheWords(tree)) mention("words.md", here.line(n), GOES_ALONG);
   const words: SystemMap["words"] = [];
   for (const { word, means, line } of pointsWithAWord(tree, here)) {
     const before = words.find((w) => w.word.toLowerCase() === word.toLowerCase());
@@ -178,7 +181,7 @@ const pointsWithAWord = (tree: Root, here: Here) =>
       const [bold, ...rest] = item.of[0]?.is === "paragraph" ? item.of[0].of : [];
       if (bold?.is !== "strong") return [];
       const { start, end } = pointsOf(node)[i]!.position!;
-      return [{ word: wordsOf(bold.of), means: wordsOf([{ is: "paragraph", of: rest }, ...item.of.slice(1)]).replace(/^:\s*/, ""), line: item.line, from: start.offset!, until: end.offset! }];
+      return [{ word: wordsOf(bold.of).replace(/(?<=\S)\s*:$/, ""), means: wordsOf([{ is: "paragraph", of: rest }, ...item.of.slice(1)]).replace(/^\s*:?\s*/, ""), line: item.line, from: start.offset!, until: end.offset! }];
     });
   });
 
@@ -193,9 +196,10 @@ export function onlyWords(text: string): string {
 /* ---------- one page ---------- */
 
 const TOO_DEEP = "Here stand more lists or quotes inside each other than anybody can follow. What stands deeper is left out.";
+export const GOES_ALONG = `"Known from" stands among the words here, so whoever gets a link to the map reads it, too. In a point of its own it stays with you: "- Known from: ...".`;
 
 /** What every page has: a title, words, and headings with words under them. Its facts come back as they stand there, or null when they never end. */
-function readText(page: string, raw: string, isPage: (page: string) => boolean, say: Say): { text: Text; yaml: string | null } {
+function readText(page: string, raw: string, isPage: (page: string) => boolean, say: Say, mention: Say): { text: Text; yaml: string | null } {
   const file = `${page}.md`;
   const name = page.slice(page.indexOf("/") + 1);
   const text = tidy(raw);
@@ -215,6 +219,7 @@ function readText(page: string, raw: string, isPage: (page: string) => boolean, 
   };
   if (tooDeep) say(file, here.line(tooDeep), TOO_DEEP);
   if (hidden) say(file, here.line(hidden), HIDDEN_LETTERS);
+  for (const n of knownAmongTheWords(tree)) mention(file, here.line(n), GOES_ALONG);
   eachNode(tree, (n) => {
     if (n.type === "link" || n.type === "definition") links.push({ url: n.url, line: here.line(n) });
   });
@@ -239,10 +244,11 @@ function readText(page: string, raw: string, isPage: (page: string) => boolean, 
   return { text: { page: { page, name, title: title || name, before, sections, knownFrom }, file, titleLine: titleLine || 1, links }, yaml: open ? null : yaml };
 }
 
-function readPage(kind: Kind, name: string, file: string, raw: string, isPage: (page: string) => boolean, say: Say): Found {
-  const { text, yaml } = readText(`${kind}/${name}`, raw, isPage, say);
-  const facts: Facts = yaml === null ? { said: new Map(), wrong: [] } : readFacts(kind, yaml);
+function readPage(kind: Kind, name: string, file: string, raw: string, isPage: (page: string) => boolean, say: Say, mention: Say): Found {
+  const { text, yaml } = readText(`${kind}/${name}`, raw, isPage, say, mention);
+  const facts: Facts = yaml === null ? { said: new Map(), wrong: [], look: [] } : readFacts(kind, yaml);
   for (const w of facts.wrong) say(file, w.line, w.says);
+  for (const l of facts.look) mention(file, l.line, l.says);
   const said = (fact: string) => facts.said.get(fact)?.value ?? [];
   const one = (fact: string) => said(fact)[0] ?? "";
   const isYes = (fact: string, meant: string) => {
@@ -316,7 +322,7 @@ function checkLinks(all: readonly Text[], texts: Texts, say: Say) {
 const bare = (name: string) => name.toLowerCase().replace(/^(?:the|our|an?) /, "").replace(/[-\s]+/g, " ").trim();
 
 /** Every heading "What ... can count on" names somebody at this arrow, so a slip of the pen never turns a promise round. */
-function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, look: Remark[]) {
+function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, mention: Say) {
   const ends = [...arrow.from, arrow.to];
   const known = arrow.from.length > 0 && ends.every((e) => partNamed(map, e));
   const names = (end: string, who: string) => around(map, end).some((p) => bare(p.title) === bare(who) || bare(p.name) === bare(who));
@@ -331,7 +337,7 @@ function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, loo
     const way = `It goes from ${arrow.from.join(" and ")} to ${arrow.to}.`;
     say(file, section.line, to ? `"${who}" stands around both ends of this arrow, so nobody can tell who counts on it. ${way}` : `"${who}" names nobody at this arrow. ${way}`);
   }
-  if (!promised) look.push({ file, line: 1, says: `Nobody can read here what can be counted on. It stands under "## What ... can count on". When nobody has decided it yet, ask at this arrow.` });
+  if (!promised) mention(file, 1, `Nobody can read here what can be counted on. It stands under "## What ... can count on". When nobody has decided it yet, ask at this arrow.`);
 }
 
 /* ---------- events: 6 ---------- */
@@ -343,14 +349,14 @@ function checkSteps(steps: readonly Told[], file: string, say: Say) {
 
 /* ---------- only worth a look ---------- */
 
-function lookInside(map: SystemMap, part: string, file: string, look: Remark[]) {
+function lookInside(map: SystemMap, part: string, file: string, mention: Say) {
   const inside = map.parts.filter((p) => p.inside === part).length;
-  if (inside > MOST_BOXES) look.push({ file, line: 1, says: `There are ${inside} parts inside it. On a small screen nobody can read all of them at once. Can some of them be understood as one?` });
+  if (inside > MOST_BOXES) mention(file, 1, `There are ${inside} parts inside it. On a small screen nobody can read all of them at once. Can some of them be understood as one?`);
 }
 
 /** People begin with what stands before the first heading. When the steps stand there, the picture has their numbers. */
-function lookAtTheStart({ before, sections }: Page, file: string, look: Remark[]) {
+function lookAtTheStart({ before, sections }: Page, file: string, mention: Say) {
   const isTold = (words: readonly Block[]) => stepsIn(words).some((step) => step.at.length);
   const hidden = isTold(before) ? undefined : sections.find((s) => isTold(s.of));
-  if (hidden) look.push({ file, line: hidden.line, says: "Nobody sees these steps at the start, and the picture there has no numbers. Only what stands before the first heading is shown. Move them up, in front of it." });
+  if (hidden) mention(file, hidden.line, "Nobody sees these steps at the start, and the picture there has no numbers. Only what stands before the first heading is shown. Move them up, in front of it.");
 }

@@ -18,6 +18,8 @@ export type Facts = {
   /** What is said, always as a list, and in which line of the page. */
   said: Map<string, { value: string[]; line: number }>;
   wrong: { line: number; says: string }[];
+  /** Only worth a look. */
+  look: { line: number; says: string }[];
 };
 
 /** The facts, and where the rest of the page begins. They are "open" when they begin and never end. */
@@ -28,8 +30,17 @@ export function splitPage(text: string): { facts: string; open: boolean; bodyAt:
   return { facts: "", open: open !== null, bodyAt: open?.[0].length ?? (text.startsWith("\uFEFF") ? 1 : 0), bodyLine: open ? 2 : 1 };
 }
 
+/** The page with only what is read of its facts. When a line there says none, or a sign has taken a word, they are written anew. */
+export function onlyFacts(kind: Kind, page: string): string {
+  const { facts, open } = splitPage(page);
+  const { said, look } = open ? { said: new Map<string, { value: string[] }>(), look: [] } : readFacts(kind, facts);
+  if (!look.length) return withoutRemarks(page);
+  const anew = [...said].filter(([, { value }]) => value.length).map(([name, { value }]) => `${name}: ${JSON.stringify(value.length > 1 ? value : value[0])}`);
+  return ["---", ...anew, "---", ""].join("\n");
+}
+
 /** The page without remarks among its facts. What stands there behind a # is only for whoever opens the file, and no page shows it. */
-export function withoutRemarks(page: string): string {
+function withoutRemarks(page: string): string {
   const { facts } = splitPage(page);
   const from = page.indexOf(facts, /[\r\n]+/.exec(page)?.index ?? 0);
   const signs = [...new Lexer().lex(facts)]; // it says every sign as it stands there, and in between what comes next
@@ -42,7 +53,7 @@ const BETWEEN_SIGNS = [WORDS_COME, "\x02", "\x18"];
 export function readFacts(kind: Kind, yaml: string): Facts {
   const { one, facts, must, lists } = FACTS[kind];
   const said: Facts["said"] = new Map();
-  const wrong: Facts["wrong"] = [];
+  const [wrong, look]: [Facts["wrong"], Facts["look"]] = [[], []];
   const lines = new LineCounter();
   const doc = parseDocument(yaml, { schema: "failsafe", lineCounter: lines, prettyErrors: false });
   const lineAt = (offset: number) => lines.linePos(offset).line + 1; // the hyphens are line 1
@@ -58,9 +69,12 @@ export function readFacts(kind: Kind, yaml: string): Facts {
 
   if (isMap(doc.contents))
     for (const { key, value } of doc.contents.items) {
-      if (!isScalar(key)) continue;
+      const line = lineAt((isScalar(key) || isCollection(key) ? key.range?.[0] : undefined) ?? 0);
+      if (!isScalar(key)) {
+        look.push({ line, says: "This line can't be read as a fact, so no page shows it. A fact begins with its name and a colon." });
+        continue;
+      }
       const name = String(key.value);
-      const line = lineAt(key.range?.[0] ?? 0);
       const items = isSeq(value) ? value.items : [value];
       if (!facts.includes(name)) {
         wrong.push({ line, says: `"${name}:" is no fact of ${one}. There are ${inARow(facts)}.` });
@@ -76,8 +90,9 @@ export function readFacts(kind: Kind, yaml: string): Facts {
       }
       if (isScalar(value) && value.comment != null && /\s#/.test(yaml.split("\n")[line - 2] ?? ""))
         wrong.push({ line, says: `"${name}:" is cut off by a #. Put its words in quotes.` });
-      if ([doc.contents, key, value, ...items].some((its) => (isScalar(its) || isCollection(its)) && its.anchor !== undefined))
-        wrong.push({ line, says: `"${name}:" loses its first word, because of the & in front. Put its words in quotes.` });
+      const nodes = [doc.contents, key, value, ...items].filter((its) => isScalar(its) || isCollection(its));
+      for (const sign of [...(nodes.some((its) => its.anchor !== undefined) ? ["&"] : []), ...(nodes.some((its) => its.tag !== undefined) ? ["!"] : [])])
+        look.push({ line, says: `"${name}:" loses its first word, because of the ${sign} in front. Put its words in quotes.` });
       const written = items.map((v) => (isScalar(v) && v.value != null ? String(v.value) : ""));
       if (written.some((its) => onlySeen(its) !== its)) wrong.push({ line, says: HIDDEN_LETTERS });
       const words = written.map((its) => onlySeen(its).replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -88,7 +103,7 @@ export function readFacts(kind: Kind, yaml: string): Facts {
   // when something couldn't be read, what seems to be missing may well be there
   if (!wrong.some((w) => w.says.startsWith("The facts can't be read")))
     for (const name of must) if (!said.get(name)?.value.length) wrong.push({ line: said.get(name)?.line ?? 1, says: `The page doesn't say "${name}:". That has to be there.` });
-  return { said, wrong };
+  return { said, wrong, look };
 }
 
 /** With a full stop, when it has no end of its own. Where nothing is said, nothing ends. */

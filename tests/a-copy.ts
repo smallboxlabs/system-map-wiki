@@ -19,8 +19,8 @@ export function copyFolder(from: string, to: string): void {
   for (const f of readdirSync(from, { withFileTypes: true })) (f.isDirectory() ? copyFolder : copyFileSync)(path.join(from, f.name), path.join(to, f.name));
 }
 
-/** A computer on which nobody finds git, or any other program. */
-const BARE = { ...process.env, PATH: "" };
+/** A computer on which nobody finds git, or any other program. Claude Code sets something in its terminals that others don't have, and it would hide a mistake. */
+const BARE = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^NoDefaultCurrentDirectoryInExePath$/i.test(name))), PATH: "" };
 
 export type Ran = { status: number | null; says: string; complains: string };
 

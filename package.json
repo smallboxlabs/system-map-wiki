@@ -22,6 +22,10 @@
   "engines": {
     "node": ">=24"
   },
+  "exports": {
+    "./package.json": "./package.json",
+    "./docs/schema/*": "./docs/schema/*"
+  },
   "bin": {
     "system-map-wiki": "dist/commands/main.js"
   },

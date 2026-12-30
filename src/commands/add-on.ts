@@ -27,7 +27,8 @@ type Has = { id: string; scope: string; version: string; enabled: boolean; proje
 export function addOn({ folder, say, complain }: Around): boolean {
   /** Every line comes from this file, so a shell can read it. On Windows, Claude Code can be a file that only a shell starts. */
   const run = (line: string): Ran => {
-    const { status, stdout, stderr } = spawnSync(line, { shell: true, cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const env = { ...process.env, NoDefaultCurrentDirectoryInExePath: "1" }; // otherwise Windows looks for "claude" in this folder first, and somebody else can have put one there
+    const { status, stdout, stderr } = spawnSync(line, { shell: true, cwd: folder, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return { ok: status === 0, out: stdout ?? "", said: `${stdout ?? ""}${stderr ?? ""}`.trim() };
   };
   const claude = (line: string) => run(`claude ${line}`);

@@ -1,15 +1,16 @@
-// What somebody types in a terminal, or a team's build does: open the wiki, share it with a team, check the map, begin with one, or get a link to it.
+// What somebody types in a terminal, or a team's build does: open the wiki, share it with a team, check the map, begin with one, ask, or get a link to it.
 
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
-import { copyOfOurs, findProject, openProject } from "../files/index.ts";
+import { copyOfOurs, findProject, openProject, whichVersion } from "../files/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
 import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
 import { fetchMap, fetchTheirs, link, links, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
+import { questions, WHAT_A_FILE_SAYS } from "./questions.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
@@ -38,6 +39,13 @@ And around that:
   npx system-map-wiki fetch                asks for one, too, and brings the files of that map into this folder, so you can go on with it
   npx system-map-wiki fetch <short name>   does that with a map that you have sent yourself
 
+What people do on the page, an AI or another program can do with a command, on the computer where the questions stand:
+
+  npx system-map-wiki questions            gives everything that has been asked and answered
+  npx system-map-wiki questions <file>     does what stands in that file, all of it or nothing, and then the file goes:
+
+${WHAT_A_FILE_SAYS.replace(/^/gm, "  ")}
+
 A shared wiki stands at port 4747, or at the one you type behind it: share 8080. And you choose where the names come from:
 
   npx system-map-wiki share
@@ -58,8 +66,8 @@ export async function run(args: string[], around: Around): Promise<number> {
   const complain = (text: string) => around.complain(harmless(text));
 
   const typed = typedIn(args);
-  if (typed?.word === "help") {
-    say(HOW);
+  if (typed?.word === "help" || typed?.word === "version") {
+    say(typed.word === "help" ? `System Map Wiki ${whichVersion()}. ${HOW}` : whichVersion());
     return FINE;
   }
   if (typed?.word === "open" && typed.behind.length) {
@@ -107,8 +115,9 @@ export async function run(args: string[], around: Around): Promise<number> {
     const files = openProject(folder);
     if (word === "link") {
       const talk = options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions";
-      return (await link(files, told, { isYes, isLook: options.look ?? false, talk, toTry: options["to-try"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
+      return (await link(files, told, { isYes, yesTo: behind[0], isLook: options.look ?? false, talk, toTry: options["to-try"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
     }
+    if (word === "questions") return (await questions(files, told, behind[0])) ? FINE : WRONG;
     const texts = await files.read();
     const { map, wrong, look: atThePages } = read(texts.map);
     if (word === "") {
@@ -155,7 +164,8 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   "add-on": {},
   share: { words: [0, 1], options: ["names-from"] },
   check: {},
-  link: { options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub"] },
+  questions: { words: [0, 1] },
+  link: { words: [0, 1], options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub"] },
   links: { words: [0, 1000] },
   "take-back": { words: [0, 1000], options: ["yes"] },
   fetch: { words: [0, 1], options: ["yes"] },
@@ -164,6 +174,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
 
 function isKnown({ word, behind, options }: Typed): boolean {
   if (!Object.hasOwn(KNOWN, word)) return false;
+  if (word === "link" && behind.length && !options.yes) return false; // what stands behind it says what a yes was for
   const { words: [least, most] = [0, 0], options: its = [] } = KNOWN[word]!;
   return behind.length >= least && behind.length <= most && (Object.keys(options) as (keyof Options)[]).every((option) => its.includes(option));
 }
@@ -174,12 +185,12 @@ function typedIn(args: string[]): Typed | null {
     const { values, positionals } = parseArgs({
       args, allowPositionals: true,
       options: {
-        help: { type: "boolean", short: "h" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, look: { type: "boolean" }, "with-answers": { type: "boolean" },
+        help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, look: { type: "boolean" }, "with-answers": { type: "boolean" },
         "without-questions": { type: "boolean" }, "to-try": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" },
       },
     });
-    const { help, ...options } = values;
-    return { word: help ? "help" : (positionals[0] ?? ""), behind: positionals.slice(1), options };
+    const { help, version, ...options } = values;
+    return { word: help ? "help" : version ? "version" : (positionals[0] ?? ""), behind: positionals.slice(1), options };
   } catch {
     return null;
   }

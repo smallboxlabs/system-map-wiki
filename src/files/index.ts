@@ -2,12 +2,13 @@
 
 import { realpathSync, type Stats, statSync } from "node:fs";
 import path from "node:path";
-import { type Change, keep, keepBeside, pause, textOf } from "./keep.ts";
+import { type Change, handedOver, keep, keepBeside, pause, textOf } from "./keep.ts";
 import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
+export { handedOver };
 export { type KeyFile, keyFileIn } from "./own-key.ts";
-export { type Brought, bringMap, copyOfOurs, forAProject } from "./ours.ts";
+export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
 export type { Texts } from "./texts.ts";
 
 /** What stands on the disk at one moment: "arrows/save-this.md" on the map, and "why-7f3a.json" with the questions. */
@@ -23,9 +24,11 @@ export type Files = {
   keep<Made extends { change: Change } | { cannot: string }>(make: (now: OnTheDisk) => Made): Promise<Made>;
   /** The address that this project's map has in the hub, when it was sent there. It stands beside the questions, so git passes it over. */
   address(): Promise<string | null>;
+  /** Which version of it was sent from here last, or brought here. Null, when nobody knows. */
+  version(): Promise<string | null>;
   /** The file in which it stands. */
   addressStands: string;
-  keepAddress(address: string | null): Promise<void>;
+  keepAddress(address: string | null, version?: string | null): Promise<void>;
 };
 
 const MAP = "system-map";
@@ -68,10 +71,13 @@ export function openProject(folder: string): Files {
     }
   };
 
+  const line = async (n: number) => (await textOf(path.join(questions, ADDRESS)))?.split("\n")[n]?.trim() || null;
+
   return {
     folder, look, read, addressStands: path.join(questions, ADDRESS),
     keep: (make) => keep(questions, async () => make(await read())),
-    address: async () => (await textOf(path.join(questions, ADDRESS)))?.trim() || null,
-    keepAddress: (address) => keepBeside(questions, ADDRESS, address && `${address}\n`),
+    address: () => line(0),
+    version: () => line(1),
+    keepAddress: (address, version) => keepBeside(questions, ADDRESS, address && `${address}\n${version ? `${version}\n` : ""}`),
   };
 }
