@@ -1,69 +1,13 @@
-// The window for somebody alone: their spare key, and what they do when they have lost a computer. The command opens it in their browser, and here is one.
+// The window for somebody alone: their spare key, and what they do when they have lost a computer. The command opens it in their browser, and here is one. How
+// they connect their phone there stands in my.spec.ts.
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { type Page, test as plain } from "@playwright/test";
-import { run } from "../../src/commands/run.ts";
+import type { Page } from "@playwright/test";
 import { openForOne } from "../../src/server/index.ts";
-import { copyOf } from "../a-copy.ts";
-import { aHub, type Hub } from "../a-hub.ts";
-import { expect, seesNothingWrong, watching } from "./open.ts";
+import { NAME, news, part, press, test } from "./a-computer.ts";
+import { expect, seesNothingWrong } from "./open.ts";
 
-const KEY = ".system-map-wiki-key.json";
 const ON_PAPER = /(?:[0-9A-Z]{4}-){6}[0-9A-Z]{4}/;
 const ALL_OUT = "Every other computer is locked out, also the one that you have lost.";
-const NAME = "An example: booking a meeting room";
-
-/** A computer of somebody. "types" is one command there, and with a page the window opens in that one. "ends" says how it has ended, and everything that the terminal has said. */
-type Computer = { fileOf: () => string; types: (args: string[], how?: { page?: Page; folder?: string; pastes?: string }) => { ends: Promise<{ status: number; said: string }> } };
-
-const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Computer) => Computer; sends: (by: Computer) => Promise<string>; watched: (page: Page) => void }>({
-  hub: async ({}, use) => {
-    const hub = await aHub();
-    await use(hub);
-    await hub.close();
-  },
-  aComputer: async ({}, use) => {
-    const homes: string[] = [];
-    await use((other) => {
-      const home = realpathSync.native(mkdtempSync(path.join(tmpdir(), "somebody's home ")));
-      homes.push(home);
-      const file = path.join(home, KEY);
-      if (other) writeFileSync(file, other.fileOf());
-      return {
-        fileOf: () => readFileSync(file, "utf8"),
-        types: (args, { page, folder = home, pastes = "" } = {}) => {
-          const said: string[] = [];
-          const say = (text: string) => void said.push(text);
-          const browse = page && { browse: async (address: string) => void (await page.goto(address)) };
-          return { ends: run(args, { folder, home, today: () => "2026-12-31", say, complain: say, paste: async () => pastes, window: { grace: 50 }, ...browse }).then((status) => ({ status, said: said.join("\n") })) };
-        },
-      };
-    });
-    for (const home of homes) rmSync(home, { recursive: true, force: true, maxRetries: 5 });
-  },
-  /** They send the map of their project, and hear its short name. */
-  sends: async ({ hub }, use) =>
-    use(async (by) => {
-      const { folder, throwAway } = copyOf("examples/room-booking");
-      const { status, said } = await by.types(["link", "--hub", hub.address, "--yes"], { folder }).ends;
-      throwAway();
-      expect(status).toBe(0);
-      return /\/([1-9A-Za-z]{7})[1-9A-Za-z]{15}#/.exec(said)![1]!;
-    }),
-  watched: watching,
-  // the hub comes first, so it is closed last
-  context: async ({ hub: _, context }, use) => use(context),
-  page: async ({ page, watched }, use) => {
-    watched(page);
-    await use(page);
-  },
-});
-
-const part = (page: Page, title: string) => page.locator("details", { has: page.getByRole("heading", { name: title }) });
-const news = (page: Page) => page.locator("main > [role=status]");
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const theKey = (page: Page) => page.locator(".key code");
 
 test("somebody writes down their spare key, loses a computer and locks it out, also in the browser of a Mac [system-map: parts/commands, parts/browser, arrows/open-the-wiki]", async ({ page, hub, aComputer, sends }) => {

@@ -1,22 +1,25 @@
-// The window for what belongs to somebody, and to no map: their spare key, and what they do when they have lost a computer. It comes from the app on this
-// computer, for one visit. As soon as that is over it shows nothing any more, because a spare key shouldn't stay on a screen.
+// The window for what belongs to somebody, and to no map: the browsers that they have connected, their spare key, and what they do when they have lost a
+// computer. It comes from the app on this computer, for one visit. As soon as that is over it shows nothing any more, because a spare key shouldn't stay on a
+// screen.
 
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/newsreader/wght.css";
 import "./style.css";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { codeToScan } from "../links/index.ts";
+import { Does, Line, type No, Part, Typed } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
-import { Cannot } from "./Fields.tsx";
 import { keyboardTo } from "./sight.ts";
 
 /* ---------- what the app says ---------- */
 
 /** "here": the spare key still lies on this computer. "paper": it doesn't. "none": there never was one. "new": this computer has no key. "out": it was locked out. */
-type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits: string[]; only?: { title: string; says: string; does: string } };
+type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits: string[]; browsers?: OneBrowser[] | null; only?: { title: string; says: string; does: string } };
+/** "isLeaving": it is out, but at some map that couldn't be reached. */
+type OneBrowser = { id: string; name: string; since: string; isLeaving: boolean };
 type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
 type HowItWent = { you: You; maps: AtOneMap[] };
-type No = { cannot: string };
 
 /** Only the browser that was led here has it. It stands behind the #, so it is in nothing that the browser asks for. */
 const ITS_KEY = { Authorization: `Bearer ${location.hash.slice(1)}` };
@@ -103,6 +106,7 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
           <WithTheKey does="Let it in" ask={(spare) => asks<You>("let-in", { spare })} then={(its) => now(its, <p>This computer is in. To see your maps, type this in a terminal: <Line says="links" /></p>)} />
         </Part>
       )}
+      {you.browsers !== undefined && <Browsers all={you.browsers} now={now} />}
       {you.is === "here" && <OnThisComputer then={(its) => now(its, <p>It isn't on this computer any more. Keep it where you will find it in a year: nobody can show it to you again.</p>)} />}
       {you.is === "paper" && (
         <Part title="Your spare key">
@@ -131,9 +135,6 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
   );
 }
 
-/** A line for a terminal. */
-const Line = ({ says }: { says: string }) => <code className="line">npx system-map-wiki {says}</code>;
-
 const Over = ({ title = "Your key, and your computers", children }: { title?: string | undefined; children: ReactNode }) => (
   <>
     <h1>{title}</h1>
@@ -141,15 +142,110 @@ const Over = ({ title = "Your key, and your computers", children }: { title?: st
   </>
 );
 
-/** One thing that somebody can do here. It is one line until they open it. */
-const Part = ({ title, isOpen = false, children }: { title: string; isOpen?: boolean; children: ReactNode }) => (
-  <details open={isOpen}>
-    <summary>
-      <h2>{title}</h2>
-    </summary>
-    {children}
-  </details>
-);
+/* ---------- a phone, or another browser ---------- */
+
+type Came = { is: "nobody" } | { is: "here"; name: string } | { is: "over"; why?: string };
+type Number = { is: "connected"; name: string; you: You } | { is: "wrong" } | { is: "over"; why?: string };
+const EVERY = 1_500;
+
+function Browsers({ all, now }: { all: OneBrowser[] | null; now: (its: You, says: ReactNode) => void }) {
+  const [link, setLink] = useState(""); // as long as a code is good
+  const [why, setWhy] = useState("");
+  const over = (its: { why?: string }) => (setWhy(its.why ?? "This code isn't good any more. It was for ten minutes, and for one browser."), setLink(""));
+  const makes = <Does does={why ? "Make a new code" : "Connect a browser"} ask={() => asks<{ link: string }>("connect")} then={(its) => (setWhy(""), setLink(its.link))} />;
+  return (
+    <Part title="Your phone, and other browsers" isOpen={all !== null && all.length > 0}>
+      <p>Connect one, and all of your maps stand there, also those that come later. It can read and ask, and nothing else.</p>
+      {all?.map(({ id, name, since, isLeaving }) => (
+        <div className="browser" key={id}>
+          <p>
+            <b>{name}</b>
+            {isLeaving ? " is out, but at some map that couldn't be reached. The next look at your maps ends it there, too." : `, connected on ${since}`}
+          </p>
+          {!isLeaving && <Does does="Disconnect" says={`Disconnect ${name}`} isQuiet ask={() => asks<{ you: You; but: string | null }>("disconnect", { id })} then={({ you, but }) => now(you, <p>{but ?? `${name} gets in nowhere any more, and each of your maps gets a new key.`}</p>)} />}
+        </div>
+      ))}
+      {all && all.length > 0 && <p className="quiet">When you have lost one of them, or don't need it any more, disconnect it here. One that hasn't come for thirty days goes by itself.</p>}
+      {all === null ? (
+        <p>Which ones you have connected can't be said right now, because the hub doesn't answer.</p>
+      ) : link ? (
+        <Code key={link} link={link} over={over} then={({ you, name }) => now(you, <p>{name} is connected. All of your maps stand there now.</p>)} />
+      ) : (
+        <>
+          <div role="status">{why && <p>{why}</p>}</div>
+          {makes}
+        </>
+      )}
+    </Part>
+  );
+}
+
+/** It stands there until somebody has typed the number of their browser. */
+function Code({ link, over, then }: { link: string; over: (its: { why?: string }) => void; then: (its: { you: You; name: string }) => void }) {
+  const [came, setCame] = useState("");
+  const [says, setSays] = useState("");
+  const place = useRef<HTMLElement>(null);
+  useEffect(() => keyboardTo(place.current), []); // the button that has made it is gone
+  useEffect(() => {
+    if (came) return;
+    let timer = 0;
+    const look = async () => {
+      const its = await asks<Came>("waits"); // when the hub is silent for a moment, the next look hears it
+      if ("is" in its && its.is === "over") return over(its);
+      if ("is" in its && its.is === "here") return setCame(its.name);
+      timer = window.setTimeout(look, EVERY);
+    };
+    timer = window.setTimeout(look, EVERY);
+    return () => clearTimeout(timer);
+  }, [came]);
+
+  const typed = async (number: string): Promise<Extract<Number, { is: "connected" | "over" }> | No> => {
+    const its = await asks<Number>("number", { number });
+    return "is" in its && its.is === "wrong" ? { cannot: "That isn't the number which that browser shows. Look at it once more." } : (its as Extract<Number, { is: "connected" | "over" }> | No);
+  };
+  if (came)
+    return (
+      <>
+        <p role="status">
+          <b>{came}</b> has opened it, and shows a number with six digits.
+        </p>
+        <p>When your own browser shows no number, somebody else was faster. Then type nothing, and close this window.</p>
+        <Typed label="The number that your browser shows" most={9} digits isFirst does="Connect it" ask={typed} then={(its) => (its.is === "over" ? over(its) : then(its))} />
+      </>
+    );
+  return (
+    <>
+      <p>Point the camera of your phone at this code, and open what it finds. For another browser, open the link there. Both are good for ten minutes, for one browser, and for nobody but you.</p>
+      <Scan link={link} />
+      <p className="key">
+        <code ref={place} tabIndex={-1}>
+          {link}
+        </code>
+      </p>
+      <div className="does">
+        <button className="or" onClick={() => void copyWords(link, place.current!).then((is) => setSays(is ? "Copied. Open it in your other browser." : "It is marked, so you can copy it yourself."))}>
+          Copy
+        </button>
+        <p role="status">{says}</p>
+      </div>
+    </>
+  );
+}
+
+const AROUND = 4; // so much around it has to stay light
+
+/** Dark on light, also on a dark screen: some cameras read nothing else. */
+function Scan({ link }: { link: string }) {
+  const rows = codeToScan(link);
+  const size = rows.length + 2 * AROUND;
+  const dark = rows.flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? `M${x + AROUND} ${y + AROUND}h1v1h-1z` : [])));
+  return (
+    <svg className="scan" viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" role="img" aria-label="A code for the camera of a phone. It says the same as the link under it.">
+      <path fill="#fff" d={`M0 0h${size}v${size}h-${size}z`} />
+      <path fill="#000" d={dark.join("")} />
+    </svg>
+  );
+}
 
 /* ---------- the spare key ---------- */
 
@@ -182,7 +278,7 @@ function OnThisComputer({ then }: { then: (you: You) => void }) {
               Your maps stand in a hub of your own. Write that down, too: <b>{its.hub}</b>
             </p>
           )}
-          <Typed label={`When you have it, look there, and type its last ${LAST} letters`} most={LAST} does="I have it" ask={(last) => asks<You>("written", { last })} then={then} />
+          <Typed label={`When you have it, look there, and type its last ${LAST} letters`} most={LAST} capitals does="I have it" ask={(last) => asks<You>("written", { last })} then={then} />
         </>
       ) : (
         <Does does="Show it" ask={() => asks<{ spare: string; hub?: string }>("show")} then={setIts} />
@@ -191,61 +287,7 @@ function OnThisComputer({ then }: { then: (you: You) => void }) {
   );
 }
 
-const WithTheKey = <Its extends object>(how: Omit<Asking<Its>, "ask"> & { ask: (spare: string) => Promise<Its | No> }) => <Typed label="Your spare key" {...how} />;
-
-type Asking<Its extends object> = { does: string; ask: (typed: string) => Promise<Its | No>; then: (its: Its) => void };
-
-/** One field, and what is done with it. What somebody has typed stays there until it is right. */
-function Typed<Its extends object>({ label, most, does, ask, then }: Asking<Its> & { label: string; most?: number }) {
-  const [typed, setTyped] = useState("");
-  const { isBusy, cannot, go } = useAsking(() => ask(typed), then);
-  const [field, id] = [useRef<HTMLInputElement>(null), useId()];
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!typed.trim()) return field.current?.focus();
-    void go().then((isRight) => isRight || field.current?.focus());
-  };
-  return (
-    <form onSubmit={submit}>
-      <label htmlFor={id}>{label}</label>
-      {/* a browser can send what somebody types to its maker, to look for mistakes in it */}
-      <input ref={field} id={id} className={most ? "few" : "all"} value={typed} maxLength={most} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
-      <button type="submit" className="do" aria-disabled={isBusy}>
-        {isBusy ? "One moment" : does}
-      </button>
-      <Cannot says={cannot} />
-    </form>
-  );
-}
-
-function Does<Its extends object>({ does, ask, then }: Omit<Asking<Its>, "ask"> & { ask: () => Promise<Its | No> }) {
-  const { isBusy, cannot, go } = useAsking(ask, then);
-  return (
-    <>
-      <button className="do" aria-disabled={isBusy} onClick={() => void go()}>
-        {isBusy ? "One moment" : does}
-      </button>
-      <Cannot says={cannot} />
-    </>
-  );
-}
-
-/** One thing after the other: a second click while the first one is still being done does nothing. */
-function useAsking<Its extends object>(ask: () => Promise<Its | No>, then: (its: Its) => void) {
-  const [isBusy, setIsBusy] = useState(false);
-  const [cannot, setCannot] = useState("");
-  const go = async () => {
-    if (isBusy) return true;
-    setIsBusy(true);
-    const its = await ask();
-    setIsBusy(false);
-    setCannot("cannot" in its ? its.cannot : "");
-    if ("cannot" in its) return false;
-    then(its);
-    return true;
-  };
-  return { isBusy, cannot, go };
-}
+const WithTheKey = <Its extends object>(how: { does: string; ask: (spare: string) => Promise<Its | No>; then: (its: Its) => void }) => <Typed label="Your spare key" capitals {...how} />;
 
 /* ---------- how it has gone ---------- */
 

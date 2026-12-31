@@ -21,6 +21,8 @@ export type You = {
   day?: string;
   /** The names of the maps at which the computer that they have locked out still gets in, because these couldn't be reached. */
   waits: string[];
+  /** The browsers that they have connected, such as the one on their phone. "isLeaving": it is out, but at some map that couldn't be reached. Null: the hub doesn't say. Whoever has no key here has none. */
+  browsers?: { id: string; name: string; since: string; isLeaving: boolean }[] | null;
   /** Something that needs the spare key once, and for which this window was opened. Then nothing else stands in it. */
   only?: { title: string; says: string; does: string };
 };

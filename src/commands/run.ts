@@ -74,8 +74,9 @@ else can use there. "people <short name>" shows who is on it and what each of th
 All of this belongs to a key that lies on your computer, and there is no account. So there is a spare key, for paper or for the place where you keep your
 passwords. No terminal shows it, because an AI can read what stands there:
 
-  npx system-map-wiki me         opens a window in your browser, for you alone. There you write down your spare key, lock out a computer that you have
-                                 lost, and let in a new one. With --hub <address> when your maps stand in a hub of your own
+  npx system-map-wiki me         opens a window in your browser, for you alone. There you connect your phone, so that all of your maps stand on it, write
+                                 down your spare key, lock out a computer that you have lost, and let in a new one. With --hub <address> when your
+                                 maps stand in a hub of your own
 
 The hub keeps only the last version of a map. To keep one yourself, or to give all of it to an AI, there is a file:
 

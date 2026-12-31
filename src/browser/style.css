@@ -1250,7 +1250,7 @@ input {
   }
 }
 
-/* ---------- the window for somebody alone, with their spare key ---------- */
+/* ---------- the pages for one person: the window with their spare key, and all of their maps in a browser that they have connected ---------- */
 
 .alone {
   display: block;
@@ -1265,7 +1265,8 @@ input {
   font: 400 32px/1.2 var(--serif);
 }
 
-/* everything in a part, and in what has just happened, stands under each other */
+/* everything there stands under each other, also in a part and in what has just happened */
+.alone > * + *,
 .alone :is(details, form, [role="status"], .waits) > * + * {
   margin-top: 12px;
 }
@@ -1338,6 +1339,74 @@ input {
 
 .alone .few {
   width: 7em;
+}
+
+/* a camera reads it from an arm away, and all of it fits on a small screen */
+.alone .scan {
+  display: block;
+  width: min(264px, 100%);
+  border: 1.3px solid var(--line);
+  border-radius: 10px;
+}
+
+.alone .number code {
+  font-size: 34px;
+}
+
+.alone .browser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 19px;
+}
+
+.alone .browser > * + * {
+  margin-top: 0;
+}
+
+.alone .maps {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alone .maps li {
+  border-top: 1px solid var(--line);
+}
+
+/* the whole line is one place for a finger */
+.alone .maps :is(button, li:not(:has(button))) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 19px;
+  width: 100%;
+  padding: 15px 0;
+}
+
+.alone .maps button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.alone .maps button:hover b {
+  text-decoration: underline var(--now) 1.3px;
+  text-underline-offset: 3px;
+}
+
+.alone .maps span {
+  color: var(--quiet);
+}
+
+.alone .maps .new {
+  color: var(--now-dark);
+  font-weight: 600;
 }
 
 /* ---------- the same as a list ---------- */

@@ -24,7 +24,10 @@ export type Looks = ReadonlyMap<string, number | null>;
 export type OneBrowser = { id: string; name: string; day: string; came: number | null };
 
 export type Browsers = {
+  /** One that has gone since they have looked last is ended everywhere first. */
   all(): Promise<OneBrowser[]>;
+  /** Says why there is no room for one more. Null: there is. */
+  isFull(): Promise<string | null>;
   /** From now on it gets in at all of their maps, and it has a list of them. */
   connect(browser: Connected): Promise<void>;
   /** It gets in nowhere any more. "but" says why it couldn't be ended at some map yet. Then the next look at their maps goes on. */
@@ -126,12 +129,16 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
   }
 
   const idOf = ({ key }: Connected) => listName(key);
+  const isFull = async () => (((await list.whole())?.browsers.length ?? 0) < MOST ? null : "Five browsers are connected already. Disconnect one that you don't need any more, and there is room again.");
   return {
-    all: async () =>
-      Promise.all(((await list.whole())?.browsers ?? []).map(async (one) => ({ id: await idOf(one), name: one.name, day: one.day, came: (await itsList(one.key, hub))?.came ?? null }))),
+    async all() {
+      await inStep(new Map());
+      return Promise.all(((await list.whole())?.browsers ?? []).map(async (one) => ({ id: await idOf(one), name: one.name, day: one.day, came: (await itsList(one.key, hub))?.came ?? null })));
+    },
+    isFull,
     async connect(browser) {
-      const all = await list.whole();
-      if ((all?.browsers.length ?? 0) >= MOST) throw new Error("Five browsers are connected already. Disconnect one that you don't need any more, and there is room again.");
+      const [all, why] = [await list.whole(), await isFull()];
+      if (why) throw new Error(why);
       await list.connect(browser);
       await changeIts(browser.key, hub, (its) => its ?? { name: browser.name, day: browser.day, came: today(), maps: [], more: {} }); // now the page there knows that it is in, and its maps come one after the other
       await inStep(new Map((all?.maps ?? []).map(({ address }) => [address, ASKING])));

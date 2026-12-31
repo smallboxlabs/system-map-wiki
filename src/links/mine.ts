@@ -96,7 +96,7 @@ export type Mine = {
   leave(address: string): Promise<void>;
 
   /** The browsers that they have connected, such as the one on their phone. Whatever they do with their maps, those come along. */
-  browsers: Pick<Browsers, "all" | "connect" | "disconnect">;
+  browsers: Omit<Browsers, "inStep">;
 };
 
 export type Went = { link: string | null } & ({ number: number } | { number: null; version: string });

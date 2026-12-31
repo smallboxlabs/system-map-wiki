@@ -1,9 +1,10 @@
-// What belongs to somebody, and to no map: their spare key, and what they do when they have lost a computer. No terminal shows any of it, and none asks for
-// the spare key, because an AI can read what stands there. So it happens in a window of their browser that this command opens for them.
+// What belongs to somebody, and to no map: their spare key, the browsers that they have connected, and what they do when they have lost a computer. No terminal
+// shows any of it, and none asks for the spare key, because an AI can read what stands there. So it happens in a window of their browser that this command
+// opens for them.
 
 import { dayInWords } from "../core/index.ts";
 import { keyFileIn, rememberedIn } from "../files/index.ts";
-import { changedKey, fromPaper, getReady, goOn, type Hub, HUB, isReplaced, type KeysHere, keysIn, type Moved, newestFrom, newKey, newSpare, nextFrom, onPaper, type OwnKey, ownList, readKey, replacedOn, SHORT, signerOf, textOfKey } from "../links/index.ts";
+import { aMeeting, changedKey, type Comes, fromPaper, getReady, goOn, type Hub, HUB, isReplaced, type KeysHere, keysIn, linkToConnect, type Meeting, type Moved, newestFrom, newKey, newSpare, nextFrom, nobodyWaits, onPaper, type OwnKey, ownList, readKey, replacedOn, SHORT, signerOf, textOfKey, whatIsMine, whoHasCome } from "../links/index.ts";
 import { type AtOneMap, type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
 import type { Around } from "./around.ts";
 
@@ -18,7 +19,12 @@ export async function me(around: Around, typed?: string): Promise<boolean> {
   const { its } = await here(around);
   const hub = typed === undefined ? { address: HUB } : hubIn(typed);
   if (its && typed !== undefined && its.hub.address !== hub.address) throw new Error(`The key on this computer is for ${its.hub.address}. Another hub needs a key of its own.`);
-  return inAWindow(around, deedsOf(around, hub), "It shows your spare key, and there you lock out a computer that you have lost.");
+  const code = aCode();
+  try {
+    return await inAWindow(around, deedsOf(around, hub, code), "There you connect your phone, see your spare key, and lock out a computer that you have lost.");
+  } finally {
+    await code.end();
+  }
 }
 
 /**
@@ -82,14 +88,56 @@ async function read(typed: unknown, its: Pick<OwnKey, "signer"> | null): Promise
   return spare;
 }
 
+/* ---------- a phone, or another browser ---------- */
+
+const GOOD_FOR = 10 * 60_000;
+const TRIES = 3;
+const NO_BROWSER = "Something else has come in the place of your browser, so this code isn't good any more. Make a new one, and let nobody see it.";
+
+/** With a code somebody connects one browser: it opens the link, shows a number, and they type that here. There is one at a time, and only as long as this window is open. */
+function aCode() {
+  let its: (Meeting & { hub: Hub; until: number; tries: number; came: Comes | null }) | null = null;
+  /** Nobody meets there any more. When the hub doesn't hear that, whoever comes there later waits for nobody. */
+  const end = async () => {
+    const before = its;
+    its = null;
+    if (before) await nobodyWaits(before.hub, before.open).catch(() => {});
+  };
+  const over = async (why?: string) => (await end(), { is: "over" as const, ...(why && { why }) });
+  return {
+    end,
+    async make(hub: Hub): Promise<{ link: string }> {
+      await end();
+      its = { ...(await aMeeting()), hub, until: Date.now() + GOOD_FOR, tries: TRIES, came: null };
+      return { link: linkToConnect(hub.address, its.open) };
+    },
+    /** Has a browser come? The number that it shows stays here, so they really have to look at it. */
+    async look(): Promise<{ is: "over"; why?: string } | { is: "nobody" } | { is: "here"; name: string }> {
+      const now = its;
+      if (!now || Date.now() > now.until) return over();
+      const came = now.came ?? (await whoHasCome(now.hub, now));
+      if (came === "no browser") return over(NO_BROWSER);
+      now.came = came;
+      return came ? { is: "here", name: came.name } : { is: "nobody" };
+    },
+    /** Whoever guesses has three tries. */
+    async isIt(typed: unknown): Promise<{ is: "over"; why?: string } | { is: "wrong" } | { is: "right"; came: Comes }> {
+      if (!its?.came || Date.now() > its.until) return over();
+      if (String(typed).replace(/\D/g, "") === its.came.number) return { is: "right", came: its.came };
+      return --its.tries > 0 ? { is: "wrong" } : over("That was three times another number, so this code isn't good any more.");
+    },
+  };
+}
+
 /* ---------- what the window can do ---------- */
 
-function deedsOf(around: Around, theirs: Hub): Deeds {
+function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): Deeds {
   const { home, today } = around;
   const memory = rememberedIn(home);
   const hubOf = (its: OwnKey | null): Hub => its?.hub ?? theirs;
   /** Where it is ours, nobody has to know that there is one. */
   const named = ({ address }: Hub) => (address === HUB ? undefined : address);
+  const browsersOf = ({ key, hub, signer }: OwnKey) => whatIsMine(key, hub, { signer, memory, day: today }).browsers;
 
   const look = async (): Promise<You> => {
     const { its } = await here(around);
@@ -97,7 +145,17 @@ function deedsOf(around: Around, theirs: Hub): Deeds {
     const list = await ownList(its.key, its.hub).whole().catch(() => null); // without the hub the spare key can still be written down
     if (list?.over) return { is: "out", day: dayInWords(list.over), waits: [] };
     const nameOf = (address: string) => list?.maps.find((m) => m.address === address)?.name || address.slice(0, SHORT);
-    return { is: its.spare ? "here" : its.signer ? "paper" : "none", waits: Object.keys(its.moving?.signs ?? {}).map(nameOf) };
+    const browsers = await browsersOf(its).all().catch(() => null);
+    return {
+      is: its.spare ? "here" : its.signer ? "paper" : "none",
+      waits: Object.keys(its.moving?.signs ?? {}).map(nameOf),
+      browsers: browsers && browsers.map(({ id, name, day, came }) => ({ id, name, since: dayInWords(day), isLeaving: came === null })),
+    };
+  };
+  const theirKey = async (): Promise<OwnKey> => {
+    const { its } = await here(around);
+    if (!its) throw new Error("This computer has no key yet.");
+    return its;
   };
 
   /** The spare key that they have typed to lock out all others, or to let this computer in. When this one was locked out itself, it can be a newer one than what lies here. */
@@ -172,6 +230,26 @@ function deedsOf(around: Around, theirs: Hub): Deeds {
     "go-on": async () => {
       const { text } = await here(around);
       return text === null ? { you: await look(), maps: [] } : goOnWith(text);
+    },
+
+    connect: async () => {
+      const its = await theirKey();
+      const why = await browsersOf(its).isFull();
+      if (why) throw new Error(why);
+      return code.make(its.hub);
+    },
+    waits: () => code.look(),
+    number: async ({ number }) => {
+      const said = await code.isIt(number);
+      if (said.is !== "right") return said;
+      const { key, name } = said.came;
+      await browsersOf(await theirKey()).connect({ key, name, day: today() });
+      await code.end();
+      return { is: "connected", name, you: await look() };
+    },
+    disconnect: async ({ id }) => {
+      const { but } = await browsersOf(await theirKey()).disconnect(String(id));
+      return { you: await look(), but };
     },
   };
 }

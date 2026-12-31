@@ -3,14 +3,14 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
-import { type Memory, newKey, openLink, ownList, readLink, type Sent, whatIsMine } from "./index.ts";
+import { type Comes, type Memory, newKey, openLink, ownList, readLink, type Sent, whatIsMine } from "./index.ts";
 import { keep, takeAway } from "./hub.ts";
 import { changeIts, forgetIts, itsList, lookAtEach, myMaps } from "./its-list.ts";
 import { hidden, itsOwn, type Key, listName, madeFrom, secretAt, theirs } from "./keys.ts";
 import { byChance, OWN } from "./letters.ts";
 import { linkToConnect, toConnect, yourMapsAt } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
-import { aMeeting, aNumber, comeTo, isStillThere, nobodyWaits, whoHasCome } from "./meeting.ts";
+import { aMeeting, aNewBrowser, aNumber, comeTo, isStillThere, nobodyWaits, whatItIs, whoHasCome } from "./meeting.ts";
 import { type Its, MAY, withAllOfIt } from "./packets.ts";
 import { atTheLink } from "./said.ts";
 
@@ -106,12 +106,37 @@ describe("the place where a browser and a computer meet [system-map: parts/links
     const knows = await madeFrom(meeting.open, "connects a browser", OWN);
     for (const its of [{ key: "short", number: "123456", name: "x" }, { key: byChance(OWN), number: "12345", name: "x" }, { key: byChance(OWN), number: "123456" }, "no object"]) {
       await keep(place, proof, await lock(JSON.stringify(its), { open: meeting.open, knows }, address, A_PIECE), null);
-      await expect(whoHasCome(here(), meeting)).rejects.toThrow("Something else has come in the place of your browser.");
+      expect(await whoHasCome(here(), meeting)).toBe("no browser");
       await takeAway(place, proof);
     }
     await comeTo(here(), meeting.open, { key: byChance(OWN), number: "123456", name: `  A phone\n\u0007 ${"x".repeat(200)}` });
-    expect((await whoHasCome(here(), meeting))!.name).toMatch(/^A phone x{52}$/);
+    expect(await whoHasCome(here(), meeting)).toMatchObject({ name: expect.stringMatching(/^A phone x{52}$/) });
   });
+
+  test("a new browser makes its key itself, shows a number, and nothing goes before it says so", async () => {
+    const meeting = await aMeeting();
+    const { key, number, comes } = await aNewBrowser(here(), meeting.open, "Safari on an iPhone");
+    expect([number, hub.heard.length]).toEqual([expect.stringMatching(/^\d{6}$/), 0]);
+    expect(await comes()).toBe(true);
+    const came = await whoHasCome(here(), meeting);
+    expect(came).toMatchObject({ number, name: "Safari on an iPhone" });
+    expect(await listName((came as { key: string }).key)).toBe(await listName(key));
+    expect(await (await aNewBrowser(here(), meeting.open, "Somebody else")).comes()).toBe(false);
+  });
+
+  test.each([
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1", true, "Safari on an iPhone"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/137.0.7151.79 Mobile/15E148 Safari/604.1", true, "Chrome on an iPhone"],
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/139.0 Mobile/15E148 Safari/605.1.15", true, "Firefox on an iPhone"],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15", true, "Safari on an iPad"],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15", false, "Safari on a Mac"],
+    ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36", true, "Chrome on an Android phone"],
+    ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36", true, "Samsung Internet on an Android phone"],
+    ["Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36", true, "Chrome on an Android tablet"],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36 Edg/137.0.0.0", false, "Edge on Windows"],
+    ["Mozilla/5.0 (X11; Linux x86_64; rv:139.0) Gecko/20100101 Firefox/139.0", false, "Firefox on Linux"],
+    ["something else", false, "A browser on some computer"],
+  ])("somebody reads what has come: %s", (says, canBeTouched, name) => expect(whatItIs(says, canBeTouched)).toBe(name));
 
   test("a number has six digits, also when it is small", () => {
     const all = Array.from({ length: 400 }, aNumber);
@@ -181,7 +206,7 @@ describe("a connected browser [system-map: parts/links, events/somebody-is-let-i
     const at = await aMap(anna!, "Quite Secret Rooms");
     const letters = byChance(OWN);
     await comeTo(here(), meeting.open, { key: letters, number: "123456", name: "Safari on a Secret Phone" });
-    const { key, name } = (await whoHasCome(here(), meeting))!;
+    const { key, name } = (await whoHasCome(here(), meeting)) as Comes;
     await anna!.mine.browsers.connect({ key, name, day: DAY });
     await visits({ key: await hidden(letters) });
     const secret = await secretAt(letters, hub.address, at);
