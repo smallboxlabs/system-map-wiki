@@ -1031,7 +1031,7 @@ describe("the file with somebody's own key [system-map: arrows/where-is-my-key]"
   test("says what it is, and gives the key again", () => {
     const key = newKey();
     const text = textOfKey(key);
-    expect(text).toContain("This is your own key for System Map Wiki.");
+    expect(text).toContain("This is your own key for System Map Wiki, for this computer.");
     expect(readKey(text)).toEqual({ key, hub: { address: HUB, pass: undefined } });
     expect(readKey(`\uFEFF${text.replaceAll("\n", "\r\n")}`)).toHaveProperty("key", key); // as an editor on Windows can save it
   });

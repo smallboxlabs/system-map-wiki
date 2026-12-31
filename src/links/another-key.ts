@@ -77,12 +77,13 @@ export async function getReady(from: Keys, to: Keys, spare: string, { hub, memor
 
 const CANT_YET = "This hub can't give a place another key yet.";
 
-/** That has to be known before anything changes. The first map that is still there says it for all. */
+/** That has to be known before anything changes. The first map that answers says it for all. One that doesn't keeps no lost computer in: it waits, and all others move. */
 async function isItsHubNewEnough(from: Keys, where: Omit<Where, "day">): Promise<void> {
   for (const { address, hub } of await allOf(from, where)) {
     const { place, own } = await itsPlace(from, hub, address);
-    if (await whoGetsIn(place, own.proof).catch(() => null)) return;
-    if ((await lookAt(place, own.proof)).version !== null) throw new Error(`${CANT_YET} Nothing has changed.`);
+    const its = await whoGetsIn(place, own.proof).then((there) => ({ there }), () => null);
+    if (its?.there) return;
+    if (its && (await lookAt(place, own.proof).catch(() => null))?.version) throw new Error(`${CANT_YET} Nothing has changed.`);
   }
 }
 
