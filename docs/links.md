@@ -138,9 +138,11 @@ Each piece is locked by itself, in the same way as a map. Its key is the one for
 
 An answer has `who`, `day`, `version` and `words`. All of it means the same as in [the format](format.md#questions), and `id` is what the file of the question would be called.
 
-Whoever reads it puts the questions that came along with the map and those at the link together. To answer one that came along, a copy of it is put at the link first. When the `id`, the place and the words are the same, the two are one question. When two different questions have the same `id`, both are shown.
+Whoever reads it puts the questions that came along with the map and those at the link together. To answer one that came along, a copy of it is put at the link first, with `"isCopy": true` in it, so nobody seems to have asked what they have only brought there. When the `id`, the place and the words are the same, the two are one question. When two different questions have the same `id`, both are shown.
 
 Everybody who has a link to ask can write a piece, under any name and with anything in it. So nothing of it is taken for granted. A piece that can't be read is passed over, and the others are shown.
+
+**Whose name it is.** `who` is what somebody has typed, and nobody checks it. The hub says with each piece whether it came by a person on the list or by the owner. Then the name of a person comes from the list, whatever stands in `who`. Only an AI of theirs is named beside it, as "Claude, for Marta". So the page puts one of three things behind a name: "owner of the map", "invited", or "only typed, so it can be somebody else". The last one stands only where the name looks like one on the list. In what `questions` gives, `"by": "owner"` and `"by": "list"` say the first two. This never comes from what somebody has written: when it stands in a piece, it is passed over.
 
 When somebody brings a map home with a link to ask, that link stands in their home folder, in the file `.system-map-wiki-links/<address>`. The project has only the address, in the file `.system-map-wiki/.ask`, because a project gets into git or to somebody else, and a link has a secret in it.
 

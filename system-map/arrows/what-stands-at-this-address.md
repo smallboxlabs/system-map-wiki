@@ -9,9 +9,10 @@ aside: yes
 
 ## What the links can count on
 
-- They get the map as it was sent, or hear that nothing stands there. It is the same sentence when the map is gone, when their link has ended, and when there was never one.
+- They get the map as it was sent, or hear that nothing stands there. It is the same sentence when the map is gone, when their link has ended, when they are off its list, and when there was never one.
   - Why: so nobody learns from the hub which of these it is, or whether a map stands there at all.
 - With a link to ask they also get everything that people have asked and answered, in the order in which it came. The number of the newest version comes along, so a page that stands open can say that there is a newer one.
+- With an invitation they get what stands on it, and no map. When somebody has used it, they hear that.
 - A link from the time when a map had only one still opens it.
 - When the map has opened on somebody's screen, the page tells the hub, and two new years begin for it. A preview in a chat, a robot that the hub knows, or a wrong key doesn't count.
 

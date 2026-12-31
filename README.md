@@ -95,6 +95,14 @@ npx system-map-wiki links <short name> --to-ask
 
 `npx system-map-wiki links` says the short name, and at which map something new was asked. `npx system-map-wiki questions --at-the-link` brings you and your AI what people have said. When the map answers a question, send the new version, and delete the question. It is a place to ask something and settle it, so a hundred can be open at once.
 
+**When somebody should work on the map with you,** invite them. They get a place on the list of that map, with a key of their own, and a name that nobody else can use there:
+
+```
+npx system-map-wiki people <short name> --invite "Marta" --may "change"
+```
+
+Send Marta the invitation in a way that only Marta can read. It works once, and for a week. On the other side `npx system-map-wiki open` says what it is for, and asks for a yes. Without `--may` they can read, ask and answer. `npx system-map-wiki people <short name>` shows who is on the list, and how you change what somebody can do, take them off, or give them the map. When two of you have changed the map, nothing is written over: the second one hears it, and puts the two together first.
+
 **When different people need the map,** give each group a link of its own. It has a name that only you see, and you can end it alone. All others stay as they are:
 
 ```
@@ -105,12 +113,12 @@ npx system-map-wiki links <short name> --end "For the accountant"
 With `--to-ask` behind the first line they can also ask, and with `--until 2027-01-31` that is its last day.
 
 - **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without a link, not by us either: the map is locked on your computer first, and only its links and your own key open it. Nobody can take back what somebody has seen by the time you end one.
-- **Whoever has the link to ask can write there, under any name,** and nobody checks it. What they write is locked in their browser, like the map, so we can't read it. They can take back a question of their own, as long as nobody has answered, and you can delete every question. When somebody asks nonsense with a link, end that one, and say whether everything goes that was asked with it.
+- **Whoever has the link to ask can write there, under any name,** and nobody checks it. The page says so where a name looks like the one of somebody whom you have invited. What they write is locked in their browser, like the map, so we can't read it. They can take back a question of their own, as long as nobody has answered, and you can delete every question. When somebody asks nonsense with a link, end that one, and say whether everything goes that was asked with it.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
 - **When your map changes,** type the same line again. Its links stay the same, and everybody who has one sees the new version. Each version has a number, and a question says which one somebody had read.
 - **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser, where you can ask and delete, too. With `--copy` a link to it goes into your clipboard. To take a map away, with all of its links, type `npx system-map-wiki take-back`. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for all of this. When nobody has opened a map for two years, it goes by itself.
 - **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`.
-- **Keep a copy of the file `.system-map-wiki-key.json`** in a safe place. It is in your home folder, and shows that these maps are yours, on another computer too. There is no account, so when the file is lost, you can't change your maps any more. To have one taken away then, [write to us](https://systemmapwiki.me/about).
+- **Keep a copy of the file `.system-map-wiki-key.json`** in a safe place. It is in your home folder, and shows that these maps are yours, on another computer too. There is no account, so when the file is lost, you can't change your maps any more. At a map of somebody else, they can let you in again, to your own place. To have one taken away then, [write to us](https://systemmapwiki.me/about).
 
 **When somebody has sent you a link,** a browser is all you need. To go on with that map yourself, type `npx system-map-wiki fetch` in an empty folder. It asks for the link, and brings the files.
 

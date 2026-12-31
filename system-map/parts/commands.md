@@ -23,22 +23,26 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. While it waits for that, you can open the page as they will see it. `link --look` opens that page and sends nothing. The next time, the same link gets the new version.
 - A yes counts for what somebody has been shown. When Claude has shown it to you, the line for after your yes says which map that was. When something is different by then, nothing goes, and it is shown anew.
   - Why: until somebody answers, a colleague can have changed the map, or asked something in it.
-- An older folder never takes the place of a newer version by itself. When somebody has sent the map again since, from another folder or another computer, you read that, and how to bring the newer version here first.
+- An older folder never takes the place of a newer version. When somebody has sent the map again since, nothing goes, and you read how to bring that version here. When everything of it stands in this folder, too, `link --after 15` says so. Is there a version 16 by then, nothing goes again.
   - Why: otherwise the last one wins, and nobody notices what is gone.
 - The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
   - Why: a talk has names in it, and things that somebody said only to their team.
 - `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.
   - Why: whoever tries a map wants to see how one is made and kept, too.
-- `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
+- `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - `links --open` and a short name opens that map in your browser, and `links --copy` puts a link to it into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links.
   - Why: a menu can do all of it with these, and never has a key in its hands.
 - With `--to-ask` behind it, `links` gives or copies the usual link with which people can also ask. With `--new` and a name it makes one more, for one person or one group, and with `--until` that one has a last day. With `--end` and a name one link ends, after a yes. What was asked with it stays, or goes along when you say so.
   - Why names: only you see them, and they tell you later which one to end.
-- `links --open` opens your own map so that you can also ask, answer and delete there, for one week at the most.
+- `people` and a short name shows who is on the list of that map. Behind it you invite somebody, say what they can do, take them off, let them in again when they have lost their key, or give them the map. An invitation is shown, or it goes into your clipboard. Whatever else changes there waits for a yes.
+- What is new on that list is said once, by whatever command you type next: who has said yes, who has gone, and which links they still know.
+  - Why: nobody sends you a message. And somebody you don't know can have used an invitation.
+- `links --open` opens a map from your list so that you can also ask and answer there with your own name, for one week at the most. You can delete there when you may change the map.
 - `questions --at-the-link` gives what was asked at the link of the map in this folder. With a file behind it, it asks, answers and deletes there. At the link of somebody else it deletes only what was asked from this computer, and only as long as nobody has answered. Everybody who has that link sees it, so it is another line than the one for the questions on this computer.
   - Why: whoever has allowed the one hasn't said yes to the other.
-  - Deleting there only works for whoever has sent the map.
+  - Deleting there only works for whoever has sent the map, or may change it.
+  - Somebody on the list asks and answers with the name that stands there, whatever stands in the file. An AI of theirs is named beside it: "Claude, for Marta".
 - Without a short name, `fetch` asks for a link that somebody else has sent you, and brings the files of that map into a folder where none is yet. So you can go on with it as your own, and send it on with a link of your own. Theirs stays as it is. When it is a link to ask, `questions --at-the-link` works in that folder from then on, for you and for your Claude. The folder only remembers where the questions stand. The key stands in your home folder, beside your own.
   - Why: a folder gets into git, or to somebody else, and the key shouldn't go along.
 - `save` puts the whole map into one file of plain text, for whoever wants to keep how it stands today, or give all of it to an AI. In it stands what would go to a link: what people have answered, and who has asked, only when you say so. It says who is named in it, sends nothing, and never writes over a file. `open` and `fetch` take the name of such a file, too, and do with it what they do with a link.
@@ -46,5 +50,5 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, or when nobody can tell, `fetch` says so first. It brings no map that a newer version of this app has sent, because something of it would get lost.
 - When the map in a folder has another name than the one that it would replace or take back, a yes behind the command isn't enough. You read both names, and say which one you mean.
   - Why: a folder can be a copy, or come from somebody else, and say that a map of yours is its own.
-- `open` asks for a link that somebody has sent you, and opens it on this computer, without the hub's page.
+- `open` asks for a link that somebody has sent you, and opens it on this computer, without the hub's page. With an invitation it says which map it is, who invites you, and what you could do there. Your yes puts you on the list. The first time, it makes your own key.
   - Why it asks, and `fetch` too: a command line is no place for a key. Other programs on this computer can read it there, and it stays in the list of what was typed.

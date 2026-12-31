@@ -276,8 +276,11 @@ changes something in that very moment, what wasn't done still stands in it.
 
 **At a [link to ask](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md#what-people-ask-at-a-link) it goes the same way.** `npx system-map-wiki questions --at-the-link` gives what people have asked
 at the link of this map. With a file behind `questions`, it does there what stands in it. Everybody who can ask there can read it. So it shows all of it
-first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there. Everybody else can only take back what was asked from
+first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there, or may change it. Everybody else can only take back what was asked from
 their own computer, as long as nobody has answered.
+
+A name there was typed, and nobody has checked it. When it stands on the list of the map, `"by": "list"` stands beside it, and nobody else can use it. With
+`"by": "owner"` it is whoever the map belongs to. Whoever is on that list asks with their own name, whatever stands in the file.
 
 What it gives also says which `version` of the map stands there. When you have read an older one, say so beside your words, with `"version": 14`. Without
 it, your question or your answer is about the version that stands there now.

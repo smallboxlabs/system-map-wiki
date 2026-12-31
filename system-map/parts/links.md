@@ -16,8 +16,13 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why many: so one can end, and all others stay as they are.
   - Why none that changes the map: a link gets passed on, and whoever has it can do what it allows. A stranger's question does no harm. A map that a stranger has changed does.
   - Turned down: a link with which others change the map. Whoever wants to say it differently brings the map home, changes it there, and sends you a link to that one. Then you decide.
-- The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What the links are called is locked, so only you can read it.
-- When a link ends, the hub lets nobody in with it from that moment on. The map gets a new key then, before anything else goes there. So whoever had that link can't open what comes later, not even when they get hold of what the hub keeps.
+- Somebody who works on a map with you has a place on its list, with a key of their own, and a name that nobody else can use there. An invitation brings them there. It is for one person, works once, and for a week. It says what they could do, and opens nothing before their yes.
+  - Why: what one person may do belongs to that person, and isn't passed on with a link.
+  - Turned down: give them your own key. Then they would be you, at all of your maps.
+- The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What links and people are called is locked, so only those can read it who may.
+- When a link ends, or somebody is taken off the list, the hub lets nobody in that way from that moment on. The map gets a new key then, before anything else goes there. So they can't open what comes later, not even when they get hold of what the hub keeps.
+- Whoever goes still knows the links that they have made, and whoever has looked after the list knows all of them. So the commands say which ones these are.
+  - Turned down: end them all by themselves. Then others would stand before a closed door, and nobody would know why.
 - What people ask at a link is locked in their browser before it goes, with a key that only those get who may ask. It [stands beside the map](../arrows/keep-this-locked-map.md) and not in it, so a new version of the map never touches a question.
 - For each question that somebody asks at a link there is a ticket, as for a coat at a cloakroom. With it they take the question back, as long as nobody has answered. All of their tickets are made from one key, which stays where they have asked: in that browser, or in their home folder.
   - Why: so it is the same person, and nobody has to know who. No ticket looks like another, so none of them tells the hub which questions come from one person.

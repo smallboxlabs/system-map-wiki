@@ -16,6 +16,8 @@ On the hub, the same page that shows your wiki opens a link. Whoever doesn't wan
 - When something in the map can't be read, because a newer version of this app has made it, or somebody else's program, the page shows the rest, and says that something may be missing.
 - What comes is never larger than a map can be, whoever has made it.
 - With a link to ask they can put something there, too: a question at a place on the map, or an answer. It is there for everybody who may ask at this map when they hear yes, and otherwise they hear why not.
+- At each name they hear whether it stands on the list of the map, or belongs to its owner. All others were only typed.
+- With an invitation they get no map. They get what it says: which map it is, who invites them, under which name, and what they could do there. Nobody hears that they have looked.
 - They hear which version they read, and at each question and answer which one somebody had read by then. When a newer one stands there by now, they hear that, too.
 - When their link ends while the map is on their screen, they hear that nothing gets there with it any more. What they have got by then is still theirs.
 - What came along with the map and what was asked at the link come together, and an answer stands under its question wherever that one came from.

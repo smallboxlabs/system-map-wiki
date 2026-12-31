@@ -26,6 +26,8 @@ People who never open the code read the map here, and ask here. So it has to be 
   - Why: strangers can try everything there, and none of them changes what the next one sees.
 - With a link to ask, people ask and answer as in a wiki, and everybody who has such a link to this map sees it. Whoever has sent the map can also delete there, when they open it from their own list. Everybody else can only take back a question of their own, in the browser in which they asked it, and as long as nobody has answered.
   - Why no more: nobody knows who has the link by now, and what others have written shouldn't go because one of them wants it.
+- At a link, somebody types a name, and nobody checks it. So behind each name stands what it is worth: it belongs to the owner of the map, or to somebody who was invited, or it was only typed.
+  - Why: a stranger with a link could write under Marta's name, and others would build on that.
 - When a new version of the map comes, what was written before it says which version they had read. When a link ends, a page that stands open says so, and nothing goes away that somebody sees there or has typed.
 - It remembers the name that somebody has typed, so they type it once.
 - The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing of what was sent. It remembers nothing, but with a link to ask: there it knows the next time what they have asked, and says it when that was resolved. And it keeps a key of its own, from which the tickets for their questions are made.

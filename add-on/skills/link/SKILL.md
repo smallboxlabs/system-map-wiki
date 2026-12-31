@@ -1,6 +1,6 @@
 ---
 name: link
-description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It can be one with which people also ask there, and then this brings what they have asked, and answers. It also sends a new version to the same links, ends one of several links, opens a map that was sent, says which there are, and takes maps back. Use it when somebody wants to send a map, asks "which maps have I sent?", "where is the one about the bakery?" or "has anybody asked something?", or says "take back the one from yesterday" or "the accountant doesn't need it any more". Never send, replace, end or take back anything before they have seen what, and have said yes.
+description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It can be one with which people also ask there, and then this brings what they have asked, and answers. It also sends a new version to the same links, ends one of several links, opens a map that was sent, says which there are, takes maps back, and invites people who work on a map with them. Use it when somebody wants to send a map, asks "which maps have I sent?" or "has anybody asked something?", or says "take back the one from yesterday", "the accountant doesn't need it any more" or "Marta should be able to change it, too". Never send, replace, end or take back anything, or let anybody in, before they have seen what, and have said yes.
 argument-hint: "[which map, or what to do with the ones that you have sent]"
 allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**)
 hooks:
@@ -17,7 +17,7 @@ hooks:
 
 # A link to a map
 
-The map is locked on this computer, and then it goes to a server. Whoever has the link can open it there, and nobody else, because what opens it stands only in the link. There is no account. What makes a map theirs is a key of their own, in the file `.system-map-wiki-key.json` in their home folder. Never read that file, and never copy it anywhere: whoever has it can read and change all their maps.
+The map is locked on this computer, and then it goes to a server. Whoever has the link can open it there, and besides them only people who were [invited](#somebody-who-works-on-the-map-with-them). The server can't read it. There is no account. What makes a map theirs is a key of their own, in the file `.system-map-wiki-key.json` in their home folder. Never read that file, and never copy it anywhere: whoever has it can read and change all their maps.
 
 **`--yes` stands for an answer of theirs.** It has to come after you have shown them what the command would do, so never type it in the same turn. What they have asked for isn't that answer yet: they hadn't seen what exactly you would send, or which map you would take back.
 
@@ -41,7 +41,7 @@ With the first map comes the key of their own. Tell them where it is, and that t
 - **When they miss one,** say what it can be: it was never sent, and stands only in a folder of theirs. Or it was sent with another key, from another computer. Or it was taken back. Don't search their computer for it. Ask in which folder they made it, and send it from there.
 - **A new version** goes the same way as the first one, and all links stay. Each version has a number, and the page shows it. The server keeps only the last one. To keep an old one, type `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 save --of <short name>` before the next one goes: that puts it into one file.
 - **When the map that was sent from this folder has another name,** the program doesn't take `--yes` for a yes. Ask which it is. The same map under a new name: then the command that it prints sends it. Another map, because somebody has copied the folder: then delete `.system-map-wiki/.link` there and begin again, so it gets a link of its own.
-- **When somebody has sent that map again since this folder has it,** from another folder or another computer, it says that too, and doesn't take `--yes` for a yes. What is new there would be gone. So say it to them, and suggest to bring that version here first.
+- **When somebody has sent that map again since this folder has it,** nothing goes, because what is new there would be gone. It says which version stands there, such as 15. Bring that one into an empty folder with `fetch`, compare the two, and put into this folder what is new in the other one. Where both have changed the same sentence, ask which one holds. Then send it with `--after 15` behind `link`. That says that everything of version 15 is in here, so never type it before that is true.
 - **Take one back:** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 take-back <short name>` says which one it would be. Tell them its name and its day, ask, and stop there, also when they have just seen the whole list. After the yes, the same with `--yes`. All its links open nothing any more then, for nobody, and what people have asked there is gone. What somebody has seen by then, nobody can take back. When only one person should lose it, end that link instead.
 - **On another computer** they copy the file with their key to the same place there, and do that themselves. Then all of this works there too. `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 fetch <short name>`, in an empty folder, brings the files of a map, but for its instructions. When it says that something else stands there than what they have sent last, or that nobody can tell, say that to them, and add `--yes` only after they have said yes.
 
@@ -64,6 +64,19 @@ A map can have many links, and each of them can end alone. So when several peopl
 - **Which ones are there?** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 links <short name> --json` gives their names, what people can do with each, until when, and how many questions came with it. It gives no link.
 - **To copy one again:** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 links <short name> --copy --called "For the accountant"`.
 - **To end one,** because somebody asks nonsense with it, because it got into the wrong hands, or because it isn't needed any more: `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 links <short name> --end "For the accountant"` says what would happen. The usual two are called "to read" and "to ask", and the next one of those is another one. Ask them, and stop there. After the yes, type the line that it has printed. What was asked with that link stays, unless they want it to go, too: then with `--with-questions`.
+
+## Somebody who works on the map with them
+
+A link is for whoever has it. Somebody with whom they work can have a place on the list of a map: with a key of their own, and with a name that nobody else can use there. When somebody only wants to look or to ask, a link is enough, so don't bring this up.
+
+- **To let somebody in:** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 people <short name> --copy --invite "Marta"` makes an invitation and puts it into their clipboard. Do it only when they have said for whom, and what that person may do. Without more, Marta can read the map, ask and answer. With `--may "change"` she can also send a new version of it. It says under which name they invite: when that isn't theirs, ask, and say it with `--from "Anna"`. Never write an invitation into a file or into this talk: whoever opens it first has the place.
+- **Tell them** to send it in a way that only that person can read, and what that person does: type `npx -y system-map-wiki@0.2.0 open` in a terminal, paste it there, read what it says, and say yes. It works once, and for a week.
+- **Who is on the list?** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 people <short name> --json` gives the names, what each of them can do, and what is new, such as who has said yes. When somebody has said yes whom nobody knows, or Marta says that it was used before her, say so at once: then somebody else has the place, and has to go.
+- **To change what somebody can do:** `--change "Marta" --may "read"` behind `people <short name>`. **To take somebody off:** `--end "Marta"`. **When somebody has lost their key:** `--copy --again "Marta"` invites them to their own place. **To give the map to somebody:** `--give-to "Marta"`. The first, second and last say what would happen. Ask, and stop there. After the yes, type the line that it has printed.
+- **When somebody goes,** it says which links they still know. Ask whether those should end, too.
+- **The strong rights** are "invite", "take back" and "people". Whoever has them can let others in, take the map away, or decide what everybody can do. Never suggest them, and when they ask for one, say what it means.
+
+When they were invited themselves, `links` shows that map, too, and says under which name they stand there. What you write there carries that name: "Claude, for Marta". They read it before you send it, as above.
 
 ## A link that they have got from somebody
 

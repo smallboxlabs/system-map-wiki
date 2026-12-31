@@ -11,9 +11,12 @@
 - **instructions**: one page in the map's folder that says what belongs on the map, and how it changes. For people and Claude alike.
 - **page**: what the browser shows. Every box, arrow and event has one, with an address of its own, such as `arrows/save-this`.
 - **link**: an address that opens one map for whoever has it, also when they can't open the wiki. What opens the map stands in it, behind the #. A map can have many: with one somebody can only read, with another also ask. Each of them can end alone.
-- **hub**: the place on the internet where a map stands that somebody has sent. It is locked there, and only its links open it.
+- **list**: who gets in at a map that somebody has sent, and what each of them may do: its links, and people with a key of their own.
+- **invitation**: a link for one person that works once. With their yes they stand on the list of that map, under a name that nobody else can use there.
+- **owner**: the one person to whom a map in the hub belongs. First that is whoever has sent it. Only they can give it to somebody else.
+- **hub**: the place on the internet where a map stands that somebody has sent. It is locked there, and only its links open it, and the keys of those who are on its list.
 - **ticket**: with it somebody takes back what they have asked at a link. It is like the one for a coat at a cloakroom: it shows which question is theirs, and not who they are.
 - **short name**: the first seven letters that stand in a link behind the hub's name. With it you say which of your maps you mean, as in `take-back 6Tn4GkB`.
-- **your key**: one file in your home folder. With it you change what you have sent, and take it back. It isn't what stands in a link: that only opens one map.
+- **your key**: one file in your home folder. With it you change what you have sent, and take it back, and get in where others have invited you. It isn't what stands in a link: that only opens one map.
 - **main branch**: the version of the files that everybody in a team shares. What somebody is still working on isn't in it.
 - **build**: what a team's computers do by themselves whenever that version changes, such as testing it and putting it on a server.
