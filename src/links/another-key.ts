@@ -42,14 +42,15 @@ export const isReplaced = (day: string) => `This spare key opens nothing any mor
 
 /** The keys on a computer. "nth" says which of those it is that the spare one makes, and one that is older than any spare key has none. "hasSpare": that one lies there, too. */
 export type KeysHere<Its extends Key = Key> = Keys<Its> & { nth?: number | undefined; hasSpare?: boolean };
-export type Next<Its extends Key = Key> = { from: Keys<Its | string> | null; to: { own: string; signer: string; nth: number }; /** Another spare key, when the one of now can lie on the lost computer. From now on only this one is any good. */ fresh: string | null };
+export type Next<Its extends Key = Key> = { from: Keys<Its | string> | null; to: { own: string; signer: string; nth: number }; /** Another spare key, when the one of now can lie on the lost computer, or when they want one. From now on only this one is any good. */ fresh: string | null };
 const NOT_THIS_ONE = "This is a spare key, and not the one that belongs here.";
 
 /**
  * From which keys to which ones somebody goes who locks out a computer. "here" is what lies on the one in front of them. Null: nothing, or they have only the
  * paper. When another computer of theirs has begun already, this one goes to the same key. "from" is null when nothing was ever sent with any of them.
+ * "isAnother": they want another spare key, whatever it is with the one of now.
  */
-export async function nextFrom<Its extends Key>(spare: string, onIt: KeysHere<Its> | null, hub: Hub): Promise<Next<Its>> {
+export async function nextFrom<Its extends Key>(spare: string, onIt: KeysHere<Its> | null, hub: Hub, { isAnother = false } = {}): Promise<Next<Its>> {
   const signer = await signerOf(spare);
   const isOther = onIt !== null && onIt.signer !== undefined && onIt.signer !== signer;
   if (isOther && !(await dayWhenOver(onIt.own, hub))) throw new Error(NOT_THIS_ONE);
@@ -59,7 +60,7 @@ export async function nextFrom<Its extends Key>(spare: string, onIt: KeysHere<It
   const isAhead = newest !== null && newest.nth > nthHere;
   const isBegun = isAhead && here !== null && !(await ownList(here.own, hub).whole())?.over;
   const from = isAhead && !isBegun ? { own: newest.own, signer } : here && { own: here.own, signer: here.signer };
-  if (from?.signer && (here?.hasSpare || !(await ownList(from.own, hub).whole())?.isOnPaper)) {
+  if (from?.signer && (isAnother || here?.hasSpare || !(await ownList(from.own, hub).whole())?.isOnPaper)) {
     const fresh = newSpare();
     return { from, to: { own: await ownFrom(fresh, 1), signer: await signerOf(fresh), nth: 1 }, fresh };
   }

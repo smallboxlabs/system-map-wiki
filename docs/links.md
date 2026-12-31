@@ -157,7 +157,7 @@ system-map-wiki: another key
 
 To give a map away, the owner needs the spare key as well when their place has a guard. Then the lines are `system-map-wiki: another owner`, the address, the way of the owner, the way of the next one, and the number of changes.
 
-When the spare key can still lie on the lost computer, somebody gets another one in the same moment, and the one from before is good for nothing any more.
+When the spare key can still lie on the lost computer, somebody gets another one in the same moment, and the one from before is good for nothing any more. It goes in the same way when they want another one because somebody has seen theirs.
 
 ### A phone, or another browser
 

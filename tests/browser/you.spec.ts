@@ -109,6 +109,34 @@ test("as long as it still lies on a computer, they get a new one with it. And th
   expect((await laptop.types(["links"]).ends).said).toContain("You have sent 1 map:");
 });
 
+test("somebody has seen their spare key. They type it once more, and get another one for it [system-map: parts/commands, parts/links]", async ({ page, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const { spare: seen } = JSON.parse(patrick.fileOf()) as { spare: string };
+  const { ends } = patrick.types(["me"], { page });
+  await press(page, "Show it");
+  await page.getByLabel("When you have it, look there, and type its last 4 letters").fill(seen.slice(-4));
+  await press(page, "I have it");
+  await expect(news(page)).toContainText("It isn't on this computer any more.");
+
+  // what can happen to somebody stands there, and nothing else
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Your phone, and other browsers", "Somebody has seen my spare key", "I have lost a computer"]);
+  const its = part(page, "Somebody has seen my spare key");
+  await page.getByRole("heading", { name: "Somebody has seen my spare key" }).click();
+  await expect(its).toContainText("Your other computers go out with it, and each comes in again with the new one.");
+  await its.getByLabel("Your spare key").fill(seen);
+  await seesNothingWrong(page, "before they make another one");
+  await press(page, "Make another one");
+  await expect(news(page)).toContainText("Nobody gets in any more with what they have seen. One map has a new key.");
+  await expect(news(page)).toContainText("You have a new spare key. One from before opens nothing any more, so write down the new one now.");
+  await press(page, "Show it");
+  await expect(theKey(page)).toHaveText(ON_PAPER);
+  await expect(theKey(page)).not.toHaveText(seen);
+  await page.close();
+  expect((await ends).status).toBe(0);
+  expect((await patrick.types(["links"]).ends).said).toContain("You have sent 1 map:");
+});
+
 test("a map that can't be reached waits, and stands there by its name until it is done [system-map: parts/commands]", async ({ page, hub, aComputer, sends }) => {
   const patrick = aComputer();
   await sends(patrick);

@@ -34,9 +34,9 @@ async function somebody({ isOnPaper = true } = {}) {
 /** Where the list of whoever has this key stands in the hub. */
 const listOf = async (own: string) => theirs(own, "lists", await listName(own));
 /** They sit at this computer, or at a new one without anything, and lock out all others. */
-async function locksOut(spare: string, at: Computer | null, how: { breaks?: () => void } = {}) {
+async function locksOut(spare: string, at: Computer | null, { isAnother = false, ...how }: { breaks?: () => void; isAnother?: boolean } = {}) {
   const memory = at?.memory ?? computer({ own: "" }).memory;
-  const { from, to, fresh } = await nextFrom(spare, at?.keys ?? null, here());
+  const { from, to, fresh } = await nextFrom(spare, at?.keys ?? null, here(), { isAnother });
   const moving = await getReady(from!, to, spare, { hub: here(), memory });
   how.breaks?.();
   const its = await goOn(moving, to, { hub: here(), memory, day: DAY });
@@ -198,6 +198,18 @@ describe("a spare key that may lie on the lost computer, too [system-map: parts/
     const third = await locksOut(spare, { ...twice.now, keys: { ...twice.to, hasSpare: true } });
     expect(third.fresh).not.toBeNull();
     expect((await locksOut(third.fresh!, null)).fresh).not.toBeNull();
+  });
+
+  test("another one takes its place whenever they want that. The one from before opens nothing any more, and all links go on", async () => {
+    const [{ at, link }, theirMap] = [await aMap(patrick!.first), await aMap(anna!.first, "The kitchen")];
+    await letsIn(anna!.first, patrick!.first, theirMap.at, "Patrick", ASK);
+    const [home, seen] = [computer(patrick!.first.keys), patrick!.spare]; // it is on paper, and somebody has read it there
+    const { fresh, left, maps, now, to } = await locksOut(seen, home, { isAnother: true });
+    expect([left, maps.map(({ is }) => is), to]).toEqual([null, ["moved", "moved"], { own: await ownFrom(fresh!, 1), signer: await signerOf(fresh!), nth: 1 }]);
+    expect([await newestFrom(seen, here()), await replacedOn(seen, here()), await stands(now, at), await stands(now, theirMap.at)]).toEqual([null, DAY, "as sent", "as sent"]);
+    await expect(patrick!.first.mine.all()).rejects.toThrow("This computer was locked out on 2026-12-31");
+    expect((await openLink(linkIn(link)) as { sent: Sent }).sent.map).toEqual(rooms.map);
+    expect((await locksOut(fresh!, now)).maps.map(({ is }) => is)).toEqual(["moved", "moved"]); // and the new one signs for both
   });
 
   test("the list goes along with everything that stands in it, also when it has no map, and with what a newer version of this app has written there", async () => {

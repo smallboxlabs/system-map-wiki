@@ -122,8 +122,10 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
       {you.browsers !== undefined && <Browsers all={you.browsers} now={now} />}
       {you.is === "here" && <OnThisComputer then={(its) => now(its, <p>It isn't on this computer any more. Keep it where you will find it in a year: nobody can show it to you again.</p>)} />}
       {you.is === "paper" && (
-        <Part title="Your spare key">
-          <p>You have written it down, so it isn't on this computer any more, and nobody can show it to you again.</p>
+        <Part title="Somebody has seen my spare key">
+          <p>Then make another one. All of your maps get a new key, and nobody gets in any more with what they have seen. Links that you have given to others stay as they are.</p>
+          <p>Your other computers go out with it, and each comes in again with the new one. A phone is connected here once more.</p>
+          <WithTheKey does="Make another one" ask={(spare) => asks<HowItWent>("another", { spare })} then={(its) => went(its, "Nobody gets in any more with what they have seen.")} />
         </Part>
       )}
       {you.is === "none" ? (

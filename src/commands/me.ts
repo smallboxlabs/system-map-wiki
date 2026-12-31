@@ -167,12 +167,12 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
 
   /**
    * All places of theirs go from one key to the next. The new one stands on this computer before anything changes elsewhere, so it can break off anywhere. A new
-   * spare key lies here, too, until they have written it down. "isNew": this one is.
+   * spare key lies here, too, until they have written it down. "isNew": this one is. "isAnother": they want one in its place.
    */
-  const move = async (spare: string, { isNew = false } = {}): Promise<HowItWent> => {
+  const move = async (spare: string, { isNew = false, isAnother = false } = {}): Promise<HowItWent> => {
     const { text, its } = await here(around);
     const hub = hubOf(its);
-    const { from, to, fresh } = await nextFrom(spare, its && { ...keysIn(its), hasSpare: Boolean(its.spare) }, hub);
+    const { from, to, fresh } = await nextFrom(spare, its && { ...keysIn(its), hasSpare: Boolean(its.spare) }, hub, { isAnother });
     if (!from) throw await whyNothing(spare, hub);
     const moving = await getReady(from, to, spare, { hub, memory });
     const toWriteDown = fresh ?? (isNew ? spare : null);
@@ -212,6 +212,11 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
       const { its } = await here(around);
       if (!its || its.signer) return { you: await look(), maps: [] };
       return move(newSpare(), { isNew: true });
+    },
+    /** Somebody has seen the one that they have, or can have. So they type it once more, and get another one for it. */
+    another: async ({ spare }) => {
+      const { its } = await here(around);
+      return move(await typedFor(spare, its), { isAnother: true });
     },
     "lock-out": async ({ spare }) => {
       const { its } = await here(around);

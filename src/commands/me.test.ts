@@ -182,6 +182,22 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     expect([got.you, keyAt(patrick).spare === spare]).toEqual([{ is: "here", waits: [], browsers: [] }, false]);
   });
 
+  test("when somebody has seen their spare key, they get another one for it, and nobody gets in any more with the one that was seen", async () => {
+    const { short } = await sends(patrick);
+    const seen = await writesItDown(patrick);
+    const [office, other] = [sameOn("the office", patrick), await onPaper(newSpare())];
+    const { got } = await inTheWindow(patrick, async (does) => [await does<No>("another", { spare: other }), await does<HowItWent>("another", { spare: seen })] as const);
+    expect(got).toEqual([{ cannot: "This is a spare key, and not the one that belongs here." }, { you: { is: "here", waits: [], browsers: [] }, maps: [{ name: NAME, short, is: "moved", links: [], people: [], knows: 1 }] }]);
+    const spare = await writesItDown(patrick);
+    expect(spare).not.toBe(seen);
+    await inTheWindow(office, async (does) => {
+      expect(await does("look")).toEqual({ is: "out", day: "31 December 2026", waits: [] });
+      expect(await does<No>("let-in", { spare: seen })).toEqual({ cannot: REPLACED });
+      expect((await does<HowItWent>("let-in", { spare })).you).toEqual({ is: "paper", waits: [], browsers: [] });
+    });
+    for (const by of [patrick, office]) expect(await works(nowhere(), ["links"], by)).toContain("You have sent 1 map:");
+  });
+
   test("a spare key with a mistake in it, or the one of somebody else, changes nothing", async () => {
     await sends(patrick);
     const spare = await writesItDown(patrick);
