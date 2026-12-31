@@ -10,7 +10,7 @@ type Pair = { privateKey: Half; publicKey: Half };
 export type Both = { info: Bytes; psk: Bytes; pskId: Bytes; aad: Bytes };
 
 const text = (words: string): Bytes => new TextEncoder().encode(words);
-const join = (...parts: Uint8Array[]): Bytes => {
+export const join = (...parts: Uint8Array[]): Bytes => {
   const all = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   let at = 0;
   for (const part of parts) (all.set(part, at), (at += part.length));

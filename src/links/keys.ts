@@ -22,7 +22,7 @@ export const SHORT = 7;
 const BEHIND = 15; // together they are as long as sixteen bytes in letters, and a link still fits into one line of a mail
 
 /** Another key for every purpose, made from somebody's own one (HKDF), or from one that is as long as the secret in a link. None of them tells anything about that one, or about another. */
-async function madeFrom(key: string, what: string, size: number, itsSize = OWN): Promise<string> {
+export async function madeFrom(key: string, what: string, size: number, itsSize = OWN): Promise<string> {
   const its = inBytes(key, itsSize);
   if (!its) throw new Error("This is no key of System Map Wiki.");
   const all = await crypto.subtle.importKey("raw", its, "HKDF", false, ["deriveBits"]);
