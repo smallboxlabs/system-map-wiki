@@ -65,6 +65,7 @@ const hashOf = (proof: string) => versionOf(utf8(proof));
  */
 export async function getReady(from: Keys, to: Keys, spare: string, { hub, memory }: Omit<Where, "day">): Promise<Moving> {
   const list = await ownList(from.own, hub).whole();
+  await isItsHubNewEnough(from, { hub, memory });
   if (list && !list.over) await ownList(to.own, hub).takeIn(list);
   const maps = await allOf(to, { hub, memory });
   const signs = await Promise.all(maps.map(async ({ address, hub: its }): Promise<[string, string]> => {
@@ -72,6 +73,17 @@ export async function getReady(from: Keys, to: Keys, spare: string, { hub, memor
     return [address, await signedWith(spare, ANOTHER_KEY, [address, await hashOf(before.proof), await hashOf(after.proof), after.guard?.guard ?? ""])];
   }));
   return { from, signs: Object.fromEntries(signs) };
+}
+
+const CANT_YET = "This hub can't give a place another key yet.";
+
+/** That has to be known before anything changes. The first map that is still there says it for all. */
+async function isItsHubNewEnough(from: Keys, where: Omit<Where, "day">): Promise<void> {
+  for (const { address, hub } of await allOf(from, where)) {
+    const { place, own } = await itsPlace(from, hub, address);
+    if (await whoGetsIn(place, own.proof).catch(() => null)) return;
+    if ((await lookAt(place, own.proof)).version !== null) throw new Error(`${CANT_YET} Nothing has changed.`);
+  }
 }
 
 /** Every map that their list knows, or this computer. */
@@ -119,7 +131,7 @@ async function atOneMap(from: At, to: At, { sign, signer, memory, day }: { sign:
     const there = await whoGetsIn(place, own.proof).catch(async (e: unknown) => ((await wasTakenBack(place, own.proof)) ? null : Promise.reject(e as Error)));
     if (!there) {
       if (await whoGetsIn(place, to.own.proof)) return done(to, memory, is);
-      if ((await lookAt(place, own.proof)).version !== null) throw new Error("This hub can't give a place another key yet.");
+      if ((await lookAt(place, own.proof)).version !== null) throw new Error(CANT_YET);
       return { is: "no way in" };
     }
     if ("changes" in there && !there.changes) {

@@ -3,9 +3,10 @@
 
 import { dayInWords, inARow, nameIn } from "../core/index.ts";
 import { keyFileIn } from "../files/index.ts";
-import { ALL, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, newKey, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfKey, whatTheyCan } from "../links/index.ts";
+import { ALL, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
+import { withTheSpareKey } from "./me.ts";
 import { andNews, asTyped, hostOf, newsOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, short, type Them, whatTheyKnow, whoSends } from "./links.ts";
 
 type Somebody = People["all"][number];
@@ -235,7 +236,15 @@ export async function giveOne(around: Around, name: string, which: string, { fro
   );
   const agreed = await isAgreed(around, isYes, isTaken ? "\nGive it to them?" : "\nOffer it to them?", { no: "Nothing has changed.", toDoIt: `${how} --give-to ${one.way}${typed === undefined ? "" : ` --from ${asTyped(from)}`} --yes` });
   if (agreed !== "yes") return agreed === "no";
-  const is = await me.giveTo(map.address, one.way, from);
+  let is = await me.giveTo(map.address, one.way, from);
+  if (is === "needs it") {
+    const only = { title: `Give "${map.name || short(map)}" to ${one.name}`, says: `From then on only ${one.name} can give this map to somebody else, or take you off its list. So it needs your spare key.`, does: "Give it to them" };
+    const isGiven = await withTheSpareKey(around, only, async (spare) => void (is = await me.giveTo(map.address, one.way, from, spare)));
+    if (!isGiven) {
+      around.say("Nothing has changed.");
+      return false;
+    }
+  }
   done(around, its, is === "given" ? `The map belongs to ${one.name} now. You are on its list, as "${from}".` : `It is offered. ${one.name} takes it with this: ${how} --take\nAfter that, this command gives it to them.`);
   return true;
 }
@@ -280,7 +289,7 @@ export async function sayYes(around: Around, link: Link, isYes: boolean): Promis
   if (agreed !== "yes") return agreed === "no";
 
   const file = keyFileIn(home);
-  if (!before) await file.make(textOfKey(newKey(), isOurs ? undefined : link.hub));
+  if (!before) await file.make(await textOfNewKey(isOurs ? undefined : link.hub));
   const me = (await whoSends(around))!;
   const said = await me.sayYes(link).catch((e: Error) => e);
   if (said instanceof Error) {

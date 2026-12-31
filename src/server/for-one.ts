@@ -1,0 +1,95 @@
+// A window for whoever sits at this computer, and for nobody else. It is for what no terminal may show, because an AI reads there too: somebody's spare key.
+// The page comes from the app itself, and what stands in it comes only to whoever has the key of this one visit.
+
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { once } from "node:events";
+import type { ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createAdaptorServer } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { HERE, keepsToItself, NOT_BUILT, PAGE, THIS_COMPUTER } from "./this-computer.ts";
+
+/** What stands in that window when it opens. "is" says how it is with their spare key, and with this computer. */
+export type You = {
+  /**
+   * "here": the spare key can still be shown. "paper": somebody has written it down, and it isn't on this computer any more. "none": their own key is older than
+   * any spare one. "new": this computer has no key at all. "out": it was locked out, on that day.
+   */
+  is: "here" | "paper" | "none" | "new" | "out";
+  day?: string;
+  /** Maps at which the computer that they have locked out still gets in, because that couldn't be reached. */
+  waits: string[];
+  /** Something that needs the spare key once, and for which this window was opened. Then nothing else stands in it. */
+  only?: { title: string; says: string; does: string };
+};
+/** How it has gone at one map, when all of their places got another key. "links" and "people" have come there in their name since this computer has looked last. */
+export type AtOneMap = { name: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
+export type HowItWent = { you: You; maps: AtOneMap[] };
+
+/** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. */
+export type Deeds = Record<string, (said: Record<string, unknown>) => Promise<object>>;
+
+export type ForOne = { /** Where it can be opened, with the key of this visit in it. It stands behind no command: the browser is led there. */ address: string; /** It is closed again, and nothing is being done any more. */ over: Promise<void>; close: () => void };
+
+const MOST_BYTES = 4 * 1024;
+
+/** "patience" is how long it waits for the page, and "grace" how long after it has gone. Somebody can load it anew. */
+export async function openForOne(does: Deeds, { page = PAGE, patience = 30_000, grace = 3_000 }: { page?: string; patience?: number; grace?: number } = {}): Promise<ForOne> {
+  const key = randomBytes(16).toString("base64url");
+  let [here, busy, waiting] = [0, 0, undefined as NodeJS.Timeout | undefined];
+  let end!: () => void;
+  const over = new Promise<void>((done) => (end = done)).finally(() => {
+    clearTimeout(waiting);
+    server.close();
+    if ("closeAllConnections" in server) server.closeAllConnections();
+  });
+  const lookAgain = (after: number) => {
+    clearTimeout(waiting);
+    if (!here && !busy) waiting = setTimeout(end, after);
+  };
+
+  const app = new Hono();
+  keepsToItself(app);
+  app.use(async (c, next) => (HERE.test((c.req.header("host") ?? "").toLowerCase()) ? next() : c.text("This window is only open on its own computer.", 403)));
+  app.use("/you/*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    return isIt(c.req.header("authorization") ?? "", `Bearer ${key}`) ? next() : c.json({ cannot: "This window is only for whoever has opened it." }, 403);
+  });
+  app.use(bodyLimit({ maxSize: MOST_BYTES, onError: (c) => c.json({ cannot: "That is more than fits through this door." }, 413) }));
+
+  /** It goes on for as long as the page is open. So both hear when the other one has gone. */
+  app.get("/you/here", (c) => {
+    here++;
+    clearTimeout(waiting);
+    (c.env as { outgoing: ServerResponse }).outgoing.once("close", () => (here--, lookAgain(grace)));
+    return c.body(new ReadableStream({ start: (to) => to.enqueue(new TextEncoder().encode("here\n")) }), 200, { "Content-Type": "text/plain" });
+  });
+  app.post("/you/:deed", async (c) => {
+    const deed = Object.hasOwn(does, c.req.param("deed")) ? does[c.req.param("deed")]! : null;
+    if (!deed) return c.json({ cannot: "There is nothing here." }, 404);
+    const said: unknown = await c.req.json().catch(() => null);
+    busy++;
+    clearTimeout(waiting);
+    try {
+      return c.json(await deed(typeof said === "object" && said !== null ? (said as Record<string, unknown>) : {}));
+    } catch (e) {
+      return c.json({ cannot: e instanceof Error ? e.message : String(e) }, 422);
+    } finally {
+      busy--;
+      lookAgain(grace);
+    }
+  });
+  app.get("/", serveStatic({ root: page, path: "you.html" }), (c: Context) => c.text(NOT_BUILT, 500));
+  app.get("/assets/*", serveStatic({ root: page }));
+  app.notFound((c) => c.json({ cannot: "There is nothing here." }, 404));
+
+  const server = createAdaptorServer(app);
+  server.listen(0, THIS_COMPUTER);
+  await once(server, "listening");
+  lookAgain(patience);
+  return { address: `http://${THIS_COMPUTER}:${(server.address() as AddressInfo).port}/#${key}`, over, close: end };
+}
+
+const isIt = (said: string, key: string) => said.length === key.length && timingSafeEqual(Buffer.from(said), Buffer.from(key));

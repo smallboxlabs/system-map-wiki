@@ -4,7 +4,7 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, atTheLink, type Found, isAddress, isInvitation, type Kept, type Link, linkTo, type Looked, markOf, type Mine, newKey, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfKey, wasOpened, type Went, whatIsMine } from "../links/index.ts";
+import { ALL, type Asked, asSent, atTheLink, changedKey, type Found, goOn, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 
@@ -24,7 +24,7 @@ export const responsibleIn = (sent: Sent): string => nameIn(settingsOf(sent).res
 function sender({ home, today, heard }: Around, place: string, text: string) {
   const its = readKey(text);
   if ("cannot" in its) throw new Error(`${place}: ${its.cannot}`);
-  const me = whatIsMine(its.key, its.hub, { memory: rememberedIn(home), day: today, hears: (address, news) => void heard?.set(address, [...(heard.get(address) ?? []), ...news]) });
+  const me = whatIsMine(its.key, its.hub, { signer: its.signer, memory: rememberedIn(home), day: today, hears: (address, news) => void heard?.set(address, [...(heard.get(address) ?? []), ...news]) });
   return { hub: its.hub, ...me, all: async () => each(await me.all(), async (one) => (one.isLost ? withItsName(me, one) : one)) };
 }
 
@@ -37,9 +37,24 @@ async function withItsName(me: Pick<Mine, "get">, its: Found): Promise<Found> {
 /** Whoever has sent something from this computer. Null, when nobody has. */
 export async function whoSends(around: Around) {
   const file = keyFileIn(around.home);
-  const text = await file.read();
+  const text = await keyHere(around);
   return text === null ? null : sender(around, file.place, text);
 }
+
+/** What lies on this computer. When somebody has locked out another one, and that couldn't be done at every map, it goes on first. */
+export async function keyHere({ home, today, complain }: Around): Promise<string | null> {
+  const file = keyFileIn(home);
+  const text = await file.read();
+  const its = text === null ? null : readKey(text);
+  if (text === null || !its || "cannot" in its || !its.moving) return text;
+  const { left, maps } = await goOn(its.moving, keysIn(its), { hub: its.hub, memory: rememberedIn(home), day: today() });
+  const next = changedKey(text, { moving: left });
+  await file.replace(text, next);
+  for (const one of maps) if (one.is === "not yet") complain(stillIn(one));
+  return next;
+}
+export const stillIn = ({ name, address, but }: { name: string; address: string; but: string }) =>
+  `The computer that you have locked out still gets in at ${name ? `"${name}"` : `the map ${address.slice(0, SHORT)}`}. The next command tries it once more. ${but}`;
 
 export type Them = NonNullable<Awaited<ReturnType<typeof whoSends>>>;
 
@@ -107,9 +122,9 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
 
   // so far nothing goes anywhere. Looking at one's own list says nothing about this map
   const file = keyFileIn(home);
-  const itsKey = await file.read();
+  const itsKey = await keyHere(around);
   if (itsKey === null && insteadOf !== undefined) throw new Error(NOTHING_YET);
-  const key = itsKey ?? textOfKey(newKey(), hub);
+  const key = itsKey ?? (await textOfNewKey(hub));
   const me = sender(around, file.place, key);
   if (hub !== undefined && me.hub.address !== hub.replace(/\/$/, "")) throw new Error(`Your key is for ${me.hub.address}, so your maps go there. Another hub needs a key of its own. Yours stands in ${file.place}`);
   const all = itsKey === null ? [] : await me.all();

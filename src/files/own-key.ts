@@ -2,9 +2,10 @@
 // map that has gone out, and the links to ask that others have sent them, with the key for the tickets of what they have asked there. None of it stands in a
 // project, so it can't get into git with one. What the texts mean, this part doesn't know.
 
-import { existsSync, readdirSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
 import path from "node:path";
-import { codeOf, keepBeside, pause, textOf, writeDown } from "./keep.ts";
+import { codeOf, keepBeside, pause, textOf, whileBusy, writeDown } from "./keep.ts";
 
 export type KeyFile = {
   /** Where it stands, so somebody can copy it. */
@@ -12,6 +13,8 @@ export type KeyFile = {
   read(): Promise<string | null>;
   /** Writes it where nothing stands yet, and says what stands there afterwards. That can be what another program has written in the same moment. */
   make(text: string): Promise<string>;
+  /** Writes something else there, when this still stands there: all of it or nothing. Says whether it did. */
+  replace(before: string, text: string): Promise<boolean>;
 };
 
 const ONLY_FOR_ME = 0o600;
@@ -32,7 +35,18 @@ function keyFile(place: string): KeyFile {
     for (let left = 50; left > 0 && !(await read()); left--) await pause(20); // whoever was faster may still be writing
     return (await read()) ?? "";
   };
-  return { place, read, make };
+  const replace = async (before: string, text: string) => {
+    if ((await read()) !== before) return false;
+    const mine = `${place}.${randomUUID()}`;
+    try {
+      writeDown(mine, text, ONLY_FOR_ME);
+      await whileBusy(() => renameSync(mine, place));
+      return true;
+    } finally {
+      rmSync(mine, { force: true });
+    }
+  };
+  return { place, read, make, replace };
 }
 
 /** A link to ask that somebody else has sent, by the address of its map. */

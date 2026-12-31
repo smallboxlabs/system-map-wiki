@@ -25,6 +25,9 @@ export const isOver = (day: string) => `This computer was locked out on ${day}, 
 
 const MOST_TRIES = 12;
 
+/** The day on which this key was over. Null: it isn't. */
+export const dayWhenOver = async (own: string, hub: Hub): Promise<string | null> => (await ownList(own, hub).whole())?.over ?? null;
+
 export function ownList(own: string, hub: Hub): OwnList {
   const itsPlace = async (): Promise<Theirs & { place: Place }> => {
     const mine = await theirs(own, "lists", await listName(own));

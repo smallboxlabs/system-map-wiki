@@ -6,13 +6,16 @@ import { once } from "node:events";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
-import { fileURLToPath } from "node:url";
 import { createAdaptorServer } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type Deed, forOthers, inOneFile, nameIn, nameOfOneFile, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
 import type { Files } from "../files/index.ts";
+import { HERE, keepsToItself, NOT_BUILT, PAGE, THIS_COMPUTER } from "./this-computer.ts";
+
+export { type AtOneMap, type Deeds, type HowItWent, openForOne, type You } from "./for-one.ts";
+export { THIS_COMPUTER } from "./this-computer.ts";
 
 /** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */
 export function moments(): () => string {
@@ -44,28 +47,16 @@ type Behind = {
   sent?: { day: string; number?: number; toTry?: true };
 };
 
-const PAGE = fileURLToPath(new URL("../../dist/page/", import.meta.url)); // the same from src/server and from dist/server
 const FIRST_PORT = 4747;
 const MOST_BYTES = 256 * 1024;
-const HERE = /^(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
 const IN_NUMBERS = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/;
-
-const POLICY = ["default-src 'none'", "script-src 'self'", "style-src 'self'", "font-src 'self'", "img-src 'self'", "connect-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"].join("; ");
 
 export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent }: Behind): Hono {
   const app = new Hono();
   const now = readingWhenNew(files, shared);
   const you = (c: Context) => (namesFrom ? nameFrom(c, namesFrom) : "");
 
-  app.use(async (c, next) => {
-    await next();
-    c.header("Content-Security-Policy", POLICY);
-    c.header("X-Content-Type-Options", "nosniff");
-    c.header("Referrer-Policy", "no-referrer");
-    c.header("Cross-Origin-Resource-Policy", "same-origin");
-    c.header("Cross-Origin-Opener-Policy", "same-origin");
-    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-cache");
-  });
+  keepsToItself(app);
 
   // Another name can be made to lead to this computer, and a strange page can send something here. A browser gives both away: the name that was
   // asked for, and the page that asks. A program such as curl says nothing about a page, and may ask, answer and delete like everybody.
@@ -144,7 +135,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
   });
 
   const index = serveStatic({ root: page, path: "index.html" });
-  const notBuilt = (c: Context) => c.text("The page isn't built yet. In the app's own folder: npm run build", 500);
+  const notBuilt = (c: Context) => c.text(NOT_BUILT, 500);
   for (const address of ["/", "/questions", "/about", "/instructions"]) app.get(address, index, notBuilt);
   app.get("/:kind{parts|arrows|events|questions}/:name{[a-z0-9-]+}", index, notBuilt);
   app.get("/assets/*", async (c, next) => {
@@ -212,7 +203,6 @@ function readingWhenNew(files: Files, shared: boolean): () => Promise<Now> {
 
 const inFolder = (folder: string, wrong: Remark[]): Remark[] => wrong.map((w) => ({ ...w, file: `${folder}/${w.file}` }));
 
-export const THIS_COMPUTER = "127.0.0.1";
 export const EVERY_WAY_IN = "0.0.0.0";
 
 export type Opened = { /** Where it can be opened, as far as this computer knows. */ addresses: string[]; close: () => Promise<void> };
