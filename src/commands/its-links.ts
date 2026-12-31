@@ -45,7 +45,7 @@ function dayOf(until: number): string {
 export function readDay(typed: string, today: string): number | { cannot: string } {
   const [y, m, d] = /^\d{4}-\d{2}-\d{2}$/.test(typed) ? partsOf(typed) : [0, 0, 0];
   const its = new Date(Date.UTC(y, m - 1, d));
-  if (!y || its.getUTCMonth() !== m - 1 || its.getUTCDate() !== d) return { cannot: `"${typed}" is no day. Write it like this: ${today}` };
+  if (!y || its.getUTCMonth() !== m - 1) return { cannot: `"${typed}" is no day. Write it like this: ${today}` };
   return typed < today ? { cannot: `${dayInWords(typed)} is over already, so this link would open nothing.` } : lastDay(typed);
 }
 

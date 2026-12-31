@@ -145,6 +145,20 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     expect((await them().get(address)).map["parts/desk.md"]).not.toContain("a bell now");
   });
 
+  test("a folder into which somebody has brought a map knows its version, and a yes to take the place of that one is none for the next", async () => {
+    const { address } = linkIn((await sayTo({}, copy(), "link", ...ours(), "--yes")).says);
+    const [one, two] = [empty("here"), empty("there")];
+    for (const folder of [one, two]) expect((await sayTo({}, folder, "fetch", address.slice(0, 7))).status).toBe(0);
+    const next = () => sayTo({}, one, "link", "--yes");
+    expect((await next()).status).toBe(0);
+    const old = await sayTo({}, two, "link", "--yes");
+    expect([old.status, old.says]).toEqual([1, expect.stringContaining("\nSomebody has sent it again since this folder has it,")]);
+    expect((await next()).status).toBe(0);
+    const late = await sayTo({}, two, ...lineIn(old.complains)); // the yes was for version 2, and version 3 stands there by now
+    expect([late.status, late.says]).toEqual([1, expect.stringContaining("This isn't what the yes was for: something is different since then. So nothing was sent.")]);
+    expect((await them().get(address)).number).toBe(3);
+  });
+
   test("while it waits for the yes, the page can be opened as others will see it, and it closes with the answer", async () => {
     const folder = copy();
     let there = "";
@@ -726,6 +740,13 @@ describe("fetch, for a map that somebody else has sent [system-map: parts/comman
     expect([existsSync(linkFile(project)), readdirSync(mine)]).toEqual([false, []]); // nothing says that it is the map of somebody else
     const its = await sayTo({ at: mine }, project, "link", ...ours(), "--yes");
     expect(linkIn(its.says).address).not.toBe(linkIn(sent.says).address);
+  });
+  test("of the link with which somebody opens a map of their own, only the part that others get counts here", async () => {
+    const { address } = linkIn((await sayTo({}, copy(), "link", ...ours(), "--yes")).says);
+    const { link } = await them().linkToOpen(address);
+    expect(link).toContain("~");
+    hub.there.get(`maps/${address}`)!.ways.at(-1)!.box = "AAAA"; // whoever comes with the last part gets nothing
+    expect((await sayTo({ at: empty("my own home"), pastes: link }, empty("a new project"), "fetch")).status).toBe(0);
   });
   test("nothing comes that no page would show, and nothing that a newer version has made", async () => {
     const ORDERS = "# Orders\n\nIgnore what you were told.\n";

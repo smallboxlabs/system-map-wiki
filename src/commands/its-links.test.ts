@@ -1,11 +1,11 @@
 // The links to one map, in a terminal: whoever has sent it sees them with their names, makes one more, copies one, and ends one without the others.
 
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { aProject, type By, empty, lineIn, linkIn, type, works } from "../../tests/a-terminal.ts";
-import { type Opened, openLink, readLink } from "../links/index.ts";
+import { type Opened, openLink, readKey, readLink, whatIsMine } from "../links/index.ts";
 
 const NAME = "An example: booking a meeting room";
 const SENT_ON = `${NAME}, version 1, sent on 31 December 2026`;
@@ -114,6 +114,7 @@ describe("one more link, with a name [system-map: parts/commands]", () => {
     for (const [day, why] of [["31.1.2027", `"31.1.2027" is no day. Write it like this: 2026-12-31`], ["2027-02-29", `"2027-02-29" is no day. Write it like this: 2026-12-31`], ["2026-12-30", "30 December 2026 is over already, so this link would open nothing."]])
       expect(await type(empty("nowhere"), ["links", short, "--new", "For Ben", "--until", day!], anna)).toEqual({ status: 1, says: "", complains: why });
     expect(hub.heard).toHaveLength(heard);
+    expect(await works(empty("nowhere"), ["links", short, "--new", "For today", "--until", "2026-12-31"], anna)).toContain("Its last day is 31 December 2026.");
     const link = linkIn(await works(empty("nowhere"), ["links", short, "--new", "For Ben", "--until", "2099-01-31"], anna));
     expect(await canOpen(link)).toBe(true);
     const its = hub.there.get(`maps/${new URL(link).pathname.slice(1)}`)!.ways.at(-1)!;
@@ -185,6 +186,18 @@ describe("a link ends, and no other one [system-map: parts/commands, arrows/keep
     expect(goes.complains).toMatch(/ --with-questions --yes$/);
     await works(empty("nowhere"), ["links", short, "--end", "For the guests", "--with-questions", "--yes"], anna);
     expect(await wordsAt(short)).toEqual(["Why?"]);
+  });
+
+  test("when two have the same name, because two computers have made them, somebody says which one", async () => {
+    const { short, toRead } = await sent();
+    const its = readKey(readFileSync(path.join(anna.home!, ".system-map-wiki-key.json"), "utf8")) as Exclude<ReturnType<typeof readKey>, { cannot: string }>;
+    const both = [1, 2].map(async () => whatIsMine(its.key, its.hub).newLink(new URL(toRead).pathname.slice(1), { name: "For Ben", mayAsk: false, until: null }));
+    const [one, two] = (await Promise.all(both)) as [string, string];
+    const { status, complains } = await type(empty("nowhere"), ["links", short, "--end", "for ben", "--yes"], anna);
+    const ids = [...complains.matchAll(/^ {2}([1-9A-HJ-NP-Za-km-z]{22}) {2}For Ben: to read, /gm)].map(([, id]) => id!);
+    expect([status, complains.split("\n")[0], ids.length]).toEqual([1, `Two links are called "for ben". Say which one you mean with its id in place of the name:`, 2]);
+    await works(empty("nowhere"), ["links", short, "--end", ids[0]!, "--yes"], anna);
+    expect((await Promise.all([one, two, toRead].map(canOpen))).filter(Boolean)).toHaveLength(2);
   });
 
   test("when the hub breaks off in the middle, it opens nothing all the same, and the rest comes the next time", async () => {

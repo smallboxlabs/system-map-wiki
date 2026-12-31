@@ -6,11 +6,11 @@ import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, asBefore, type Hub, sha256 } from "../../tests/a-hub.ts";
 import { atTheLink, type Memory, type Mine, newKey, openLink, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
-import { listName, madeOf, newName, ownAt, theirs } from "./keys.ts";
+import { listName, madeOf, newName, opensCards, ownAt, theirs } from "./keys.ts";
 import { byChance, fromBase64, inBase64, inBytes, KEY, OWN } from "./letters.ts";
 import { HUB, linkTo } from "./link.ts";
-import { lock, unlock, versionOf } from "./lock.ts";
-import { ALL, textOfMap } from "./packets.ts";
+import { A_PIECE, lock, unlock, versionOf } from "./lock.ts";
+import { ALL, textOfCard, textOfMap } from "./packets.ts";
 import { openBox, openList } from "./ways.ts";
 
 const payments: Sent = { day: "2026-12-30", map: { "map.json": `{ "name": "Payments" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: { "why-7f3a.json": `{ "who": "Anna" }` } };
@@ -281,6 +281,24 @@ describe("links with names [system-map: parts/links, arrows/give-me-a-link]", ()
     expect([await opens(accountant), await opens(late)]).toEqual([NOTHING_HERE, { ...payments, number: 1 }]);
   });
 
+  test("and when the map gets another key while somebody makes a link, the link is made for that one", async () => {
+    const { at, accountant } = await withTwo();
+    const { way } = await linkCalled(at, "For the accountant");
+    hub.before = async (method, path) => {
+      if (method !== "PUT" || !path.includes("/ways/")) return;
+      hub.before = null;
+      await elsewhere().endLink(at, way, { withQuestions: false });
+    };
+    const late = (await mine.newLink(at, { name: "In the last moment", mayAsk: false, until: null }))!;
+    expect([await opens(accountant), await opens(late), there(at).lock]).toEqual([NOTHING_HERE, { ...payments, number: 1 }, 2]);
+  });
+
+  test("one with a last day is never taken for the usual one, also when it has no name", async () => {
+    const { at } = await sends();
+    const forToday = (await mine.newLink(at, { name: "", mayAsk: true, until: TODAY + 1 }))!;
+    expect(await mine.usualLink(at, true)).not.toBe(forToday);
+  });
+
   test("two hundred are the most, and the hub says so in its own words", async () => {
     const { at } = await sends();
     const { ways } = there(at);
@@ -301,6 +319,25 @@ describe("a hub that says something else than what their app has written [system
     await mine.endLink(at, (await linkCalled(at, "For a day")).way, { withQuestions: false });
     expect(there(at).ways.map(({ may, until }) => [may, until])).toEqual([[ALL, null], [1, null], [3, TODAY + 30]]);
     expect([(await keyOf(at, link)).ask, Object.keys((await keyOf(at, guests)).ask)]).toEqual([{}, ["1", "2"]]);
+  });
+
+  test("whoever comes with a link finds only what the link is for: never the key of the list, and the ones for asking only when they may ask", async () => {
+    const { at, link } = await sends();
+    const toAsk = await keyOf(at, (await mine.usualLink(at, true))!);
+    const toRead = await keyOf(at, link);
+    expect([toRead, toAsk]).toEqual([{ ...toRead, ask: {}, list: null }, { ...toAsk, map: toRead.map, ask: { 1: expect.any(String) }, list: null }]);
+  });
+
+  test("which version it is stands in the map itself, so the hub can't call an old one new", async () => {
+    const { at, link } = await sends();
+    there(at).number = 7;
+    expect(await opens(link)).toEqual({ ...payments, number: 1 });
+  });
+
+  test("a map that doesn't fit its list isn't the fault of a link, and nobody is sent to ask for another one", async () => {
+    const { at, link } = await sends();
+    there(at).locked = Buffer.from(await lock(textOfMap(payments), byChance(KEY)));
+    expect(await opens(link)).toEqual({ cannot: expect.stringContaining("isn't a map that this version of System Map Wiki can open") });
   });
 
   test("a key for asking stays in the boxes as long as something is locked with it", async () => {
@@ -329,6 +366,35 @@ describe("a hub that says something else than what their app has written [system
     await mine.newLink(at, { name: "For a day", mayAsk: false, until: null });
     await mine.endLink(at, (await linkCalled(at, "For a day")).way, { withQuestions: false });
     expect(there(at).ways.map(({ way }) => way)).toEqual([owner!.way, reader!.way]);
+  });
+
+  test("only one line can be the owner's, whatever stands on the card of another one", async () => {
+    const { at, link } = await sends();
+    await mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
+    const { keys } = (await openList(at, there(at) as never, await ownAt(own, at.slice(0, 7))))!;
+    const guests = there(at).ways[2]!;
+    guests.card = inBase64(await lock(textOfCard({ kind: "owner", may: ALL, until: null, name: "", day: "2026-12-30", secret: "" }), await opensCards(keys.list, guests.by), `${at}/${guests.way}`, A_PIECE));
+    await mine.newLink(at, { name: "For a day", mayAsk: false, until: null });
+    await mine.endLink(at, (await linkCalled(at, "For a day")).way, { withQuestions: false });
+    expect(there(at).ways.map(({ kind }) => kind)).toEqual(["owner", "link"]);
+    expect((await mine.links(at)).map((its) => its.link)).toEqual([link]);
+  });
+
+  test("when their own box doesn't open any more, this computer writes the list again as it knows it. Another one writes nothing over what it can't read", async () => {
+    const { at, link } = await sends();
+    const guests = (await mine.newLink(at, { name: "For the guests", mayAsk: true, until: null }))!;
+    const { opens: itsOwn } = await ownAt(own, at.slice(0, 7));
+    const [owner] = there(at).ways;
+    const { map, ask } = (await openBox(at, owner!.way, 1, fromBase64(owner!.box), itsOwn))!;
+    const withoutTheList = inBase64(await lock(JSON.stringify({ map, ask }), itsOwn, `${at}/${owner!.way}/1`));
+    for (const box of [withoutTheList, inBase64(await lock("{}", byChance(KEY)))]) {
+      owner!.box = box;
+      const before = JSON.stringify(there(at));
+      for (const act of [() => elsewhere().links(at), () => elsewhere().newLink(at, { name: "For Ben", mayAsk: false, until: null })]) await expect(act()).rejects.toThrow("What stands there can't be opened with your key.");
+      expect(JSON.stringify(there(at))).toBe(before);
+    }
+    expect((await mine.links(at)).map((its) => its.link)).toEqual([link, guests]);
+    expect((await elsewhere().links(at)).map((its) => its.link)).toEqual([link, guests]);
   });
 
   test("an older box doesn't pass for the one of now", async () => {
@@ -442,6 +508,35 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     }
     expect((await mine.links(at)).map(({ name }) => name)).toEqual(["", "For the guests"]);
     expect([there(at).lock, (await mine.look(await mine.all())).get(at)]).toEqual([4, { is: "as sent", number: 2, asked: { questions: 0, fresh: 0 } }]); // no key ever gets the number of another one
+  });
+
+  test("the newest map comes back, and a link that another computer has ended since then stays ended", async () => {
+    const { at, link } = await sends();
+    const ben = (await mine.newLink(at, { name: "For Ben", mayAsk: false, until: null }))!;
+    const back = hub.asItIs();
+    await mine.send(at, "Payments", later, { instead: 1 });
+    back();
+    const other = elsewhere(); // it hasn't seen the second version
+    await other.endLink(at, (await linkCalled(at, "For Ben", other)).way, { withQuestions: false });
+    expect((await mine.links(at)).map(({ name }) => name)).toEqual([""]);
+    expect([await opens(ben), await opens(link)]).toEqual([NOTHING_HERE, { ...later, number: 2 }]);
+  });
+
+  test("a link that ends before anybody has seen that the hub is older stays ended, too", async () => {
+    const { at, link, guests, back } = await setBack();
+    const { way } = await linkCalled(at, "For the guests");
+    back();
+    expect(await mine.endLink(at, way, { withQuestions: false })).toEqual({ but: null });
+    expect([await opens(guests), await opens(link), (await mine.links(at)).length]).toEqual([NOTHING_HERE, { ...later, number: 2 }, 1]);
+  });
+
+  test("a link comes back for its last day, and not any more on the day after", async () => {
+    const { at } = await sends();
+    const back = hub.asItIs();
+    const [today, yesterday] = [(await mine.newLink(at, { name: "Until today", mayAsk: false, until: TODAY }))!, (await mine.newLink(at, { name: "Until yesterday", mayAsk: false, until: TODAY - 1 }))!];
+    back();
+    await mine.links(at);
+    expect([await opens(today), await opens(yesterday), there(at).ways.map(({ until }) => until)]).toEqual([{ ...payments, number: 1 }, NOTHING_HERE, [null, null, TODAY]]);
   });
 
   test("when it takes nothing right now, they hear that it shows something older", async () => {
@@ -572,9 +667,33 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     expect(home.files.size).toBe(0);
   });
 
+  test("a window isn't remembered: it is over with the next key, and nobody has its secret", async () => {
+    const { at } = await sends();
+    await mine.linkToOpen(at);
+    expect(there(at).ways.map(({ kind }) => kind)).toEqual(["owner", "link", "window"]);
+    await elsewhere(hub, home).links(at);
+    expect((JSON.parse(home.files.get(at)!) as { ways: { kind: string }[] }).ways.map(({ kind }) => kind)).toEqual(["owner", "link"]);
+  });
+
+  test("a map and a list that don't belong together are never remembered as one, also when a new version comes while a computer looks", async () => {
+    const { at } = await sends();
+    const second = aComputer();
+    hub.before = async (method, path) => {
+      if (method !== "GET" || !path.endsWith(at) || !isAMap(method, path)) return;
+      hub.before = null; // it has read the list, and now it gets the map
+      await mine.send(at, "Payments", later, { instead: 1 });
+    };
+    expect(await elsewhere(hub, second).links(at)).toHaveLength(1);
+    expect([hub.before, second.files.size]).toEqual([null, 0]);
+    await elsewhere(hub, second).links(at);
+    const { number, version, locked } = JSON.parse(second.files.get(at)!) as { number: number; version: string; locked: string };
+    expect([number, version]).toEqual([2, await versionOf(fromBase64(locked))]);
+  });
+
   test("a computer that can't remember anything does everything else the same", async () => {
     const no = () => Promise.reject(new Error("The disk is full."));
-    for (const memory of [{ all: no, read: no, keep: no }, { all: async () => ["half a name"], read: async () => "{ half a fi", keep: no }]) {
+    const broken = JSON.stringify({ number: 9, lock: 9, changes: 9, version: "", locked: "", ways: [null] });
+    for (const memory of [{ all: no, read: no, keep: no }, { all: async () => ["half a name"], read: async () => "{ half a fi", keep: no }, { all: async () => [], read: async () => broken, keep: no }]) {
       const whose = whatIsMine(own, { address: hub.address }, { memory });
       const { at, link } = await sends("Payments", payments, whose);
       const guests = (await whose.newLink(at, { name: "For the guests", mayAsk: true, until: null }))!;
@@ -870,8 +989,9 @@ describe("somebody opens a link [system-map: arrows/open-this-link, arrows/what-
     expect(await standsFor(at)).toBe("as sent");
     expect(there(at).opened).toBe(0);
     await wasOpened(linkIn(link));
-    await wasOpened(linkIn((await mine.linkToOpen(at)).link));
-    expect(there(at).opened).toBe(2);
+    const window = linkIn((await mine.linkToOpen(at)).link);
+    await wasOpened(window);
+    expect([there(at).opened, hub.heard.at(-1)!.headers.authorization]).toEqual([2, `Bearer ${(await madeOf(window.window!)).proof}`]);
     await wasOpened({ ...linkIn(link), secret: byChance(KEY) });
     expect(there(at).opened).toBe(2);
   });
