@@ -216,6 +216,14 @@ describe("somebody on the list [system-map: parts/commands]", () => {
 });
 
 describe("what somebody can do, and who goes [system-map: parts/commands]", () => {
+  test("what is new there is said before anything changes, and the line for a yes stays the last one", async () => {
+    const { short } = await sent();
+    await saysYes(await invites(short, "Marta", "--from", "Anna"), marta!);
+    const said = await type(nowhere(), ["people", short, "--change", "Marta", "--may", "read"], anna!);
+    expect(said.says).toMatch(/^Marta has said yes, and is on the list now\.\n\n/);
+    expect(lineIn(said.complains)).toEqual(["people", short, "--change", expect.any(String), "--may", "read", "--yes"]);
+  });
+
   test("changes after a yes, and counts at once", async () => {
     const { short } = await sent();
     await letsIn(short, "Marta", marta!, "--from", "Anna");
@@ -250,6 +258,7 @@ describe("what somebody can do, and who goes [system-map: parts/commands]", () =
     const { short } = await sent();
     await letsIn(short, "Marta", marta!, "--from", "Anna");
     expect(await complains(["people", short, "--leave"], anna!)).toContain("This map is yours, so you can't leave its list.");
+    expect(await complains(["people", short, "--end", "Marta"], marta!)).toBe(`That is you. To take yourself off the list: npx system-map-wiki people ${short} --leave`);
     expect(await withAYes(["people", short, "--leave"], marta!)).toContain("\nYou are off the list, and the map is gone from yours.");
     expect(await works(nowhere(), ["links"], marta!)).toBe("You have sent nothing, or you have taken all of it back.");
     expect(await works(nowhere(), ["people", short], anna!)).toContain("Marta has gone from the list.");
@@ -272,6 +281,16 @@ describe("what somebody can do, and who goes [system-map: parts/commands]", () =
 });
 
 describe("to whom a map belongs [system-map: parts/commands]", () => {
+  test("whoever was offered it, and has lost their key, gets their place back without it", async () => {
+    const { short } = await sent();
+    await letsIn(short, "Marta", marta!, "--from", "Anna");
+    await withAYes(["people", short, "--give-to", "Marta"], anna!);
+    const again: By = { home: empty("Marta's new home") };
+    await saysYes(linkIn(await works(nowhere(), ["people", short, "--again", "Marta"], anna!)), again);
+    expect(await complains(["people", short, "--take"], again)).toBe("Nobody has offered you this map.");
+    expect((await peopleAt(short, anna!)).people.at(-1)).toMatchObject({ name: "Marta", can: ["read", "ask"], takesIt: null });
+  });
+
   test("changes only when both have said so, and every link stays good", async () => {
     const { short, toRead } = await sent();
     await letsIn(short, "Marta", marta!, "--from", "Anna");

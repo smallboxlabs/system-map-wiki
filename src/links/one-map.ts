@@ -117,7 +117,7 @@ export const linksOf = ({ way, may }: Pick<WayIn, "way" | "may">, ways: readonly
 function whatIsNew(now: Opened | null, before: Opened | null, without: string): [string, News][] {
   if (!now) return [];
   const [seesAll, sawAll] = [now.keys.list !== null, before !== null && before.keys.list !== null]; // when that has changed, others are only seen now, or not any more
-  const wasThere = ({ way, proof }: WayIn) => before === null || (seesAll && !sawAll) || before.ways.some((its) => its.way === way && its.kind !== "invitation" && its.proof === proof);
+  const wasThere = ({ way, proof }: WayIn) => before === null || (seesAll && !sawAll) || before.ways.some((its) => its.way === way && its.proof === proof);
   const hasSaidSo = (way: string) => before === null || before.ways.some((its) => its.way === way && its.takes);
   const came = now.ways.flatMap((its): [string, News][] => {
     const { way, kind, name, may, isNew, takes } = its;
