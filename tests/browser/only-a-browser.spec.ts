@@ -2,6 +2,7 @@
 // comes back with her spare key when she has lost it.
 
 import { type Browser, devices, type Page } from "@playwright/test";
+import { office } from "../inside.ts";
 import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong as andHearsNothingWrong, theField } from "./open.ts";
 
@@ -190,6 +191,36 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   await phone.reload();
   await expect(news(phone).first()).toContainText("This browser was locked out on");
   for (const page of [phone, other]) await page.context().close();
+});
+
+test("a box of another map leads to theirs, and a browser that doesn't know them says what helps, on a phone [system-map: parts/browser]", async ({ browser, hub, watched, aComputer, sends }) => {
+  const anna = aComputer();
+  const short = await sends(anna);
+  const at = [...hub.there.keys()].find((key) => key.startsWith(`maps/${short}`))!.slice("maps/".length);
+  const outer = await sends(anna, office(`${hub.address}/${at}`));
+  const [toRead] = /http\S+#\S+/.exec((await anna.types(["links", outer]).ends).said)!;
+  const phone = await anew(browser, watched);
+  await saysYes(phone, await invites(anna, short, "Marta"));
+  const spare = await writesItDown(phone);
+  await phone.goto(toRead);
+  await phone.locator(".picture .door").tap();
+  await press(phone, "Open it from my maps");
+  await expect(phone).toHaveTitle(NAME);
+  await press(phone, "Back to The office");
+  await expect(phone).toHaveTitle("The rooms · The office");
+  await phone.context().close();
+
+  const other = await anew(browser, watched);
+  await other.goto(toRead);
+  await other.locator(".picture .door").tap();
+  await press(other, "Open it from my maps");
+  await expect(news(other).first()).toHaveText("That map opens here for whoever has a place at it.");
+  await expect(other.locator("main")).toContainText(`When you have System Map Wiki on a computer, you open it with this: npx system-map-wiki links ${short} --open`);
+  await seesNothingWrong(other, "nobody they know wants a map");
+  await typesIt(other, spare);
+  await press(other, "No, only show them here");
+  await expect(other).toHaveTitle(NAME); // that is what they wanted
+  await other.context().close();
 });
 
 test("an invitation that somebody has used says so, and whoever that was comes back with their spare key", async ({ browser, watched, aComputer, sends }) => {

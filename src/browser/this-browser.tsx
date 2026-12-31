@@ -2,13 +2,15 @@
 
 import { type ReactNode, useState } from "react";
 import { nameIn } from "../core/index.ts";
-import { type Asked, hubOfPage, type InABrowser, isInvitation, type Link, type No, readLink, toConnect, whatItIs, whenOver } from "../links/index.ts";
+import { addressAlone, type Asked, hubOfPage, type InABrowser, isInvitation, type Link, mineThere, myMaps, type No, readLink, toConnect, whatItIs, whenOver } from "../links/index.ts";
 import { Cannot } from "./Fields.tsx";
 import { type Connected, type Kept, keptHere } from "./kept.ts";
+import { today } from "./today.ts";
 
 /** The hub to which this page belongs. It can ask no other one. */
 export const HERE = hubOfPage(window.location.origin);
 export const whyIn = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+export const mineWith = (its: InABrowser) => mineThere(its, HERE, today());
 
 /** What this browser is called, and whether somebody has put the page on the home screen of their phone. */
 export const ITS_NAME = whatItIs(navigator.userAgent, navigator.maxTouchPoints > 1);
@@ -20,28 +22,47 @@ export const OnAnIPhone = ({ children }: { children: ReactNode }) => (/ on an iP
 
 /**
  * What stands here: nothing yet, what somebody can do in a browser that knows nothing, the button to connect it, an invitation, their maps, or the question that
- * they answer when they have typed their spare key. "isAgain": it is connected already, and somebody has opened one more code.
+ * they answer when they have typed their spare key. "isAgain": it is connected already, and somebody has opened one more code. "wants": they have come through a box
+ * of another map, and this is the address of the one inside it.
  */
 export type Now =
   | { is: "nothing yet" }
-  | { is: "out"; says?: string | undefined }
+  | { is: "out"; says?: string | undefined; wants?: string | null }
   | { is: "asked"; open: string }
   | { is: "invited"; link: Link; its: Kept | null; says?: string | undefined }
-  | { is: "in"; its: Connected; isAgain?: boolean }
+  | { is: "in"; its: Connected; isAgain?: boolean; says?: string | undefined }
   | { is: "mine"; its: InABrowser; says?: string | undefined }
   | { is: "back"; its: InABrowser; typed: string };
 export type Goes = (now: Now) => void;
 
+const FOR_WHOEVER_HAS_A_PLACE = "That map opens here for whoever has a place at it.";
+const NOT_THEIRS = "That map isn't among yours. Whoever keeps it can invite you.";
 const HAS_ITS_OWN = "Your own key lies in this browser, so no computer can let it in. Type your spare key on that computer first. Then this browser is out, and you connect it there.";
+
+/** With what this browser opens the map at that address. Null: it isn't among theirs. When nobody can tell right now, this throws. */
+export async function linkInto(address: string, its: Kept): Promise<string | null> {
+  if ("mine" in its) {
+    const mine = mineWith(its.mine);
+    return (await mine.all()).some((one) => one.address === address) ? (await mine.linkToOpen(address)).link : null;
+  }
+  const maps = (await myMaps(its.key, HERE))?.maps;
+  const one = maps?.find((one) => one.address === address);
+  if (!maps || one?.link === null) throw new Error("It doesn't open here right now.");
+  return one?.link ?? null;
+}
 
 /** By what lies in this browser, and by what stands in the address. "says" is what has just happened. */
 export async function whatStandsHere(says?: string): Promise<Now> {
-  const [its, open, link] = [await keptHere(), toConnect(window.location.hash), theInvitationIn(window.location.hash)];
+  const { hash } = window.location;
+  const [its, open, link, wants] = [await keptHere(), toConnect(hash), theInvitationIn(hash), addressAlone(hash)];
   if (link) return "cannot" in link ? { is: "out", says: link.cannot } : { is: "invited", link, its, says };
-  if (!its) return open ? { is: "asked", open } : { is: "out", says };
+  if (!its) return open ? { is: "asked", open } : { is: "out", says: wants ? FOR_WHOEVER_HAS_A_PLACE : says, wants };
+  const opens = wants && (await linkInto(wants, its).catch(() => "")); // then their maps stand here, and say themselves what is wrong
+  if (opens) return window.location.replace(opens), { is: "nothing yet" }; // and the way back leads to where they have clicked
+  if (opens === null && wants) return clearAddress(), whatStandsHere(NOT_THEIRS);
   if ("mine" in its) return open && (await whenOver(its.mine, HERE).catch(() => null)) ? { is: "asked", open } : { is: "mine", its: its.mine, says: open ? HAS_ITS_OWN : says };
   const isAnother = open !== null && its.waits !== undefined && its.waits.open !== open; // they have made a new code, and this browser still waits with the old one
-  return isAnother ? { is: "asked", open } : { is: "in", its, isAgain: open !== null && !its.waits && !isOnTheHomeScreen };
+  return isAnother ? { is: "asked", open } : { is: "in", its, isAgain: open !== null && !its.waits && !isOnTheHomeScreen, says };
 }
 
 /** An invitation, wherever it stands in this. Null: there is none. */

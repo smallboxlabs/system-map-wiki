@@ -50,6 +50,7 @@ export function About() {
       <ul className="signs">
         <li>
           <span className="sign box" /> <strong>A box</strong> is a part of the system, and what it is responsible for.{hasDoors && ' "Look inside" shows the parts in it.'}
+          {map.parts.some((p) => p.itsMap) && " Some boxes have a map of their own, which somebody else keeps."}
         </li>
         <li>
           <span className="sign">→</span> <strong>An arrow</strong> begins at whoever asks or does something. Its page says what both sides can count on.

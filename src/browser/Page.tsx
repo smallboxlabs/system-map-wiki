@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useMemo } from "react";
 import { type AnyPage, around, type Arrow, ended, inShort, type Known, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, wordsOnPage } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { titleOf, useHere } from "./here.ts";
+import { Inside } from "./Inside.tsx";
 import { Said } from "./Said.tsx";
 import { insideOf } from "./where.ts";
 
@@ -192,13 +193,7 @@ function WhatBelongsToIt({ part }: { part: Part }) {
           </p>
         )}
       </Links>
-      {part.itsMap && (
-        <Under heading="Inside it">
-          <p>
-            A map of its own, which somebody else keeps.{part.itsMap.version !== null && ` This box was drawn from version ${part.itsMap.version} of it.`}
-          </p>
-        </Under>
-      )}
+      {part.itsMap && <Inside key={part.page} part={part} its={part.itsMap} />}
       <Links heading="What it asks or tells" to={map.arrows.filter((a) => a.from.includes(part.name))} />
       <Links heading="What it is asked or told" to={map.arrows.filter((a) => a.to === part.name)} />
       <Fact heading="Who knows it" says={part.talkTo} />

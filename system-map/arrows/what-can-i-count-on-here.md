@@ -21,6 +21,7 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - A mistake in one file doesn't hide the rest. The page shows everything else, and says which file and which line is wrong.
 - The map opens at the whole system that the team is building. When something wider stands around that, its name stands above the picture, and leads there.
 - Every box and every arrow is seen in a picture. A box with parts inside it shows their names, and opens.
+- A box can have a map of its own, which somebody else keeps. When people look inside, they come to that one with what they may do there, and a way back stands above it.
 - Every box, arrow and event has an address of its own. Whoever gets it sees the same page, beside the same picture.
 - Every picture can be copied for an AI of their own, with an explanation that needs nothing else: where the picture stands, what it is for, what can be counted on in it and why, and what nobody has decided yet. So they can talk it over with an AI that has never heard of the system.
   - Turned down: one button for the picture and the words together. Which of the two arrives can differ from one chat to the next, and whoever pastes them may not notice.

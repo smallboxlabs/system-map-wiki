@@ -3,6 +3,7 @@
 
 import { type Browser, devices, type Page } from "@playwright/test";
 import { codeToScan } from "../../src/links/index.ts";
+import { office } from "../inside.ts";
 import { type Computer, fits, inDays, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong, theField } from "./open.ts";
 
@@ -138,6 +139,41 @@ test("the phone follows what they do on their computer, and says what others hav
   await patrick.types(["links"]).ends;
   await phone.reload();
   await expect(phone.getByRole("listitem")).toHaveCount(2);
+  await phone.context().close();
+});
+
+test("a box of somebody's map leads to one in which they have a place themselves, and it opens from their own maps, on a phone [system-map: parts/browser]", async ({ page, browser, hub, watched, aComputer, sends }) => {
+  const [patrick, marta] = [aComputer(), aComputer()];
+  const rooms = await sends(marta);
+  const { said } = await marta.types(["people", rooms, "--invite", "Patrick", "--from", "Marta"]).ends;
+  await patrick.types(["open", "--yes"], { pastes: /http\S+#\S+/.exec(said)![0] }).ends;
+  const at = [...hub.there.keys()].find((key) => key.startsWith(`maps/${rooms}`))!.slice("maps/".length);
+  const outer = await sends(marta, office(`${hub.address}/${at}, version 1`));
+  const [toRead] = /http\S+#\S+/.exec((await marta.types(["links", outer]).ends).said)!;
+  const { ends, link } = await showsACode(page, patrick);
+  const phone = await aPhone(browser, watched);
+  await connects(page, phone, link);
+  await page.close();
+  await ends;
+  await expect(theirMaps(phone)).toHaveText([NAME], GOES_BY);
+
+  await phone.goto(toRead);
+  await phone.locator(".picture .door").tap();
+  await expect(phone.getByRole("article")).toContainText("There is no link to it in this box. Whoever has a place at that map opens it from their own maps.");
+  await press(phone, "Open it from my maps");
+  await expect(phone).toHaveTitle(NAME);
+  expect(phone.url()).not.toContain("~");
+  await phone.goBack(); // it leads to where they have clicked, and not to a page that sends them on again
+  await expect(phone).toHaveTitle("The rooms · The office");
+  await press(phone, "Open it from my maps");
+  await expect(phone).toHaveTitle(NAME);
+  await press(phone, "Back to The office");
+  await expect(phone).toHaveTitle("The rooms · The office");
+
+  await phone.goto(`${hub.address}/my#6Tn4GkBybTYQUi2Vr2ZREa`);
+  await expect(say(phone)).toHaveText("That map isn't among yours. Whoever keeps it can invite you.");
+  await expect(theirMaps(phone)).toHaveText([NAME]);
+  expect(phone.url()).toBe(`${hub.address}/my`);
   await phone.context().close();
 });
 

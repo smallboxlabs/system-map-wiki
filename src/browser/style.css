@@ -135,6 +135,32 @@ header h1 {
   font-weight: 400;
 }
 
+/* whoever has come through a box of another map: the way back stands above everything else */
+.back {
+  flex: 1 0 100%;
+  display: flex;
+  min-width: 0;
+}
+
+.back button {
+  overflow: hidden;
+  margin: -5px -9px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-soft);
+  font: 500 14px/1.4 var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.back button:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
 header nav [aria-current] {
   font-weight: 600;
 }
@@ -769,6 +795,10 @@ article li > ul {
 
 article li > ul > li {
   margin-bottom: 4px;
+}
+
+.inside button {
+  margin-top: 9px;
 }
 
 /* something for whoever comes back */

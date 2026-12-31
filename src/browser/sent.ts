@@ -23,6 +23,8 @@ if (isAnInvitation) window.location.replace(linkToSayYes(link));
 
 /** Does this page stand on the hub, and has somebody sent this map? Then nobody can change it. */
 export const IS_SENT: boolean = link !== null || noLink === NO_KEY;
+/** Where this map stands in the hub. */
+export const ADDRESS: string = link?.address ?? "";
 /** What every address on this page begins with. */
 export const BEFORE = `#${link ? link.secret : ""}`;
 
@@ -86,7 +88,7 @@ export const readBeside = (sent: Sent): Promise<Now> =>
       done(now);
     };
     const timer = setTimeout(() => end({ all: null, trouble: TOO_LONG }), PATIENCE);
-    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day, number: sent.number ?? null, toTry: sent.toTry === true, link: null }, trouble: "" }));
+    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day, number: sent.number ?? null, toTry: sent.toTry === true, inside: sent.inside ?? {}, link: null }, trouble: "" }));
     reader.addEventListener("error", (e) => end({ all: null, trouble: e.message ? NOT_READABLE : HALF_THERE })); // a browser gives a reason when it has begun, and none when it couldn't
     reader.postMessage(sent);
   });

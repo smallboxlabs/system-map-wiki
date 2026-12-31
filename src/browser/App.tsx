@@ -1,6 +1,6 @@
 // The whole page: on the left the map, the same as a list, or the questions, and beside it the page of what was clicked.
 
-import { type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { findPage, inShort, level, named, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
 import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
@@ -10,6 +10,7 @@ import { type ItsLink, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
 import { type Here, HereContext, useHere } from "./here.ts";
+import { WayBack } from "./Inside.tsx";
 import { List } from "./List.tsx";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
@@ -42,6 +43,7 @@ export function App() {
   return (
     <Instead>
       <p>{trouble || "Reading the map"}</p>
+      {trouble && <WayBack />}
       {trouble && <WhatItIs />}
     </Instead>
   );
@@ -57,7 +59,7 @@ export const Instead = ({ children }: { children: ReactNode }) => (
 
 type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, link }, trouble, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link }, trouble, askNow, ways }: It) {
   const itsPlace = link?.address ?? map.name; // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -79,13 +81,15 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   const lookedLast = link?.before ?? atFirst; // what stood there when somebody opened this page, and at a link when they were there last
   const first = useMemo(() => new Map(lookedLast.map((q) => [q.id, q.answers.length])), [lookedLast]);
   const isWhole = wrong.length === 0;
+  const [enters, setEnters] = useState(""); // the box whose door somebody has just clicked, when a map of its own is behind it
+  const onEntered = useCallback(() => setEnters(""), []);
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, sent, number, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
+      map, questions, shared, you, sent, number, toTry, link, inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, sent, number, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
+    [map, questions, shared, you, sent, number, toTry, link, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -214,6 +218,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
     if (!isAboutThePicture) fold("page", false);
     if (next.question) unfold(next.question, true);
     leave(addressOf(known, nameOf(next), next.part), next.question ? at(next.question) : TITLE, next.part === part ? ".page" : ".picture", isAboutThePicture ? "map" : view);
+    if (link?.matches(".door") && map.parts.some((p) => p.page === next.page && p.itsMap)) setEnters(next.page);
   };
   const itself = addressOf(known, nameOf({ page: open, question }), part); // the address of what is open now
   const its = addressOf(known, open, part); // and of the page, when that is a question on it
@@ -269,6 +274,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
     <HereContext value={here}>
       <div className={isFolded ? "wiki folded" : "wiki"} onClick={follow}>
         <header>
+          <WayBack />
           {/* Chrome doesn't move a name into sight when a sliver of it can be seen */}
           <nav aria-label="Where you are on the map" onFocus={({ target }) => target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
             {names.map(({ to, name }, i) => {

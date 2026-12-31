@@ -30,12 +30,12 @@ function Mine() {
       <h1 ref={place} tabIndex={-1}>
         {now.is === "invited" ? "An invitation" : "Your maps"}
       </h1>
-      {now.is === "out" && <Out says={now.says} goes={goes} />}
+      {now.is === "out" && <Out says={now.says} wants={now.wants ?? null} goes={goes} />}
       {now.is === "asked" && <Connect open={now.open} goes={goes} />}
       {now.is === "invited" && <Invited link={now.link} its={now.its} says={now.says} goes={goes} />}
       {now.is === "back" && <IsIt its={now.its} typed={now.typed} goes={goes} />}
       {now.is === "mine" && <Theirs its={now.its} says={now.says} goes={goes} />}
-      {now.is === "in" && (now.its.waits ? <Waits own={now.its.key} its={now.its.waits} goes={goes} /> : <Maps own={now.its.key} isAgain={now.isAgain === true} goes={goes} />)}
+      {now.is === "in" && (now.its.waits ? <Waits own={now.its.key} its={now.its.waits} goes={goes} /> : <Maps own={now.its.key} says={now.isAgain ? IS_CONNECTED : (now.says ?? "")} goes={goes} />)}
     </>
   );
 }
@@ -123,7 +123,9 @@ type AtAMap = { number: number | null; asked: Asked | null; waits: { counts: num
 const SOON = 15_000;
 const MOST_AT_ONCE = 40; // the hub says no to more than fifty requests in ten seconds
 
-function Maps({ own, isAgain, goes }: { own: Hidden; isAgain: boolean; goes: Goes }) {
+const IS_CONNECTED = "This browser is connected already. For another code, disconnect it first.";
+
+function Maps({ own, says, goes }: { own: Hidden; says: string; goes: Goes }) {
   const [its, setIts] = useState<Its | null>(null);
   const [there, setThere] = useState<ReadonlyMap<string, AtAMap>>(new Map());
   const [trouble, setTrouble] = useState("");
@@ -172,7 +174,7 @@ function Maps({ own, isAgain, goes }: { own: Hidden; isAgain: boolean; goes: Goe
   return (
     <>
       {days.length > 0 && <AnotherWaits from={Math.min(...days)} />}
-      <p role="status">{trouble || (isAgain && "This browser is connected already. For another code, disconnect it first.")}</p>
+      <p role="status">{trouble || says}</p>
       {its && (its.maps.length ? <ul className="maps">{its.maps.map(({ address, name, link }) => <ItsMap key={address} name={name} link={link} there={there.get(address)} />)}</ul> : <p>There is no map yet. What you send from your computer stands here at once, and so does every map at which somebody lets you in.</p>)}
       {its && (
         <Part title="This browser">

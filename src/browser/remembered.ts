@@ -1,5 +1,5 @@
-// What the browser remembers for whoever sits in front of it: their name, which questions were theirs, and at a link what they have seen there. It is
-// about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
+// What the browser remembers for whoever sits in front of it: their name, which questions were theirs, and at a link what they have seen there, and where they
+// have come from. It is about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
 
 import type { Question } from "../core/index.ts";
 import { isKey, type Link, newKey } from "../links/index.ts";
@@ -13,26 +13,27 @@ const OWN = "system-map-wiki: own key";
 const asked = (where: string) => `system-map-wiki: asked at ${where}`;
 
 let isOff = false;
-/** In a map that somebody has sent only to read, nothing is remembered. What was remembered in a wiki of one's own doesn't belong there either. */
+/** In a map that somebody has sent only to read, nothing is remembered for longer than its window is open. What was remembered in a wiki of one's own doesn't belong there either. */
 export const rememberNothing = (): void => void (isOff = true);
 
 type Memory = () => Storage;
 const always: Memory = () => localStorage;
 /** Until this window is closed. */
 const here: Memory = () => sessionStorage;
+const says = (from: Memory) => !isOff || from === here;
 
 function get(what: string, from = always): unknown {
-  if (isOff) return null;
+  if (!says(from)) return null;
   try {
     return JSON.parse(from().getItem(what) ?? "null");
   } catch {
     return null;
   }
 }
-function keep(what: string, says: unknown, to = always): void {
-  if (isOff) return;
+function keep(what: string, its: unknown, to = always): void {
+  if (!says(to)) return;
   try {
-    to().setItem(what, JSON.stringify(says));
+    to().setItem(what, JSON.stringify(its));
   } catch {
     // this browser doesn't want to
   }
@@ -85,3 +86,13 @@ export function windowHere({ address, secret }: Pick<Link, "address" | "secret">
   return link === secret ? window : undefined;
 }
 export const keepWindow = ({ address, secret }: Link, window: string): void => keep(at("window", address), `${secret}~${window}`, here);
+
+/* ---------- inside a box of another map ---------- */
+
+/** The map from which somebody has come to this one: what it is called, and the whole address of the page on which they were. */
+export type WayBack = { name: string; to: string };
+export const keepWayBack = (address: string, { name, to }: WayBack): void => keep(at("the way back", address), { name, to }, here);
+export function wayBackTo(address: string): WayBack | null {
+  const its = get(at("the way back", address), here) as Partial<WayBack> | null;
+  return typeof its?.name === "string" && its.to?.startsWith(`${window.location.origin}/`) ? { name: its.name, to: its.to } : null;
+}

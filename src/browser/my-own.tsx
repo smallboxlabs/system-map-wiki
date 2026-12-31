@@ -3,16 +3,15 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { dayInWords, nameIn } from "../core/index.ts";
-import { ASKING, firstKey, type Found, goOnThere, type InABrowser, type Invitation, invitationInWords, isWrittenDown, letIn, type Link, linkTo, lockOthersOut, type Looked, mineThere, myMaps, type No, readInvitation, sayYesThere, toConnect, whatTheyCan, whenOver } from "../links/index.ts";
+import { ASKING, firstKey, type Found, goOnThere, type InABrowser, type Invitation, invitationInWords, isWrittenDown, letIn, type Link, linkTo, lockOthersOut, type Looked, type No, readInvitation, sayYesThere, SHORT, toConnect, whatTheyCan, whenOver } from "../links/index.ts";
 import { Does, Line, Part, Typed } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
 import { whileInSight } from "./in-sight.ts";
 import { forgetHere, keepHere, type Kept, keptHere } from "./kept.ts";
 import { TheSpareKey, WithTheKey } from "./spare-key.tsx";
-import { clearAddress, ClosedMap, type Goes, HERE, isOnTheHomeScreen, type Now, OnAnIPhone, OneMap, theInvitationIn, whatStandsHere, whyIn } from "./this-browser.tsx";
+import { clearAddress, ClosedMap, type Goes, HERE, isOnTheHomeScreen, linkInto, mineWith, type Now, OnAnIPhone, OneMap, theInvitationIn, whatStandsHere, whyIn } from "./this-browser.tsx";
 import { today } from "./today.ts";
 
-const mineWith = (its: InABrowser) => mineThere(its, HERE, today());
 /** What goes wrong stands under the button that has done it. */
 const or = <Its extends object>(does: Promise<Its>): Promise<Its | No> => does.catch((e: unknown) => ({ cannot: whyIn(e) }));
 
@@ -31,11 +30,6 @@ async function whatItOffers(link: Link, its: Kept | null): Promise<{ offers: Inv
     const hasToWrite = "mine" in its && its.mine.spare !== undefined; // their spare key still waits on the other page
     return isOnTheHomeScreen || hasToWrite ? theirMaps(its) : { opens };
   }
-}
-async function linkInto(address: string, its: Kept): Promise<string | null> {
-  if ("key" in its) return (await myMaps(its.key, HERE))?.maps.find((one) => one.address === address)?.link ?? null;
-  const mine = mineWith(its.mine);
-  return (await mine.all()).some((one) => one.address === address) ? (await mine.linkToOpen(address)).link : null;
 }
 
 const ALREADY = "I have maps already";
@@ -174,7 +168,7 @@ export function IsIt({ its, typed, goes }: { its: InABrowser; typed: string; goe
 
 const NOTHING = "That is no invitation, no link from your computer, and no spare key. Of a link all of it is needed, also what stands behind the #.";
 
-export function Out({ says, goes }: { says: string | undefined; goes: Goes }) {
+export function Out({ says, wants, goes }: { says: string | undefined; /** The address of the map that they wanted to open. */ wants: string | null; goes: Goes }) {
   const look = async (pasted: string): Promise<Now | No> => {
     const [open, link] = [toConnect(pasted), theInvitationIn(pasted)];
     if (open) return { is: "asked", open };
@@ -185,6 +179,11 @@ export function Out({ says, goes }: { says: string | undefined; goes: Goes }) {
   return (
     <>
       <div role="status">{says && <p>{says}</p>}</div>
+      {wants && (
+        <p>
+          When you have System Map Wiki on a computer, you open it with this: <Line says={`links ${wants.slice(0, SHORT)} --open`} />
+        </p>
+      )}
       <p>Your maps can stand here: those at which others have let you in, and those that you have sent. This browser doesn't know you yet.</p>
       <Typed label="An invitation, a link from your computer, or your spare key" does="Go on" ask={look} then={goes} />
       <ul>

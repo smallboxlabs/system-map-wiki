@@ -56,7 +56,7 @@ export function Does<Its extends object>({ does, says = does, isQuiet = false, a
 }
 
 /** One thing after the other: a second click while the first one is still being done does nothing. */
-function useAsking<Its extends object>(ask: () => Promise<Its | No>, then: (its: Its) => void) {
+export function useAsking<Its extends object>(ask: () => Promise<Its | No>, then: (its: Its) => void) {
   const [isBusy, setIsBusy] = useState(false);
   const [cannot, setCannot] = useState("");
   const go = async () => {

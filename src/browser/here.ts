@@ -3,6 +3,7 @@
 import { createContext, use } from "react";
 import { partNamed, type Question, type SystemMap, type Texts } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
+import type { Inside } from "../links/index.ts";
 import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings } from "./beside.ts";
 import type { Ways } from "./server.ts";
@@ -22,6 +23,11 @@ export type Here = {
   toTry: boolean;
   /** The link to ask that somebody has opened. Null, when it was another one, or none. */
   link: ItsLink | null;
+  /** The links that lie in its boxes, when it was opened with one. */
+  inside: Inside;
+  /** The box whose door somebody has just clicked, when a map of its own is behind it. Its page goes there at once, and says so, because that happens only once. */
+  enters: string;
+  onEntered: () => void;
   /** What somebody can do here with a question. Null in a map that was only sent to look at. */
   ways: Ways | null;
   /** All pictures of such a map. They were drawn beside the page already. */

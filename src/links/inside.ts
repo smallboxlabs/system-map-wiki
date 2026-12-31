@@ -2,12 +2,18 @@
 // inside. It stands in the locked map, beside its files, and nowhere else. Which box leads where, the files say, and what they mean this part doesn't know.
 
 import { isInvitation } from "./keys.ts";
-import { type Link, linkTo, readLink } from "./link.ts";
+import { isAddress, type Link, linkTo, readLink, yourMapsAt } from "./link.ts";
 
 /** The links by the pages of their boxes: "parts/payments". */
 export type Inside = Record<string, string>;
 /** Where a box leads, as the files of the map say it: its page, and the address of the other map, without anything that opens it. */
 export type Leads = { box: string; at: string };
+/** Its two halves: the hub, and the address there. */
+export const whereItStands = (at: string): { hub: string; address: string } => ({ hub: at.slice(0, at.lastIndexOf("/")), address: at.slice(at.lastIndexOf("/") + 1) });
+/** Without a link somebody opens it from their own maps, and that page gets only the address. */
+export const amongYourMaps = (at: string): string => `${yourMapsAt(whereItStands(at).hub)}#${whereItStands(at).address}`;
+/** The address behind the # there, when it stands alone. */
+export const addressAlone = (hash: string): string | null => (isAddress(hash.slice(1)) ? hash.slice(1) : null);
 
 /**
  * The link in this box, when it leads where the box says. Anybody can have sent the map, so everything else that lies there is passed over: a link to another hub

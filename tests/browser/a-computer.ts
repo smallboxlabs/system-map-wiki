@@ -1,7 +1,7 @@
 // Computers of somebody, for the tests of what belongs to a person and to no map: the window that a command opens in their browser, and the page with all of
 // their maps on their phone. The commands run here in the same program, and the hub isn't on the internet.
 
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test as plain } from "@playwright/test";
@@ -17,7 +17,7 @@ export const NAME = "An example: booking a meeting room";
 /** "types" is one command there, and with a page the window opens in that one. "ends" says how it has ended, and everything that the terminal has said. */
 export type Computer = { fileOf: () => string; types: (args: string[], how?: { page?: Page; folder?: string; pastes?: string }) => { ends: Promise<{ status: number; said: string }> } };
 
-export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Computer) => Computer; sends: (by: Computer) => Promise<string>; watched: (page: Page) => void }>({
+export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Computer) => Computer; sends: (by: Computer, map?: Record<string, string>) => Promise<string>; watched: (page: Page) => void }>({
   hub: async ({}, use) => {
     const hub = await aHub({ page: PAGE });
     await use(hub);
@@ -42,10 +42,16 @@ export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Compute
     });
     for (const home of homes) rmSync(home, { recursive: true, force: true, maxRetries: 5 });
   },
-  /** They send the map of their project, and hear its short name. */
+  /** They send the map of their project, and hear its short name. "map" are its files, when it is another one than the room booking. */
   sends: async ({ hub }, use) =>
-    use(async (by) => {
+    use(async (by, map) => {
       const { folder, throwAway } = copyOf("examples/room-booking");
+      if (map) rmSync(path.join(folder, "system-map"), { recursive: true });
+      for (const [name, text] of Object.entries(map ?? {})) {
+        const file = path.join(folder, "system-map", name);
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, text);
+      }
       const { status, said } = await by.types(["link", "--hub", hub.address, "--yes"], { folder }).ends;
       throwAway();
       if (status !== 0) throw new Error(said);
