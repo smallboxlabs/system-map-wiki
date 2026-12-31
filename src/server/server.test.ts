@@ -40,6 +40,40 @@ const rooms = askedIn("examples/room-booking");
 const TEN = "nobody-comes-at-ten-mxmzv340"; // nobody has answered it
 const FREE = "room-2-was-free-and-somebody-sat-in-it-mxor0qyo"; // one has
 
+describe("what is inside this box? [system-map: parts/server, arrows/is-there-anything-new, arrows/open-the-wiki]", () => {
+  const TO = "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT";
+  const asked: string[] = [];
+  const inside = async (box: string) => (asked.push(box), box === "parts/desk" ? { to: TO } : { cannot: "Nobody gets in there." });
+  const theirs = { day: "2026-12-30" };
+  const ask = async (its: Partial<Parameters<typeof door>[0]>, body: unknown, headers: Record<string, string> = {}) => {
+    asked.length = 0;
+    const app = door({ files: pretend(roomBooking), today: () => "2026-12-31", page, ...its });
+    const answer = await app.request("/api/inside", { method: "POST", headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    return { status: answer.status, says: (await answer.json()) as unknown, keeps: answer.headers.get("cache-control") };
+  };
+
+  test("whoever has opened the wiki says it, and nobody keeps the answer, because a key stands in it", async () => {
+    for (const sent of [undefined, theirs]) {
+      expect(await ask({ inside, ...(sent && { sent }) }, { box: "parts/desk" })).toEqual({ status: 200, says: { to: TO }, keeps: "no-store" });
+      expect(asked).toEqual(["parts/desk"]);
+      expect(await ask({ inside, ...(sent && { sent }) }, { box: "parts/page" })).toMatchObject({ status: 404, says: { cannot: "Nobody gets in there." } });
+    }
+  });
+  test("a strange page gets nothing, and neither does one that says no box", async () => {
+    expect((await ask({ inside }, { box: "parts/desk" }, { origin: "https://a-stranger.example" })).status).toBe(403);
+    expect((await ask({ inside, sent: theirs }, { box: "parts/desk" }, { origin: "https://a-stranger.example" })).status).toBe(403);
+    expect((await ask({ inside, sent: theirs }, { box: "parts/desk" }, { "content-type": "text/plain" })).status).toBe(415);
+    for (const none of [{}, { box: 7 }, null]) expect((await ask({ inside }, none)).status).toBe(400);
+    expect(asked).toEqual([]);
+    expect((await ask({}, { box: "parts/desk" })).status).toBe(404); // nobody here knows
+  });
+  test("nothing else goes through that door in a map that was sent", async () => {
+    const app = door({ files: pretend(roomBooking), today: () => "2026-12-31", page, inside, sent: theirs });
+    const answer = await app.request("/api/questions", { method: "POST", headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json" }, body: JSON.stringify(QUESTION) });
+    expect([answer.status, ((await answer.json()) as { cannot: string }).cannot]).toEqual([403, "Somebody has sent this map to look at. Nothing can be changed here."]);
+  });
+});
+
 describe("what stands there now? [system-map: arrows/is-there-anything-new]", () => {
   const all = async (files: Pretended) => (await (await get(files, "/api/map")).json()) as Everything;
 

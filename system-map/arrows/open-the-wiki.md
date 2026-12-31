@@ -12,6 +12,7 @@ aside: yes
 - They get the address when the page can be opened, and not before.
 - On your own computer it is the next address that is free. A shared wiki has a fixed one. When something else stands there, it doesn't open, and says so.
 - A map that somebody else has sent opens here like any other, and nobody can change it. So does one that you are about to send, as others will see it.
+- When somebody looks inside a box that has a map of its own, the server asks them what opens that one. It doesn't know it itself.
 - When one of your maps has to open in your browser, the server leads the browser to its link. The command that starts the browser has only an address of this computer, made by chance and good for one visit.
   - Why: other programs on this computer can read what stands behind a command, and the key stands in the link.
 - For what no terminal may show there is a window for one person. It opens on this computer only, for one visit, and what stands in it comes only to the browser that was led there. When that page is closed, the window is over.

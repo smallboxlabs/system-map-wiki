@@ -2,12 +2,12 @@
 // puts a link to that map into its box, for everybody who can open this one, or takes it out again. The link itself is never said here.
 
 import { read } from "../core/index.ts";
-import type { Files } from "../files/index.ts";
-import { ALL, type AtTheLink, atTheLink, type Found, isAddress, isInvitation, type Link, linkInside, linkTo, markOf, MAY, openLink, readLink, type Sent, whereItStands } from "../links/index.ts";
+import { type Files, linkFileIn } from "../files/index.ts";
+import { ALL, type AtTheLink, atTheLink, type Found, type Inside, isAddress, isInvitation, type Link, linkInside, linkTo, markOf, MAY, type No, NOTHING_HERE, openLink, readLink, type Sent, whereItStands } from "../links/index.ts";
 import { type Around, isAgreed } from "./around.ts";
 import { type Box, boxesOf, boxesThere, FOR_A_BOX, itLeaves, openBoxes } from "./boxes.ts";
 import { LONGEST_NAME } from "./its-links.ts";
-import { hostOf, nameIt, oneThatOpens, sentOn, short, type Them, whoSends } from "./links.ts";
+import { hostOf, nameIt, oneThatOpens, sentOn, short, type Them, whatIsWrong, whoSends } from "./links.ts";
 
 const HOW = "npx system-map-wiki inside";
 const NOT_THERE = "This map doesn't stand in the hub, so nobody opens it with a link. To send it: npx system-map-wiki link";
@@ -89,23 +89,72 @@ export async function insideForAProgram(files: Files, around: Around, said: stri
   return true;
 }
 
-/** The map inside a box, with what people ask there: with their own place at that map, or with the link in the box. */
+/* ---------- the way into it ---------- */
+
+/** The address that opens the map inside a box in a browser, the map itself as it stands there, and what people ask at it. */
+export type WayIn = { hub: string; address: () => Promise<string>; sent: () => Promise<Sent>; asked: () => Promise<AtTheLink | null> };
+/** What lies in the boxes of the outer map, and in which hub that one stands. */
+type Outer = { inside: Inside | undefined; hub: string };
+
+export const NO_BOX = { cannot: "This box has no map of its own any more. Load the page again." };
+const NO_PLACE = "You have no place at that map, and no link to it lies in this box. Whoever keeps it can let you in.";
+const NO_LINK = "No link to it lies in this box. Whoever has a place at that map opens it from their own maps.";
+const NOT_NOW = { cannot: "What is inside can't be found out right now. Try it again in a moment. When that doesn't help, tell whoever has started this wiki: they can read why." };
+const HAS_ENDED = "The link in this box opens nothing any more. Whoever keeps that map has ended it, or has taken the map back. Ask them.";
+
+/** First it is their own place at that map, because with it they can do most. Otherwise it is the link in the box. "withOwn" is false where others sit in front of the page, too. */
+export async function wayInto({ page, itsMap: { at } }: Box, me: Them | null, outer: Outer | null, { withOwn }: { withOwn: boolean }): Promise<WayIn | No> {
+  const one = withOwn ? (await me?.all())?.find((m) => `${m.hub || me!.hub.address}/${m.address}` === at) : undefined;
+  const stands = one && (await me!.look([one])).get(one.address)!;
+  const { hub } = whereItStands(at);
+  if (stands?.is === "as sent" || stands?.is === "something else")
+    return { hub, address: async () => (await me!.linkToOpen(one!.address)).link, sent: () => me!.get(one!.address), asked: async () => (stands.asked ? me!.questionsAt(one!.address) : null) };
+  const link = outer && linkInside(outer.inside, { box: page, at }, outer.hub);
+  const opened = link && (await openLink(link));
+  if (!opened) return { cannot: stands ? `"${one!.name}" can't be opened. ${whatIsWrong(stands)}` : withOwn ? NO_PLACE : NO_LINK };
+  if ("cannot" in opened) return { cannot: opened.cannot === NOTHING_HERE ? HAS_ENDED : opened.cannot };
+  return { hub, address: async () => linkTo(link), sent: async () => opened.sent, asked: async () => (opened.canAsk ? atTheLink(link) : null) };
+}
+
+/** The map of this folder as it stands in the hub: one of theirs, or one that came with a link to ask. Null, when there is none. */
+async function outerOf(files: Files, { home }: Around, me: Them | null): Promise<Outer | null> {
+  const [address, askAt] = [await files.address(), (await files.askAt()) ?? ""];
+  const one = (await me?.all())?.find((m) => m.address === address);
+  if (one) return { inside: (await me!.asItStands(one.address))?.inside, hub: one.hub || me!.hub.address };
+  const link = readLink((isAddress(askAt) && (await linkFileIn(home, askAt).read())) || "");
+  const opened = "cannot" in link ? link : await openLink(link);
+  return "cannot" in opened ? null : { inside: opened.sent.inside, hub: (link as Link).hub };
+}
+
+/** The way into a box of this folder, for whoever has started this. */
+async function wayIntoOne(files: Files, around: Around, box: Box, how: { withOwn: boolean }): Promise<WayIn | No> {
+  const me = await whoSends(around, { remembers: false });
+  return wayInto(box, me, await outerOf(files, around, me), how);
+}
+
+/**
+ * What a click on a box opens in the wiki of a project. In one that others can open, only the link in the box counts, because the place at the other map belongs
+ * to whoever has started the wiki. And only they read why something has failed, because that can name a folder of their computer.
+ */
+export const insideAWiki = (files: Files, around: Around, { isShared }: { isShared: boolean }) => async (page: string): Promise<{ to: string } | No> => {
+  const opens = async () => {
+    const box = boxesOf(read((await files.read()).map).map).find((one) => one.page === page);
+    const way = box ? await wayIntoOne(files, around, box, { withOwn: !isShared }) : NO_BOX;
+    return "cannot" in way ? way : { to: await way.address() };
+  };
+  if (!isShared) return opens();
+  return opens().catch((e: Error) => {
+    around.complain(`Somebody wanted to look inside ${page}, and it didn't work. ${e.message}`);
+    return NOT_NOW;
+  });
+};
+
+/** The map inside a box, and what people ask there, for whoever wants to save it. */
 export async function whatIsInside(files: Files, around: Around, said: string): Promise<{ sent: Sent; asked: AtTheLink | null } | null> {
   const [box] = (await boxesIn(files, around, said)) ?? [];
-  if (!box) return null;
-  const me = await whoSends(around);
-  const [all, address] = [(await me?.all()) ?? [], await files.address()];
-  const mine = all.find((m) => `${m.hub || me!.hub.address}/${m.address}` === box.itsMap.at);
-  if (mine) {
-    const its = await oneThatOpens(around, mine.address);
-    return its && { sent: await its.me.get(mine.address), asked: its.canAsk ? await its.me.questionsAt(mine.address) : null };
-  }
-  const one = all.find((m) => m.address === address);
-  const link = one && linkInside((await me!.asItStands(one.address))?.inside, { box: box.page, at: box.itsMap.at }, one.hub || me!.hub.address);
-  const opened = link ? await openLink(link) : null;
-  if (link && opened && !("cannot" in opened)) return { sent: opened.sent, asked: opened.canAsk ? atTheLink(link) : null };
-  around.complain(`${link ? "The link in this box opens nothing any more" : "No link lies in this box"}, and you have no place at that map. Whoever keeps it can let you in.`);
-  return null;
+  const way = box ? await wayIntoOne(files, around, box, { withOwn: true }) : null;
+  if (way && "cannot" in way) around.complain(way.cannot);
+  return way && !("cannot" in way) ? { sent: await way.sent(), asked: await way.asked() } : null;
 }
 
 /* ---------- a link goes into the box ---------- */

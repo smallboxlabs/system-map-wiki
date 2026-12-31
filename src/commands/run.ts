@@ -10,7 +10,7 @@ import { type Around, some } from "./around.ts";
 import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { questionsAtTheLink } from "./at-the-link.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
-import { insideForAProgram, putIn, showInside, takeOut, type Which } from "./inside.ts";
+import { insideAWiki, insideForAProgram, putIn, showInside, takeOut, type Which } from "./inside.ts";
 import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
 import { fetchMap, fetchTheirs, leftUnsaid, link, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
@@ -210,12 +210,12 @@ async function does(args: string[], around: Around): Promise<number> {
     const texts = await files.read();
     const { map, wrong, look: atThePages } = read(texts.map);
     if (word === "") {
-      const { addresses } = await openDoor({ files, today: around.today });
+      const { addresses } = await openDoor({ files, today: around.today, inside: insideAWiki(files, told, { isShared: false }) });
       say(`${map.name}\n\n  ${addresses[0]}\n\nOnly this computer can open it. How to share it with your team, with a login or without one: npx system-map-wiki help\nWhen a file of the map changes, the page follows by itself. Ctrl+C closes it.`);
       return FINE;
     }
     if (word === "share") {
-      const { addresses } = await openDoor({ files, today: around.today, shared: true, ...place, ...(namesFrom && { namesFrom }) });
+      const { addresses } = await openDoor({ files, today: around.today, shared: true, inside: insideAWiki(files, told, { isShared: true }), ...place, ...(namesFrom && { namesFrom }) });
       const others = place.host !== THIS_COMPUTER;
       const first = map.wiki ? [map.wiki] : addresses;
       const listens = map.wiki ? `It listens at ${addresses.join(" and ")}. ` : "";

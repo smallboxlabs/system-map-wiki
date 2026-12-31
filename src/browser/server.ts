@@ -120,6 +120,15 @@ export async function fileFromTheServer(): Promise<{ name: string; text: string 
   }
 }
 
+/** The address that opens the map inside a box, or why it opens nowhere. The server asks whoever has started it. */
+export async function whatIsInside(box: string): Promise<{ to: string } | { cannot: string }> {
+  try {
+    return await saidBy<{ to: string }>(await fetch("/api/inside", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ box }) }), "to");
+  } catch {
+    return { cannot: "System Map Wiki doesn't answer. Try it again when it runs." };
+  }
+}
+
 /** Without a name, when it comes from the team's login: the page doesn't have to say it. */
 export type Words = { who?: string; words: string };
 /** Everything that somebody can do here with a question. */

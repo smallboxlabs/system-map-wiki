@@ -45,13 +45,15 @@ type Behind = {
    * somebody tries stays on their page. The page gets the texts, and reads them itself.
    */
   sent?: { day: string; number?: number; toTry?: true };
+  /** Which address opens the map inside a box, or why it opens nowhere. Whoever opens this door knows the way there, and the server doesn't. */
+  inside?: (box: string) => Promise<{ to: string } | { cannot: string }>;
 };
 
 const FIRST_PORT = 4747;
 const MOST_BYTES = 256 * 1024;
 const IN_NUMBERS = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/;
 
-export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent }: Behind): Hono {
+export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent, inside }: Behind): Hono {
   const app = new Hono();
   const now = readingWhenNew(files, shared);
   const you = (c: Context) => (namesFrom ? nameFrom(c, namesFrom) : "");
@@ -73,7 +75,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     const isStrange = (from !== undefined && !(from && ours.includes(from))) || ["cross-site", "same-site"].includes(c.req.header("sec-fetch-site") ?? "");
     if (isStrange && c.req.path.startsWith("/api/")) return no(c, shared ? `${STRANGE} If this is your team's wiki, the address that you have opened has to stand in ${IN_THE_MAP}` : STRANGE);
     if (namesFrom && !you(c)) return no(c, NAMELESS);
-    if (sent && c.req.path.startsWith("/api/")) return given(c);
+    if (sent && c.req.path.startsWith("/api/") && c.req.path !== "/api/inside") return given(c);
     if (c.req.method === "POST" && !/^application\/json\b/i.test(c.req.header("content-type") ?? "")) return c.json({ cannot: `Send it as JSON, and say so: "Content-Type: application/json".` }, 415);
     await next();
   });
@@ -102,10 +104,14 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
 
   app.get("/api/questions", async (c) => c.body((await now()).asked, 200, { "Content-Type": "application/json; charset=utf-8" }));
 
-  /** What somebody sent. What isn't an object says nothing. When the login says who they are, that is the name, and none has to be sent. */
-  const saidIn = async (c: Context): Promise<Record<string, unknown>> => {
+  /** What somebody sent. What isn't an object says nothing. */
+  const objectIn = async (c: Context): Promise<Record<string, unknown>> => {
     const sent: unknown = await c.req.json().catch(() => null);
-    const said = typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>) : {};
+    return typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>) : {};
+  };
+  /** The same for a question. When the login says who they are, that is the name, and none has to be sent. */
+  const saidIn = async (c: Context): Promise<Record<string, unknown>> => {
+    const said = await objectIn(c);
     const name = you(c);
     return name ? { ...said, who: whoWrites((await now()).all.map, name, typeof said.who === "string" ? said.who : "") } : said;
   };
@@ -132,6 +138,14 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     const answers = c.req.query("answers");
     if (!/^\d+$/.test(answers ?? "")) return c.json({ cannot: `Say how many answers you have read, such as "?answers=2".` }, 400);
     return done(c, { delete: c.req.param("id"), answers: Number(answers) });
+  });
+
+  /** Nobody keeps this answer, because a key stands in it. */
+  app.post("/api/inside", async (c) => {
+    const { box } = await objectIn(c);
+    if (typeof box !== "string") return c.json({ cannot: `Say which box, such as {"box": "parts/payments"}.` }, 400);
+    const its = inside ? await inside(box) : { cannot: "Nobody here knows what is inside." };
+    return c.json(its, "to" in its ? 200 : 404, { "Cache-Control": "no-store" });
   });
 
   const index = serveStatic({ root: page, path: "index.html" });

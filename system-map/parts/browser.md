@@ -25,6 +25,7 @@ People who never open the code read the map here, and ask here. So it has to be 
 - Whoever sends a map can say that it is there to try, as our own example online is. Then everybody who opens it can ask, answer and delete. All of that stays on their own page until they load it again. Nobody else sees it, and the page says so.
   - Why: strangers can try everything there, and none of them changes what the next one sees.
 - A box that has [a map of its own](map.md) shows it like every box with something in it. A click opens that map when a link to it lies in the box, and above it stands the way back. Without such a link the page leads to somebody's own maps, and it opens there for whoever has a place at it. When it opens nowhere, the page stays as it was, and says whom to ask.
+  - In the wiki it opens in a tab of its own. Why: the wiki stands on your computer and the other map in the hub, so no page there could know the way back.
   - Why nothing is asked before the click: two maps can lead to each other. And whoever looks after the other one can't see who has only looked at this one.
 - With a link to ask, people ask and answer as in a wiki, and everybody who has such a link to this map sees it. Whoever has sent the map can also delete there, when they open it from their own list. Everybody else can only take back a question of their own, in the browser in which they asked it, and as long as nobody has answered.
   - Why no more: nobody knows who has the link by now, and what others have written shouldn't go because one of them wants it.

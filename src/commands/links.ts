@@ -4,9 +4,9 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
-import { openDoor } from "../server/index.ts";
+import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
+import { openHere } from "./here.ts";
 import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
 import { WRITE_IT_DOWN } from "./me.ts";
 
@@ -23,10 +23,10 @@ export const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
 /** Who is responsible for the whole, as the map says it. */
 export const responsibleIn = (sent: Sent): string => nameIn(settingsOf(sent).responsible);
 
-function sender({ home, today, heard }: Around, place: string, text: string) {
+function sender({ home, today, heard }: Around, place: string, text: string, remembers = true) {
   const its = readKey(text);
   if ("cannot" in its) throw new Error(`${place}: ${its.cannot}`);
-  const me = whatIsMine(its.key, its.hub, { signer: its.signer, memory: rememberedIn(home), day: today, hears: (address, news) => void heard?.set(address, [...(heard.get(address) ?? []), ...news]) });
+  const me = whatIsMine(its.key, its.hub, { signer: its.signer, day: today, ...(remembers && { memory: rememberedIn(home), hears: (address, news) => void heard?.set(address, [...(heard.get(address) ?? []), ...news]) }) });
   return { hub: its.hub, ...me, all: async () => each(await me.all(), async (one) => (one.isLost ? withItsName(me, one) : one)) };
 }
 
@@ -36,11 +36,11 @@ async function withItsName(me: Pick<Mine, "get">, its: Found): Promise<Found> {
   return sent ? { ...its, name: nameIt(sent), day: sent.day, ...(sent.number && { number: sent.number }) } : its;
 }
 
-/** Whoever has sent something from this computer. Null, when nobody has. */
-export async function whoSends(around: Around) {
+/** Whoever has sent something from this computer. Null, when nobody has. What is new on a list is said once. So where nobody would read it, this "remembers" nothing, and the next command says it. */
+export async function whoSends(around: Around, { remembers = true } = {}) {
   const file = keyFileIn(around.home);
   const text = await keyHere(around);
-  return text === null ? null : sender(around, file.place, text);
+  return text === null ? null : sender(around, file.place, text, remembers);
 }
 
 /** What lies on this computer. When somebody has locked out another one, and that couldn't be done at every map, it goes on first. */
@@ -93,12 +93,11 @@ export async function oneOf(me: Mine, all: readonly Kept[], said: string): Promi
 
 const withIts = (sent: Sent, inside: Inside): Sent => ({ ...sent, ...(Object.keys(inside).length && { inside }) });
 /** What lies in the boxes of a map as it stands there now: the links that go along with the next version, and those that don't. */
-async function whatLies(me: Them, before: Found | null, boxes: readonly Box[]): Promise<{ inside: Inside; leaves: Open[] }> {
+async function whatLies(me: Them, before: Found | null, boxes: readonly Box[]): Promise<{ inside: Inside; leaves: Open[]; hub: string }> {
   const last = before && (await me.asItStands(before.address)); // when the hub doesn't answer, this ends here, so nobody loses such a link without a word
-  if (!last?.inside) return { inside: {}, leaves: [] };
-  const hub = before!.hub || me.hub.address;
-  const inside = goAlong(last.inside, leadsOf(boxes), hub);
-  return { inside, leaves: openBoxes(last, hub).filter(({ box }) => !inside[box.page]) };
+  const hub = before?.hub || me.hub.address;
+  const inside = goAlong(last?.inside, leadsOf(boxes), hub);
+  return { inside, leaves: last ? openBoxes(last, hub).filter(({ box }) => !inside[box.page]) : [], hub };
 }
 
 export type Wanted = {
@@ -129,8 +128,8 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   const [name, boxes] = [nameOf(map), boxesOf(map)];
   if (isLook) {
     const mine = boxes.length ? await whoSends(around) : null; // only such a box shows something that stands nowhere here
-    const { inside } = mine ? await whatLies(mine, await ofThisProject(files, mine, await mine.all()), boxes) : { inside: {} };
-    say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(withIts(sent, inside), around)).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
+    const { inside, hub } = mine ? await whatLies(mine, await ofThisProject(files, mine, await mine.all()), boxes) : { inside: {}, hub: null };
+    say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(withIts(sent, inside), around, { hub, withOwn: false })).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
     return true;
   }
 
@@ -161,7 +160,7 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
     complain(`Version ${there} stands there by now, and this folder ${after === undefined ? "has" : "knows only"} version ${its}. So nothing was sent, because what is new in version ${there} would be gone. To bring that one here, type this in an empty folder: npx system-map-wiki fetch ${short(before)}\nAs soon as everything of it stands in this map, too: ${again} --after ${there}`);
     return false;
   }
-  const { inside, leaves } = await whatLies(me, before, boxes);
+  const { inside, leaves, hub: where } = await whatLies(me, before, boxes);
   const goes = withIts(sent, inside);
   say(whatWouldGo(map, goes, { withAnswers: talk === "all", goAlong: goAlongIn(look), hub: me.hub.address, boxes, leaves }));
   if (before && stands) say(`\n${whatItReplaces(before, stands)}`);
@@ -176,7 +175,7 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   if (isLate) say("\nThis isn't what the yes was for: something is different since then. So nothing was sent.");
   const toDoIt = `${again}${after === undefined ? "" : ` --after ${after}`}${before && (isAnother || isOlder || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : ""} --yes ${mark}`;
   const isSaid = isYes && !isAnother && !isOlder && !isLate;
-  const page = !isSaid && around.ask ? await openHere(goes, around) : null; // it stands open as long as somebody is asked
+  const page = !isSaid && around.ask ? await openHere(goes, around, { hub: where, withOwn: false }) : null; // it stands open as long as somebody is asked
   if (!isSaid) say(`\nTo see the page as they will: ${page ? `it stands here until you have answered:\n\n  ${page.address}` : `${again} --look`}`);
   const agreed = await isAgreed(around, isSaid, "\nSend it?", { no: "Nothing was sent.", toDoIt }).finally(() => page?.close());
   if (agreed !== "yes") return agreed === "no";
@@ -515,30 +514,18 @@ export async function open(around: Around, file: string | undefined, invited: (l
   const { sent, link } = got;
   const its = `${nameIt(sent)}${sent.number ? `, version ${sent.number}` : ""}`;
   if (!link) {
-    const { address } = await openHere(sent, around);
+    const { address } = await openHere(sent, around, { hub: null, withOwn: true });
     around.say(`${its}, as it stood on ${dayInWords(sent.day)}\n\n  ${address}\n\nOnly this computer can see it, and nobody can change it. Ctrl+C closes it.`);
     return true;
   }
-  const said = got.canAsk ? await atTheLink(link).read() : null;
-  const { address } = await openHere(said ? { ...sent, questions: withWhatWasSaid(sent, said.pieces) } : sent, around);
+  const { address } = await openHere(await withTheTalk(sent, got.canAsk ? atTheLink(link) : null), around, { hub: link.hub, withOwn: true });
   await wasOpened(link);
-  around.say(`${its}, as it was sent on ${dayInWords(sent.day)}\n\n  ${address}\n\nIt was opened on this computer, and not by the page at ${hostOf(link.hub)}. Only this computer can see it, and nobody can change it.${said ? " What people have asked at this map stands there, too, as it is now." : ""} Ctrl+C closes it.`);
+  around.say(`${its}, as it was sent on ${dayInWords(sent.day)}\n\n  ${address}\n\nIt was opened on this computer, and not by the page at ${hostOf(link.hub)}. Only this computer can see it, and nobody can change it.${got.canAsk ? " What people have asked at this map stands there, too, as it is now." : ""} Ctrl+C closes it.`);
   return true;
 }
 
-/** The questions of a map, with everything that people have said at its link. */
-export const withWhatWasSaid = (sent: Sent, pieces: readonly Piece[]) => Object.fromEntries(atALink(readSent(sent), pieces).questions.map((q) => [fileOf(q), textOf(q)]));
-
-/** The page of a map as somebody gets it who has the link, on this computer. */
-async function openHere(sent: Sent, { today }: Around) {
-  const { map: _, questions: __, ...its } = sent;
-  const { addresses, close } = await openDoor({ files: onlyToLookAt(sent), today, sent: its });
-  return { address: addresses[0]!, close };
+/** A map with everything that people have said at it, when they can ask there. */
+export async function withTheTalk(sent: Sent, asked: AtTheLink | null): Promise<Sent> {
+  const said = await asked?.read();
+  return said ? { ...sent, questions: Object.fromEntries(atALink(readSent(sent), said.pieces).questions.map((q) => [fileOf(q), textOf(q)])) } : sent;
 }
-
-/** A map that stands in no folder. */
-const onlyToLookAt = ({ map, questions }: Sent): Files => ({
-  folder: "", addressStands: "", look: () => "", read: async () => ({ map, questions }),
-  keep: () => Promise.reject(new Error("This map was sent to look at, and nothing here can be changed.")),
-  address: async () => null, version: async () => null, keepAddress: async () => {}, askAt: async () => null, keepAskAt: async () => {},
-});

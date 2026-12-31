@@ -5,7 +5,7 @@ import { dayInWords, forOthers, inOneFile, type InOneFile, nameOfOneFile, read }
 import { type Files, oneFile } from "../files/index.ts";
 import { type Around, some } from "./around.ts";
 import { whatIsInside } from "./inside.ts";
-import { goAlongIn, nameOf, oneThatOpens, whatIsIn, withWhatWasSaid } from "./links.ts";
+import { goAlongIn, nameOf, oneThatOpens, whatIsIn, withTheTalk } from "./links.ts";
 
 /** "as" is what they want to call the file. "talk" says what goes in of what people have asked: only the questions, everything, or nothing. */
 export type Wanted = { as: string | undefined; talk: "questions" | "all" | "none" };
@@ -24,9 +24,7 @@ export async function save(files: Files, around: Around, wanted: Wanted): Promis
 export async function saveWhatIsSent(files: Files | null, around: Around, name: string, wanted: Wanted): Promise<boolean> {
   const its = files && name.startsWith("parts/") ? await whatIsInside(files, around, name) : await oneOfTheirs(around, name);
   if (!its) return false;
-  const { sent, asked } = its;
-  const said = wanted.talk === "none" ? null : ((await asked?.read()) ?? null);
-  return write(around, { ...sent, questions: said ? withWhatWasSaid(sent, said.pieces) : sent.questions }, wanted, `npx system-map-wiki save <name> --of ${name}`);
+  return write(around, await withTheTalk(its.sent, wanted.talk === "none" ? null : its.asked), wanted, `npx system-map-wiki save <name> --of ${name}`);
 }
 async function oneOfTheirs(around: Around, name: string) {
   const its = await oneThatOpens(around, name);

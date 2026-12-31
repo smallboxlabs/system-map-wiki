@@ -1,10 +1,15 @@
 // A box of a map has a map of its own, which somebody else keeps. Whoever has a link to the outer one looks inside, and comes back.
 
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { Page } from "@playwright/test";
+import { bringMap } from "../../src/files/index.ts";
+import { command, opened } from "../a-copy.ts";
 import { itsMapOf, office, WITH_ITS_OWN } from "../inside.ts";
 import { roomBooking } from "../maps.ts";
 import { NAME, NO_SKIPPING, rooms, test } from "./a-link.ts";
-import { expect, seesNothingWrong, theField } from "./open.ts";
+import { expect, MAIN, seesNothingWrong, theField } from "./open.ts";
 
 const DAY = "2027-01-02";
 const NO_LINK = "There is no link to it in this box. Whoever has a place at that map opens it from their own maps.";
@@ -114,10 +119,11 @@ inTwo("whoever has typed something is asked before they leave, and it stays when
   await page.goto(`${toAsk}/${WITH_ITS_OWN}`);
   await theField(page).pressSequentially("Who has the keys?");
   const asks = page.waitForEvent("dialog");
-  await lookInside(page).click();
+  const click = lookInside(page).click(); // it can be over only after the browser has its answer
   const dialog = await asks;
   expect(dialog.type()).toBe("beforeunload");
   await dialog.dismiss();
+  await click;
   await expect(theField(page)).toHaveValue("Who has the keys?");
   await expect(lookInside(page)).toBeVisible();
   await expect(page).toHaveTitle("The rooms · The office");
@@ -180,6 +186,113 @@ inTwo("another version of the outer map brings its own links, and the page that 
   await page.reload();
   await lookInside(page).click();
   await expect(page).toHaveTitle(NAME);
+});
+
+/* ---------- in the wiki at home ---------- */
+
+type Somebody = { sends: (map: Record<string, string>) => Promise<{ link: string; at: string }>; opens: (words: string[], how?: { map?: Record<string, string>; pastes?: string }) => Promise<string> };
+/** People with a computer of their own, on which their key lies. "sends" is a map of a project of theirs, and "opens" starts the app there and gives the address of its page. */
+const atHome = test.extend<{ aPerson: () => Somebody }>({
+  aPerson: async ({ hub }, use) => {
+    const [folders, programs]: [string[], (() => Promise<void>)[]] = [[], []];
+    const aFolder = (map?: Record<string, string>) => {
+      const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "at home ü ")));
+      folders.push(folder);
+      if (map) bringMap(folder, { "system-map": map, ".system-map-wiki": {} });
+      return folder;
+    };
+    await use(() => {
+      const home = aFolder();
+      const env = { HOME: home, USERPROFILE: home };
+      return {
+        sends: async (map) => {
+          const { says, complains } = await command(aFolder(map), ["link", "--hub", hub.address, "--yes"], MAIN, { env });
+          const link = /^ {2}(http\S+#\S+)$/m.exec(says)?.[1];
+          if (!link) throw new Error(`${says}\n${complains}`);
+          return { link, at: link.split("#")[0]! };
+        },
+        opens: async (words, { map, pastes = "" } = {}) => {
+          const its = await opened(aFolder(map), words, MAIN, undefined, env, pastes && `${pastes}\n`);
+          programs.push(its.close);
+          return its.address;
+        },
+      };
+    });
+    for (const close of programs) await close();
+    for (const folder of folders) rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+  },
+  // the wiki comes first, so it is closed last
+  context: async ({ aPerson: _, context }, use) => use(context),
+});
+
+atHome("in the wiki at home the other map opens beside it, with what they may do there [system-map: parts/browser, parts/server, arrows/is-there-anything-new]", async ({ page, hub, aPerson, watched }) => {
+  const anna = aPerson();
+  const { at, link } = await anna.sends(roomBooking);
+  const wiki = await anna.opens([], { map: office(`${at}, version 1`) });
+  hub.heard.length = 0;
+  await page.goto(wiki);
+  await expect(page).toHaveTitle("The office");
+  expect(hub.heard).toEqual([]); // before a click nobody hears anything of it
+
+  const opens = page.context().waitForEvent("page");
+  await theDoor(page).click();
+  const beside = await opens;
+  watched(beside);
+  await expect(beside).toHaveTitle(NAME);
+  expect(beside.url()).toBe(link); // what only she has stands in no address
+  await beside.getByRole("link", { name: /^Desk/ }).first().click();
+  await expect(theField(beside)).toBeVisible(); // it is hers, so she can ask there
+  await expect(beside.locator(".back")).toHaveCount(0);
+
+  await expect(page).toHaveTitle("The rooms · The office");
+  await expect(page.locator(".inside")).toContainText("It is open in a tab of its own.");
+  await seesNothingWrong(page, "a box with a map of its own, at home");
+  const again = page.context().waitForEvent("page");
+  await lookInside(page).click(); // as often as she likes
+  await expect(await again).toHaveTitle(NAME);
+});
+
+atHome("whoever gets in nowhere stays where they are, and reads why [system-map: parts/browser]", async ({ page, aPerson }) => {
+  const { at } = await aPerson().sends(roomBooking);
+  await page.goto(await aPerson().opens([], { map: office(at) }));
+  await theDoor(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "You have no place at that map, and no link to it lies in this box. Whoever keeps it can let you in." })).toBeInViewport();
+  await expect(title(page)).toHaveText("The rooms");
+  await expect(page.locator(".inside")).not.toContainText("in a tab of its own");
+  expect(page.context().pages()).toHaveLength(1);
+  await seesNothingWrong(page, "a box where nobody gets in");
+});
+
+atHome("when the browser holds the new tab back, a link stands in the box", async ({ page, aPerson }) => {
+  const anna = aPerson();
+  const { at } = await anna.sends(roomBooking);
+  await page.addInitScript(() => void (window.open = () => null));
+  await page.goto(await anna.opens([], { map: office(at) }));
+  await theDoor(page).click();
+  await expect(page.locator(".inside")).toContainText("Your browser has held the new tab back.");
+  await seesNothingWrong(page, "a tab that was held back");
+  const opens = page.context().waitForEvent("page");
+  await page.getByRole("link", { name: "Open it here" }).click();
+  await expect(await opens).toHaveTitle(NAME);
+  await expect(page.locator(".inside")).toContainText("It is open in a tab of its own.");
+});
+
+atHome("a map that was opened with the app opens the other one with it, too, and the page of the hub is asked for nothing [system-map: parts/server]", async ({ page, hub, mine, aPerson }) => {
+  const at = await mine.newAddress();
+  await mine.send(at, NAME, { day: DAY, map: roomBooking, questions: rooms }, { instead: null });
+  const inner = (await mine.usualLink(at, true))!;
+  const { link } = await mine.send(await mine.newAddress(), "The office", { day: DAY, map: office(`${hub.address}/${at}`), questions: {}, inside: { [WITH_ITS_OWN]: inner } }, { instead: null });
+  await page.goto(await aPerson().opens(["open"], { pastes: link! }));
+  await expect(page).toHaveTitle("The office");
+  hub.heard.length = 0;
+  const opens = page.context().waitForEvent("page");
+  await theDoor(page).click();
+  const beside = await opens;
+  await expect(beside).toHaveTitle(NAME);
+  expect(new URL(beside.url()).hostname).toBe("127.0.0.1");
+  expect(new URL(beside.url()).host).not.toBe(new URL(hub.address).host);
+  expect(await beside.content()).not.toContain(inner.split("#")[1]!);
+  expect(hub.heard.filter(({ path }) => !path.startsWith("/api/"))).toEqual([]);
 });
 
 test("how to read this map says it, when a box has a map of its own", async ({ page, send }) => {

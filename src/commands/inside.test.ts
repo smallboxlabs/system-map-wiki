@@ -7,8 +7,9 @@ import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { opened } from "../../tests/a-copy.ts";
 import { aProject, type By, empty, lineIn, linkIn, type, works } from "../../tests/a-terminal.ts";
 import { office, WITH_ITS_OWN as BOX } from "../../tests/inside.ts";
-import { bringMap } from "../files/index.ts";
+import { bringMap, keyFileIn, openProject } from "../files/index.ts";
 import { openLink, readLink } from "../links/index.ts";
+import { insideAWiki } from "./inside.ts";
 
 const ROOMS = "An example: booking a meeting room";
 
@@ -140,16 +141,19 @@ describe("a link in a box [system-map: parts/commands, arrows/give-me-a-link]", 
     expect([now.sent.number, now.sent.map["parts/reception.md"], now.sent.inside?.[BOX]]).toEqual([3, expect.stringContaining("It opens at eight."), link]);
   });
 
-  test("link --look shows the page as others will see it, with what lies in the box", async () => {
+  test("link --look opens the page as others will see it, so only the link in the box counts, and not their own place [system-map: parts/server]", async () => {
     const { its } = await both();
+    const looksThere = async () => {
+      const page = await opened(its.folder, ["link", "--look"], undefined, undefined, { HOME: anna!.home, USERPROFILE: anna!.home });
+      try {
+        return await clicks(page.address);
+      } finally {
+        await page.close();
+      }
+    };
+    expect(await looksThere()).toEqual({ cannot: "No link to it lies in this box. Whoever has a place at that map opens it from their own maps." });
     await withAYes(its.folder, ["inside", BOX, "--to-read"], anna!);
-    const page = await opened(its.folder, ["link", "--look"], undefined, undefined, { HOME: anna!.home, USERPROFILE: anna!.home });
-    try {
-      const { theirs } = (await (await fetch(`${page.address}/api/map`)).json()) as { theirs: unknown };
-      expect(theirs).toMatchObject({ inside: { [BOX]: await lies(its.link) } });
-    } finally {
-      await page.close();
-    }
+    expect(await looksThere()).toEqual({ name: ROOMS, inside: undefined });
   });
 
   test("a yes to a new version doesn't count for a link that came into the box since then", async () => {
@@ -210,6 +214,108 @@ describe("a link in a box [system-map: parts/commands, arrows/give-me-a-link]", 
     hub.answers = null;
     expect([late.status, late.says.includes("lies in the box now"), late.complains]).toEqual([1, false, expect.stringContaining("Something else stands there by now")]);
     expect([await lies(its.link), (await linksTo(rooms.short)).map(({ name }) => name)]).toEqual([undefined, ["to read"]]);
+  });
+});
+
+/** Somebody clicks on the box in a page of this computer. A map that opens with the app says what it is called. */
+async function clicks(address: string): Promise<unknown> {
+  const answer = await fetch(`${address}/api/inside`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ box: BOX }) });
+  const its = (await answer.json()) as { to: string } | { cannot: string };
+  if ("cannot" in its) return its;
+  const { theirs } = (await (await fetch(`${its.to}/api/map`)).json()) as { theirs: { map: Record<string, string>; inside?: unknown } };
+  return { name: (JSON.parse(theirs.map["map.json"]!) as { name: string }).name, inside: theirs.inside }; // the page gets no link, because it needs none
+}
+
+describe("a click on the box in the wiki at home [system-map: parts/server, arrows/is-there-anything-new, arrows/open-the-wiki]", () => {
+  const NO_PLACE = { cannot: "You have no place at that map, and no link to it lies in this box. Whoever keeps it can let you in." };
+  const NO_LINK = { cannot: "No link to it lies in this box. Whoever has a place at that map opens it from their own maps." };
+  const HAS_ENDED = { cannot: "The link in this box opens nothing any more. Whoever keeps that map has ended it, or has taken the map back. Ask them." };
+  const quiet = { today: () => "2026-12-31", say: () => {}, paste: async () => "" };
+  const clicksIn = (folder: string, by: By, isShared = false, complains: string[] = []) => insideAWiki(openProject(folder), { ...quiet, folder, home: by.home, complain: (says) => void complains.push(says) }, { isShared })(BOX);
+  const comesTo = async (its: { to: string } | { cannot: string }) => {
+    if ("cannot" in its) throw new Error(its.cannot);
+    const { canAsk, canDelete } = await opens(its.to);
+    return { at: its.to.split("#")[0], isTheirWindow: its.to.includes("~"), canAsk, canDelete };
+  };
+
+  test("opens the other map with their own place there, and in a shared wiki only with the link in the box", async () => {
+    const { rooms, its } = await both();
+    expect(await comesTo(await clicksIn(its.folder, anna!))).toEqual({ at: rooms.at, isTheirWindow: true, canAsk: true, canDelete: true });
+    expect(await clicksIn(its.folder, anna!, true)).toEqual(NO_LINK); // nobody gets in as her
+    await withAYes(its.folder, ["inside", BOX, "--to-ask"], anna!);
+    expect(await clicksIn(its.folder, anna!, true)).toEqual({ to: await lies(its.link) });
+    expect(await comesTo(await clicksIn(its.folder, anna!))).toMatchObject({ isTheirWindow: true, canDelete: true });
+  });
+
+  test("whoever has no place there comes in with the link in the box, also when the outer map came with a link to ask", async () => {
+    const rooms = await sends(aProject(), ben!);
+    const its = await sends(anOffice(rooms.at), anna!);
+    expect(await clicksIn(its.folder, anna!)).toEqual(NO_PLACE);
+    expect(await clicksIn(anOffice(rooms.at), { home: empty("somebody without a key") })).toEqual(NO_PLACE);
+    await withAYes(its.folder, ["inside", BOX, "--with-a-link"], { ...anna!, pastes: rooms.link });
+    expect(await clicksIn(its.folder, anna!)).toEqual({ to: rooms.link });
+
+    const [jo, there] = [{ home: empty("Jo's home") }, empty("Jo's folder")];
+    const toAsk = linkIn(await works(empty("nowhere"), ["links", its.short, "--to-ask"], anna!));
+    await works(there, ["fetch"], { ...jo, pastes: toAsk });
+    expect(await clicksIn(there, jo)).toEqual({ to: rooms.link });
+
+    await works(empty("nowhere"), ["links", rooms.short, "--end", "to read", "--yes"], ben!);
+    expect(await clicksIn(its.folder, anna!)).toEqual(HAS_ENDED);
+  });
+
+  test("whoever was taken off the list of the other map still comes in with the link in the box", async () => {
+    const rooms = await sends(aProject(), ben!);
+    const its = await sends(anOffice(rooms.at), anna!);
+    const invitation = linkIn(await works(empty("nowhere"), ["people", rooms.short, "--invite", "Anna", "--from", "Ben"], ben!));
+    await works(empty("nowhere"), ["open", "--yes"], { ...anna!, pastes: invitation });
+    expect(await comesTo(await clicksIn(its.folder, anna!))).toEqual({ at: rooms.at, isTheirWindow: true, canAsk: true, canDelete: false }); // what she may do there, and no more
+    await withAYes(its.folder, ["inside", BOX, "--with-a-link"], { ...anna!, pastes: rooms.link });
+    await works(empty("nowhere"), ["people", rooms.short], ben!);
+    await works(empty("nowhere"), ["people", rooms.short, "--end", "Anna", "--yes"], ben!);
+    expect(await clicksIn(its.folder, anna!)).toEqual({ to: rooms.link });
+  });
+
+  test("what is new on a list isn't lost with it, because nobody reads it there", async () => {
+    const { rooms, its } = await both();
+    const invitation = linkIn(await works(empty("nowhere"), ["people", rooms.short, "--invite", "Ben", "--from", "Anna"], anna!));
+    await works(empty("nowhere"), ["open", "--yes"], { ...ben!, pastes: invitation });
+    await clicksIn(its.folder, anna!);
+    expect(await works(empty("nowhere"), ["people", rooms.short], anna!)).toContain("Ben has said yes, and is on the list now.");
+  });
+
+  test("when it doesn't work, whoever has started the wiki reads why, and in a shared one nobody else does", async () => {
+    const { its } = await both();
+    const NOT_NOW = { cannot: "What is inside can't be found out right now. Try it again in a moment. When that doesn't help, tell whoever has started this wiki: they can read why." };
+    const [heals, complains]: [() => void, string[]] = [hub.break("before", 99), []];
+    await expect(clicksIn(its.folder, anna!)).rejects.toThrow("The hub doesn't answer.");
+    expect(await clicksIn(its.folder, anna!, true, complains)).toEqual(NOT_NOW);
+    expect(complains).toEqual([`Somebody wanted to look inside ${BOX}, and it didn't work. The hub doesn't answer. Look whether you are online, and try it again in a moment.`]);
+    heals();
+    writeFileSync(keyFileIn(anna!.home).place, "no key"); // where that one is, stands in the reason
+    const shared = await clicksIn(its.folder, anna!, true, complains);
+    expect(shared).toEqual(NOT_NOW);
+    expect(complains[1]).toContain(anna!.home);
+  });
+
+  test("a box that has none any more says so", async () => {
+    const { its } = await both();
+    change(its.folder, `${BOX}.md`, (text) => text.replace(/^map: .+\n/m, ""));
+    expect(await clicksIn(its.folder, anna!)).toEqual({ cannot: "This box has no map of its own any more. Load the page again." });
+  });
+
+  test("a map that somebody has opened with the app opens the other one with it, too, with what people have asked there", async () => {
+    const { rooms, its } = await both();
+    await withAYes(its.folder, ["inside", BOX, "--to-ask"], anna!);
+    const page = await opened(empty("nowhere"), ["open"], undefined, undefined, { HOME: ben!.home, USERPROFILE: ben!.home }, `${its.link}\n`);
+    try {
+      expect(await clicks(page.address)).toEqual({ name: ROOMS, inside: undefined });
+      expect(await clicks(page.address)).toEqual({ name: ROOMS, inside: undefined }); // as often as they like
+      await works(empty("nowhere"), ["links", rooms.short, "--end", (await linksTo(rooms.short)).at(-1)!.id, "--yes"], anna!);
+      expect(await clicks(page.address)).toEqual(HAS_ENDED);
+    } finally {
+      await page.close();
+    }
   });
 });
 
@@ -316,7 +422,7 @@ describe("the map inside a box, for an AI [system-map: parts/commands]", () => {
     const rooms = await sends(aProject(), ben!);
     const its = await sends(anOffice(rooms.at), anna!);
     const none = await type(its.folder, ["save", "rooms.md", "--of", BOX], anna!);
-    expect(none).toEqual({ status: 1, says: "", complains: "No link lies in this box, and you have no place at that map. Whoever keeps it can let you in." });
+    expect(none).toEqual({ status: 1, says: "", complains: "You have no place at that map, and no link to it lies in this box. Whoever keeps it can let you in." });
     await withAYes(its.folder, ["inside", BOX, "--with-a-link"], { ...anna!, pastes: rooms.link });
     expect(await works(its.folder, ["save", "rooms.md", "--of", BOX], anna!)).toContain("Version 1 of this map, as it was sent on 31 December 2026, stands in one file of plain text now.");
     expect(readFileSync(path.join(its.folder, "rooms.md"), "utf8")).toContain(ROOMS);

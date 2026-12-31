@@ -20,6 +20,9 @@ The questions stand in one place, and everybody comes to them through one door. 
   - Turned down: take names from a login on another computer too. Somebody could go around that one, and claim any name.
 - What Claude writes for somebody who is signed in has both names on it: "Claude, for Anna".
 - A strange web page gets nothing here. So the server looks at the address that was asked, and at the page the request comes from.
+- Which address opens the map inside a box, the server asks [whoever has started it](../arrows/open-the-wiki.md). On your own computer that map opens with your own place there, and when you have none, with the link that lies in the box. In a wiki that others can open, only that link counts.
+  - Why: the server runs with the key of whoever has started it. Otherwise everybody would get in as that person.
+- A map that somebody has sent, and that you have opened with the app, opens the ones inside it with the app, too, and not with the page of the hub.
 - It keeps nothing in mind that isn't on the disk. Started again, it knows the same.
 - Claude uses the same addresses as the page. There is no second way in.
 - The window with somebody's spare key is no part of the wiki. It has [a door of its own](../arrows/open-the-wiki.md), for one visit, and the wiki's door knows nothing of it.

@@ -797,7 +797,7 @@ article li > ul > li {
   margin-bottom: 4px;
 }
 
-.inside button {
+.inside :is(button, .cannot, [role="status"]:not(:empty)) {
   margin-top: 9px;
 }
 
