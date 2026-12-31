@@ -1,16 +1,19 @@
 // What somebody has sent. Their own key is all that this needs: from it come the proof that a map is theirs, what opens it for them, and the place where their
 // list stands. Whoever else gets in at a map stands on the list of that map, which their app looks after.
 
-import { type Asked, endWay, type Hub, keep, lookAt, putNext, putWay, takeAway } from "./hub.ts";
+import { type Asked, endWay, type Hub, keep, lookAt, putNext, putWay, takeAway, wasTakenBack } from "./hub.ts";
 import { madeOf, newName, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { linkForThem, linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
-import { asItIs, type At, type Copy, copyOf, inOrder, isBehind, itsPlace, type Memory, NO_MEMORY, put, remember, type State, textThere, today } from "./one-map.ts";
+import { asItIs, type At, type Copy, copyOf, inOrder, isBehind, itsPlace, type Memory, NO_MEMORY, put, remember, type State, textSeen, textThere, today } from "./one-map.ts";
 import { ownList } from "./own-list.ts";
 import { type Kept, MAY, readMap, type Sent, textOfMap, tooLong, withItsNumber } from "./packets.ts";
 import { type AtTheLink, whatIsSaid } from "./said.ts";
 import { aLink, firstWays, lineOf, newKeys, openList, stillHolds, type WayIn } from "./ways.ts";
+
+/** A map of theirs. "isLost": their list hasn't got it, and this computer still knows it. Then its name and its day stand only in the map itself, and are empty here. */
+export type Found = Kept & { isLost?: true };
 
 /** What stands in the hub for a map that somebody has sent: what they have sent last, something older, or nothing. That can also be because we have taken it away. */
 export type Stands = "as sent" | "something else" | "nothing" | "taken away";
@@ -28,8 +31,8 @@ export type OneLink = { way: string; link: string; name: string; mayAsk: boolean
 
 /** An address belongs to whoever has the key that it was made with. All of these say so when it is somebody else's. */
 export type Mine = {
-  /** All of them, the last one that was sent first. */
-  all(): Promise<Kept[]>;
+  /** All of them, the last one that was sent first. In front of them stands what their list has lost, as far as this computer remembers it, and nobody has taken it back. */
+  all(): Promise<Found[]>;
   /** An address for a map that was never sent before. */
   newAddress(): Promise<string>;
   /** The address of theirs that has this short name, whether something stands there or not. */
@@ -56,7 +59,7 @@ export type Mine = {
   send(address: string, name: string, sent: Sent, how: { instead: number | null }): Promise<Went>;
   /** Their links open nothing any more, and they go from the list. "but" says why it didn't get any further, and "gone" are the ones that are gone all the same. */
   takeBack(addresses: readonly string[]): Promise<{ gone: string[]; but: string | null }>;
-  /** A map of theirs as it stands in the hub. */
+  /** A map of theirs as it stands in the hub. When nothing stands there any more, it is the last version that this computer has seen there. */
   get(address: string): Promise<Sent>;
 };
 
@@ -83,6 +86,19 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     const { version: _, number: __, lock: ___, ...before } = maps.find((m) => m.address === its.address) ?? ({} as Partial<Kept>);
     return [...maps.filter((m) => m.address !== its.address), { ...before, ...its }];
   });
+
+  /** The maps that this computer remembers, and their list doesn't. What was taken back on another computer it forgets here, too. */
+  async function lostBy(maps: readonly Kept[]): Promise<Found[]> {
+    const lost: Found[] = [];
+    for (const address of (await memory.all().catch(() => [])).filter((its) => !maps.some((m) => m.address === its))) {
+      const its = await at(address).catch(() => null); // what was sent with another key isn't theirs
+      const copy = its && (await copyOf(memory, address));
+      if (!copy) continue;
+      if (await wasTakenBack(its.place, its.own.proof)) await memory.keep(address, null).catch(() => {});
+      else lost.push({ address, name: "", day: "", number: copy.number, lock: copy.lock, isLost: true });
+    }
+    return lost;
+  }
 
   /* ---------- the links ---------- */
 
@@ -148,8 +164,8 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     const last = copy && copy.lock >= (kept?.lock ?? 0) ? await openList(address, copy, me) : null; // another computer can have ended a link since, and it mustn't open again
     const isOld = kept !== undefined && kept.lock === undefined; // it was sent before there were lists, and people have its first link
     const ways = last?.ways.filter((way) => stillHolds(way, today())) ?? firstWays(sent.day, isOld ? first : byChance(KEY));
-    const hasArrived = kept !== undefined && (copy !== null || kept.number !== 1);
-    const number = hasArrived ? Math.max(kept.number ?? 1, copy?.number ?? 0) + 1 : 1;
+    const hasArrived = copy !== null || (kept !== undefined && kept.number !== 1);
+    const number = hasArrived ? Math.max(kept?.number ?? 1, copy?.number ?? 0) + 1 : 1;
     const nth = Math.max(kept?.lock ?? 0, copy?.lock ?? 0) + 1;
     if (!kept) await onTheList({ address, name, day: sent.day, number, lock: nth }); // first, so there is never a map in the hub that the list doesn't have
     const is = await put(its, memory, { number, lock: nth, text: textOfMap({ ...sent, number }), keys: newKeys(nth, {}), ways }, null);
@@ -172,7 +188,10 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
   const saySo = (its: Kept) => onTheList(its).catch((e) => Promise.reject(new Error(`The new version stands at its link. Only your list of what you have sent doesn't say so yet. ${whyIn(e)}`)));
 
   return {
-    all: async () => (await list.read()).toReversed(),
+    async all() {
+      const maps = (await list.read()).toReversed();
+      return [...(await lostBy(maps)), ...maps];
+    },
     newAddress: async () => (await theirs(own, "maps", newName())).address,
     addressOf: async (name) => (await theirs(own, "maps", name)).address,
 
@@ -270,7 +289,9 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     },
 
     async get(address) {
-      const its = await textThere(await at(address));
+      const place = await at(address);
+      const there = await textThere(place);
+      const its = "cannot" in there && there.isGone ? ((await textSeen(place, memory)) ?? there) : there;
       if ("cannot" in its) throw new Error(its.cannot);
       const sent = readMap(its.text);
       if (!sent) throw new Error(NO_MAP);

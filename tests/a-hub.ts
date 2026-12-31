@@ -82,6 +82,7 @@ const NOT_THEIRS = no(403, "This belongs to somebody else, so only they can chan
 const NO_PASS = no(401, "This hub takes maps only from people who have its pass.");
 const TOO_LARGE = no(413, "This is too large. The hub takes up to 128 kB.");
 const NEWER = no(412, "Something newer stands here.");
+const TAKEN_BACK = no(410, "The map that stood here was taken back, so nothing can stand here any more.");
 const OTHER_KEY = no(412, "The map has another key by now. Read it again.");
 const NO_LIST = no(400, "This is no list that the hub could keep.");
 const GONE = no(404, "This question isn't there any more.");
@@ -202,6 +203,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
   /** Who gets in: all of it at once, with the map. */
   function atTheList(method: string, { is, who, proof, isTheirs, headers, body, at }: Comes): Says {
     if (method === "GET") {
+      if (!is && isTheirs && hub.gone.has(at)) return TAKEN_BACK;
       if (!is || !who) return NOTHING;
       if (!is.changes && !isTheirs) return proof ? NOT_THEIRS : NO_PROOF;
       if (is.changes && !(who.may & MAY.manage)) return cannot("see who gets in");
@@ -220,7 +222,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const changes = instead === null ? 1 : Number(instead.slice(1, -1)) + 1;
     if (is?.locked.equals(bytes) && is.lock === lock && is.changes === changes) return yes(); // the answer got lost on its way
     if (instead === null ? is : is?.changes !== changes - 1) return NEWER;
-    if (!is && hub.gone.has(at)) return no(410, "The map that stood here was taken back, so nothing can stand here any more.");
+    if (!is && hub.gone.has(at)) return TAKEN_BACK;
     if ((is && (number < is.number || lock <= is.lock)) || !isAList(ways, is?.ways ?? [], sha256(proof))) return NO_LIST;
     const before = new Map(is?.ways.map((w) => [w.way, w]));
     hub.there.set(at, {

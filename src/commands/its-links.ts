@@ -2,10 +2,10 @@
 // the map for whoever has it, so it is said only where somebody asks for it.
 
 import { dayInWords, nameIn } from "../core/index.ts";
-import type { OneLink } from "../links/index.ts";
+import type { Found, OneLink } from "../links/index.ts";
 import { leadOnce } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
-import { type Found, hostOf, oneThatOpens, sentOn, short, type Them } from "./links.ts";
+import { hostOf, oneThatOpens, sentOn, short, type Them } from "./links.ts";
 
 /** The two that have no name are called by what people can do with them. So no other one can be called like that. */
 const USUAL = { read: "to read", ask: "to ask" };

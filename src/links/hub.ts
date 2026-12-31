@@ -169,6 +169,9 @@ export type OnTheList = { version: string; number: number; lock: number; changes
 
 const MOST_ON_A_LIST = 2_000_000;
 
+/** Of a map that isn't there any more: was it taken back? Only whoever has sent it hears that, and then it isn't lost. */
+export const wasTakenBack = async (place: Place, proof: string): Promise<boolean> => (await ask("GET", place, { proof }, "/ways")).status === 410;
+
 /** Null: this hub has no such map, or it knows no lists. */
 export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList | null> {
   const answer = await ask("GET", place, { proof }, "/ways");

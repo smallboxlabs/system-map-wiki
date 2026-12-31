@@ -4,15 +4,12 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, questionsSent, read, readQuestions, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { asSent, type Asked, atTheLink, isAddress, type Kept, type Link, linkTo, type Looked, markOf, type Mine, newKey, type No, openLink, type Piece, readKey, readLink, type Sent, SHORT, textOfKey, type Went, wasOpened, whatIsMine } from "../links/index.ts";
+import { asSent, type Asked, atTheLink, type Found, isAddress, type Kept, type Link, linkTo, type Looked, markOf, type Mine, newKey, type No, openLink, type Piece, readKey, readLink, type Sent, SHORT, textOfKey, type Went, wasOpened, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
 const LONGEST_NAME = 100;
-
-/** A map of theirs that they mean. When their list has lost it, its name and its day come from the map itself, and are empty when that can't be opened. */
-export type Found = Kept & { isLost?: true };
 
 export const short = ({ address }: Kept) => address.slice(0, SHORT);
 export const hostOf = (hub: string) => new URL(hub).host;
@@ -25,7 +22,14 @@ const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
 function sender({ home, today }: Around, place: string, text: string) {
   const its = readKey(text);
   if ("cannot" in its) throw new Error(`${place}: ${its.cannot}`);
-  return { hub: its.hub, ...whatIsMine(its.key, its.hub, { memory: rememberedIn(home), day: today }) };
+  const me = whatIsMine(its.key, its.hub, { memory: rememberedIn(home), day: today });
+  return { hub: its.hub, ...me, all: async () => each(await me.all(), async (one) => (one.isLost ? withItsName(me, one) : one)) };
+}
+
+/** Of a map that their list has lost, its name and its day come from the map itself. They stay empty when that can't be opened. */
+async function withItsName(me: Pick<Mine, "get">, its: Found): Promise<Found> {
+  const sent = await me.get(its.address).catch(() => null);
+  return sent ? { ...its, name: nameIt(sent), day: sent.day, ...(sent.number && { number: sent.number }) } : its;
 }
 
 /** Whoever has sent something from this computer. Null, when nobody has. */
@@ -39,14 +43,12 @@ export type Them = NonNullable<Awaited<ReturnType<typeof whoSends>>>;
 
 /* ---------- which one ---------- */
 
-/** A map of theirs that stands in the hub, and that their list has lost. Their own key finds it all the same, because an address says itself whose it is. */
+/** A map of theirs that stands in the hub, when neither their list nor this computer knows it. Their own key finds it all the same, because an address says itself whose it is. */
 async function lost(me: Mine, letters: string): Promise<Found | null> {
   const address = letters.length < SHORT ? "" : await me.addressOf(letters.slice(0, SHORT));
   if (!isAddress(address) || !address.startsWith(letters)) return null;
   const its: Found = { address, name: "", day: "", isLost: true };
-  if ((await me.look([its])).get(address)!.is === "nothing") return null;
-  const sent = await me.get(address).catch(() => null);
-  return sent ? { ...its, name: nameIt(sent), day: sent.day, ...(sent.number && { number: sent.number }) } : its;
+  return (await me.look([its])).get(address)!.is === "nothing" ? null : withItsName(me, its);
 }
 
 /**
@@ -207,7 +209,7 @@ export function whatIsIn(map: SystemMap, sent: Pick<Sent, "map" | "questions" | 
 /* ---------- what was sent ---------- */
 
 export const NOTHING_YET = "Nobody has sent a map from this computer yet. To do it, in a project with a map: npx system-map-wiki link";
-const NEVER_CAME = "Either it never arrived, or nobody has opened it for two years.";
+const NEVER_CAME = "Either it never arrived, or nobody has opened it for two years, or the hub has lost it.";
 const CAME_BACK = "The hub had lost your last version, and it stands there again now, with all its links.";
 /** "number" is the one that the hub says, and an older hub says none. */
 const SAYS = (number: number | null) => ({
@@ -317,7 +319,9 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
   }
   const [isLast, itsDay] = [stands.is === "as sent" && !its.isLost, dayInWords(sent.day)];
   if (!isLast) {
-    around.say(its.isLost ? `Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of ${itsDay}.` : `What stands there isn't what you have sent last, on ${dayInWords(its.day)}. It is the version of ${itsDay}. ${sent.number ? "The hub has lost something." : "Perhaps your last one didn't arrive."}`);
+    const isGone = `The hub hasn't got this map any more. Here is the last version that this computer has seen there, of ${itsDay}.`;
+    const isUnknown = `Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of ${itsDay}.`;
+    around.say(stands.is === "nothing" ? isGone : its.isLost ? isUnknown : `What stands there isn't what you have sent last, on ${dayInWords(its.day)}. It is the version of ${itsDay}. ${sent.number ? "The hub has lost something." : "Perhaps your last one didn't arrive."}`);
     const agreed = await isAgreed(around, isYes, "\nBring it here all the same?", { no: "Nothing was written.", toDoIt: `npx system-map-wiki fetch ${short(its)} --yes` });
     if (agreed !== "yes") return agreed === "no";
   }

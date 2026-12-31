@@ -95,13 +95,14 @@ describe("what a computer remembers of the maps that were sent [system-map: part
     const home = empty();
     const remembered = rememberedIn(home);
     await remembered.keep(ADDRESS, null);
-    expect([await remembered.read(ADDRESS), readdirSync(home)]).toEqual([null, []]); // asking makes nothing
+    expect([await remembered.read(ADDRESS), await remembered.all(), readdirSync(home)]).toEqual([null, [], []]); // asking makes nothing
     await remembered.keep(ADDRESS, "the first");
     await remembered.keep(ADDRESS, "the second");
     await remembered.keep(ADDRESS.replace("6", "7"), "another");
     expect([await rememberedIn(home).read(ADDRESS), readdirSync(path.join(home, ".system-map-wiki-sent")).sort()]).toEqual(["the second", [".gitignore", `${ADDRESS}.json`, `${ADDRESS.replace("6", "7")}.json`]]);
+    expect((await remembered.all()).sort()).toEqual([ADDRESS, ADDRESS.replace("6", "7")]);
     await remembered.keep(ADDRESS, null);
-    expect(await remembered.read(ADDRESS)).toBe(null);
+    expect([await remembered.read(ADDRESS), await remembered.all()]).toEqual([null, [ADDRESS.replace("6", "7")]]);
   });
   test("only whoever owns it can read it, where a computer knows such a thing", async (t) => {
     if (process.platform === "win32") return t.skip();

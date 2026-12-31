@@ -29,7 +29,7 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why: a link that somebody has taken back still stands in old documents, with its key. It must never open something of somebody else.
   - Turned down: the hub remembers who came first. When it loses that, or gets an older state back, whoever comes next has the address.
 - The list of what you have sent stands in the hub too, and is locked like a map. So on another computer your key is enough, and you have all of them again. And should the list ever be gone, your key and a short name are still enough to take that map back.
-- Every version of a map has a number, and it only goes up. This computer remembers what it has seen at each of your maps last. When the hub shows something older, the newest goes there again, with everybody who got in, and a link that had ended stays ended.
+- Every version of a map has a number, and it only goes up. This computer remembers what it has seen at each of your maps last. When the hub shows something older, the newest goes there again, with everybody who got in, and a link that had ended stays ended. When a map is gone there, and from your list as well, this computer still knows it, and it can be sent to the same links again.
   - Why: a hub can lose a day, and then an ended link would open the map again, and nobody would notice.
 - What a newer version of this app has written into the list stays there, also when an older one changes it.
   - Why: somebody can have both, on two computers, or in two projects.

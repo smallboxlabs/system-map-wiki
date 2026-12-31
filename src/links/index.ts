@@ -4,7 +4,7 @@ export type { Asked, Hub } from "./hub.ts";
 export { SHORT } from "./keys.ts";
 export { HUB, isAddress, type Link, linkTo, NO_KEY, readLink } from "./link.ts";
 export { markOf, type No } from "./lock.ts";
-export { type Looked, type Mine, type OneLink, type Stands, type Went, whatIsMine } from "./mine.ts";
+export { type Found, type Looked, type Mine, type OneLink, type Stands, type Went, whatIsMine } from "./mine.ts";
 export type { Memory } from "./one-map.ts";
 export { type Opened, openLink, wasOpened } from "./open.ts";
 export { isKey, newKey, readKey, textOfKey } from "./own-key.ts";

@@ -21,7 +21,7 @@ const TODAY = Math.floor(Date.now() / 86_400_000);
 /** What one computer remembers of the maps that somebody has sent. */
 const aComputer = () => {
   const files = new Map<string, string>();
-  const memory: Memory = { read: async (at) => files.get(at) ?? null, keep: async (at, text) => void (text === null ? files.delete(at) : files.set(at, text)) };
+  const memory: Memory = { all: async () => [...files.keys()], read: async (at) => files.get(at) ?? null, keep: async (at, text) => void (text === null ? files.delete(at) : files.set(at, text)) };
   return { files, memory, day: () => "2026-12-30" };
 };
 
@@ -505,10 +505,32 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
   test("has nothing any more, and the next version opens with all links that they had given out", async () => {
     const { at, link, ended, guests } = await setBack();
     hub.there.clear();
-    expect([await names(), await opens(link)]).toEqual([[], NOTHING_HERE]);
-    expect(await mine.send(at, "Payments", later, { instead: null })).toEqual({ link, number: 1 });
-    for (const its of [link, guests]) expect(await opens(its)).toEqual({ ...later, number: 1 });
+    const lost = await mine.all();
+    expect([lost, await opens(link)]).toEqual([[{ address: at, name: "", day: "", number: 2, lock: 2, isLost: true }], NOTHING_HERE]);
+    expect([(await mine.look(lost)).get(at), await mine.get(at)]).toEqual([{ is: "nothing", number: null, asked: null }, { ...later, number: 2 }]); // the map is still here, as this computer has seen it there last
+    expect(await mine.send(at, "Payments", later, { instead: null })).toEqual({ link, number: 3 });
+    for (const its of [link, guests]) expect(await opens(its)).toEqual({ ...later, number: 3 });
     expect([await opens(ended), await names()]).toEqual([NOTHING_HERE, ["Payments"]]);
+  });
+
+  test("what another computer of theirs has taken back is no loss, and this one forgets it, too", async () => {
+    const { at } = await sends();
+    expect(await elsewhere().takeBack([at])).toEqual({ gone: [at], but: null });
+    expect([await mine.all(), home.files.size]).toEqual([[], 0]);
+  });
+
+  test("when only their list was lost, the map stands among theirs all the same, and the next version brings it back onto the list", async () => {
+    const { at, link } = await sends();
+    await writeTheList({ is: "list", maps: [] });
+    expect([await mine.all(), await elsewhere().all()]).toEqual([[{ address: at, name: "", day: "", number: 1, lock: 1, isLost: true }], []]);
+    expect(await mine.send(at, "Payments", later, { instead: 1 })).toEqual({ link, number: 2 });
+    expect(await elsewhere().all()).toEqual([{ address: at, name: "Payments", day: later.day, number: 2, lock: 1 }]);
+  });
+
+  test("what this computer remembers of another key isn't theirs, and stays for that one", async () => {
+    await sends();
+    const other = whatIsMine(newKey(), { address: hub.address }, home);
+    expect([await other.all(), home.files.size]).toEqual([[], 1]);
   });
 
   test("when only the map ran out, its next version goes on with the numbers", async () => {
@@ -552,7 +574,7 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
 
   test("a computer that can't remember anything does everything else the same", async () => {
     const no = () => Promise.reject(new Error("The disk is full."));
-    for (const memory of [{ read: no, keep: no }, { read: async () => "{ half a fi", keep: no }]) {
+    for (const memory of [{ all: no, read: no, keep: no }, { all: async () => ["half a name"], read: async () => "{ half a fi", keep: no }]) {
       const whose = whatIsMine(own, { address: hub.address }, { memory });
       const { at, link } = await sends("Payments", payments, whose);
       const guests = (await whose.newLink(at, { name: "For the guests", mayAsk: true, until: null }))!;
@@ -684,13 +706,14 @@ describe("the list of what somebody has sent [system-map: parts/links]", () => {
     await mine.takeBack([rooms.at]);
     expect(await theList()).toEqual({ is: "list", more: { from: "a newer version" }, maps: [strange, { address: at, name: "Payments, new", day: "2027-01-04", colour: "red", number: 2, lock: 1 }] });
   });
-  test("can be gone: the key and a short name still lead to the map, and take it back", async () => {
+  test("can be gone: the key and a short name still lead to the map, and take it back, also from a computer that remembers nothing", async () => {
     const { at, link } = await sends();
     hub.there.delete(`lists/${(await listOf(own)).address}`);
-    expect(await names()).toEqual([]);
-    expect(await mine.addressOf(at.slice(0, 7))).toBe(at);
-    expect(await mine.get(at)).toEqual({ ...payments, number: 1 });
-    expect(await mine.takeBack([at])).toEqual({ gone: [at], but: null });
+    const other = elsewhere();
+    expect(await names(other)).toEqual([]);
+    expect(await other.addressOf(at.slice(0, 7))).toBe(at);
+    expect(await other.get(at)).toEqual({ ...payments, number: 1 });
+    expect(await other.takeBack([at])).toEqual({ gone: [at], but: null });
     expect(await opens(link)).toEqual(NOTHING_HERE);
   });
   test("one that can't be read is never written over", async () => {

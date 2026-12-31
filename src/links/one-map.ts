@@ -12,8 +12,8 @@ import { firstWays, linesOf, newKeys, openBox, openList, stillHolds, type WayIn 
  * What this computer remembers of every map of theirs, by its address: what stood in the hub when it has looked last. It is locked there as in the hub, and only
  * their own key opens it. Somebody else opens the files, so this is told how. When nothing can be remembered, everything else works the same.
  */
-export type Memory = { read(address: string): Promise<string | null>; keep(address: string, text: string | null): Promise<void> };
-export const NO_MEMORY: Memory = { read: async () => null, keep: async () => {} };
+export type Memory = { all(): Promise<string[]>; read(address: string): Promise<string | null>; keep(address: string, text: string | null): Promise<void> };
+export const NO_MEMORY: Memory = { all: async () => [], read: async () => null, keep: async () => {} };
 
 /** In days since 1970, as the hub counts them. */
 export const today = (): number => Math.floor(Date.now() / 86_400_000);
@@ -120,10 +120,18 @@ async function seen({ address, place, own }: At, memory: Memory, there: OnTheLis
   if (locked && (await versionOf(locked)) === there.version) await remember(memory, address, { ...there, locked });
 }
 
+/** What the map says, as this computer has seen it in the hub last. Null, when it remembers nothing that their key opens. */
+export async function textSeen({ address, own }: At, memory: Memory): Promise<{ text: string; number: number } | null> {
+  const copy = await copyOf(memory, address);
+  const its = copy && (await openList(address, copy, own));
+  const map = its && (await unlock(copy.locked, its.keys.map));
+  return map && "text" in map ? { text: map.text, number: copy.number } : null;
+}
+
 /** What the map says, as it stands in the hub now. */
-export async function textThere({ address, place, own, first }: At): Promise<{ text: string; number: number | null } | { cannot: string }> {
+export async function textThere({ address, place, own, first }: At): Promise<{ text: string; number: number | null } | { cannot: string; isGone?: true }> {
   const there = await whatStandsAt(place, own.proof);
-  if (!there) return { cannot: "This map isn't in the hub any more." };
+  if (!there) return { cannot: "This map isn't in the hub any more.", isGone: true };
   const { way, lock: nth, number } = there.door;
   const key = way ? (await openBox(address, way.name, nth, way.box, own.opens))?.map : first;
   if (!key) return { cannot: NOT_READABLE };
