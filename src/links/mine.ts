@@ -1,14 +1,15 @@
 // The maps of somebody: the ones that they have sent, and those to which others have let them in. Their own key is all that this needs. From it come the proof
 // that a place at a map is theirs, what opens it for them, and the place where their own list stands. Who else gets in at a map stands on the list of that map.
 
-import { type Asked, endWay, type Hub, keep, lookAt, putNext, sayThatTheyTakeIt, takeAway, wasTakenBack } from "./hub.ts";
+import { type Browsers, browsersOf } from "./browsers.ts";
+import { type Asked, endWay, type Hub, keep, lookAt, putNext, sayThatTheyTakeIt, sideBySide, takeAway, wasTakenBack } from "./hub.ts";
 import { newName, SHORT, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { type Link, linkForThem, linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
 import { addWay, asItIs, type At, type Copy, copyOf, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
 import { ownList } from "./own-list.ts";
-import { ALL, type Kept, MAY, readMap, type Sent, textOfMap, tooLong, withItsNumber } from "./packets.ts";
+import { ALL, ASKING, type Kept, MAY, readMap, type Sent, textOfMap, tooLong, withItsNumber } from "./packets.ts";
 import { change, giveTo, invite, type Invites, isOnIt, peopleOf, readInvitation, sayYesTo, type Somebody } from "./people.ts";
 import { type AtTheLink, whatIsSaid } from "./said.ts";
 import { aLink, aWindow, firstWays, openList, stillHolds, type WayIn } from "./ways.ts";
@@ -93,13 +94,14 @@ export type Mine = {
   sayYes(link: Link): Promise<{ address: string; called: string; name: string; may: number; but: string | null }>;
   /** They don't want to be on the list of this map any more. What they have sent and said there stays. */
   leave(address: string): Promise<void>;
+
+  /** The browsers that they have connected, such as the one on their phone. Whatever they do with their maps, those come along. */
+  browsers: Pick<Browsers, "all" | "connect" | "disconnect">;
 };
 
 export type Went = { link: string | null } & ({ number: number } | { number: null; version: string });
 
-const AT_ONCE = 6;
 const A_WEEK = 7;
-const ASKING = MAY.read | MAY.ask;
 /** What the window may do in which somebody opens a map of their own: it can also delete what was asked, when they can. */
 const IN_A_WINDOW = ASKING | MAY.clear;
 
@@ -123,6 +125,9 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     const other = copy?.hub || kept?.hub || hub.address;
     return placeAt(address, other === hub.address ? hub : { address: other });
   }
+  const browsers = browsersOf({ list, hub, memory, at, day });
+  /** What stands there for their phone follows what they have done. When that doesn't work now, the next look does it. */
+  const theirBrowsers = (looks: [address: string, may: number | null][] = [], isNew = false) => browsers.inStep(new Map(looks), isNew).catch(() => {});
   const linkAt = ({ address, place }: At, secret: string) => linkTo({ hub: place.hub.address, address, secret });
   /** What the list says of a map from now on. Whatever a newer version of this app has written there stays. */
   const onTheList = (its: Kept) => list.change((maps) => {
@@ -259,12 +264,9 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
 
     async look(maps) {
       const stands = new Map<string, Looked>();
-      const left = [...maps];
-      const some = async () => {
-        for (let next = left.pop(); next; next = left.pop()) stands.set(next.address, await lookAfter(next));
-      };
-      await Promise.all(Array.from({ length: AT_ONCE }, some));
+      await sideBySide(maps, async (one) => void stands.set(one.address, await lookAfter(one)));
       await whoseTheyAre(maps, stands).catch(() => {}); // the next time it is seen again
+      await theirBrowsers([...stands].map(([address, { is, may = ALL }]) => [address, is === "as sent" || is === "something else" ? may : null]));
       return stands;
     },
 
@@ -317,7 +319,11 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       await lock(textOfMap(sent), byChance(KEY)); // and it isn't too large when it is packed. So whatever is said no to here has gone nowhere
       const its = await at(address);
       const [kept, state] = [(await list.read()).find((m) => m.address === address), await inOrder(its, memory)];
-      if (!state) return sendAnew(its, kept, name, sent);
+      if (!state) {
+        const went = await sendAnew(its, kept, name, sent);
+        await theirBrowsers([[address, ALL]], true);
+        return went;
+      }
       if (!(state.me.may & MAY.change)) throw new Error(`${NOT_ALLOWED("change this map")} Nothing was sent, and what you have changed stays in your folder.`);
       if (state.number !== instead) throw new Error(NEWER);
       const number = Math.max(state.number, kept?.number ?? 0) + 1; // a number never stands for two versions, also when the hub has lost the last one
@@ -325,6 +331,7 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       if (!(await putNext(its.place, its.own.proof, { locked, number, instead: state.version }))) throw new Error(NEWER);
       await remember(memory, address, { hub: its.place.hub.address, number, lock: state.lock, changes: state.changes && state.changes + 1, version: await versionOf(locked), locked, ways: state.lines });
       await saySo({ address, name, day: sent.day, number, lock: state.lock });
+      await theirBrowsers([[address, state.me.may]]);
       return { link: linkOf(its, state.ways), number };
     },
 
@@ -342,6 +349,7 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
         but = whyIn(e);
       }
       if (gone.length) await list.change((maps) => maps.filter((m) => !gone.includes(m.address))).catch((e) => void (but ??= whyIn(e)));
+      if (gone.length) await theirBrowsers();
       return { gone, but };
     },
 
@@ -410,6 +418,7 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       });
       const state = await inOrder(its, memory).catch(() => null); // so this computer remembers the map
       const but = await onTheirs({ as: said.name, ...(state && { number: state.number, lock: state.lock }) });
+      await theirBrowsers([[address, said.may]], true);
       return { address, called, name: said.name, may: said.may, but };
     },
 
@@ -419,6 +428,9 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       if (state?.me.kind === "owner") throw new Error("This map is yours. Take it back, or give it to somebody else first.");
       if (state) await endWay(its.place, its.own.proof, state.me.way, false);
       await forget(address);
+      await theirBrowsers();
     },
+
+    browsers,
   };
 }

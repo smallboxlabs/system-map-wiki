@@ -3,7 +3,7 @@
 import { type Hub, keep, type Place, whatStandsAt } from "./hub.ts";
 import { listName, type Theirs, theirs } from "./keys.ts";
 import { lock, unlock } from "./lock.ts";
-import { EMPTY, type Kept, type List, readList, textOfList } from "./packets.ts";
+import { type Connected, EMPTY, type Kept, type List, readList, textOfList } from "./packets.ts";
 
 export type OwnList = {
   read(): Promise<readonly Kept[]>;
@@ -12,11 +12,14 @@ export type OwnList = {
   /** The name under which they invite others. It is empty, as long as they have invited nobody. */
   theirName(): Promise<string>;
   callThem(name: string): Promise<void>;
+  /** From now on this browser belongs to them, or it doesn't any more. Whoever looks at their maps lets each of them in there. */
+  connect(browser: Connected): Promise<void>;
+  disconnect(key: string): Promise<void>;
   /** All of it, also when its key is over. Null: nothing stands there. */
   whole(): Promise<List | null>;
   /** They have written down their spare key, and it lies on no computer of theirs any more. */
   onPaper(): Promise<void>;
-  /** Everything that stands on another list of theirs stands here from now on, too. What stands here already stays as it is. There is a list here then, also an empty one. */
+  /** Everything that stands on another list of theirs stands here from now on, too, but for their browsers. What stands here already stays as it is. There is a list here then, also an empty one. */
   takeIn(other: List): Promise<void>;
   /** Nothing stands here any more but the day, so a computer that comes with this key later hears what has happened. */
   end(day: string): Promise<void>;
@@ -75,6 +78,8 @@ export function ownList(own: string, hub: Hub): OwnList {
     }),
     theirName: async () => (await readIt()).me,
     callThem: (name) => write((list) => (list.me === name ? list : { ...list, me: name })),
+    connect: (browser) => write((list) => (list.browsers.some(({ key }) => key === browser.key) ? list : { ...list, browsers: [...list.browsers, browser] })),
+    disconnect: (key) => write((list) => (list.browsers.some((one) => one.key === key) ? { ...list, browsers: list.browsers.filter((one) => one.key !== key) } : list)),
     whole: async () => {
       const { list, version } = await read();
       return version === null ? null : list;

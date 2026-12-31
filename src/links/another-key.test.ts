@@ -161,8 +161,8 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect([now.keys.nth, again.now.keys.nth, again.now.keys.own]).toEqual([2, 3, await ownFrom(patrick!.spare, 3)]);
     for (const old of [patrick!.first, now]) {
       const list = ownList(old.keys.own, here());
-      expect(await list.whole()).toEqual({ over: DAY, maps: [], me: "", others: [], more: {} }); // and no name of any map
-      for (const what of [() => list.callThem("Nobody"), () => list.onPaper(), () => list.takeIn({ maps: [], me: "Nobody", others: [], more: {} })]) await expect(what()).rejects.toThrow("locked out");
+      expect(await list.whole()).toEqual({ over: DAY, maps: [], me: "", browsers: [], others: [], more: {} }); // and no name of any map
+      for (const what of [() => list.callThem("Nobody"), () => list.onPaper(), () => list.takeIn({ maps: [], me: "Nobody", browsers: [], others: [], more: {} })]) await expect(what()).rejects.toThrow("locked out");
       for (const what of [() => old.mine.all(), () => old.mine.theirName(), () => old.mine.send("x".repeat(22), "", rooms, { instead: null })]) await expect(what()).rejects.toThrow("This computer was locked out on 2026-12-31, with your spare key, and gets in nowhere any more.");
     }
   });
@@ -205,7 +205,7 @@ describe("a spare key that may lie on the lost computer, too [system-map: parts/
     const others = [{ kind: "something newer" }];
     hub.there.get(`lists/${address}`)!.locked = Buffer.from(await lock(JSON.stringify({ is: "list", me: "Patrick", spare: "on paper", colour: "blue", maps: others }), key));
     const { now, to } = await locksOut(patrick!.spare, patrick!.first);
-    expect(await ownList(to.own, here()).whole()).toEqual({ me: "Patrick", isOnPaper: true, maps: [], others, more: { colour: "blue" } });
+    expect(await ownList(to.own, here()).whole()).toEqual({ me: "Patrick", isOnPaper: true, maps: [], browsers: [], others, more: { colour: "blue" } });
     const empty = await locksOut(anna!.spare, anna!.first); // she has sent nothing yet, but her spare key is on paper
     expect([await now.mine.theirName(), (await nextFrom(anna!.spare, empty.now.keys, here())).fresh]).toEqual(["Patrick", null]);
   });

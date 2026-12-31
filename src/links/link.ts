@@ -17,6 +17,11 @@ export type Link = {
   window?: string;
 };
 
+/** The page with all maps of somebody, for a browser that they have connected. Ours stands at an address of its own: a browser keeps apart what two addresses have stored in it, and its key lies there. */
+export const yourMapsAt = (hub: string): string => (hub === HUB ? "https://my.systemmapwiki.me/" : `${hub}/my`);
+/** With this link somebody connects a browser, once. Behind the # stands the open half of a pair that their computer has made for that. */
+export const linkToConnect = (hub: string, open: string): string => `${yourMapsAt(hub)}#${open}`;
+
 /** The one to give away. What only whoever has sent the map can do never stands in it. */
 export const linkTo = ({ hub, address, secret }: Link): string => `${hub}/${address}#${secret}`;
 /** The one with which somebody opens their own map. It goes to nobody else, and the page takes the last part out of its address at once. */
@@ -26,6 +31,11 @@ const ONE = `[${LETTERS}]{22}(?![0-9A-Za-z])`; // an address, or a secret
 const LONGER = `[${LETTERS}]{44}(?![0-9A-Za-z])`; // the secret of an invitation
 const ADDRESS = new RegExp(`^${ONE}$`);
 export const isAddress = (letters: string): boolean => ADDRESS.test(letters);
+
+const CONNECTS = new RegExp(`^(?:https?://[^/\\s]+/(?:my/?)?(?:\\?[^#\\s]*)?)?(?:#|%23)?(${LONGER})$`);
+/** The letters with which a browser is connected, when that is what somebody has pasted: the link, or only what stands behind the #. */
+export const toConnect = (pasted: string): string | null => CONNECTS.exec(pasted.trim())?.[1] ?? null;
+const ONLY_CONNECTS = "This link opens no map. It connects a browser with the maps of whoever has made it, so open it only in a browser of your own, and only when your own computer shows it.";
 
 const NO_LINK = `This is no link to a map. One looks like this: ${HUB}/ and 22 letters, then a # and 22 more.`;
 export const NO_KEY = "This link isn't complete. The key is missing, which stands behind the #. Ask for the whole link again.";
@@ -41,7 +51,7 @@ const LINK = new RegExp(`(https?://[^/\\s<>"]+)/(${ONE})(?:/?(?:\\?[^#\\s]*?)?(?
 
 export function readLink(pasted: string): Link | No {
   const [, hub, address, secret = "", window = ""] = LINK.exec(pasted) ?? [];
-  if (!hub || !address || !IS_SAFE.test(hub)) return { cannot: NO_LINK };
+  if (!hub || !address || !IS_SAFE.test(hub)) return { cannot: toConnect(pasted) ? ONLY_CONNECTS : NO_LINK };
   const isWindow = inBytes(window, KEY) !== null;
   if (!inBytes(secret, KEY) && !isInvitation(secret) && !(secret === "" && isWindow)) return { cannot: NO_KEY };
   return { hub, address, secret, ...(isWindow && { window }) };

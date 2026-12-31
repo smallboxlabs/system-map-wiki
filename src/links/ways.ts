@@ -23,6 +23,8 @@ const placeOfKey = (address: string, way: string, nth: number) => `${placeOfBox(
 const placeOfName = (way: string) => `names/${way}`;
 
 const isSomebody = ({ kind }: Pick<Listed, "kind">) => kind === "owner" || kind === "person";
+/** A window, or a browser that somebody has connected. Both are of one person, and there they do what that one does. */
+const isTheirOwn = ({ kind }: Pick<Listed, "kind">) => kind === "window" || kind === "browser";
 
 const opened = async (locked: string, key: Opens, where: string): Promise<string | null> => {
   const its = await unlock(fromBase64(locked), key, where, A_PIECE);
@@ -49,8 +51,8 @@ async function boxFor(its: WayIn, { map, ask, list, owner, half }: Box, whose: W
     ask: its.may & MAY.ask ? ask : {},
     ...(manages ? { list, owner } : { list: null, owner: null }),
     cards: isPlace && !manages && list ? await opensCards(list, invitation?.place ?? its.way) : null,
-    half: isPlace ? half : null, // with it they leave something for whoever looks after the list: with their yes, with every other key, and with every window
-    name: its.kind === "window" ? whose?.name || null : its.kind === "person" || invitation ? its.name : null, // in a window of theirs somebody asks under their own name, too
+    half: isPlace ? half : null, // with it they leave something for whoever looks after the list: with their yes, with every other key, with every window and every browser
+    name: isTheirOwn(its) ? whose?.name || null : its.kind === "person" || invitation ? its.name : null, // in a window of theirs somebody asks under their own name, too
     letter: invitation && { called: invitation.called, from: invitation.from },
   };
 }
@@ -58,18 +60,18 @@ async function boxFor(its: WayIn, { map, ask, list, owner, half }: Box, whose: W
 /** The open half with which something is locked for whoever looks after the list. */
 const halfOf = async ({ half, list }: Box): Promise<string | null> => half ?? (list && (await forAnswers(list)).open);
 
-/** To whom a window belongs: the name under which they stand on the list, which the owner hasn't got, and the secret that those know who lock something for them. */
+/** To whom a window or a browser belongs: the name under which they stand on the list, which the owner hasn't got, and the secret that those know who lock something for them. */
 type Whose = { name: string; knows: string };
 const NOT_YET = "You can do that as soon as whoever looks after the list of this map has done something there once more. You are new on it, and until then you can read what you may read, and ask.";
 
-/** With what the card of this one is locked. The one of a window is only for whoever looks after the list, and only its person can have left it there. */
+/** With what the card of this one is locked. The one of a window or a browser is only for whoever looks after the list, and only its person can have left it there. */
 async function locksCard({ kind, by }: WayIn, keys: Box, whose: Whose | null): Promise<Locks | null> {
-  if (kind !== "window") return keys.list ? (isSomebody({ kind }) ? opensTheirCards(keys.list) : opensCards(keys.list, by)) : keys.cards;
+  if (!isTheirOwn({ kind })) return keys.list ? (isSomebody({ kind }) ? opensTheirCards(keys.list) : opensCards(keys.list, by)) : keys.cards;
   const half = await halfOf(keys);
   return half && whose && { open: half, knows: await saysItsMine(whose.knows) };
 }
 
-/** Writes one line, for the key with this number. A window needs to know whose it is. */
+/** Writes one line, for the key with this number. A window and a browser need to know whose they are. */
 export async function lineOf(address: string, its: WayIn, keys: Box, nth: number, whose: Whose | null = null): Promise<Line> {
   const { way, kind, by, may, until } = its;
   const shows = "secret" in its ? await madeOf(its.secret) : null;
@@ -82,7 +84,7 @@ export async function lineOf(address: string, its: WayIn, keys: Box, nth: number
     shows ? versionOf(utf8(shows.proof)) : its.proof,
     hasName ? lock(its.name, keys.ask[nth]!, placeOfName(way), A_PIECE) : null,
   ]);
-  const belongs = kind === "window" || kind === "invitation" ? by : way;
+  const belongs = isTheirOwn(its) || kind === "invitation" ? by : way;
   return { way, kind, belongs, by, proof, may, until, box: inBase64(box), card: inBase64(card), ...(kind === "invitation" && its.place && { place: its.place }), ...(name && { name: inBase64(name) }), ...(its.guard && { guard: its.guard }) };
 }
 export async function linesOf(address: string, ways: readonly WayIn[], keys: Box, nth: number): Promise<Line[]> {
@@ -93,11 +95,13 @@ export async function linesOf(address: string, ways: readonly WayIn[], keys: Box
 type New = { by: string; may: number; until: number | null; name: string; day: string; secret: string };
 export const aLink = (its: New): WayIn => ({ ...its, kind: "link", way: byChance(KEY), proof: "", questions: 0 });
 export const anInvitation = (its: New & { from: string; called: string; place: string | null }): WayIn => ({ ...its, kind: "invitation", way: byChance(KEY), proof: "", questions: 0 });
-/** A window in which somebody opens the map from their own list. Its secret goes only to their browser, and stands nowhere. */
-export async function aWindow({ secret, ...its }: Omit<New, "name">): Promise<WayIn> {
+/** A window in which somebody opens the map from their own list. Its secret goes only to their browser, and stands nowhere. And a browser that they have connected, which is good for longer. */
+async function theirOwn(kind: "window" | "browser", { secret, ...its }: Omit<New, "name">): Promise<WayIn> {
   const { proof, open, opens: { knows } } = await itsOwn(secret);
-  return { ...its, kind: "window", name: "", way: byChance(KEY), open, knows, proof: await versionOf(utf8(proof)), questions: 0 };
+  return { ...its, kind, name: "", way: byChance(KEY), open, knows, proof: await versionOf(utf8(proof)), questions: 0 };
 }
+export const aWindow = (its: Omit<New, "name">): Promise<WayIn> => theirOwn("window", its);
+export const aBrowser = (its: Omit<New, "name">): Promise<WayIn> => theirOwn("browser", its);
 /** The first list of a map: whoever sends it, and the usual link to read, with this secret. */
 export async function firstWays(day: string, secret: string, { proof, open, opens: { knows }, guard }: Own): Promise<WayIn[]> {
   const way = byChance(KEY);
@@ -211,7 +215,7 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
       put(line, { kind: "person", may: line.may, until: line.until, name: name ?? "", day: "", open: "", knows: "" });
     }
   }
-  for (const line of ways.filter((its) => !isSomebody(its) && its.kind !== "window")) {
+  for (const line of ways.filter((its) => !isSomebody(its) && !isTheirOwn(its))) {
     const card = await cardAt(line.way, line.card, await cardsOf(line.by));
     if (card?.kind === line.kind) put(line, card.kind === "invitation" && list ? { ...card, may: card.may & given(line.by) } : card);
   }
@@ -240,11 +244,11 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
     left = next.length ? left.filter((line) => !next.includes(line)) : [];
   }
 
-  /* Their windows at the end, because what opens those cards belongs to their people */
-  for (const line of answers ? ways.filter(({ kind }) => kind === "window") : []) {
+  /* Their windows and browsers at the end, because what opens those cards belongs to their people */
+  for (const line of answers ? ways.filter(isTheirOwn) : []) {
     const whose = all.get(line.by);
     const card = whose && "knows" in whose ? readCard((await opened(line.card, { closed: answers!, knows: await saysItsMine(whose.knows) }, placeOfCard(address, line.way))) ?? "") : null;
-    if (card?.kind === "window") put(line, card);
+    if (card && isTheirOwn(card) && card.kind === line.kind) put(line, card);
   }
   return { keys, ways: ways.flatMap(({ way }) => all.get(way) ?? []), me: { way: mine.way, kind: mine.kind, may: mine.may }, unread };
 }

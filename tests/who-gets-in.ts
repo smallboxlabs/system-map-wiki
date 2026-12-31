@@ -53,11 +53,12 @@ function canBe(line: Line, today: number): boolean {
   if (kind === "owner") return belongs === way && may === ALL && until === null;
   if (name) return false; // nobody checks the name that somebody types at a link
   if (kind === "link") return belongs === way && [1, 3].includes(may);
+  if (kind === "browser") return belongs === by && [1, 3].includes(may) && until !== null && until <= today + 31;
   return kind === "window" && belongs === by && has(may, 1) && (may & ~259) === 0 && isShort;
 }
 
 const canGive = (more: number, { kind, may }: Pick<Who, "kind" | "may">) => (more & ~may) === 0 && (kind === "owner" || !(more & (STRONG | MAY.own)));
-const NEEDS: Record<string, number> = { link: MAY.link, invitation: MAY.invite, window: MAY.read };
+const NEEDS: Record<string, number> = { link: MAY.link, invitation: MAY.invite, window: MAY.read, browser: MAY.read };
 
 /** What somebody can't do who wants to add this line, or nothing, when they can. */
 export function whyNotAdded(line: Line, who: Who, today: number): "" | "no right" | "no way in" {

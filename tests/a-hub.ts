@@ -135,9 +135,9 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     };
   });
 
-  /** A file of the page, and for every other address the page itself, which reads the rest of its address in the browser. */
+  /** A file of the page, and for every other address the page itself, which reads the rest of its address in the browser. The one with all maps of somebody stands at /my. */
   function give(at: string, answer: ServerResponse) {
-    const file = path.join(page, at);
+    const file = path.join(page, at === "/my" ? "my.html" : at);
     const its = existsSync(file) && statSync(file).isFile() ? file : path.join(page, "index.html");
     answer.writeHead(200, { "Content-Type": KINDS[path.extname(its)] ?? "text/plain", "Content-Security-Policy": POLICY, "Referrer-Policy": "no-referrer" }).end(readFileSync(its));
   }
@@ -175,7 +175,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (!proof) return NO_PROOF;
     if (!isTheirs) return NOT_THEIRS;
     if (method === "DELETE") return hub.there.delete(at) ? yes() : NOTHING;
-    if (pass && headers["hub-pass"] !== pass) return NO_PASS;
+    if (at.startsWith("maps/") && hasNoPass(headers)) return NO_PASS; // whoever was invited has a list of their own, too, and no pass
     if (body.length > MOST) return TOO_LARGE;
     if (is?.locked.equals(body)) return yes({}, { ETag: etagOf(body) });
     const [instead, onlyNew] = [headers["if-match"], headers["if-none-match"] === "*"];
@@ -191,6 +191,8 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const isLook = method === "GET" || method === "HEAD";
     if (!isLook && !proof) return NO_PROOF;
     if (!is || !who) return NOTHING;
+    const phone = is.ways.find((w) => w.way === who.way && w.kind === "browser");
+    if (isLook && phone && phone.until! < today() + 23) phone.until = today() + 30; // it is over when it hasn't come for thirty days
     const its: Record<string, string> = {
       ETag: etagOf(is.locked), "Hub-Number": `${is.number}`, "Hub-Lock": `${is.lock}`, "Hub-May": `${who.may}`,
       ...(who.way && { "Hub-Way": who.way, "Hub-Box": who.box }),
@@ -282,19 +284,22 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       if (!manages && way !== who.way && (same.by !== who.way || same.kind === "person")) return no(403, "Only whoever looks after the list of this map can do that, or whoever has made this link or this invitation.");
       const theirs = is.said.filter((s) => s.way === way).map((s) => s.at);
       if (headers["hub-with-questions"] === "yes") is.said = is.said.filter((s) => !theirs.includes(s.at) && !theirs.includes(s.at.split("/")[0]!));
-      is.ways = is.ways.filter((w) => w.way !== way && w.belongs !== way && w.place !== way); // what belongs to it goes with it: windows, invitations that nobody has used, and the one to its place
+      is.ways = is.ways.filter((w) => w.way !== way && w.belongs !== way && w.place !== way); // what belongs to it goes with it: windows, browsers, invitations that nobody has used, and the one to its place
       return Object.assign(is, { changes: is.changes + 1, isDue: is.isDue || same.kind !== "window" }), yes();
     }
     const { lock, ...line } = JSON.parse(body.toString()) as Line & { lock: number };
     const why = line.way === way ? whyNotAdded(line, who, today()) : "no way in";
     if (why) return why === "no right" ? cannot(who, line.kind === "link" ? "make a link to it" : "invite anybody to it") : NO_WAY_IN;
     if (lock !== is.lock) return OTHER_KEY;
+    is.ways = is.ways.filter((w) => holds(w, today()) || w.proof !== line.proof);
     const other = same ?? is.ways.find((w) => w.proof === line.proof);
     if (other) return other.way === way && other.proof === line.proof && other.box === line.box ? yes() : SAME_NAME;
     if (line.place && is.ways.find((w) => w.way === line.place)?.kind !== "person") return no(404, "Whoever this invitation is for isn't on the list any more.");
     if (is.ways.filter((w) => w.kind !== "window").length >= 200) return no(409, "There are two hundred ways in to this map. End one that nobody needs any more, and there is room again.");
-    const letIn = is.ways.filter((w) => w.by === who.way && w.way !== who.way && w.kind !== "window").length;
-    if (line.kind !== "window" && !manages && letIn >= 20) return no(409, "You have let in twenty already, with links and invitations. Whoever looks after the list of this map can let in more.");
+    if (line.kind === "browser" && is.ways.filter((w) => w.kind === "browser" && w.belongs === who.way).length >= 5) return no(409, "Five browsers of yours are connected here already. End one of them, and there is room again.");
+    const areTheirs = ["window", "browser"];
+    const letIn = is.ways.filter((w) => w.by === who.way && w.way !== who.way && !areTheirs.includes(w.kind)).length;
+    if (!areTheirs.includes(line.kind) && !manages && letIn >= 20) return no(409, "You have let in twenty already, with links and invitations. Whoever looks after the list of this map can let in more.");
     const { name: _, ...its } = line;
     is.ways.push({ ...its, lock, came: ++is.changes, seen: 0 });
     called(is, line, lock);

@@ -185,13 +185,17 @@ const dayIn = (text: string) => String(parsed(text).day ?? "");
 
 /** A hub takes no longer list. */
 const MOST_WAYS = 200;
-/** What can still stand on a list: nothing that is over, and no window or invitation of somebody who has gone, or to a place that is gone. A window is over, too, when its person may do less by now than it. */
+/**
+ * What can still stand on a list: nothing that is over, and no window, browser or invitation of somebody who has gone, or to a place that is gone. A window is
+ * over, too, when its person may do less by now than it. A browser that they have connected stays, and does as much as they do.
+ */
 function thatFit(ways: readonly WayIn[]): WayIn[] {
   const there = new Map(ways.filter((its) => stillHolds(its, today())).map((its) => [its.way, its]));
-  const fit = [...there.values()].filter((its) => {
+  const fit = [...there.values()].flatMap((its) => {
     const whose = there.get(its.by);
-    if (its.kind === "window") return whose !== undefined && (its.may & ~whose.may) === 0;
-    return its.kind !== "invitation" || (whose !== undefined && (its.place === null || there.has(its.place)));
+    if (its.kind === "browser") return whose ? [{ ...its, may: its.may & whose.may }] : [];
+    if (its.kind === "window") return whose !== undefined && (its.may & ~whose.may) === 0 ? [its] : [];
+    return its.kind !== "invitation" || (whose !== undefined && (its.place === null || there.has(its.place))) ? [its] : [];
   });
   const [windows, others] = [fit.filter(({ kind }) => kind === "window"), fit.filter(({ kind }) => kind !== "window")];
   return [...others, ...windows.slice(Math.max(0, fit.length - MOST_WAYS))]; // as in the hub, the oldest windows go first

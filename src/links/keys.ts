@@ -17,20 +17,29 @@ export type Theirs = {
   proof: string;
 };
 
+/** A key that somebody can use, and nobody can take out again. A browser keeps one like this. */
+export type Hidden = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
+/** Somebody's own key, or the one of a browser that they have connected. What is made from it is the same, whether it stands there in letters or is hidden. */
+export type Key = string | Hidden;
+
 /** So many letters of an address are its short name. They are by chance, and all others are made from the proof. */
 export const SHORT = 7;
 const BEHIND = 15; // together they are as long as sixteen bytes in letters, and a link still fits into one line of a mail
 
-/** Another key for every purpose, made from somebody's own one (HKDF), or from one that is as long as the secret in a link. None of them tells anything about that one, or about another. */
-export async function madeFrom(key: string, what: string, size: number, itsSize = OWN): Promise<string> {
-  const its = inBytes(key, itsSize);
+export async function hidden(key: string, size = OWN): Promise<Hidden> {
+  const its = inBytes(key, size);
   if (!its) throw new Error("This is no key of System Map Wiki.");
-  const all = await crypto.subtle.importKey("raw", its, "HKDF", false, ["deriveBits"]);
+  return crypto.subtle.importKey("raw", its, "HKDF", false, ["deriveBits"]);
+}
+
+/** Another key for every purpose, made from somebody's own one (HKDF), or from one that is as long as the secret in a link. None of them tells anything about that one, or about another. */
+export async function madeFrom(key: Key, what: string, size: number, itsSize = OWN): Promise<string> {
+  const all = typeof key === "string" ? await hidden(key, itsSize) : key;
   return inLetters(new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: utf8(`system-map-wiki: ${what}`) }, all, size * 8)));
 }
 
 /** An address says itself whose it is, because only one proof fits it. So the hub has to remember nobody. */
-export async function theirs(own: string, kind: Kind, name: string): Promise<Theirs> {
+export async function theirs(own: Key, kind: Kind, name: string): Promise<Theirs> {
   const [key, proof] = [await madeFrom(own, `opens ${kind}/${name}`, KEY), await madeFrom(own, `changes ${kind}/${name}`, OWN)];
   return { address: name + inLetters(await sha256(utf8(name + proof))).slice(-BEHIND), key, proof };
 }
@@ -51,20 +60,21 @@ export async function madeOf(secret: string): Promise<{ proof: string; opens: st
  * places belong together. Whoever comes with the spare key shows the salt and the half that is known, and the hub sees that this is the guard.
  */
 export type Guard = { salt: string; guard: string };
-export async function guardAt(own: string, hub: string, address: string, signer: string): Promise<Guard> {
+export async function guardAt(own: Key, hub: string, address: string, signer: string): Promise<Guard> {
   const salt = await madeFrom(own, `guards my place at ${new URL(hub).origin}/${address}`, OWN);
   return { salt, guard: await versionOf(utf8(signer + salt)) };
 }
 
 /** Somebody comes with their own key. "open" is the half that others may know: with it, and with what "opens" says that they know, they lock something for this one. */
 export type Own = { proof: string; opens: { closed: string; knows: string }; open: string; guard?: Guard };
-const openOf = async (closed: string): Promise<string> => inLetters(await openHalfOf(inBytes(closed, OWN)!));
+/** The half that others may know, in letters. */
+export const openOf = async (closed: string): Promise<string> => inLetters(await openHalfOf(inBytes(closed, OWN)!));
 
 /**
  * It is another one at every hub and every address, so what whoever looks after one list knows of somebody is good for no other one. Only whoever has sent a
  * map first shows the proof that its address was made from. "signer" is the known half of their spare key, when they have one.
  */
-export async function ownAt(own: string, hub: string, address: string, signer?: string): Promise<Own> {
+export async function ownAt(own: Key, hub: string, address: string, signer?: string): Promise<Own> {
   const at = `${new URL(hub).origin}/${address}`;
   const [first, proof, closed, knows] = [await theirs(own, "maps", address.slice(0, SHORT)), await madeFrom(own, `comes in at ${at}`, OWN), await madeFrom(own, `opens my box at ${at}`, OWN), await madeFrom(own, `knows who fills my box at ${at}`, OWN)];
   return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer) }) };
@@ -78,6 +88,8 @@ export async function itsOwn(secret: string): Promise<Own> {
   const [proof, closed, knows] = [await madeFrom(secret, "comes in", OWN, KEY), await madeFrom(secret, "opens my box", OWN, KEY), await madeFrom(secret, "knows who fills my box", OWN, KEY)];
   return { proof, opens: { closed, knows }, open: await openOf(closed) };
 }
+/** A browser that somebody has connected opens each of their maps with a secret like the one of a window. It is made from the key of that browser, so their computers know it, too, and nobody has to tell it. */
+export const secretAt = (browser: Key, hub: string, address: string): Promise<string> => madeFrom(browser, `a window at ${new URL(hub).origin}/${address}`, KEY);
 /** With what a page comes that was opened with this. */
 export const shownBy = ({ secret, window }: { secret: string; window?: string }): Promise<Shows> => (window === undefined ? madeOf(secret) : itsOwn(window));
 
@@ -107,4 +119,4 @@ export const ticketFor = (own: string, address: string, question: string): Promi
 /** The short name of something that was never sent before. */
 export const newName = (): string => byChance(KEY).slice(-SHORT);
 /** The short name of the list of what somebody has sent. */
-export const listName = async (own: string): Promise<string> => (await madeFrom(own, "the list", KEY)).slice(-SHORT);
+export const listName = async (own: Key): Promise<string> => (await madeFrom(own, "the list", KEY)).slice(-SHORT);

@@ -2,7 +2,8 @@
 // list. Their spare key makes it, and signs for each place, because the old key alone isn't enough for that. All of it can break off in the middle, and the
 // next command goes on. It doesn't need the spare key again.
 
-import { type Hub, lookAt, putKey, type Signed, wasTakenBack, whoGetsIn } from "./hub.ts";
+import { type Hub, lookAt, putKey, sideBySide, type Signed, wasTakenBack, whoGetsIn } from "./hub.ts";
+import { forgetIts } from "./its-list.ts";
 import { ownAt } from "./keys.ts";
 import { fromBase64 } from "./letters.ts";
 import { utf8, versionOf } from "./lock.ts";
@@ -17,7 +18,6 @@ export type Moving = { from: Keys; signs: Record<string, string> };
 
 type Where = { hub: Hub; memory: Memory; day: string };
 
-const AT_ONCE = 4;
 const MOST_TRIES = 8;
 const AHEAD = 4; // so many keys further it looks for a list. Whoever has found a computer can take the older ones away, and never one that they don't know
 
@@ -126,17 +126,16 @@ export type Moved = { address: string; name: string } & ({ is: "moved"; since: S
 export async function goOn(moving: Moving, to: Keys, { hub, memory, day }: Where): Promise<{ left: Moving | null; maps: Moved[] }> {
   const maps: Moved[] = [];
   const all = (await allOf(to, { hub, memory })).filter(({ address }) => address in moving.signs);
-  const waiting = [...all];
-  const some = async () => {
-    for (let next = waiting.shift(); next; next = waiting.shift()) {
-      const { address, name } = next;
-      const its = await atOneMap(await itsPlace(moving.from, next.hub, address), await itsPlace(to, next.hub, address), { sign: moving.signs[address]!, signer: moving.from.signer, memory, day }).catch((e: unknown) => ({ is: "not yet" as const, but: e instanceof Error ? e.message : String(e) }));
-      maps.push({ address, name, ...its });
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, some));
+  await sideBySide(all, async ({ address, name, hub: its }) => {
+    const moved = await atOneMap(await itsPlace(moving.from, its, address), await itsPlace(to, its, address), { sign: moving.signs[address]!, signer: moving.from.signer, memory, day }).catch((e: unknown) => ({ is: "not yet" as const, but: e instanceof Error ? e.message : String(e) }));
+    maps.push({ address, name, ...moved });
+  });
   const left = maps.filter(({ is }) => is === "not yet").map(({ address }) => address);
-  if (!left.length) await ownList(moving.from.own, hub).end(day);
+  if (!left.length) {
+    const before = await ownList(moving.from.own, hub).whole();
+    for (const { key } of before?.browsers ?? []) await forgetIts(key, hub); // whoever has the lost computer has their keys, too. At the maps they have gone with the old key
+    await ownList(moving.from.own, hub).end(day);
+  }
   return { left: left.length ? { ...moving, signs: Object.fromEntries(left.map((address) => [address, moving.signs[address]!])) } : null, maps: all.flatMap(({ address }) => maps.find((m) => m.address === address) ?? []) };
 }
 

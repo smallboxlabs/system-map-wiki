@@ -29,6 +29,16 @@ const SOMETHING_ELSE = (status: number) => `${SILENT} Something else has answere
 const isAHiccup = (status: number) => status >= 500 && ![503, 507].includes(status);
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+const AT_ONCE = 6;
+/** Does this for each of them, and never for more than a few at once. */
+export async function sideBySide<T>(all: readonly T[], each: (one: T) => Promise<void>): Promise<void> {
+  const left = [...all];
+  const some = async () => {
+    for (let next = left.shift(); next !== undefined; next = left.shift()) await each(next);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, some));
+}
+
 type Asks = { proof?: string | undefined; body?: Uint8Array<ArrayBuffer> | string; headers?: Record<string, string> };
 
 /** Everything that is asked here can be asked twice, and the hub is the same afterwards. So a line that breaks is tried again. */

@@ -18,13 +18,23 @@ export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true; nu
  */
 export type Kept = { address: string; name: string; day: string; number?: number; lock?: number; version?: string; as?: string; hub?: string };
 
-/** "me" is the name under which they invite others. "over" is the day on which its key was over, because somebody was locked out with their spare key. And everything that a newer version of this app has written into the list: that one needs it again, so whoever changes the list keeps all of it. */
-export type List = { maps: Kept[]; me: string; over?: string; /** They have written down their spare key, and it lies on no computer of theirs any more. */ isOnPaper?: true; others: unknown[]; more: Record<string, unknown> };
-export const EMPTY: List = { maps: [], me: "", others: [], more: {} };
+/** A browser that somebody has connected, such as the one on their phone: its key, how it is called, and since when. */
+export type Connected = { key: string; name: string; day: string };
+
+/** "me" is the name under which they invite others. "browsers" are the ones that they have connected. "over" is the day on which its key was over, because somebody was locked out with their spare key. And everything that a newer version of this app has written into the list: that one needs it again, so whoever changes the list keeps all of it. */
+export type List = { maps: Kept[]; me: string; over?: string; /** They have written down their spare key, and it lies on no computer of theirs any more. */ isOnPaper?: true; browsers: Connected[]; others: unknown[]; more: Record<string, unknown> };
+export const EMPTY: List = { maps: [], me: "", browsers: [], others: [], more: {} };
 
 export const textOfMap = (sent: Sent): string => JSON.stringify({ is: "map", ...sent });
-export const textOfList = ({ maps, me, over, isOnPaper, others, more }: List): string => JSON.stringify({ ...more, is: "list", ...(me && { me }), ...(over && { over }), ...(isOnPaper && { spare: ON_PAPER }), maps: [...others, ...maps] });
+export const textOfList = ({ maps, me, over, isOnPaper, browsers, others, more }: List): string =>
+  JSON.stringify({ ...more, is: "list", ...(me && { me }), ...(over && { over }), ...(isOnPaper && { spare: ON_PAPER }), ...(browsers.length && { browsers }), maps: [...others, ...maps] });
 const ON_PAPER = "on paper";
+
+/** A map on the page of a connected browser: what it is called, what this browser may do there, and the link with which it opens it. Null: that one opens only on a computer. */
+export type ItsMap = { address: string; name: string; may: number; link: string | null };
+/** What stands on that page. The computers of its person write it, and "came" the browser itself: the day on which it was here last, in days since 1970. */
+export type Its = { name: string; day: string; came: number; maps: ItsMap[]; more: Record<string, unknown> };
+export const textOfIts = ({ more, ...its }: Its): string => JSON.stringify({ ...more, is: "browser", ...its });
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOST_FILES = 500; // with many more, a browser would stand still for whoever opens it
@@ -35,6 +45,8 @@ const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).lengt
 export const isNumber = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 1;
 const isKept = (x: unknown): x is Kept =>
   isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && [x.version, x.as, x.hub].every((its) => ["string", "undefined"].includes(typeof its)) && [x.number, x.lock].every((n) => n === undefined || isNumber(n));
+
+const isConnected = (x: unknown): x is Connected => isObject(x) && isOwn(x.key) && [x.name, x.day].every(isText);
 
 export function parsed(text: string): Record<string, unknown> {
   try {
@@ -64,8 +76,23 @@ export const asSent = ({ day, map, questions, toTry, number }: Record<string, un
   typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }), ...(isNumber(number) && { number }) } : null;
 
 export function readList(text: string): List | null {
-  const { is, maps, me, over, spare, ...more } = parsed(text);
-  return is === "list" && Array.isArray(maps) ? { maps: maps.filter(isKept), me: typeof me === "string" ? me : "", ...(typeof over === "string" && DAY.test(over) && { over }), ...(spare === ON_PAPER && { isOnPaper: true }), others: maps.filter((one) => !isKept(one)), more } : null;
+  const { is, maps, me, over, spare, browsers, ...more } = parsed(text);
+  if (is !== "list" || !Array.isArray(maps)) return null;
+  return {
+    maps: maps.filter(isKept),
+    me: typeof me === "string" ? me : "",
+    ...(typeof over === "string" && DAY.test(over) && { over }),
+    ...(spare === ON_PAPER && { isOnPaper: true }),
+    browsers: Array.isArray(browsers) ? browsers.filter(isConnected) : [],
+    others: maps.filter((one) => !isKept(one)),
+    more,
+  };
+}
+
+const isItsMap = (x: unknown): x is ItsMap => isObject(x) && isText(x.address) && isText(x.name) && Number.isSafeInteger(x.may) && (x.link === null || isText(x.link));
+export function readIts(text: string): Its | null {
+  const { is, name, day, came, maps, ...more } = parsed(text);
+  return is === "browser" && isText(name) && isText(day) && isNumber(came) && Array.isArray(maps) ? { name, day, came, maps: maps.filter(isItsMap), more } : null;
 }
 
 /* ---------- who gets in at a map ---------- */
@@ -75,7 +102,7 @@ export const MAY = { read: 1, ask: 2, change: 4, link: 8, invite: 16, takeBack: 
 export const ALL = 511;
 /** Only the owner gives these to somebody. */
 export const STRONG = MAY.invite | MAY.takeBack | MAY.manage;
-const ASKING = MAY.read | MAY.ask;
+export const ASKING = MAY.read | MAY.ask;
 const CHANGING = ASKING | MAY.change | MAY.clear;
 const LOOKING_AFTER = CHANGING | MAY.link | MAY.invite | MAY.manage;
 
@@ -118,11 +145,12 @@ export type Box = { map: string; ask: Record<string, string>; list: string | nul
 
 type OnEach = { may: number; /** The last day, in days since 1970. */ until: number | null; /** The usual links have none. */ name: string; day: string };
 /**
- * What a way in is, as whoever has made it wrote it down. The secret of a window stands nowhere. With "open" and "knows" somebody locks the box of a person or
- * of a window, and "place" is the line of somebody who is on the list already, when an invitation gives their place a new key.
+ * What a way in is, as whoever has made it wrote it down. The secret of a window or of a connected browser stands nowhere. With "open" and "knows" somebody
+ * locks the box of a person, a window or a browser, and "place" is the line of somebody who is on the list already, when an invitation gives their place a new
+ * key. The last day of a browser stands on no card: the hub moves it whenever that one comes.
  */
 export type Card = OnEach &
-  ({ kind: "owner" | "person" | "window"; open: string; knows: string } | { kind: "link"; secret: string } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
+  ({ kind: "owner" | "person" | "window" | "browser"; open: string; knows: string } | { kind: "link"; secret: string } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
 
 const are = (size: number) => (x: unknown): x is string => typeof x === "string" && inBytes(x, size) !== null;
 const [isKey, isOwn] = [are(KEY), are(OWN)];
@@ -148,16 +176,16 @@ export function readBox(text: string): Box | null {
 export const textOfCard = (its: Card): string => {
   const { kind, may, until, name, day } = its;
   const more = "open" in its ? { open: its.open, knows: its.knows } : kind === "link" ? { secret: its.secret } : kind === "invitation" ? { secret: its.secret, from: its.from, called: its.called, ...(its.place && { place: its.place }) } : {};
-  return JSON.stringify({ kind, may, until, ...(name && { name }), day, ...more });
+  return JSON.stringify({ kind, may, until: kind === "browser" ? null : until, ...(name && { name }), day, ...more });
 };
-/** A link never does more than ask, whatever stands on its card, and a window of somebody never more than ask and take questions away. */
+/** A link and a connected browser never do more than ask, whatever stands on their card, and a window of somebody never more than ask and take questions away. */
 export function readCard(text: string): Card | null {
   const { kind, may, until, name = "", day, secret, open, knows, from, called, place = null } = parsed(text);
   if (!isNumber(may) || (until !== null && !isNumber(until)) || !isText(name) || !isText(day)) return null;
   const each = { may, until, name, day };
   if (kind === "owner" || kind === "person") return isOwn(open) && isOwn(knows) ? { ...each, kind, open, knows } : null;
   if (kind === "link") return isKey(secret) && (may & ~ASKING) === 0 ? { ...each, kind, secret } : null;
-  if (kind === "window") return isOwn(open) && isOwn(knows) && (may & ~(ASKING | MAY.clear)) === 0 ? { ...each, kind, open, knows } : null;
+  if (kind === "window" || kind === "browser") return isOwn(open) && isOwn(knows) && (may & ~(kind === "window" ? ASKING | MAY.clear : ASKING)) === 0 ? { ...each, kind, open, knows } : null;
   return kind === "invitation" && isOwn(secret) && isText(from) && isText(called) && (place === null || isKey(place)) ? { ...each, kind, secret, from, called, place } : null;
 }
 
