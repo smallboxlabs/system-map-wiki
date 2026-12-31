@@ -21,8 +21,8 @@ async function lockedByHand(packed: Uint8Array<ArrayBuffer>, format = 1): Promis
 }
 
 describe("letters [system-map: parts/links]", () => {
-  test("bytes become letters and digits, always as many, and the same bytes again", () => {
-    fc.assert(
+  test("bytes become letters and digits, always as many, and the same bytes again", async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(KEY, OWN).chain((size) => fc.uint8Array({ minLength: size, maxLength: size })), (bytes) => {
         const letters = inLetters(bytes);
         expect(letters).toMatch(/^[1-9A-HJ-NP-Za-km-z]+$/);

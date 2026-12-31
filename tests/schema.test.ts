@@ -82,9 +82,9 @@ describe("the app and the schemas say the same about one file, whatever stands i
       const wrong = wrongIn(`${kind}/x.md`, text).filter((says) => !/"(?:5|yes|no)" names no part/.test(says));
       return { text, fits: fits(name)(factsOf(text)) as boolean, wrong };
     };
-    test(`the facts of ${FACTS[kind].one}`, () => {
+    test(`the facts of ${FACTS[kind].one}`, async () => {
       let [good, bad] = [0, 0];
-      fc.assert(
+      await fc.assert(
         fc.property(page(kind, words), (its) => {
           const { text, fits, wrong } = both(its);
           expect([text, fits]).toEqual([text, wrong.length === 0]);
@@ -94,7 +94,7 @@ describe("the app and the schemas say the same about one file, whatever stands i
       );
       expect(Math.min(good, bad)).toBeGreaterThan(50); // both happen, so both were tried
       // the app passes over a fact that says nothing, and a program shouldn't write one. So here only one way holds
-      fc.assert(
+      await fc.assert(
         fc.property(page(kind, fc.oneof(words, empty)), (its) => {
           const { text, fits, wrong } = both(its);
           if (fits) expect([text, wrong]).toEqual([text, []]);

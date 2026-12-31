@@ -53,11 +53,12 @@ test("a page says which words on it have a meaning of their own: in its title, i
   expect(on("parts/desk", ["put aside"], desk("It is `put aside`."))).toEqual(["put aside"]);
 });
 
-test("a search through the text finds the same as one for each word, and nobody can make it take a minute", () => {
+test("a search through the text finds the same as one for each word, and nobody can make it take a minute", async () => {
   const some = fc.string({ unit: fc.constantFrom("a", "b", "A", " ", "-", "É", "é", "記", "事", "👩", "7"), minLength: 1, maxLength: 4 });
   const slow = ({ words }: Pick<SystemMap, "words">, text: string) => words.filter(({ word }) => [...text.toLowerCase().matchAll(/(?<![\p{Lu}\p{Ll}\p{N}])\S/gu)].some(({ index }) => text.toLowerCase().startsWith(word.toLowerCase(), index)));
-  const has = (words: string[]) => ({ ...read(tiny).map, words: words.map((word) => ({ word, means: "x" })) });
-  fc.assert(fc.property(fc.array(some, { maxLength: 8 }), fc.string({ unit: some, maxLength: 30 }), (words, text) => {
+  const { map } = read(tiny);
+  const has = (words: string[]) => ({ ...map, words: words.map((word) => ({ word, means: "x" })) });
+  await fc.assert(fc.property(fc.array(some, { maxLength: 8 }), fc.string({ unit: some, maxLength: 30 }), (words, text) => {
       expect(wordsIn(has(words), text)).toEqual(slow(has(words), text));
     }), { numRuns: 1000 });
   const many = (n: number, from: number) => Array.from({ length: n }, (_, i) => String.fromCharCode(from + i)); // a stranger can send a map with 5,000 words of one letter, and a page of 40,000 letters without a space
