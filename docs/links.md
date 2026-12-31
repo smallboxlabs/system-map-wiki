@@ -59,7 +59,7 @@ A box can have [a map of its own](format.md#a-box-with-a-map-of-its-own), which 
 - **It lies only in the locked map.** It stands in no folder, in no file that somebody saves, and nowhere on a computer.
 - **It goes along with the next version,** whoever sends that one, as long as the box still leads to the same address.
 - **It counts only when it leads where the box says,** and to the same hub as the outer map. An invitation there is passed over, and so is a link with a window behind it. A page opens it only when somebody clicks.
-- **Without a link in the box** everybody gets in with what they may do at the other map themselves, and nobody with the rights of whoever has drawn the box. In a browser that is the page with all of their maps: with an address alone behind its #, it opens that map when it is one of theirs.
+- **Without a link in the box** everybody gets in with what they may do at the other map themselves, and nobody with the rights of whoever has drawn the box. In a browser that is the page with all of their maps: with an address alone behind its #, it opens that map when it is one of theirs. In the wiki on somebody's own computer, the app asks the hub with their key. In a wiki that others can open, only the link in the box counts, because that key belongs to whoever has started it.
 
 ## Locked for one person
 

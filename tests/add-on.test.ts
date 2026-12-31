@@ -65,7 +65,7 @@ test("every command in it is one that this version knows, with this number [syst
   const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?(--prefix "\$\{CLAUDE_PLUGIN_ROOT\}" )?system-map-wiki(@[\d.]+)?((?: (?:[\w<>=-]+|"[^"\n]*"))*)/g)].map((m) => ({ file, isClaudes: Boolean(m[1]), number: m[2], behind: (m[3] ?? "").trim() })));
   expect(told.length).toBeGreaterThan(12);
   expect(told.filter((t) => t.number !== `@${version}` || t.behind.startsWith("add-on"))).toEqual([]);
-  expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "me", "open", "fetch"]); // these ask for a link or show a key, so somebody types them in a terminal of their own. Claude types all others
+  expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "me", "inside <box> --with-a-link", "open", "fetch"]); // these ask for a link or show a key, so somebody types them in a terminal of their own. Claude types all others
   for (const { file, behind } of told) {
     const said: string[] = [];
     const say = (text: string) => void said.push(text);

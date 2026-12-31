@@ -8,7 +8,7 @@ import { ASKING, atTheLink, type AtTheLink, firstKey, HUB, letItWait, type Link,
 import { aMeeting, comeTo } from "../../src/links/meeting.ts";
 import { ownFrom } from "../../src/links/spare.ts";
 import { aHub, answersFor } from "../a-hub.ts";
-import { askedIn, oldAndNew } from "../maps.ts";
+import { askedIn, oldAndNew, roomBooking } from "../maps.ts";
 
 const day = process.argv[2]!;
 const spare = "PhNBmk2vAVNU3AbWKavfGF"; // no key of anybody
@@ -21,7 +21,14 @@ const hub = await aHub();
 const isOver = answersFor(hub, HUB); // what somebody comes with is made for the name of the hub, too
 const mine = whatIsMine(own, { address: HUB }, { signer, day: () => day });
 const address = await mine.addressOf("6Tn4GkB");
-const { link: toRead } = await mine.send(address, map.name, { day, map: oldAndNew, questions }, { instead: null });
+
+// Somebody else keeps a map of what is inside the storage, and has given them a link for that box
+const [others, BOX] = [whatIsMine(newKey(), { address: HUB }, { day: () => day }), "parts/storage"];
+const inner = await others.newAddress();
+await others.send(inner, read(roomBooking).map.name, { day, map: roomBooking, questions: {} }, { instead: null });
+const inside = { [BOX]: (await others.newLink(inner, { name: `Inside "Storage" of "${map.name}"`, mayAsk: true, until: null }))! };
+const withIts = { ...oldAndNew, "map.json": oldAndNew["map.json"]!.replace('"format": 1', '"format": 2'), [`${BOX}.md`]: oldAndNew[`${BOX}.md`]!.replace("---\n", `---\nmap: ${HUB}/${inner}, version 1\n`) };
+const { link: toRead } = await mine.send(address, map.name, { day, map: withIts, questions, inside }, { instead: null });
 
 // Two people ask and answer, each with another link. One of the links ends, and so the map gets another key. After that somebody goes on
 const came = readQuestions(questions).questions;
@@ -65,7 +72,11 @@ const meeting = { ...(await aMeeting()), comes: { key: newKey(), number: "046213
 await comeTo({ address: HUB }, meeting.open, meeting.comes);
 const invitation = await invites("Zoë", MAY.read);
 
-const { locked: _, opened: __, ...its } = hub.there.get(`maps/${address}`)!;
+const whoGetsIn = (at: string) => {
+  const { locked: _, opened: __, ...its } = hub.there.get(`maps/${at}`)!;
+  return { ...its, said: its.said.map((s) => ({ ...s, locked: s.locked.toString("base64") })) };
+};
+const its = whoGetsIn(address);
 for (const way of its.ways) if (way.kind === "invitation" || way.kind === "browser") way.until = LONG_AFTER; // so that they still get in in later years
 const standsAt = Object.fromEntries([...hub.there].map(([at, { locked }]) => [at, locked.toString("base64")]));
 isOver();
@@ -76,7 +87,9 @@ const kept = {
   day, own, spare, address, person, inABrowser, phone, meeting, another: { spare: another, counts: its.ways.find(({ kind }) => kind === "owner")!.counts },
   says: { name: map.name, parts: map.parts.length, arrows: map.arrows.length, events: map.events.length, questions: came.length },
   standsAt,
-  whoGetsIn: { ...its, said: its.said.map((s) => ({ ...s, locked: s.locked.toString("base64") })) },
+  whoGetsIn: its,
+  others: { [inner]: whoGetsIn(inner) },
+  inside,
   links: { toRead, toAsk, "Für die Gäste": guests, ended, invitation },
   asked: atALink({ map, questions: came }, pieces).questions.filter((q) => q.answers.length).flatMap((q) => [q, ...q.answers].map(({ who, words }) => `${who}: ${words}`)),
 };

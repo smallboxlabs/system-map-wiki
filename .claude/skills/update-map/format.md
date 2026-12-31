@@ -99,10 +99,10 @@ map: https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa, version 4
 talk to: the payment team
 ```
 
-- **Here stands only its address, and never a link.** What opens a map stands in its link, behind the `#`, and everybody who gets this project gets these
-  files, too. An address alone opens nothing. A link for everybody who reads this map
+- **Here stands only its address, and never a link.** An address is what a link has in front of its `#`, and alone it opens nothing. What opens a map stands
+  behind the `#`, and everybody who gets this project gets these files, too. A link for everybody who reads this map
   [lies in the box when the map is sent](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md#a-map-inside-another-one), and in no file.
-- **The version can be left out.** With it, whoever brings this map up to date sees whether there is a newer one by now.
+- **The version can be left out.** With it, whoever brings this map up to date sees whether there is a newer one by now. `npx system-map-wiki inside` says so.
 - **On this map the box stays closed.** No part stands inside it, the map doesn't open at it, and it is no overview. Its arrows end at the box, and say what the
   others can count on from it.
 - **Such a map is written in format 2,** and `map.json` says so: `"format": 2`.

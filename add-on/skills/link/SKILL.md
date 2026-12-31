@@ -1,6 +1,6 @@
 ---
 name: link
-description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It can be one with which people also ask there, and then this brings what they have asked, and answers. It also sends a new version to the same links, ends one of several links, opens a map that was sent, says which there are, takes maps back, and invites people who work on a map with them. Use it when somebody wants to send a map, asks "which maps have I sent?" or "has anybody asked something?", or says "take back the one from yesterday", "the accountant doesn't need it any more" or "Marta should be able to change it, too". Never send, replace, end or take back anything, or let anybody in, before they have seen what, and have said yes.
+description: Gets a link to a map, for somebody who can't open it here. They need no account, and install nothing. It can be one with which people also ask there, and then this brings what they have asked, and answers. It also sends a new version to the same links, ends one of several links, opens a map that was sent, says which there are, takes maps back, lets people look from a box into another map, and invites people who work on a map with them. Use it when somebody wants to send a map, asks "which maps have I sent?" or "has anybody asked something?", or says "take back the one from yesterday", "the accountant doesn't need it any more" or "Marta should be able to change it, too". Never send, replace, end or take back anything, or let anybody in, before they have seen what, and have said yes.
 argument-hint: "[which map, or what to do with the ones that you have sent]"
 allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**)
 hooks:
@@ -81,6 +81,15 @@ A link is for whoever has it. Somebody with whom they work can have a place on t
 - **The strong rights** are "invite", "take back" and "people". Whoever has them can let others in, take the map away, or decide what everybody can do. Never suggest them, and when they ask for one, say what it means.
 
 When they were invited themselves, `links` shows that map, too, and says under which name they stand there. What you write there carries that name: "Claude, for Marta". They read it before you send it, as above.
+
+## A map inside another one
+
+A box of one map can lead to another map that stands at the server. People click on it, and come to that one with what they may do there.
+
+- **To make such a box,** its page gets one more line, as [the format](../make/format.md#a-box-with-a-map-of-its-own) says. `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 links --json` gives the address of each map for it. Never write a link there, because whoever gets the files could open the other map with it.
+- **Who can look inside?** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 inside`, in the folder of the outer map, says it for each of these boxes, and which version of the other map stands there now. Whoever has a place at the other map always can.
+- **To let everybody look inside who can open the outer map:** `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 inside <box> --to-read` says what would happen, and with `--to-ask` in its place they can also ask there. Tell them that it goes for everybody who has a link to the outer map, also for somebody who got theirs long ago. Ask, and stop there. After the yes, type the line that it has printed. `--without-a-link` takes the link out again.
+- **When they have no place at the other map,** whoever keeps that one can give them a link for it. Then they type `npx -y system-map-wiki@0.2.0 inside <box> --with-a-link` in a terminal of their own, in that folder, and paste it there.
 
 ## A link that they have got from somebody
 

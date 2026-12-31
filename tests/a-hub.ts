@@ -53,11 +53,13 @@ const today = () => Math.floor(Date.now() / 86_400_000);
 export const asBefore = (locked: Buffer): There => ({ locked, opened: 0, number: 1, lock: 0, changes: 0, isDue: false, last: 0, ways: [], said: [], names: [] });
 
 /** What a hub had on some day, as it is kept in tests/sent. Without "whoGetsIn" it is from before there were lists. */
-export type KeptThere = { address: string; standsAt: Record<string, string>; whoGetsIn?: Omit<There, "locked" | "opened" | "said"> & { said: (Omit<There["said"][number], "locked"> & { locked: string })[] } };
+type WhoGetsIn = Omit<There, "locked" | "opened" | "said"> & { said: (Omit<There["said"][number], "locked"> & { locked: string })[] };
+export type KeptThere = { address: string; standsAt: Record<string, string>; whoGetsIn?: WhoGetsIn; /** More maps that stood there, by their address. */ others?: Record<string, WhoGetsIn> };
 /** Puts it into this hub. */
-export function standsAgain(hub: Hub, { address, standsAt, whoGetsIn }: KeptThere): void {
+export function standsAgain(hub: Hub, { address, standsAt, whoGetsIn, others }: KeptThere): void {
   for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, asBefore(Buffer.from(locked, "base64")));
-  if (whoGetsIn) Object.assign(hub.there.get(`maps/${address}`)!, structuredClone(whoGetsIn), { said: whoGetsIn.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })) });
+  for (const [at, its] of Object.entries({ ...others, ...(whoGetsIn && { [address]: whoGetsIn }) }))
+    Object.assign(hub.there.get(`maps/${at}`)!, structuredClone(its), { said: its.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })) });
 }
 
 /** From now on this hub answers in the place of another one, so that something can be made or opened under that name. What comes back ends it. */

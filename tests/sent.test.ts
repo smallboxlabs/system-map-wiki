@@ -7,7 +7,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { atALink, readSent } from "../src/core/index.ts";
-import { atTheLink, getReady, goOn, HUB, letIn, type Link, lookAtEach, mineThere, myMaps, newestFrom, newKey, nextFrom, type Opened, openLink, ownList, readInvitation, readLink, signerOf, whatIsMine, whereItWaits, whoHasCome } from "../src/links/index.ts";
+import { atTheLink, getReady, goOn, HUB, letIn, type Link, linkInside, lookAtEach, mineThere, myMaps, newestFrom, newKey, nextFrom, type Opened, openLink, ownList, readInvitation, readLink, signerOf, whatIsMine, whereItWaits, whoHasCome } from "../src/links/index.ts";
 import { hidden, listName, secretAt, theirs } from "../src/links/keys.ts";
 import { NO_MEMORY } from "../src/links/one-map.ts";
 import { aHub, answersFor, type KeptThere, standsAgain } from "./a-hub.ts";
@@ -26,6 +26,8 @@ type Kept = KeptThere & {
   phone?: { key: string; name: string; day: string };
   meeting?: { closed: string; open: string; comes: { key: string; number: string; name: string } };
   inABrowser?: { spare: string; name: string; may: number };
+  /** Since a box can have a map of its own: the link that lies in it. */
+  inside?: Record<string, string>;
 };
 const folder = path.join(root, "tests/sent");
 const all = readdirSync(folder).filter((f) => f.endsWith(".json")).map((f): Kept => JSON.parse(readFileSync(path.join(folder, f), "utf8")));
@@ -42,7 +44,7 @@ async function onThatDay(kept: Kept, act: () => Promise<void>) {
 }
 
 describe.each(all)("what was sent on $day opens today [system-map: parts/links, arrows/what-stands-at-this-address]", (kept) => {
-  const { day, own, address, says, links, asked, person, spare, another, phone, meeting, inABrowser } = kept;
+  const { day, own, address, says, links, asked, person, spare, another, phone, meeting, inABrowser, inside } = kept;
   const mine = whatIsMine(own, { address: HUB });
   const isMap = (sent: Opened["sent"]) => {
     const { map, questions } = readSent(sent);
@@ -76,6 +78,17 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
     const ours = atTheLink(readLink((await mine.linkToOpen(address)).link) as Link);
     expect((await ours.read())!.seen).toBe(kept.whoGetsIn!.ways.find((way) => way.kind === "owner")!.seen);
     expect(await ours.do([{ remove: pieces[0]!.at, answers: 3 }], pieces)).toHaveLength(pieces.length - 4);
+  }));
+
+  test.skipIf(!inside)("a box of it has a map of its own, and the link that lies in there still opens that one", () => onThatDay(kept, async () => {
+    const { sent } = (await openLink(here(links!.toRead))) as Opened;
+    expect(sent.inside).toEqual(inside);
+    const boxes = readSent(sent).map.parts.filter((p) => p.itsMap);
+    expect(boxes.map((p) => p.page)).toEqual(Object.keys(inside!));
+    for (const { page, itsMap } of boxes) {
+      const other = (await openLink(linkInside(sent.inside, { box: page, at: itsMap!.at }, HUB)!)) as Opened;
+      expect([readSent(other.sent).map.name, other.sent.number, other.canAsk]).toEqual(["An example: booking a meeting room", itsMap!.version, true]);
+    }
   }));
 
   test.skipIf(!person)("whoever was on its list gets in with their own key, under their name, and an invitation says what it is for", () => onThatDay(kept, async () => {

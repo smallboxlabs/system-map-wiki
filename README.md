@@ -112,6 +112,8 @@ npx system-map-wiki links <short name> --end "For the accountant"
 
 With `--to-ask` behind the first line they can also ask, and with `--until 2027-01-31` that is its last day.
 
+**When somebody else keeps a map of what is inside one of your boxes,** such as a team whose service you use, that box can lead to theirs. [Its page says where that map stands](docs/format.md#a-box-with-a-map-of-its-own), and a click on the box opens it for everybody who has a place there. `npx system-map-wiki inside` says which boxes have one, and how you let everybody look inside who can open your map.
+
 - **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without a link, not by us either: the map is locked on your computer first, and only its links and your own key open it. Nobody can take back what somebody has seen by the time you end one.
 - **Whoever has the link to ask can write there, under any name,** and nobody checks it. The page says so where a name looks like the one of somebody whom you have invited. What they write is locked in their browser, like the map, so we can't read it. They can take back a question of their own, as long as nobody has answered, and you can delete every question. When somebody asks nonsense with a link, end that one, and say whether everything goes that was asked with it.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
