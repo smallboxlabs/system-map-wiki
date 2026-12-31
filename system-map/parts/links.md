@@ -16,6 +16,11 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why many: so one can end, and all others stay as they are.
   - Why none that changes the map: a link gets passed on, and whoever has it can do what it allows. A stranger's question does no harm. A map that a stranger has changed does.
   - Turned down: a link with which others change the map. Whoever wants to say it differently brings the map home, changes it there, and sends you a link to that one. Then you decide.
+- A box can have [a map of its own](map.md), which somebody else keeps. A link to that one can lie in the box. It is locked together with the map, and stands nowhere else. So everybody who can read this map can look inside, and nobody besides them.
+  - Why in the map: whoever sends the next version takes it along, whatever computer they sit at.
+  - Why a link of its own: whoever looks after the other map sees it on their list, and can end it alone.
+  - Turned down: keep it on the computer of whoever has put it there. Then a version from another computer would come without it.
+  - Turned down: let people look inside with the rights of whoever has drawn the box. Then somebody with a link to one map would read another one that nobody has shown them.
 - Somebody who works on a map with you has a place on its list, with a key of their own, and a name that nobody else can use there. An invitation brings them there. It is for one person, works once, and for a week. It says what they could do, and opens nothing before their yes.
   - Why: what one person may do belongs to that person, and isn't passed on with a link.
   - Turned down: give them your own key. Then they would be you, at all of your maps.

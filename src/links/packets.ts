@@ -1,5 +1,6 @@
 // What stands in the packets, before they are locked and after they are opened. Anybody can send one, so nothing is taken for granted.
 
+import type { Inside } from "./inside.ts";
 import { inBytes, KEY, OWN } from "./letters.ts";
 
 /** The files of a folder, by their names: "arrows/save-this.md". */
@@ -7,9 +8,9 @@ export type Texts = Record<string, string>;
 
 /**
  * A map as it was sent, with what people had asked about it, and the day. "toTry": whoever opens it can ask and answer there, on their own page. "number":
- * which version of the map this is. One that was sent before there were numbers has none.
+ * which version of the map this is. One that was sent before there were numbers has none. "inside" are the links that lie in its boxes.
  */
-export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true; number?: number };
+export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true; number?: number; inside?: Inside };
 
 /**
  * What somebody knows of a map of theirs: where it stands, what it is called, the day on which they have last sent it, which version that was, and the number
@@ -49,6 +50,9 @@ const MOST_FILES = 500; // with many more, a browser would stand still for whoev
 const LONGEST = 40_000; // and with a page that is much longer than this. Our longest one has 12,000 letters
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+const LONG_LINK = 300;
+/** Whether one of them leads somewhere, only the map can tell. */
+const linksIn = (x: unknown): Inside => Object.fromEntries((isObject(x) ? Object.entries(x) : []).filter((one): one is [string, string] => typeof one[1] === "string" && one[1].length <= LONG_LINK).slice(0, MOST_FILES));
 const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string" && text.length <= LONGEST);
 export const isNumber = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 1;
 const isKept = (x: unknown): x is Kept =>
@@ -82,8 +86,11 @@ export function readMap(text: string): Sent | null {
 export const withItsNumber = (sent: Sent, number: number | null): Sent => (sent.number === undefined && number !== null ? { ...sent, number } : sent);
 
 /** Only what somebody can look at. It can also come from elsewhere than the hub, such as a file. */
-export const asSent = ({ day, map, questions, toTry, number }: Record<string, unknown>): Sent | null =>
-  typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }), ...(isNumber(number) && { number }) } : null;
+export function asSent({ day, map, questions, toTry, number, inside }: Record<string, unknown>): Sent | null {
+  if (typeof day !== "string" || !DAY.test(day) || !areTexts(map) || !areTexts(questions)) return null;
+  const links = linksIn(inside);
+  return { day, map, questions, ...(toTry === true && { toTry }), ...(isNumber(number) && { number }), ...(Object.keys(links).length && { inside: links }) };
+}
 
 export function readList(text: string): List | null {
   const { is, maps, me, over, spare, key, next, before, browsers, ...more } = parsed(text);

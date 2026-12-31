@@ -41,9 +41,25 @@ Packed means gzip, and in it stands a text in UTF-8:
 
 `toTry` stands there only when whoever has sent the map wants people to try asking and answering in it. What they write stays on their own page then. The hub never gets it, and neither does whoever has sent the map.
 
+`inside` stands there only when links lie in boxes of this map: [a map inside another one](#a-map-inside-another-one).
+
 Whoever finds something here that they don't know passes over it. When it is in the map itself, they show the rest, and say that something may be missing: [when the format changes](format.md#when-the-format-changes).
 
 A map can have 500,000 letters and 500 files, and no file more than 40,000 letters. Locked, it can have 128 kB. Something small that unpacks to more than that isn't unpacked any further. These limits can go up one day, so whoever opens a link then reads that the map is larger than their version can open, and not that it is none.
+
+### A map inside another one
+
+A box can have [a map of its own](format.md#a-box-with-a-map-of-its-own), which somebody else keeps. The files say only its address, and that opens nothing. A link to it can lie in the box, so that everybody who can read the outer map can look inside. It stands beside the files, under the page of its box:
+
+```json
+{ "is": "map", "day": "2027-01-02", "number": 4, "map": { "…": "…" }, "questions": {}, "inside": { "parts/payments": "https://systemmapwiki.me/…#…" } }
+```
+
+- **It is an ordinary link of the other map,** to read, or also to ask. So it has a line of its own on the list of that map, with a name, and whoever looks after that list can end it alone.
+- **It lies only in the locked map.** It stands in no folder, in no file that somebody saves, and nowhere on a computer.
+- **It goes along with the next version,** whoever sends that one, as long as the box still leads to the same address.
+- **It counts only when it leads where the box says,** and to the same hub as the outer map. An invitation there is passed over, and so is a link with a window behind it. A page opens it only when somebody clicks.
+- **Without a link in the box** everybody gets in with what they may do at the other map themselves, and nobody with the rights of whoever has drawn the box.
 
 ## Locked for one person
 

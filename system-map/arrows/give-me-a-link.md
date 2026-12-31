@@ -22,6 +22,7 @@ aside: yes
 - They hear once who has said yes to an invitation, and who has gone.
 - When they hear that somebody is off the list, that one gets in no more, and what comes later stays closed to them. Everybody else gets in as before.
 - A map belongs to one person. It goes to somebody else only when both have said so.
+- They can ask which of the links in the boxes of a map still lead where their boxes say, and those go along with the next version.
 - When they have made a version from an older one than what stands there by now, it isn't sent, and they hear which one stands there.
 - When the hub has lost something and shows an older version than this computer has seen, or an older list of who gets in, the newest one goes there again first.
 - They hear how many questions stand at a map, and how much is new since you have opened it last.

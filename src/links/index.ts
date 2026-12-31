@@ -4,6 +4,7 @@ export { getReady, goOn, isGoodHere, isOnPaper, type KeysHere, letItWait, type M
 export { codeToScan } from "./code-to-scan.ts";
 export type { Asked, Hub } from "./hub.ts";
 export { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere, whenOver } from "./in-a-browser.ts";
+export { goAlong, type Inside, type Leads, linkInside } from "./inside.ts";
 export { forgetIts, lookAtEach, myMaps } from "./its-list.ts";
 export { type Hidden, isInvitation, SHORT } from "./keys.ts";
 export { HUB, hubOfPage, isAddress, type Link, linkTo, linkToConnect, linkToSayYes, NO_KEY, readLink, toConnect } from "./link.ts";
