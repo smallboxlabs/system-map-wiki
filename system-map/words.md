@@ -18,5 +18,7 @@
 - **ticket**: with it somebody takes back what they have asked at a link. It is like the one for a coat at a cloakroom: it shows which question is theirs, and not who they are.
 - **short name**: the first seven letters that stand in a link behind the hub's name. With it you say which of your maps you mean, as in `take-back 6Tn4GkB`.
 - **your key**: one file in your home folder. With it you change what you have sent, and take it back, and get in where others have invited you. It isn't what stands in a link: that only opens one map.
+- **spare key**: 28 letters and digits for paper, or for the place where you keep your passwords. Your own key is made from it. With it you get in on a new computer, and lock out one that you have lost.
+- **connected browser**: one that shows all of your maps, such as the one on your phone, because your computer has let it in. It can read and ask there, and never more.
 - **main branch**: the version of the files that everybody in a team shares. What somebody is still working on isn't in it.
 - **build**: what a team's computers do by themselves whenever that version changes, such as testing it and putting it on a server.

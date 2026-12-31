@@ -22,6 +22,13 @@ It is the only part that sends something away from your computer. So whoever wan
 - The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What links and people are called is locked, so only those can read it who may.
 - Whoever has a place on the list opens the map in their browser with a window of their own. It is good for a week, and reads, asks, and takes questions away as far as they may. It stays when the map gets a new key, and is over when they go, when they may do less, or when their own key changes.
   - Why a window: the page in it comes from the hub. So their own key never gets there.
+- A phone, or any other browser of somebody, can be connected. Then all of their maps stand there on one page, and at each map that browser has a line of its own. It can read and ask there, and never more.
+  - Why never more: the page in it comes from the hub, too, and a phone is lost more easily than a computer.
+- For that, their computer makes a link for this one time, as a code to scan. The browser leaves its key where the link says, locked for this computer alone, and shows a number. As soon as somebody has typed that number at the computer, the browser is in.
+  - Why the number: somebody else can have seen the code, and be faster. Then the phone shows no number, and nobody can type one.
+  - Turned down: connect another computer in the same way, and give it your own key. A stranger could send you such a link, and your computer would be theirs from then on. A second computer takes your spare key.
+- A connected browser that hasn't come for thirty days is out by itself. When you end one before that, all maps that it could open get a new key.
+  - Why: one that you have forgotten somewhere goes without you.
 - When a link ends, or somebody is taken off the list, the hub lets nobody in that way from that moment on. The map gets a new key then, before anything else goes there. So they can't open what comes later, not even when they get hold of what the hub keeps.
 - Whoever goes still knows the links that they have made, and whoever has looked after the list knows all of them. So the commands say which ones these are.
   - Turned down: end them all by themselves. Then others would stand before a closed door, and nobody would know why.
@@ -34,7 +41,7 @@ It is the only part that sends something away from your computer. So whoever wan
   - Turned down: send your own key along with every map. Then the hub would have what changes all of them.
 - Your spare key makes your own key. It is for paper, or for the place where you keep your passwords. When you have lost a computer, it makes the next one, and every place of yours gets that: at your own maps, and at those of others. The lost computer gets in nowhere any more, and all links that you have given away go on.
   - It stays the same one when it has gone from your computers, and you have it on paper. Otherwise you get a new one with it, because whoever has the lost computer could have found the old one there.
-  - Why your other computers go out, too: whoever has the lost one can have let in one of their own, and it would look like all others. Each of yours comes in again with the spare key.
+  - Why your other computers go out, too: whoever has the lost one can have let in one of their own, and it would look like all others. Each of yours comes in again with the spare key. The same holds for your phone and every other connected browser, because the lost computer knows what they come in with.
   - Turned down: a key for each computer, and a note about each. Somebody would have to know which of them are theirs, and a finder could be faster.
 - The hub gives a place another key only when the spare key has signed for exactly that. It gives a map to somebody else only in the same way.
   - Why: whoever has found your computer knows this app, too. They would lock you out first.

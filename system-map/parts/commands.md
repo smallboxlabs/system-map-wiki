@@ -36,9 +36,10 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - With `--to-ask` behind it, `links` gives or copies the usual link with which people can also ask. With `--new` and a name it makes one more, for one person or one group, and with `--until` that one has a last day. With `--end` and a name one link ends, after a yes. What was asked with it stays, or goes along when you say so.
   - Why names: only you see them, and they tell you later which one to end.
 - `people` and a short name shows who is on the list of that map. Behind it you invite somebody, say what they can do, take them off, let them in again when they have lost their key, or give them the map. An invitation is shown, or it goes into your clipboard. Whatever else changes there waits for a yes.
-- `me` opens a window for you alone in your browser. It shows your spare key until you have written it down. There you lock out a computer that you have lost, and let in a new one, or one that you have back. When giving away a map needs your spare key, the same window asks for it.
+- `me` opens a window for you alone in your browser. It shows your spare key until you have written it down. There you connect a phone, or another browser, and see which ones are connected. And there you lock out a computer that you have lost, and let in a new one, or one that you have back. When giving away a map needs your spare key, the same window asks for it.
   - Why a window: whatever a command says or asks for, an AI can read.
   - Turned down: show it in the terminal once. That once is enough.
+- What changes on your list of maps changes in your connected browsers, too, with the same command. So a map that you have just sent stands on your phone.
 - What is new on that list is said once, by whatever command you type next: who has said yes, who has gone, and which links they still know.
   - Why: nobody sends you a message. And somebody you don't know can have used an invitation.
 - `links --open` opens a map from your list so that you can also ask and answer there with your own name, for one week at the most. You can delete there when you may change the map.
