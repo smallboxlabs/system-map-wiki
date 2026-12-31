@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
+import { deedOf } from "../add-on/hooks/pages.ts";
 import { run } from "../src/commands/run.ts";
 import { SHORT } from "../src/links/index.ts";
 import { LETTERS } from "../src/links/letters.ts";
@@ -17,7 +18,7 @@ const jsonOf = (file: string) => JSON.parse(textOf(file)) as Record<string, any>
 const all = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: "utf8" }).map((f) => `add-on/${f.replaceAll("\\", "/")}`);
 const pages = all.filter((f) => f.endsWith(".md"));
 const SKILLS = ["make", "together", "link"];
-const CODE = ["without-asking.mjs", "hooks/menu.tsx"];
+const CODE = ["without-asking.mjs", "hooks/menu.tsx", "hooks/pages.ts"];
 const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
 const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
 const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
@@ -146,7 +147,7 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
 });
 
 describe("the menu [system-map: arrows/make-a-map-of-this]", () => {
-  const menu = textOf("add-on/hooks/menu.tsx");
+  const [menu, words] = [textOf("add-on/hooks/menu.tsx"), textOf("add-on/hooks/pages.ts")] as const;
 
   test("Claude Code finds it, and keeps what it remembers under the name of this add-on", () => {
     expect(jsonOf("add-on/hooks/hooks.json")).toEqual({ modules: ["./menu.tsx"] });
@@ -155,21 +156,35 @@ describe("the menu [system-map: arrows/make-a-map-of-this]", () => {
     expect(textOf("add-on/types/index.d.ts")).toContain(`"${its.name}": { menu: Menu }`);
   });
 
-  test("it runs this version of the app, and only six of its commands. None of them says a link [system-map: parts/commands]", () => {
+  test("it runs this version of the app, and only these of its commands. None of them says a link [system-map: parts/commands]", async () => {
     expect(JSON.parse(/^const APP = (\[.*\]);$/m.exec(menu)![1]!)).toEqual(["npx", "-y", "--prefix", ".", `system-map-wiki@${version}`]);
-    expect([...menu.matchAll(/\bapp\(\$, (.*?)\)\.then/g)].map((m) => m[1])).toEqual(['["links", "--json"]', "command(short)"]);
-    expect([...menu.matchAll(/command: \(short: string\) => \[(.*?)\]/g)].map((m) => m[1])).toEqual(['"links", short, "--open"', '"links", short, "--copy"', '"links", short, "--copy", "--to-ask"', '"take-back", short, "--to-ask", "--yes"', '"take-back", short, "--yes"']);
+    expect([...menu.matchAll(/\bapp\(\$, (.*?)\)\.then/g)].map((m) => m[1])).toEqual(['["links", "--json"]', '["links", short, "--json"]', "command, line"]);
     expect(menu.match(/\$\.process\b/g)).toHaveLength(1);
-    expect(menu).not.toMatch(/\$\.(?:http|fs|mcp|model|agent|tool)\b/); // it asks nobody else, and opens no file
+    for (const code of [menu, words]) expect(code).not.toMatch(/\$\.(?:http|fs|mcp|model|agent|tool)\b/); // it asks nobody else, and opens no file
+    const keys = [...words.matchAll(/^  if \(key === "(.+?)"\)/gm)].map((m) => m[1]!);
+    const [its, link] = [{ short: "7KpXw2R", name: "The bakery", day: "2026-12-30", wrong: "", asked: null }, { id: "Pipes".padEnd(22, "x"), name: "The plumbers", isUsual: false, mayAsk: true, day: "2026-12-31", until: null, questions: 1, canEnd: true }];
+    const deeds = keys.map((key) => deedOf(key, its, link, `R&D "50%"`)!);
+    expect(deeds.map(({ command }) => command.join(" ").replace(link.id, "<its id>")).sort()).toEqual([
+      "links 7KpXw2R --copy", "links 7KpXw2R --copy --called <its id>", "links 7KpXw2R --copy --new -", "links 7KpXw2R --copy --to-ask", "links 7KpXw2R --copy --to-ask --new -",
+      "links 7KpXw2R --end <its id> --with-questions --yes", "links 7KpXw2R --end <its id> --yes", "links 7KpXw2R --open", "take-back 7KpXw2R --yes",
+    ]);
+    for (const { command, typed } of deeds) expect([command, typed]).toEqual([command, command.includes("--new") ? `R&D "50%"` : undefined]); // what somebody has typed goes beside the command, and never into it
+    // This version knows each of them, and says only that nobody has sent a map from here. When it doesn't know one, it says how it goes, and ends with a 2.
+    for (const command of [["links", "--json"], ["links", its.short, "--json"], ...deeds.map((deed) => deed.command)]) {
+      const said: string[] = [];
+      const status = await run([...command], { folder: path.parse(root).root, home: path.join(root, "tests/nobody"), today: () => "2026-12-31", say: (t) => said.push(t), complain: (t) => said.push(t), paste: async () => "x" });
+      const isTheList = command[1] === "--json";
+      expect([command, status, said.join("\n")]).toEqual([command, isTheList ? 0 : 1, expect.stringContaining(isTheList ? '"maps": []' : "Nobody has sent a map from this computer yet.")]);
+    }
   });
 
   test("it takes each map as the app tells it [system-map: parts/commands]", () => {
     const map = /export type SentMap = \{\n([^]*?)\n\};/.exec(textOf("add-on/types/index.d.ts"))![1]!;
     expect([...map.matchAll(/^  (\w+): string;$/gm)].map((m) => m[1])).toEqual(["short", "name", "day", "wrong"]); // links.test.ts has the same four, and the next one
     expect(map).toContain("\n  asked: { questions: number; new: number } | null;");
-    const itsShort = new RegExp(/^const SHORT = \/(.*)\/;$/m.exec(menu)![1]!);
-    for (const letter of LETTERS) expect(letter.repeat(SHORT)).toMatch(itsShort);
-    for (const other of ["", "7KpXw2", "7KpXw2Rt", "a&calc", "7KpXw2 ", "--open"]) expect(other).not.toMatch(itsShort);
+    const [itsShort, itsId] = /^const \[SHORT, ID\] = \[\/(.*)\/, \/(.*)\/\];$/m.exec(menu)!.slice(1).map((what) => new RegExp(what)) as [RegExp, RegExp];
+    for (const letter of LETTERS) expect([letter.repeat(SHORT), letter.repeat(22)].map((what) => [itsShort, itsId].map((its) => its.test(what)))).toEqual([[true, false], [false, true]]);
+    for (const other of ["", "7KpXw2", "7KpXw2Rt", "a&calc", "7KpXw2 ", "--open", "a&calc".padEnd(22, "x"), "--with-questions".padEnd(22, "-")]) expect([itsShort, itsId].map((its) => its.test(other))).toEqual([false, false]);
   });
 });
 

@@ -330,6 +330,16 @@ describe("whoever has asked something [system-map: arrows/here-is-my-question, a
     expect([martas, ...tickets].map((secret) => all().includes(secret))).toEqual([false, true, false]); // only the one that they have shown
   });
 
+  test("whoever has sent the map and asks there takes it back with a link that everybody has, too, from the same computer", async () => {
+    const { at, asks, toAsk } = await sends();
+    const own = newKey();
+    const window = atTheLink(linkIn((await mine.linkToOpen(at)).link), () => own);
+    const question = await says(window, QUESTION);
+    await expect(deletes(asks, question, 0)).rejects.toThrow("Only whoever has sent this map, or has asked this question, can take it away.");
+    expect(await deletes(atTheLink(linkIn(toAsk), () => own), question, 0)).toBe(true);
+    expect(await textsOf(asks)).toEqual([]);
+  });
+
   test("needs no key to answer, and whoever has sent the map none to delete. Without one there is no ticket", async () => {
     const { at, toAsk, asks } = await sends();
     const never = () => Promise.reject(new Error("nobody needs a key for this"));
@@ -339,10 +349,8 @@ describe("whoever has asked something [system-map: arrows/here-is-my-question, a
     await says(reader!, ANSWER, question);
     expect(await textsOf(reader!)).toEqual([QUESTION, ANSWER]);
     expect(await deletes(sender!, question, 1)).toBe(true);
-    await expect(says(reader!, QUESTION)).rejects.toThrow("nobody needs a key for this");
+    for (const whoever of [reader!, sender!]) await expect(says(whoever, QUESTION)).rejects.toThrow("nobody needs a key for this");
     expect(await textsOf(asks)).toEqual([]);
-    await says(sender!, QUESTION); // whoever has sent the map can delete everything anyway
-    expect(hub.heard.at(-1)!.headers).not.toHaveProperty("hub-takes-back");
   });
 });
 

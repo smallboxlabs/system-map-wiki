@@ -9,17 +9,13 @@ import { describe, expect, test } from "vitest";
 import { atALink, readSent } from "../src/core/index.ts";
 import { atTheLink, HUB, type Link, type Opened, openLink, readLink, whatIsMine } from "../src/links/index.ts";
 import { listName, theirs } from "../src/links/keys.ts";
-import { aHub, asBefore, type There } from "./a-hub.ts";
+import { aHub, type KeptThere, standsAgain } from "./a-hub.ts";
 import { root } from "./maps.ts";
 
-type Kept = {
+type Kept = KeptThere & {
   day: string;
   own: string;
-  address: string;
   says: { name: string; parts: number; arrows: number; events: number; questions: number };
-  standsAt: Record<string, string>;
-  /** Who gets in, and what people have asked. The first one that was kept is from before there was a list of that. */
-  whoGetsIn?: Omit<There, "locked" | "opened" | "said"> & { said: (Omit<There["said"][number], "locked"> & { locked: string })[] };
   links?: Record<"toRead" | "toAsk" | "Für die Gäste" | "ended", string>;
   asked?: string[];
 };
@@ -28,10 +24,9 @@ const all = readdirSync(folder).filter((f) => f.endsWith(".json")).map((f): Kept
 const OLD_KEY = "4hA3gDjHv5HPTZp6xE1aLT";
 
 /** A hub in which everything stands as it did on that day. "here" makes a link of that day one to this hub. */
-async function hubOf({ address, standsAt, whoGetsIn }: Kept) {
+async function hubOf(kept: Kept) {
   const hub = await aHub();
-  for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, asBefore(Buffer.from(locked, "base64")));
-  if (whoGetsIn) Object.assign(hub.there.get(`maps/${address}`)!, structuredClone(whoGetsIn), { said: whoGetsIn.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })) });
+  standsAgain(hub, kept);
   return { hub, here: (link: string) => readLink(link.replace(HUB, hub.address)) as Link };
 }
 

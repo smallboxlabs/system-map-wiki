@@ -47,7 +47,7 @@ A map can have several links, and each of them can end alone. Behind "links <sho
 
   --to-ask                       the link with which people can also ask and answer there
   --new "For the accountant"     one more link, with a name that only you see. With --to-ask people can also ask with it, and with
-                                 --until 2027-01-31 it opens nothing any more after that day
+                                 --until 2027-01-31 it opens nothing any more after that day. With --new - it asks for the name
   --end "For the accountant"     this link opens nothing any more, and all others stay as they are. The ones without a name are called
                                  "to read" and "to ask". With --with-questions everything goes, too, that was asked with it
   --copy                         puts the link into your clipboard, and shows it nowhere. Alone it is the one to read, and it goes together
@@ -193,9 +193,12 @@ async function oneMap(told: Around, names: readonly string[], options: Options):
   const [name, mayAsk] = [names[0]!, options["to-ask"] ?? false];
   if (options.new !== undefined) {
     const until = options.until === undefined ? null : readDay(options.until, told.today());
-    if (until === null || typeof until === "number") return addLink(told, name, { called: options.new, mayAsk, until, isCopied: options.copy ?? false });
-    told.complain(until.cannot);
-    return false;
+    if (until !== null && typeof until !== "number") {
+      told.complain(until.cannot);
+      return false;
+    }
+    const called = options.new === "-" ? await told.paste("For whom is it? ") : options.new; // what somebody has typed into another program comes as a line, so nothing in it can be taken for a command
+    return addLink(told, name, { called, mayAsk, until, isCopied: options.copy ?? false });
   }
   if (options.end !== undefined) return endOne(told, name, options.end, { isYes: options.yes ?? false, withQuestions: options["with-questions"] ?? false });
   if (options.json) return itsLinksForAProgram(told, name);

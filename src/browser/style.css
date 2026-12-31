@@ -939,6 +939,7 @@ form label + textarea {
 }
 
 /* the field says it by itself then, and whoever can't see it still hears it */
+h1.unseen,
 form label.unseen {
   position: absolute;
   width: 1px;

@@ -34,11 +34,13 @@ export type AtTheLink = {
 const TRIES = 4;
 
 /** "ownKey" gives a key of whoever asks here, and the tickets for their questions are made from it. Nobody is asked for it before it is needed. Without one there are no tickets. */
-export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: () => string | Promise<string>): AtTheLink =>
-  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), window ? undefined : ownKey);
+export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: OwnKey): AtTheLink =>
+  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), { ownKey, isTheirs: window !== undefined });
 
-/** The same for whoever comes with this. "place" is where the questions of a map stand. */
-export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: () => string | Promise<string>): AtTheLink {
+type OwnKey = () => string | Promise<string>;
+
+/** The same for whoever comes with this. "place" is where the questions of a map stand. "isTheirs": they have sent the map, so they delete without a ticket. */
+export function whatIsSaid(place: Place, shows: Promise<Shows>, { ownKey, isTheirs }: { ownKey?: OwnKey | undefined; isTheirs: boolean }): AtTheLink {
   const { address } = place;
   /** The key for asking by now, and its number. Null, as long as nobody has looked, and when the map has got another one. */
   let now: { nth: number; key: string } | null = null;
@@ -82,7 +84,7 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: () => s
       const { proof } = await shows;
       let question = "";
       const ready = await Promise.all(steps.map(async (step): Promise<Ready> => {
-        if ("remove" in step) return { ...step, ticket: await ticket(step.remove) };
+        if ("remove" in step) return { ...step, ticket: isTheirs ? undefined : await ticket(step.remove) };
         const name = byChance(KEY);
         const [at, text] = "question" in step ? [(question = name), step.question] : [`${step.to ?? question}/${name}`, step.answer];
         await lock(text, name, at, A_PIECE); // only to see that it isn't too long. So nothing goes when one of them is

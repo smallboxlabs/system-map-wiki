@@ -100,6 +100,14 @@ describe("one more link, with a name [system-map: parts/commands]", () => {
     expect((await type(empty("nowhere"), ["links", short, "--new", "ü".repeat(60)], anna)).status).toBe(0);
   });
 
+  test("another program hands over the name as a line, so nothing in it can be taken for a command", async () => {
+    const { short } = await sent();
+    const says = await works(empty("nowhere"), ["links", short, "--new", "-", "--to-ask"], { ...anna, pastes: `R&D "50%" --yes` });
+    expect(says).toContain(`Only you see its name:\n\n  R&D "50%" --yes\n`);
+    expect(await canAsk(linkIn(says))).toBe(true);
+    expect(await type(empty("nowhere"), ["links", short, "--new", "-"], anna)).toEqual({ status: 1, says: "", complains: "Say for whom it is, so that you know later which one to end." });
+  });
+
   test("after its last day it opens nothing. That day is one that is there, and that isn't over", async () => {
     const { short } = await sent();
     const heard = hub.heard.length;

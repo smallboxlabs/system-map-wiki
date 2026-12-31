@@ -1,8 +1,9 @@
-// The menu, in the engine of Claude Code itself: claude plugin test add-on. No app is started here, and no browser. Nobody can press a digit or Escape in here,
-// so whoever changes something about those two has to try them in a terminal.
+// The menu, in the engine of Claude Code itself: claude plugin test add-on. No app is started here, and no browser. Nobody can press a digit, an arrow or Escape
+// in here, so whoever changes something about those has to try them in a terminal.
 
 import { describe, expect, test } from "claude-code/testing";
 import type { CommandRunResult, On, PaneOpenArgs, RenderElement } from "claude-code";
+import type { ItsLink } from "../types";
 
 const ITS = { plugin: "system-map", component: "Pane", requestId: "maps" } as const;
 const SEAT = { title: "Your maps", isFocused: true, bodyColumns: 100, placement: "inline", scroll: { offset: 0, bodyRows: 14 }, view: {} } as const;
@@ -13,14 +14,23 @@ const low = (bodyRows: number, bodyColumns = 100) => ({ ...FULL, props: { ...SEA
 
 const BAKERY = { short: "7KpXw2R", name: "The bakery", day: "2026-12-30", wrong: "", asked: null };
 const PAYMENTS = { short: "3wPaNDY", name: "How a payment arrives", day: "2027-01-04", wrong: "", asked: null };
-/** With a link to ask. So many questions stand there, and so much is new. */
+/** So many questions stand there, and so much is new. */
 const asked = (questions: number, isNew = 0) => ({ ...BAKERY, asked: { questions, new: isNew } });
+
+/** An id has none of the letters that are easily mistaken for another one: 0, O, I and l. */
+const link = (id: string, its: Partial<ItsLink>): ItsLink => ({ id: id.padEnd(22, "x"), name: "", isUsual: false, mayAsk: false, day: "2026-12-31", until: null, questions: 0, canEnd: true, ...its });
+const READ = link("Read", { name: "to read", isUsual: true });
+const ASK = link("Ask", { name: "to ask", isUsual: true, mayAsk: true, questions: 3 });
+const PLUMBERS = link("Pipes", { name: "The plumbers", mayAsk: true, until: "2027-01-31", questions: 1 });
+const ACCOUNTANT = link("Accountant", { name: "The accountant" });
 
 /** A computer from which somebody has sent two maps. Each call of the app waits until the test lets it go on. */
 function computer(on: On) {
   const world = {
     maps: [PAYMENTS, BAKERY] as object[],
-    ran: [] as { argv: readonly string[]; cwd: string | undefined }[],
+    /** The links to each of them. */
+    links: [READ, ASK, PLUMBERS, ACCOUNTANT] as object[],
+    ran: [] as { argv: readonly string[]; cwd: string | undefined; stdin: string | undefined }[],
     /** What the app complains about, when it does. */
     breaks: "",
     /** What Claude Code says when it can't start the app, or has stopped it. */
@@ -45,10 +55,10 @@ function computer(on: On) {
   on("ui.focus", { plugin: "*" }, () => ({}));
   on("ui.log", (_, e) => (world.noted.push(e.text), { value: undefined }));
   on("process.run", async (_, e) => {
-    world.ran.push({ argv: e.argv, cwd: e.init?.cwd });
+    world.ran.push({ argv: e.argv, cwd: e.init?.cwd, stdin: e.init?.stdin });
     if (world.isSlow) await new Promise<void>((go) => world.waits.push(go));
     if (world.refuses) return { deny: world.refuses };
-    const stdout = e.argv.includes("--json") ? JSON.stringify({ maps: world.maps }) : "It is open in your browser.\n";
+    const stdout = !e.argv.includes("--json") ? "It is open in your browser.\n" : JSON.stringify(e.argv.at(-2) === "links" ? { maps: world.maps } : { short: e.argv.at(-2), links: world.links });
     return { value: { exitCode: world.breaks ? 1 : 0, stdout: world.breaks ? "" : stdout, stderr: world.breaks, isStdoutTruncated: false, isStderrTruncated: false } };
   });
   return world;
@@ -64,6 +74,8 @@ const wordsIn = (node: Node): string => {
 /** What stands there, line by line. The first column of a map is the one of the arrow. */
 async function lines(ui: Drawn): Promise<string[]> {
   return (((await ui.drawn()) as Node & object).children ?? []).map((row) => {
+    const field = typeof row === "object" && row.children?.find((part) => typeof part === "object" && part.type === "Input");
+    if (typeof field === "object") return `  ${field.props?.label}: ...`;
     if (typeof row !== "object" || !row.children?.some((part) => typeof part === "object" && part.type === "Button")) return wordsIn(row).trimEnd();
     const isArrow = (part: Node) => typeof part === "object" && part.props?.position === "absolute";
     const arrow = row.children.find(isArrow);
@@ -393,7 +405,7 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
     await behind($, ui);
-    expect(await lines(ui)).toEqual(["The bakery", "Sent on 30 December 2026.", "", "> 1.  Copy a link to read", "  2.  Copy a link to read and ask questions", "  3.  Delete this map", "", HOW]);
+    expect(await lines(ui)).toEqual(["The bakery", "Sent on 30 December 2026.", "", "> 1.  Copy a link to read", "  2.  Copy a link to read and ask questions", "  3.  All its links", "  4.  Delete this map", "", HOW]);
     expect((await ui.findAll({ type: "Button" })).filter((b) => b.props.autoFocus).map((b) => b.props.label)).toEqual(["Copy a link to read"]);
     expect([world.ran.length, world.closed]).toEqual([1, 0]); // nothing has happened yet
   });
@@ -428,7 +440,7 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     }
   });
 
-  test("where somebody can ask, it says what stands there, and that link can be thrown away", async ($, on) => {
+  test("where somebody has asked something, it says what stands there", async ($, on) => {
     const world = computer(on);
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
@@ -441,72 +453,8 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     ] as const) {
       world.maps = [map];
       await behind($, ui);
-      expect((await lines(ui)).slice(0, -2)).toEqual(["The bakery", `Sent on 30 December 2026.${says}`, "", "> 1.  Copy a link to read", "  2.  Copy a link to read and ask questions", "  3.  Throw away the link to ask", "  4.  Delete this map"]);
+      expect((await lines(ui)).slice(0, -2)).toEqual(["The bakery", `Sent on 30 December 2026.${says}`, "", "> 1.  Copy a link to read", "  2.  Copy a link to read and ask questions", "  3.  All its links", "  4.  Delete this map"]);
     }
-  });
-
-  test("before it throws that link away, it asks once more, and says what goes with it. The map stays there", async ($, on) => {
-    const world = computer(on);
-    world.maps = [asked(3, 2), { ...asked(1), short: "9Qm4TzL", name: "Another one" }];
-    await $.session.start(START);
-    const ui = await $.ui.mount(FULL);
-    await behind($, ui);
-    await ui.press({ key: "throw" });
-    expect(await lines(ui)).toEqual(['Throw away the link to ask at "The bakery"?', "Nobody can ask with it any more, and its 3 questions are gone. The map and the link to read stay.", "", "> 1.  No, keep it", "  2.  Yes, throw it away", "", HOW]);
-    await ui.press({ key: "keep" });
-    expect((await lines(ui))[5]).toBe("> 3.  Throw away the link to ask"); // where they came from
-    expect(world.ran.map(({ argv }) => argv.at(-1))).toEqual(["--json"]);
-    await ui.press({ key: "throw" });
-    world.isSlow = true;
-    await ui.press({ key: "really" });
-    await says(ui, "Throwing it away ...");
-    expect(world.ran.at(-1)!.argv.slice(-4)).toEqual(["take-back", "7KpXw2R", "--to-ask", "--yes"]);
-    await world.goOn();
-    await until(() => world.closed === 1);
-    await until(() => world.noted.length === 1);
-    expect(world.noted).toEqual(['The link to ask at "The bakery" is thrown away. The link to read still opens the map.']);
-    await type($); // the app hasn't answered yet
-    expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  The bakery    30 December 2026", "  2.  Another one   1 question"]);
-    await ui.press({ key: "behind 7KpXw2R" });
-    expect((await lines(ui)).join("\n")).not.toContain("Throw away");
-  });
-
-  test("a list that was looked up just before that doesn't bring the thrown link back", async ($, on) => {
-    const world = computer(on);
-    world.maps = [asked(3)];
-    await $.session.start(START);
-    const ui = await $.ui.mount(FULL);
-    await typeAndWait($, ui);
-    world.isSlow = true;
-    await type($); // it looks for the list, and that takes a while
-    await until(() => world.waits.length === 1);
-    const comesLate = world.waits.splice(0)[0]!;
-    await ui.press({ key: "behind 7KpXw2R" });
-    await ui.press({ key: "throw" });
-    await ui.press({ key: "really" });
-    await until(() => world.waits.length === 1);
-    await world.goOn();
-    await until(() => world.closed === 1);
-    comesLate();
-    await ticks();
-    await type($);
-    expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  The bakery   30 December 2026"]);
-  });
-
-  test("where nothing was asked, it says only that nobody can ask any more. And when it doesn't work, the link is still there", async ($, on) => {
-    const world = computer(on);
-    world.maps = [asked(0)];
-    await $.session.start(START);
-    const ui = await $.ui.mount(FULL);
-    await behind($, ui);
-    await ui.press({ key: "throw" });
-    expect((await lines(ui))[1]).toBe("Nobody can ask with it any more. The map and the link to read stay.");
-    world.breaks = "The hub can't be reached.";
-    await ui.press({ key: "really" });
-    await says(ui, "The hub can't be reached.");
-    expect([world.closed, world.noted]).toEqual([0, []]);
-    await ui.press({ key: "keep" });
-    expect((await lines(ui)).join("\n")).toContain("Throw away the link to ask");
   });
 
   test("before it deletes a map, it asks once more, and the first answer is no", async ($, on) => {
@@ -515,11 +463,18 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     const ui = await $.ui.mount(FULL);
     await behind($, ui);
     await ui.press({ key: "delete" });
-    expect(await lines(ui)).toEqual(['Delete "The bakery"?', "Nobody can open it with its link any more. The files of the map stay in their folder.", "", "> 1.  No, keep it", "  2.  Yes, delete it", "", HOW]);
+    expect(await lines(ui)).toEqual(['Delete "The bakery"?', "All its links end. The files of the map stay in their folder.", "", "> 1.  No, keep it", "  2.  Yes, delete it", "", HOW]);
     expect((await ui.findAll({ type: "Button" })).filter((b) => b.props.autoFocus).map((b) => b.props.label)).toEqual(["No, keep it"]);
     await ui.press({ key: "keep" });
-    expect((await lines(ui)).slice(0, 6)).toEqual(["The bakery", "Sent on 30 December 2026.", "", "  1.  Copy a link to read", "  2.  Copy a link to read and ask questions", "> 3.  Delete this map"]);
+    expect((await lines(ui)).slice(0, 5)).toEqual(["The bakery", "Sent on 30 December 2026.", "", "  1.  Copy a link to read", "  2.  Copy a link to read and ask questions"]);
+    expect((await lines(ui))[6]).toBe("> 4.  Delete this map"); // where they came from
     expect(world.ran.map(({ argv }) => argv.at(-1))).toEqual(["--json"]);
+    for (const [n, says] of [[1, "its 1 question goes"], [3, "its 3 questions go"]] as const) {
+      world.maps = [asked(n)];
+      await behind($, ui);
+      await ui.press({ key: "delete" });
+      expect((await lines(ui))[1]).toBe(`All its links end, and ${says}. The files of the map stay in their folder.`);
+    }
   });
 
   test("after the yes it is deleted, and gone from the list without a new look", async ($, on) => {
@@ -529,13 +484,13 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     await behind($, ui);
     await ui.press({ key: "delete" });
     world.isSlow = true;
-    await ui.press({ key: "really" });
+    await ui.press({ key: "really delete" });
     await says(ui, "Deleting it ...");
     expect(world.ran.at(-1)!.argv.slice(-3)).toEqual(["take-back", "7KpXw2R", "--yes"]);
     await world.goOn();
     await until(() => world.closed === 1);
     await until(() => world.noted.length === 1);
-    expect(world.noted).toEqual(['"The bakery" is deleted. Its link opens nothing any more.']);
+    expect(world.noted).toEqual(['"The bakery" is deleted, and all its links have ended.']);
     await type($); // the app hasn't answered yet
     expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  How a payment arrives   4 January 2027"]);
     await world.goOn(); // and the app had looked just before it was gone
@@ -554,7 +509,7 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     await ui.press({ key: "delete" });
     expect((await lines(ui)).at(-1)).toBe(HOW); // what went wrong before has nothing to do with it
     world.breaks = "The hub can't be reached.";
-    await ui.press({ key: "really" });
+    await ui.press({ key: "really delete" });
     await says(ui, "The hub can't be reached.");
     expect([world.closed, world.noted]).toEqual([0, []]);
     world.breaks = "";
@@ -605,32 +560,43 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     }
   });
 
-  test("it fits into a low window too: the empty lines go first, and what a yes means stays the longest", async ($, on) => {
-    const world = computer(on);
-    await $.session.start(START);
-    for (const map of [BAKERY, asked(3, 2)]) {
-      world.maps = [map];
-      for (const [room, wide] of [[4, 100], [5, 100], [6, 100], [4, 75], [5, 40], [6, 60], [6, 45], [8, 45], [16, 30]] as const) { // 6 is what a terminal of 24 lines has
-        const isTiny = room < 6 && wide < 100;
+  const TITLES = { read: /The bakery/, delete: /The bakery/, link: /The plumbers/, end: /The plumbers/, new: /The bakery/ };
+  const MEANS = { delete: /All its links end/, end: /It opens nothing/ };
+  // 6 is what a terminal of 24 lines has
+  for (const [room, wide] of [[4, 100], [5, 100], [6, 100], [4, 75], [5, 40], [6, 60], [6, 45], [8, 45], [16, 30]] as const) {
+    const isTiny = room < 6 && wide < 100;
+    test(`it fits into a low window too: the empty lines go first, and what a yes means stays the longest: ${room} lines of ${wide}`, async ($, on) => {
+      const world = computer(on);
+      await $.session.start(START);
+      for (const map of [BAKERY, asked(3, 2)]) {
+        world.maps = [map];
         const ui = await $.ui.mount(low(room, wide));
         await behind($, ui);
-        for (const what of ["read", "delete", ...(map.asked ? ["throw"] : [])]) {
-          if (what !== "read") await ui.press({ key: what });
+        for (const what of ["read", "delete", "link", "end", "new"] as const) {
+          if (what === "delete") await ui.press({ key: what });
+          if (what === "link" || what === "new") {
+            await ui.press({ key: "links" });
+            await until(async () => (await lines(ui)).join("\n").includes("The usual one"));
+            while (!(await ui.find({ key: what === "new" ? what : PLUMBERS.id }))) await ui.press({ key: "more" });
+            await ui.press({ key: what === "new" ? what : PLUMBERS.id });
+          }
+          if (what === "end") await ui.press({ key: what });
           const all = await lines(ui);
           const high = all.reduce((sum, line, i) => sum + (i === 0 && !/^[> ] \d\. /.test(line) ? 1 : Math.max(1, Math.ceil(line.length / wide))), 0); // the name of the map is cut, and the others break
           if (high > room) throw new Error(`${what} in ${room} lines of ${wide}: ${high}\n${all.join("\n")}`);
-          expect(all.filter((line) => /^[> ] \d\. /.test(line))).toHaveLength(what !== "read" ? 2 : map.asked ? 4 : 3);
-          if (what !== "read" && !isTiny) expect(all.join("\n")).toMatch(/Nobody can (?:open it|ask) with it/);
-          if (room > 5) expect(all[0]).toMatch(/The bakery/);
-          const keysFit = what === "read" ? wide === 100 && room >= (map.asked ? 6 : 5) : wide === 75; // there it is the keys, and here what a yes means has no room any more
-          if (keysFit) expect(all.join("\n")).toContain("esc to cancel");
-          if (what !== "read") await ui.press({ key: "keep" });
+          expect([what, all.filter((line) => /^[> ] \d\. /.test(line)).length]).toEqual([what, { read: 4, delete: 2, link: 2, end: 3, new: 0 }[what]]);
+          if (room > 5) expect(all[0]).toMatch(TITLES[what]);
+          if ((what === "delete" || what === "end") && !isTiny && room > 4) expect(all.join("\n")).toMatch(MEANS[what]);
+          if (what === "new") expect(all.join("\n")).toMatch(/Its name: [^]*No, back to its links/);
+          if (what === "read" && wide === 100 && room >= 6) expect(all.join("\n")).toContain("esc to cancel");
+          if (what === "delete") await ui.press({ key: "keep" });
+          if (what === "end" || what === "new") await behind($, ui);
         }
         await ui.unmount();
       }
-    }
-    expect(world.closed).toBe(0);
-  });
+      expect(world.closed).toBe(0);
+    });
+  }
 
   test("what the app says stands there also when there is hardly any room, and then the name of the map goes", async ($, on) => {
     const world = computer(on);
@@ -643,9 +609,246 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
       world.breaks = "The hub can't be reached.";
       await ui.press({ key: "copy" });
       await says(ui, "The hub can't be reached.");
-      expect((await lines(ui)).map((line) => line.trim().slice(0, 25))).toEqual(["> 1.  Copy a link to read", "2.  Copy a link to read a", "3.  Throw away the link t", "4.  Delete this map", "The hub can't be reached."]);
+      expect((await lines(ui)).map((line) => line.trim().slice(0, 25))).toEqual(["> 1.  Copy a link to read", "2.  Copy a link to read a", "3.  All its links", "4.  Delete this map", "The hub can't be reached."]);
       await ui.unmount();
     }
+  });
+});
+
+describe("all links to a map, and one of them", () => {
+  const HOW = "\u2191/\u2193 to navigate \u00b7 enter or click to choose \u00b7 \u2190 back \u00b7 esc to cancel";
+  type Ui = Drawn & { press: (what: { key: string }) => Promise<unknown>; find: (what: { key: string }) => Promise<unknown> };
+  const itsLinks = async ($: Engine, ui: Ui) => {
+    await typeAndWait($, ui);
+    await ui.press({ key: "behind 7KpXw2R" });
+    await ui.press({ key: "links" });
+    await until(async () => !(await lines(ui)).join("\n").includes("Looking"));
+  };
+
+  test("stand there with their names, what people can do with them, and until when. The first one has the arrow", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(low(16));
+    await itsLinks($, ui);
+    await until(async () => (await lines(ui)).some((line) => line.startsWith(">")));
+    expect(world.ran.at(-1)!.argv.slice(-3)).toEqual(["links", "7KpXw2R", "--json"]);
+    expect(await lines(ui)).toEqual([
+      'The links to "The bakery"',
+      "Each of them can end alone, and the others stay.",
+      "",
+      "> 1.  The usual one to read",
+      "  2.  The usual one to ask",
+      "  3.  The plumbers               to ask, until 31 January 2027",
+      "  4.  The accountant             to read",
+      "  5.  One more to read",
+      "  6.  One more to read and ask",
+      "",
+      HOW,
+    ]);
+    await ui.press({ key: ACCOUNTANT.id });
+    expect((await lines(ui)).slice(0, 5)).toEqual(["The accountant", "Whoever has it can read the map. You have made it on 31 December 2026.", "", "> 1.  Copy it", "  2.  End it"]);
+    expect(world.closed).toBe(0);
+  });
+
+  test("while it looks for them, it says so, and when it can't, it says why", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await typeAndWait($, ui);
+    await ui.press({ key: "behind 7KpXw2R" });
+    world.isSlow = true;
+    await ui.press({ key: "links" });
+    await until(() => world.waits.length === 1);
+    expect(await lines(ui)).toEqual(['The links to "The bakery"', "Looking for its links ...", "", "\u2190 back \u00b7 esc to cancel"]);
+    world.breaks = "The hub can't be reached.";
+    await world.goOn();
+    await says(ui, "The hub can't be reached.");
+    expect(await lines(ui)).toEqual(['The links to "The bakery"', "The hub can't be reached.", "", "\u2190 back \u00b7 esc to cancel"]);
+  });
+
+  test("one of them is copied by itself, and the quiet line says which one", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    for (const [i, [its, says]] of ([[READ, 'The usual link to read is copied. Whoever has it can read "The bakery".'], [PLUMBERS, 'The link "The plumbers" is copied. Whoever has it can read "The bakery", and ask and answer there.']] as const).entries()) {
+      await itsLinks($, ui);
+      await ui.press({ key: its.id });
+      await ui.press({ key: "copy it" });
+      await until(() => world.noted.length === i + 1);
+      expect(world.ran.at(-1)!.argv.slice(-5)).toEqual(["links", "7KpXw2R", "--copy", "--called", its.id]);
+      expect([world.closed, world.noted.at(-1)]).toEqual([i + 1, says]);
+    }
+  });
+
+  test("before one ends, it asks once more. The first answer is no, and what was asked with it can stay or go", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    await ui.press({ key: PLUMBERS.id });
+    expect((await lines(ui))[1]).toBe("Whoever has it can read the map, and ask and answer there. You have made it on 31 December 2026. Its last day is 31 January 2027. 1 open question came with it.");
+    await ui.press({ key: "end" });
+    const means = "It opens nothing any more, and all others stay as they are.";
+    expect(await lines(ui)).toEqual(['End the link "The plumbers"?', means, "", "> 1.  No, keep it", "  2.  Yes, and its 1 question stays", "  3.  Yes, and its 1 question goes, too", "", HOW]);
+    await ui.press({ key: "keep" });
+    expect((await lines(ui))[4]).toBe("> 2.  End it");
+    expect(world.ran.filter(({ argv }) => argv.includes("--end"))).toEqual([]);
+    for (const [i, [its, key, behind, title]] of ([
+      [PLUMBERS, "really end", ["--end", PLUMBERS.id, "--yes"], 'The link "The plumbers"'],
+      [ASK, "end all", ["--end", ASK.id, "--with-questions", "--yes"], "The usual link to ask"],
+      [ACCOUNTANT, "really end", ["--end", ACCOUNTANT.id, "--yes"], 'The link "The accountant"'],
+    ] as const).entries()) {
+      await itsLinks($, ui);
+      await ui.press({ key: its.id });
+      await ui.press({ key: "end" });
+      expect(Boolean(await ui.find({ key: "end all" }))).toBe(its.questions > 0);
+      await ui.press({ key });
+      await until(() => world.noted.length === i + 1);
+      expect(world.ran.at(-1)!.argv.slice(6)).toEqual(["7KpXw2R", ...behind]);
+      expect([world.closed, world.noted.at(-1)]).toEqual([i + 1, `${title} has ended. All others stay as they are.`]);
+    }
+  });
+
+  test("when one can't end, the window stays and says why", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    await ui.press({ key: ACCOUNTANT.id });
+    await ui.press({ key: "end" });
+    world.breaks = "The hub can't be reached.";
+    await ui.press({ key: "really end" });
+    await says(ui, "The hub can't be reached.");
+    expect([world.closed, world.noted, (await lines(ui))[0]]).toEqual([0, [], 'End the link "The accountant"?']);
+  });
+
+  test("somebody types for whom a new one is, and it is made and copied. What they have typed never stands in a command", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    for (const [i, [key, behind, title, opens]] of ([
+      ["new", ["--copy", "--new", "-"], 'One more link to "The bakery", to read', 'can read "The bakery".'],
+      ["new to ask", ["--copy", "--to-ask", "--new", "-"], 'One more link to "The bakery", to read and ask', 'can read "The bakery", and ask and answer there.'],
+    ] as const).entries()) {
+      await itsLinks($, ui);
+      await ui.press({ key });
+      expect((await lines(ui)).slice(0, 5)).toEqual([title, "Say for whom it is. Only you see that, and later you know which one to end.", "", "  Its name: ...", "  No, back to its links"]);
+      await ui.input({ key: "name", text: ' R&D  "50%" ' });
+      await until(() => world.noted.length === i + 1);
+      const { argv, stdin } = world.ran.at(-1)!;
+      expect([argv.slice(6), stdin]).toEqual([["7KpXw2R", ...behind], 'R&D "50%"\n']);
+      expect([world.closed, world.noted.at(-1)]).toEqual([i + 1, `The link "R&D "50%"" is made and copied. Whoever has it ${opens}`]);
+    }
+  });
+
+  test("a new one needs a name. When the app doesn't take it, it says why, and they can type another one", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    await ui.press({ key: "new" });
+    const before = world.ran.length;
+    await ui.input({ key: "name", text: "  " });
+    await says(ui, "Say for whom it is, so that you know later which one to end.");
+    expect(world.ran).toHaveLength(before);
+    world.breaks = 'There is a link called "The plumbers" already, so nobody could tell them apart. Give this one another name.';
+    await ui.input({ key: "name", text: "The plumbers" });
+    await says(ui, "Give this one another name.");
+    expect([world.closed, world.noted]).toEqual([0, []]);
+    world.breaks = "";
+    await ui.input({ key: "name", text: "The plumbers, second floor" });
+    await until(() => world.closed === 1);
+    expect(world.ran.at(-1)!.stdin).toBe("The plumbers, second floor\n");
+  });
+
+  test("whoever presses Enter twice gets one new link, and not two", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    await ui.press({ key: "new" });
+    world.isSlow = true;
+    for (let i = 0; i < 2; i++) await ui.input({ key: "name", text: "The plumbers" });
+    await until(() => world.waits.length > 0);
+    for (let i = 0; i < 5; i++) await ticks();
+    expect(world.waits).toHaveLength(1);
+    await world.goOn();
+    await until(() => world.noted.length > 0);
+    await ticks();
+    expect([world.closed, world.noted.length]).toEqual([1, 1]);
+  });
+
+  test("back leads to where they came from, step by step", async ($, on) => {
+    computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(low(16));
+    await itsLinks($, ui);
+    const arrow = async () => (await lines(ui)).find((line) => line.startsWith(">"));
+    await ui.press({ key: "new to ask" });
+    await ui.press({ key: "keep" });
+    expect(await arrow()).toBe("> 6.  One more to read and ask");
+    await ui.press({ key: PLUMBERS.id });
+    await ui.press({ key: "end" });
+    await ui.press({ key: "keep" });
+    expect([(await lines(ui))[0], await arrow()]).toEqual(["The plumbers", "> 2.  End it"]);
+  });
+
+  test("where the hub knows only one link to each map, it says so, and nothing is offered that it can't do", async ($, on) => {
+    const world = computer(on);
+    world.links = [{ ...READ, canEnd: false }];
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    expect((await lines(ui)).slice(0, -2)).toEqual(['The links to "The bakery"', "The hub knows only this one so far.", "", "> 1.  The usual one to read"]);
+    await ui.press({ key: READ.id });
+    expect((await lines(ui)).slice(0, -2)).toEqual(["The usual one to read", "Whoever has it can read the map. The hub knows only this one so far, so it can't end alone.", "", "> 1.  Copy it"]);
+  });
+
+  test("when all of them have ended, there can still be a new one", async ($, on) => {
+    const world = computer(on);
+    world.links = [];
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    expect((await lines(ui)).slice(3, 5)).toEqual(["> 1.  One more to read", "  2.  One more to read and ask"]);
+  });
+
+  test("with many of them the next ones come after nine, and back leads to the same ones", async ($, on) => {
+    const world = computer(on);
+    world.links = Array.from({ length: 20 }, (_, i) => link(`N${String.fromCharCode(65 + i)}`.replace("I", "z").replace("O", "y"), { name: `Guest ${i + 1}` }));
+    await $.session.start(START);
+    const ui = await $.ui.mount(low(20));
+    await itsLinks($, ui);
+    const names = async () => mapsIn(await lines(ui)).map((line) => line.slice(6).replace(/ {3}.*/, ""));
+    expect([(await names())[0], (await lines(ui)).at(-3)]).toEqual(["Guest 1", "  \u25b8   More links"]);
+    await ui.press({ key: "more" });
+    expect((await names())[0]).toBe("Guest 10");
+    await ui.press({ key: (world.links[10] as ItsLink).id });
+    expect((await lines(ui))[0]).toBe("Guest 11");
+    await ui.press({ key: "links" }).catch(() => {}); // that line isn't there, so nothing happens
+    await ui.press({ key: "end" });
+    await ui.press({ key: "keep" });
+    await itsLinks($, ui);
+    for (let i = 0; i < 2; i++) await ui.press({ key: "more" });
+    expect([await names(), (await lines(ui)).at(-3)]).toEqual([["Guest 19", "Guest 20", "One more to read", "One more to read and ask"], "  \u25b8   The first ones again"]);
+  });
+
+  test("what isn't the name of a link never gets into a command, and what comes late changes nothing", async ($, on) => {
+    const world = computer(on);
+    world.links = [{ ...ACCOUNTANT, id: "a&calc" }, PLUMBERS];
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await itsLinks($, ui);
+    expect(mapsIn(await lines(ui))[0]).toContain("The plumbers");
+    await typeAndWait($, ui);
+    await ui.press({ key: "behind 7KpXw2R" });
+    world.isSlow = true;
+    await ui.press({ key: "links" });
+    await until(() => world.waits.length === 1);
+    await type($); // they have closed the menu, and open it again
+    await world.goOn();
+    await ticks();
+    expect((await lines(ui))[0]).toBe("Your maps");
   });
 });
 

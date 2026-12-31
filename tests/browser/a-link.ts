@@ -24,7 +24,7 @@ export const test = plain.extend<{ hub: Hub; mine: Mine; send: (given?: Given) =
   mine: async ({ hub }, use) => use(whatIsMine(newKey(), { address: hub.address })),
   /** Sends a map as the command does, and gives the link. */
   send: async ({ mine }, use) =>
-    use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28", ...toTry } = {}) => (await mine.send(await mine.newAddress(), "A map", { day, map, questions, ...toTry }, { isNew: true })).link),
+    use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28", ...toTry } = {}) => (await mine.send(await mine.newAddress(), "A map", { day, map, questions, ...toTry }, { instead: null })).link!),
   watched: watching,
   // the hub comes first, so it is closed last
   context: async ({ hub: _, context }, use) => use(context),

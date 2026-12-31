@@ -1,6 +1,6 @@
 // The whole page: on the left the map, the same as a list, or the questions, and beside it the page of what was clicked.
 
-import { type MouseEvent, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { findPage, inShort, level, named, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
 import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
@@ -40,12 +40,20 @@ export function App() {
   const { all, trouble, askNow, ways } = useWiki();
   if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} ways={all.sent && !all.toTry && !all.link ? null : ways} />;
   return (
-    <div className="wait">
+    <Instead>
       <p>{trouble || "Reading the map"}</p>
       {trouble && <WhatItIs />}
-    </div>
+    </Instead>
   );
 }
+
+/** What stands there instead of a map. Whoever hears the page and doesn't see it needs a heading there, too. */
+export const Instead = ({ children }: { children: ReactNode }) => (
+  <main className="wait">
+    <h1 className="unseen">System Map Wiki</h1>
+    {children}
+  </main>
+);
 
 type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
 

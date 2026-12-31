@@ -86,7 +86,7 @@ test("without https a page gets no clipboard: the words for an AI are copied all
   await anna.goto(team.address);
   await anna.getByRole("button", { name: "Copy AI" }).click();
   const its = anna.getByRole("dialog");
-  const says = its.getByRole("status").filter({ hasText: /./ }); // the other one says nothing
+  const says = its.locator(".does").getByRole("status").filter({ hasText: /./ }); // the other one says nothing
   await its.getByRole("button", { name: "Copy the explanation" }).click();
   await expect(says).toHaveText("Copied. Paste it into a chat.");
   const words = await its.getByRole("region", { name: "The explanation" }).textContent();

@@ -234,7 +234,7 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
 
     async questionsAt(address) {
       const { place, own: me } = await at(address);
-      return whatIsSaid({ ...place, kind: "questions" }, Promise.resolve(me));
+      return whatIsSaid({ ...place, kind: "questions" }, Promise.resolve(me), { isTheirs: true });
     },
 
     async send(address, name, sent, { instead }) {
