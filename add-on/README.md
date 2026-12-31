@@ -46,7 +46,7 @@ It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the 
 
 Claude Code asks you before it changes a file or runs a command, unless you have told it otherwise. A map has many small files. So press Shift+Tab until it says "accept edits", and it won't ask about each of them. Then nothing waits for you while you do something else.
 
-For six commands of this add-on it never asks, or it would in every round of a talk: they look at a map, open it, say what a link would send, and write questions beside the map. A small program in this folder, `without-asking.mjs`, says which six, and does nothing else. The only other one here is the menu, `hooks/menu.tsx`. It runs the app, and only when you open it or choose something there: it gets your list, opens a map, copies a link to it, throws the link to ask away, or deletes the map. It never sees your key or a link.
+For six commands of this add-on it never asks, or it would in every round of a talk: they look at a map, open it, say what a link would send, and write questions beside the map. A small program in this folder, `without-asking.mjs`, says which six, and does nothing else. The only other one here is the menu, `hooks/menu.tsx`. It runs the app, and only when you open it or choose something there: it gets your list, opens a map, copies a link to it, throws away the link to ask, or deletes the map. It never sees your key or a link.
 
 ## What leaves your computer
 

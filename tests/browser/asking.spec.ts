@@ -435,13 +435,13 @@ test.describe("with a link to ask", () => {
     await expect(page.getByRole("article")).toContainText("[run](javascript:alert(2))");
     await expect(page.locator("#app").locator("img, script, iframe, [onerror], a[href^=javascript]")).toHaveCount(0);
     await look(page, "Questions");
-    const UNREAD = "3 things here can't be read. Something else than this app has written them, or a newer version of it.";
+    const UNREAD = "3 things that somebody has put here can't be read: this page doesn't know how they are written.";
     await expect(allQuestions(page)).toContainText(UNREAD);
     await expect(allQuestions(page)).not.toContainText("give people a new one");
     await expect(allQuestions(page).getByRole("link")).toHaveCount(Object.keys(rooms).length + 1);
     await page.goto("about:blank");
     await page.goto(`${toOpen}/questions`);
-    await expect(allQuestions(page)).toContainText(`${UNREAD} When it is nonsense, throw your link to ask away, and give people a new one.`);
+    await expect(allQuestions(page)).toContainText(`${UNREAD} When somebody fills this place with nonsense, throw away the link with which people can ask, and give them a new one.`);
   });
 
   test("how to read this map says what somebody can do with this link", async ({ page, sendToAsk }) => {
@@ -623,11 +623,11 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
   test("reads how a question goes, and that a link was thrown away by themselves", async ({ page, mine, sendToAsk }) => {
     const { address, toAsk, toOpen } = await sendToAsk();
     await page.goto(`${toOpen}/questions`);
-    await expect(allQuestions(page)).toContainText("A question can go when the map says it. Send the new version to the same link first, and delete the question then.");
+    await expect(allQuestions(page)).toContainText("When the map has the answer, send the new version to the same link. Then delete the question.");
     await mine.throwAway(address);
     await page.reload();
     await page.goto(`${toAsk}/${BOOK}`);
-    const HOW = "You have thrown this link to ask away. Open the map from your list again, and you can ask here.";
+    const HOW = "With this link nobody can ask any more, because you have thrown it away. Open the map from your list again, and you can ask here.";
     await expect(foot(page)).toHaveText(HOW);
     await page.goto(toAsk);
     await expect(page.getByRole("article")).toContainText(`This is your map, as you sent it on 28 December 2026. ${HOW}`);

@@ -33,7 +33,7 @@ export function Questions() {
                   what would change. Where nobody has decided, the question stays.
                 </p>
               )}
-              {i === 1 && link?.isTheirs && link.is === "open" && <p className="quiet">A question can go when the map says it. Send the new version to the same link first, and delete the question then.</p>}
+              {i === 1 && link?.isTheirs && link.is === "open" && <p className="quiet">When the map has the answer, send the new version to the same link. Then delete the question.</p>}
               <ul className="all">
                 {of.map((q) => (
                   <li key={q.id}>
@@ -52,8 +52,8 @@ export function Questions() {
       )}
       {link && link.unread > 0 && (
         <p className="quiet unread">
-          {some(link.unread, "thing")} here can't be read. Something else than this app has written {link.unread === 1 ? "it" : "them"}, or a newer version of it.
-          {link.isTheirs && " When it is nonsense, throw your link to ask away, and give people a new one."}
+          {some(link.unread, "thing")} that somebody has put here can't be read: this page doesn't know how {link.unread === 1 ? "it is" : "they are"} written.
+          {link.isTheirs && " When somebody fills this place with nonsense, throw away the link with which people can ask, and give them a new one."}
         </p>
       )}
     </nav>

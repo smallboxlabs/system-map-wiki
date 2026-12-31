@@ -13,7 +13,7 @@ export type ItsLink = {
   address: string;
   /** Have they sent the map themselves? Then they can delete what was asked. */
   isTheirs: boolean;
-  /** "silent": the hub hasn't said yet what stands there. "shut": whoever has sent the map has thrown this link to ask away. */
+  /** "silent": the hub hasn't said yet what stands there. "shut": whoever has sent the map has thrown away this link to ask. */
   is: "open" | "shut" | "silent";
   /** So many questions stand there. Those that came along with the map aren't among them. */
   open: number;
@@ -37,7 +37,7 @@ export type AtThisLink = {
 
 /** Why nobody can ask with a link that was thrown away. */
 export const whyShut = ({ isTheirs }: Pick<ItsLink, "isTheirs">): string =>
-  isTheirs ? "You have thrown this link to ask away. Open the map from your list again, and you can ask here." : "Nobody can ask here any more with this link. Whoever has sent it can give you a new one.";
+  isTheirs ? "With this link nobody can ask any more, because you have thrown it away. Open the map from your list again, and you can ask here." : "Nobody can ask here any more with this link. Whoever has sent it can give you a new one.";
 
 const NOT_THERE = "What people have asked with this link can't be shown right now.";
 const PERHAPS_OLD = "Somebody may have asked or answered something here that you don't see yet.";

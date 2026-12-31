@@ -16,6 +16,6 @@ On the hub, the same page that shows your wiki opens a link. Whoever doesn't wan
 - When something in the map can't be read, because a newer version of this app has made it, or somebody else's program, the page shows the rest, and says that something may be missing.
 - What comes is never larger than a map can be, whoever has made it.
 - With a link to ask they can put something there, too: a question at a place on the map, or an answer. It is there for everybody who has that link when they hear yes, and otherwise they hear why not.
-- When whoever has sent the map has thrown the link to ask away, it still opens the map, and they hear that nobody can ask with it any more.
+- When whoever has sent the map has thrown away the link to ask, it still opens the map, and they hear that nobody can ask with it any more.
 - What came along with the map and what was asked at the link come together, and an answer stands under its question wherever that one came from.
 - What somebody with the link has written wrongly, on purpose or by mistake, hides nothing that others have written.

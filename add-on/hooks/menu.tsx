@@ -1,5 +1,5 @@
 // The menu in Claude Code's terminal. /maps shows the maps that somebody has sent, and the one that they choose opens in their browser. The right arrow leads
-// to what else can be done with it: copy a link to it, throw its link to ask away, or delete it. Claude has no part in any of that.
+// to what else can be done with it: copy a link to it, throw away its link to ask, or delete it. Claude has no part in any of that.
 // It looks like the one behind /model, and is gone when they have chosen.
 // The app does all of it, and tells this menu no link. So there is never a key in here.
 

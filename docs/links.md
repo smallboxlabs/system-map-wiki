@@ -122,7 +122,7 @@ What people ask at a map stands at `/api/questions/<address>`, with the address 
 | Request | What it does | Which proof |
 |---|---|---|
 | `PUT` | lets people ask here. `Hub-Asks` and `Hub-Deletes` have the SHA-256 of the two proofs, in hexadecimal digits. When people could ask here with another link before, that one is thrown away, with everything that was asked | that the map is theirs |
-| `DELETE` | throws the link to ask away, with everything that was asked. The map stays | that the map is theirs |
+| `DELETE` | throws away the link to ask, with everything that was asked. The map stays | that the map is theirs |
 | `GET` | gives all of it, in the order in which it came: `{ "said": [{ "nth": 1, "at": "<question>", "locked": "…" }, { "nth": 2, "at": "<question>/<answer>", "locked": "…" }] }`, locked in base64. With the proof to delete, `"seen": 1` says up to which number whoever has sent the map has seen it | to ask, or to delete |
 | `PUT …/<question>` and `PUT …/<question>/<answer>` | puts one piece there, and gives its number: `{ "nth": 2 }`. Sent twice, it stands there once. Nothing takes the place of another piece. What comes with the proof to delete is from whoever has sent the map, so it isn't new to them | to ask, or to delete |
 | `DELETE …/<question>` | deletes a question and its answers. With `If-Match: "2"` only as long as it has two answers | to delete |

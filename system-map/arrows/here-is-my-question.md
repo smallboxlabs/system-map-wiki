@@ -12,6 +12,6 @@ gets: it stands in the wiki, for everybody who can open it
 - Beside the field stands how far it goes: it stays on this computer, or everybody who can open the wiki can see it. In a map that somebody has sent to try, nobody else sees it. At a link to ask, everybody who has that link does, and nobody checks the name.
 - Everybody can answer, in the same place. An answer is added, and changes nothing that stands there already.
 - The page says that it is saved when it is saved, and not before.
-- Where nobody can ask, the page says why in the place of the field, and what helps: the link is only to read, or whoever has sent the map has thrown the link to ask away, or a hundred questions are open at it. One that is resolved makes room, and until then people can still answer. What somebody has typed by then stays.
+- Where nobody can ask, the page says why in the place of the field, and what helps: the link is only to read, or whoever has sent the map has thrown away the link to ask, or a hundred questions are open at it. One that is resolved makes room, and until then people can still answer. What somebody has typed by then stays.
 - The wiki sends nobody a message. The page names who would know, and whoever asks tells them.
 - When somebody answers, an open page says so, wherever on the map it is open. At a link it looks whenever somebody comes back to it. When a question goes, it says that too, and leads to the place where it stood.
