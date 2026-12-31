@@ -61,7 +61,7 @@ const knowTheirProofs = async (...all: Somebody[]) => {
 const says = (who: Mine, text: string) => who.questionsAt(at).then((there) => there.do([{ question: text }], []));
 const pieces = async (who: Mine) => (await (await who.questionsAt(at)).read())!.pieces.map(({ text, by }) => [text, by === "owner" ? by : by?.name]);
 
-describe("an invitation [system-map: parts/links]", () => {
+describe("an invitation [system-map: parts/links, events/somebody-is-let-in]", () => {
   test("says what it is before anybody says yes, and it opens nothing else", async () => {
     const before = JSON.stringify(there());
     const link = await invites(anna!.mine, "Maria", ASK);

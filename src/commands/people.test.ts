@@ -46,7 +46,7 @@ async function asks(short: string, who: string, words: string, by: By) {
   return withAYes(["questions", "to-ask.json", "--of", short], by, folder);
 }
 
-describe("an invitation [system-map: parts/commands, arrows/give-me-a-link]", () => {
+describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, events/somebody-is-let-in]", () => {
   test("is shown once with what it is for, and whoever has it reads that before they say yes. Then both see each other", async () => {
     const { short } = await sent();
     const says = await works(nowhere(), ["people", short, "--invite", "Marta", "--from", "Anna"], anna!);
