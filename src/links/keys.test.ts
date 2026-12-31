@@ -3,7 +3,7 @@
 import { createHash, createPrivateKey, createPublicKey, hkdfSync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { fits } from "../../tests/a-hub.ts";
-import { forAnswers, isInvitation, listName, madeOf, newName, opensCards, opensTheirCards, ownAt, saysYes, theirs, ticketFor } from "./keys.ts";
+import { forAnswers, isInvitation, itsOwn, listName, madeOf, newName, opensCards, opensTheirCards, ownAt, saysAnotherKey, saysItsMine, saysYes, theirs, ticketFor } from "./keys.ts";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 
 const OURS = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
@@ -98,6 +98,17 @@ describe("the keys that come from somebody's own one [system-map: parts/links]",
     expect([invitation, link, "", "no secret"].map(isInvitation)).toEqual([true, false, false, false]);
     expect(await madeOf(invitation)).toEqual({ proof: made(invitation, "comes in", 32), opens: made(invitation, "opens the box", 16) });
     expect(await saysYes(invitation)).toBe(made(invitation, "says yes", 32));
+  });
+
+  test("a window has two halves as somebody has them who comes with their own key, and they are made from its secret alone", async () => {
+    const secret = "PhNBmk2vAVNU3AbWKavfGF";
+    const [closed, knows] = [made(secret, "opens my box", 32, KEY), made(secret, "knows who fills my box", 32, KEY)];
+    expect(await itsOwn(secret)).toEqual({ proof: made(secret, "comes in", 32, KEY), opens: { closed, knows }, open: openOf(closed) });
+  });
+
+  test("with what stands on somebody's card, two more things can be locked for whoever looks after the list: their next key, and the card of a window", async () => {
+    const knows = byChance(OWN);
+    expect([await saysAnotherKey(knows), await saysItsMine(knows)]).toEqual([made(knows, "another key", 32), made(knows, "a way in of mine", 32)]);
   });
 
   test("whoever has the first link to a map knows nothing of what whoever has sent it comes with", async () => {

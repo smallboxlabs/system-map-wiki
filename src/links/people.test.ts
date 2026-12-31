@@ -3,10 +3,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
 import { atTheLink, type Memory, type Mine, type News, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
-import { itsOwn, madeOf, ownAt } from "./keys.ts";
-import { byChance, fromBase64, KEY, OWN } from "./letters.ts";
-import { A_PIECE, unlock } from "./lock.ts";
-import { MAY, withAllOfIt } from "./packets.ts";
+import { itsOwn, madeOf, ownAt, saysItsMine } from "./keys.ts";
+import { byChance, fromBase64, inBase64, KEY, OWN } from "./letters.ts";
+import { A_PIECE, lock, unlock } from "./lock.ts";
+import { type Card, MAY, textOfCard, withAllOfIt } from "./packets.ts";
 import { anInvitation, lineOf as lineFor, openBox, openList, type WayIn } from "./ways.ts";
 
 const rooms: Sent = { day: "2026-12-31", map: { "map.json": `{ "name": "Room booking" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: {} };
@@ -292,6 +292,16 @@ describe("the window in which somebody opens a map from their own list [system-m
     expect(await openLink(marias)).toEqual({ sent: { ...rooms, number: 1 }, canAsk: true, canDelete: false }); // an owner has no name there
   });
 
+  test("has only the keys with which somebody reads and asks, also when its person looks after the list", async () => {
+    await letIn(maria!, "Maria", MANAGES);
+    for (const [who, has] of [[anna!, ["map", "ask"]], [maria!, ["map", "ask", "name"]]] as const) {
+      const { proof, opens } = await itsOwn((await windowOf(who)).window!);
+      const line = linesThere("window").find((its) => its.proof === sha256(proof))!;
+      const box = (await openBox(at, line.way, there().lock, fromBase64(line.box), opens))!;
+      expect(Object.entries(box).flatMap(([what, one]) => (one === null ? [] : [what]))).toEqual(has);
+    }
+  });
+
   test("is over when they go, and when they may do less than it. All others stay", async () => {
     await letIn(maria!, "Maria", ASK);
     await letIn(ben!, "Ben", CHANGE);
@@ -320,6 +330,21 @@ describe("the window in which somebody opens a map from their own list [system-m
       expect(linesThere("window")).toHaveLength(1);
       expect([await openLink(hers), await openLink(his)]).toEqual([expect.objectContaining({ name: "Maria" }), OVER]);
       there().ways.push(bens!);
+    }
+  });
+
+  test("has a card that says it is one. Its person can write something else there, and gets nothing by that, also together with the hub", async () => {
+    await letIn(maria!, "Maria", ASK);
+    const hers = await windowOf(maria!);
+    const [[line], own, its] = [linesThere("window"), await ownAt(maria!.own, hub.address, at), await itsOwn(hers.window!)];
+    const [each, halves] = [{ may: ASK, until: TODAY + 7, name: "Maria", day: "2026-12-31" }, { open: its.open, knows: its.opens.knows }];
+    const cards: Card[] = [{ ...each, ...halves, kind: "window" }, { ...each, ...halves, kind: "person" }, { ...each, kind: "link", secret: byChance(KEY) }, { ...each, kind: "invitation", secret: byChance(OWN), from: "Maria", called: "Room booking", place: null }];
+    for (const card of cards) {
+      const { half } = (await openList(at, there() as never, own))!.keys; // it is another one with each key of the map
+      const locked = await lock(textOfCard(card), { open: half!, knows: await saysItsMine(own.opens.knows) }, `${at}/${line!.way}`, A_PIECE);
+      Object.assign(there(), { ways: [...there().ways.filter(({ way }) => way !== line!.way), { ...line!, card: inBase64(locked) }], isDue: true });
+      await newsOf(anna!);
+      expect([card.kind, there().isDue, there().ways.some(({ way }) => way === line!.way)]).toEqual([card.kind, false, card.kind === "window"]);
     }
   });
 });
