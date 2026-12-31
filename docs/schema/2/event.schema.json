@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://systemmapwiki.me/format/2/event.schema.json",
+  "title": "The facts of an event",
+  "description": "What a page in the folder events says about where its story is shown. It stands between two lines of three hyphens, on top of the page, and is YAML in which everything is text (the failsafe schema of YAML), so \"yes\" stays a word.",
+  "type": "object",
+  "properties": {
+    "inside": {
+      "$ref": "#/$defs/name",
+      "description": "The part in whose picture it is shown."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    }
+  }
+}

@@ -192,6 +192,13 @@ function WhatBelongsToIt({ part }: { part: Part }) {
           </p>
         )}
       </Links>
+      {part.itsMap && (
+        <Under heading="Inside it">
+          <p>
+            A map of its own, which somebody else keeps.{part.itsMap.version !== null && ` This box was drawn from version ${part.itsMap.version} of it.`}
+          </p>
+        </Under>
+      )}
       <Links heading="What it asks or tells" to={map.arrows.filter((a) => a.from.includes(part.name))} />
       <Links heading="What it is asked or told" to={map.arrows.filter((a) => a.to === part.name)} />
       <Fact heading="Who knows it" says={part.talkTo} />

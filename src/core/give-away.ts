@@ -3,7 +3,8 @@
 // themselves give away, only a person can tell.
 
 import { onlyFacts, splitPage } from "./facts.ts";
-import { allPages, FORMAT, type Kind, type Remark, type SystemMap, type Texts } from "./map.ts";
+import { formatFor } from "./its-own-map.ts";
+import { allPages, type Kind, type Remark, type SystemMap, type Texts } from "./map.ts";
 import { linksFrom, onlyWhatIsSeen } from "./markdown.ts";
 import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
 import { asSeen, INSTRUCTIONS, onlyWords, read } from "./read.ts";
@@ -46,7 +47,7 @@ export function forOthers({ map: texts, questions }: Files, { withAnswers, withN
   };
   return {
     map: {
-      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: FORMAT, name, opens, responsible, keptBy }) }),
+      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: formatFor(map), name, opens, responsible, keptBy }) }),
       ...(itsPlaces !== undefined && { "places.json": onlyThis(itsPlaces, places) }),
       ...(words !== undefined && { "words.md": onlyWords(onlyWhatIsSeen(asSeen(words), () => null)) }),
       ...Object.fromEntries(go.map((page) => [`${page}.md`, itsWords(page)])),

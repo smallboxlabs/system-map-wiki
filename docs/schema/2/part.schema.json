@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://systemmapwiki.me/format/2/part.schema.json",
+  "title": "The facts of a part",
+  "description": "What a page in the folder parts says about its box. It stands between two lines of three hyphens, on top of the page, and is YAML in which everything is text (the failsafe schema of YAML), so \"yes\" stays a word.",
+  "type": "object",
+  "properties": {
+    "inside": {
+      "$ref": "#/$defs/name",
+      "description": "The part it stands in. Without it, the part stands outside, on the outermost level."
+    },
+    "responsible for": {
+      "$ref": "#/$defs/words",
+      "description": "What the part answers for, in a few words. It stands in its box."
+    },
+    "note": {
+      "$ref": "#/$defs/words",
+      "description": "A few words that stand at its box."
+    },
+    "code": {
+      "description": "Where it is in the code, seen from the project's folder: a file or a folder, or a list of them.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/words"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/words"
+          }
+        }
+      ]
+    },
+    "talk to": {
+      "$ref": "#/$defs/words",
+      "description": "Whom people can ask about it: a name or a role."
+    },
+    "map": {
+      "type": "string",
+      "pattern": "^(https://[a-z0-9.-]+(:[0-9]{1,5})?|http://(127\\.0\\.0\\.1|localhost)(:[0-9]{1,5})?)/[0-9A-Za-z]{22}(, version [1-9][0-9]{0,8})?$",
+      "description": "Where a map of its own stands, which somebody else keeps, and behind a comma which version of it somebody has read to draw this box. It is only an address, and never a link, because a link has in it what opens the map."
+    },
+    "overview": {
+      "enum": [
+        "yes",
+        "no"
+      ],
+      "description": "\"yes\" for a part that only shows separate systems beside each other, and left out for everything else."
+    }
+  },
+  "required": [
+    "responsible for"
+  ],
+  "additionalProperties": false,
+  "dependentSchemas": {
+    "map": {
+      "properties": {
+        "overview": {
+          "const": "no"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "words": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

@@ -86,12 +86,16 @@ export function Picture({ level }: { level: Level }) {
   );
 }
 
-/** The foot of a box that has parts inside it: the way in, and their names, each with a way to that part. Without room for the names it says how many there are. */
+/**
+ * The foot of a box that has parts inside it: the way in, and their names, each with a way to that part. Without room for the names it says how many there are.
+ * When somebody else keeps a map of what is in it, the page of that box has the way in.
+ */
 function Door({ of: { x, y, w, h, boxes, names, door }, to }: { of: Holds; to: string }) {
   const { map, paper } = useHere();
   const leadsTo = useLinks();
   const parts = partsIn(map, to);
   const hasNames = names.length === parts.length;
+  const inside = parts.length ? insideOf(map, to) : undefined;
   const from = hasNames ? Math.max(...boxes.map((b) => b.x + b.w)) + 2 : x + 1; // a click on a name is never one on the door
   const small = boxes.map((b, i) => (
     <Fragment key={i}>
@@ -101,7 +105,7 @@ function Door({ of: { x, y, w, h, boxes, names, door }, to }: { of: Holds; to: s
   ));
   return (
     <>
-      <a className="door" href={leadsTo(`parts/${to}`, insideOf(map, to))} aria-label={`${titleOf(map, to)}, ${door.lines}: ${names.map((n) => n.lines).join(", ")}`}>
+      <a className="door" href={leadsTo(`parts/${to}`, inside)} aria-label={`${titleOf(map, to)}, ${door.lines}: ${names.map((n) => n.lines).join(", ")}`}>
         <rect className="hit" x={from} y={y} width={x + w - 1 - from} height={h - 1} rx={7} />
         {(!paper || paper.get(`parts/${to}`) === to) && <Text of={door} />}
         {!hasNames && <g className="small">{small}</g>}

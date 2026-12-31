@@ -7,7 +7,7 @@ import { onlySeen } from "./unseen.ts";
 type Known = { one: string; facts: string[]; must: string[]; lists: string[] };
 
 export const FACTS: Record<Kind, Known> = {
-  parts: { one: "a part", facts: ["inside", "responsible for", "note", "code", "talk to", "overview"], must: ["responsible for"], lists: ["code"] },
+  parts: { one: "a part", facts: ["inside", "responsible for", "note", "code", "talk to", "map", "overview"], must: ["responsible for"], lists: ["code"] },
   arrows: { one: "an arrow", facts: ["from", "to", "when", "gets", "note", "aside"], must: ["from", "to", "gets"], lists: ["from"] },
   events: { one: "an event", facts: ["inside"], must: [], lists: [] },
 };

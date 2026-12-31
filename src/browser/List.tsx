@@ -1,6 +1,6 @@
 // The same as in the picture, and everything that it doesn't show, as a list.
 
-import { type AnyPage, around, opensAt, type Part, partNamed, partsIn, questionsAt } from "../core/index.ts";
+import { type AnyPage, around, ended, opensAt, type Part, partNamed, partsIn, questionsAt } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { some, titleOf, useHere } from "./here.ts";
 
@@ -18,7 +18,7 @@ export function List() {
         <ul>
           {fresh.map((p) => (
             <li key={p.page}>
-              <Entry page={p} says={p.responsibleFor} />
+              <Entry page={p} says={p.itsMap ? `${ended(p.responsibleFor)} It has a map of its own.` : p.responsibleFor} />
               {tree(partsIn(map, p.name))}
             </li>
           ))}

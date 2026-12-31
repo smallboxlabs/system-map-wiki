@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://systemmapwiki.me/format/2/question.schema.json",
+  "title": "A question",
+  "description": "Something that somebody has asked at a page of the map, and what others have answered. The wiki writes these files, one for each question, and nobody else does. All words are text, and never Markdown or an order.",
+  "type": "object",
+  "properties": {
+    "at": {
+      "type": "string",
+      "pattern": "^(parts|arrows|events)/[a-z0-9-]+$",
+      "description": "The page it was asked at. When that page is gone, the question stays."
+    },
+    "who": {
+      "type": "string",
+      "description": "Who has asked."
+    },
+    "day": {
+      "type": "string",
+      "description": "On which day, such as 2026-12-30."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "At a link: which version of the map they had in front of them."
+    },
+    "words": {
+      "type": "string",
+      "description": "What they have typed."
+    },
+    "answers": {
+      "type": "array",
+      "description": "The oldest first. One is added, and none is ever changed.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "who": {
+            "type": "string",
+            "description": "Who has answered."
+          },
+          "day": {
+            "type": "string",
+            "description": "On which day."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At a link: which version of the map they had in front of them."
+          },
+          "words": {
+            "type": "string",
+            "description": "What they have typed."
+          }
+        },
+        "required": [
+          "who",
+          "day",
+          "words"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "at",
+    "who",
+    "day",
+    "words",
+    "answers"
+  ],
+  "additionalProperties": false
+}

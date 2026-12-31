@@ -212,6 +212,7 @@ function Box({ of, hasItsOwn = false }: { of: Part; hasItsOwn?: boolean }) {
       <h4>{of.title}</h4>
       <p>{duty}</p>
       {holds.length > 0 && <p>{`Inside it, in a picture that isn't in here: ${ended(inARow(holds))}`}</p>}
+      {of.itsMap && <p>Inside it there is a map of its own, which somebody else keeps. It isn't in here.</p>}
       <Words of={of} />
     </section>
   );

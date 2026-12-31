@@ -73,12 +73,14 @@ export function explanationOf(map: SystemMap, questions: readonly Question[], { 
   ])}\n`;
 }
 
+const SOMEBODY_ELSES = "Inside it there is a map of its own, which somebody else keeps. It isn't in this text.";
+
 /** Everything that is said about the picture itself: where it stands, what it is for, and what is in it. */
 export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, stories, asked }: Telling): string {
   const begin = partNamed(map, opensAt(map))!;
   const box = (p: Part) => {
     const holds = partsIn(map, p.name).map((x) => x.title);
-    return [`### ${p.title}`, sentence(dutyOf(p)), holds.length > 0 && `Inside it, in a picture of its own: ${ended(inARow(holds))}`, ...wordsOn(p)];
+    return [`### ${p.title}`, sentence(dutyOf(p)), holds.length > 0 && `Inside it, in a picture of its own: ${ended(inARow(holds))}`, p.itsMap && SOMEBODY_ELSES, ...wordsOn(p)];
   };
   const purpose = wordsOn(part);
   return paragraphs([
@@ -128,7 +130,7 @@ export function wordsOnPage(map: SystemMap, page: AnyPage): SystemMap["words"] {
   return wordsIn(map, [page.title, ...facts, ...wordsOn(page)].filter(Boolean).join("\n"));
 }
 
-type Some = string | false | undefined;
+type Some = string | false | null | undefined;
 const paragraphs = (all: readonly Some[]): string => all.filter(Boolean).join("\n\n");
 /** A heading, when there is something to stand under it. */
 const under = (heading: string, all: readonly Some[]): Some[] => (all.some(Boolean) ? [`## ${heading}`, ...all] : []);

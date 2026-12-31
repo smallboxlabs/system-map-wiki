@@ -34,7 +34,7 @@ const broken: Record<string, Broken[]> = {
     ["map.json is a list", { ...webShop, "map.json": "[]" }, "map.json", 1, /can't be read/],
     ["there is no map.json", without(webShop, "map.json"), "map.json", 1, /isn't there/],
     ["nobody is responsible for the whole", but(webShop, "map.json", `"responsible": "the lead developer",`, ""), "map.json", 1, /"responsible"/],
-    ["a format this app doesn't know", but(webShop, "map.json", `"format": 1`, `"format": 2`), "map.json", `"format"`, /format 2/],
+    ["a format this app doesn't know", but(webShop, "map.json", `"format": 1`, `"format": 3`), "map.json", `"format"`, /format 3/],
     ["the name of the one who is responsible is empty", but(webShop, "map.json", `"the lead developer"`, `"  "`), "map.json", `"responsible"`, /who is responsible for the whole/],
     ...["map.our-team.example", "ftp://map.our-team.example", "https://our-team.example/map", "https://map.our-team.example?x", "javascript:alert(1)", "https://a@b.example", "http://", " "].map((at): Broken => [`a wiki at "${at}"`, but(webShop, "map.json", `"format": 1,`, `"format": 1,\n  "wiki": ${JSON.stringify(at)},`), "map.json", `"wiki"`, /"wiki" is the address where your team opens its wiki/]),
     ["a wiki that isn't words", but(webShop, "map.json", `"format": 1,`, `"format": 1,\n  "wiki": 4747,`), "map.json", `"wiki"`, /"wiki" is the address where your team opens its wiki/],

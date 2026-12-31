@@ -80,12 +80,32 @@ Every open page shows what was free a moment ago. Somebody has to have the last 
 | `note` | a few words that stand at its box |
 | `code` | where it is in the code, seen from the project's folder: a file or a folder, or a list of them, `[src/a, src/b]`. In another project it is `../the-calendar/src`, so everybody sees which projects the map is about. Nobody checks whether it is there |
 | `talk to` | whom people can ask about it: a name or a role. It stands on the part's page, and never in the picture. Without it, it is whoever the part around it names |
+| `map` | where [a map of its own](#a-box-with-a-map-of-its-own) stands, which somebody else keeps, and which version of it somebody has read to draw this box |
 | `overview` | `yes` for a part that only shows separate systems beside each other, such as an old one and a new one, and left out for everything else |
 
 `## Rules` is a list, and every line is one rule. "Why it is on its own" is a free heading, and worth having.
 
 **When something stands inside a part, its page begins with what its picture explains.** It says "its picture" and not "this picture", because the page
 also opens beside the wider one, where the part is a closed box. A part with nothing inside has no picture of its own, so its page speaks of none.
+
+### A box with a map of its own
+
+Somebody else can keep a map of what is inside a box: another team, or a company whose service you use. Then this map doesn't say it a second time. It
+only says where that map stands, and which version of it somebody has read to draw the box:
+
+```yaml
+responsible for: taking the money
+map: https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa, version 4
+talk to: the payment team
+```
+
+- **Here stands only its address, and never a link.** What opens a map stands in its link, behind the `#`, and everybody who gets this project gets these
+  files, too. An address alone opens nothing. A link for everybody who reads this map
+  [lies in the box when the map is sent](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md#a-map-inside-another-one), and in no file.
+- **The version can be left out.** With it, whoever brings this map up to date sees whether there is a newer one by now.
+- **On this map the box stays closed.** No part stands inside it, the map doesn't open at it, and it is no overview. Its arrows end at the box, and say what the
+  others can count on from it.
+- **Such a map is written in format 2,** and `map.json` says so: `"format": 2`.
 
 ## An arrow: `arrows/`
 
@@ -313,9 +333,12 @@ files begin with: =====
 
 ## When the format changes
 
-`format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1.
-**The number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app
+`format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1 and
+format 2. **The number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app
 reads every older format.
+
+**Format 2 has one thing more than format 1:** a box can have [a map of its own](#a-box-with-a-map-of-its-own). A map without such a box stays in format 1,
+so every version of the app can read all of it. When you send a map, the app writes the smallest number that fits.
 
 **What `check` lets through once, it lets through in every later version, as long as the number stays.** What a newer version notices besides is only
 worth a look. So no build stops over a map that nobody has touched.
@@ -328,8 +351,8 @@ would get lost.
 
 [`docs/schema`](https://github.com/smallboxlabs/system-map-wiki/tree/main/docs/schema) says as [JSON Schema](https://json-schema.org) what can stand
 in each file: one for `map.json`, one for `places.json`, one for a question, and one each for the facts of a part, an arrow and an event. Each has an
-address of its own, such as `https://systemmapwiki.me/format/1/map.schema.json`. An editor helps while you type when `map.json` names its address, as
-`"$schema"`.
+address of its own, such as `https://systemmapwiki.me/format/1/map.schema.json`, and in format 2 there is a 2 in it. An editor helps while you type when
+`map.json` names its address, as `"$schema"`.
 
 A schema knows one file at a time, and only its form. Whether a name leads to a part, whether a story has its places, and whether a promise names
 somebody at its arrow, `check` says.
@@ -340,10 +363,12 @@ Each of these comes with the file, the line, and what to write instead. **They a
 
 1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, with letters that can't be read or that
    nobody can see, or with more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, or has
-   a `wiki` that is no address. A `map.json` or a `places.json` that can't be read.
-2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off.
+   a `wiki` that is no address. One that says format 1, or none, when a box has a map of its own. A `map.json` or a `places.json` that can't be read.
+2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off. A `map` that is no
+   address of one, or that is a whole link.
 3. A name of a part or a page that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
-4. A part that stands inside itself. An `opens` that names no part.
+4. A part that stands inside itself. An `opens` that names no part. A box with a map of its own that has parts inside it here, that the map opens at, or
+   that is an overview.
 5. A promise under a heading that names nobody at this arrow.
 6. An event with fewer than two steps, or a step that doesn't say where.
 7. A word that stands in `words.md` twice.

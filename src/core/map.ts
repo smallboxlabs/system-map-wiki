@@ -43,6 +43,8 @@ export type Part = Page & {
   talkTo: string;
   /** It only shows separate systems beside each other, and is none itself. So no line goes around them. */
   overview: boolean;
+  /** Where a map of its own stands, which somebody else keeps, and which version of that one somebody has read to draw this box. It is only an address, and opens nothing. */
+  itsMap: { at: string; version: number | null } | null;
 };
 
 export type Arrow = Page & {
@@ -82,8 +84,8 @@ export type SystemMap = {
   places: Record<string, Record<string, [number, number]>>;
 };
 
-/** The format that this app knows. docs/format.md says when the number goes up. */
-export const FORMAT = 1;
+/** The newest format that this app knows. docs/format.md says when the number goes up, and what is new in it. */
+export const FORMAT = 2;
 
 /** The map, what is wrong with it, and what is worth a look. */
 export type Read = { map: SystemMap; wrong: Remark[]; look: Remark[] };

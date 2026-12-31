@@ -4,9 +4,10 @@
 
 import type { Root } from "mdast";
 import { HIDDEN_LETTERS, inARow, readFacts, splitPage, type Facts } from "./facts.ts";
+import { formatFor, itsMapIn, whyNoMapOfItsOwn } from "./its-own-map.ts";
 import { opensAt } from "./level.ts";
 import { blocksOf, eachNode, folderOf, knownAmongTheWords, knownFromIn, leadsTo, linksFrom, linksIn, parse, pointsOf, urlsIn, wordsOf, type Here } from "./markdown.ts";
-import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Known, type Page, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
+import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Known, type Page, type Part, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
 import { didYouMean } from "./names.ts";
 import { hiddenAt, onlySeen } from "./unseen.ts";
 
@@ -54,11 +55,14 @@ export function read(texts: Texts): Read {
   };
 
   checkNames(map, found, settings, placeLine, say);
+  if (settings.readable && settings.format < formatFor(map)) say("map.json", settings.line("format"), `A box of this map has a map of its own, and format ${settings.format} doesn't know that. Write "format": ${formatFor(map)}.`);
   checkLinks(instructions ? [...found, instructions] : found, texts, say, mention);
   for (const f of found) {
     if (f.page.kind === "arrows") checkPromises(map, f.page, f.file, say, mention);
     if (f.page.kind === "events") checkSteps(f.page.steps, f.file, say);
     if (f.page.kind === "parts") lookInside(map, f.page.name, f.file, mention);
+    const why = f.page.kind === "parts" && f.page.itsMap && whyNoMapOfItsOwn(map, f.page);
+    if (why) say(f.file, f.facts.said.get("map")!.line, why); // 4
     if (f.page.page === `parts/${opensAt(map)}`) lookAtTheStart(f.page, f.file, mention);
   }
 
@@ -105,14 +109,15 @@ function addressIn(says: unknown): string {
   return `${m[1]}${m[2]}${port === (m[1] === "https:" ? ":443" : ":80") ? "" : port}`;
 }
 
-type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean };
+type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean; format: number };
 const SETTINGS = ["format", "name", "opens", "responsible", "keptBy", "wiki"];
+const FORMATS = Array.from({ length: FORMAT }, (_, i) => i + 1);
 /** An editor finds there what the file can say. It is no part of the map. */
 const SCHEMA = "$schema";
 
 function readSettings(text: string | undefined, say: Say, mention: Say): Settings {
   const line = (name: string) => lineWith(text ?? "", name);
-  const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false };
+  const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false, format: 1 };
   if (text === undefined) {
     say("map.json", 1, "The file isn't there. It says what the system is called, which part stands open, who is responsible for the whole, and who keeps the map.");
     return settings;
@@ -121,8 +126,11 @@ function readSettings(text: string | undefined, say: Say, mention: Say): Setting
   if (!json) return settings;
   settings.readable = true;
   settings.isNewer = Number.isSafeInteger(json.format) && Number(json.format) > FORMAT;
-  if (json.format !== undefined && json.format !== FORMAT)
-    say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads format ${FORMAT}.${settings.isNewer ? " So something on it may be missing here, or look like a mistake. A newer version of the app shows all of it." : ""}`);
+  if (json.format === undefined || FORMATS.includes(json.format as number)) settings.format = Number(json.format ?? 1);
+  else {
+    settings.format = FORMAT; // whatever it needs, this is what there is to say about its number
+    say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads formats ${inARow(FORMATS.map(String))}.${settings.isNewer ? " So something on it may be missing here, or look like a mistake. A newer version of the app shows all of it." : ""}`);
+  }
   for (const name of Object.keys(json).filter((name) => ![SCHEMA, ...SETTINGS].includes(name)))
     mention("map.json", line(name), `"${name}" is nothing that this file can say. There are ${inARow(SETTINGS)}.${didYouMean(name, SETTINGS)}`);
   const says = { name: "what the system is called", opens: "which part stands open", responsible: "who is responsible for the whole", keptBy: "who keeps the map" };
@@ -255,15 +263,17 @@ function readPage(kind: Kind, name: string, file: string, raw: string, isPage: (
     if (!["", "yes", "no"].includes(one(fact))) say(file, facts.said.get(fact)?.line ?? 1, `"${fact}:" is yes for ${meant}, and isn't there for everything else.`); // 2
     return one(fact) === "yes";
   };
-  return { ...text, page: pageOfKind(kind, text.page, said, one, isYes), facts };
+  const itsMap = itsMapIn(one("map"));
+  if (itsMap && "cannot" in itsMap) say(file, facts.said.get("map")!.line, itsMap.cannot); // 2
+  return { ...text, page: pageOfKind(kind, text.page, said, one, isYes, itsMap && "cannot" in itsMap ? null : itsMap), facts };
 }
 
-function pageOfKind(kind: Kind, page: Page, said: (fact: string) => string[], one: (fact: string) => string, isYes: (fact: string, meant: string) => boolean): AnyPage {
+function pageOfKind(kind: Kind, page: Page, said: (fact: string) => string[], one: (fact: string) => string, isYes: (fact: string, meant: string) => boolean, itsMap: Part["itsMap"]): AnyPage {
   switch (kind) {
     case "parts":
       return {
         ...page, kind, inside: one("inside") || null, responsibleFor: one("responsible for"), note: one("note"), talkTo: one("talk to"),
-        code: said("code").map((c) => c.replace(/^\.\//, "").replace(/\/+$/, "")), overview: isYes("overview", "a part that only shows separate systems beside each other"),
+        code: said("code").map((c) => c.replace(/^\.\//, "").replace(/\/+$/, "")), overview: isYes("overview", "a part that only shows separate systems beside each other"), itsMap,
       };
     case "arrows":
       return { ...page, kind, from: [...new Set(said("from"))], to: one("to"), when: one("when"), gets: one("gets"), note: one("note"), aside: isYes("aside", "something beside the main way") };

@@ -69,7 +69,7 @@ test("where something in a map can't be read, the rest is shown, and the page, t
   const says = page.locator(".mistakes");
   await page.addInitScript(() => (window.print = () => {}));
   for (const [map, words, why] of [
-    [{ ...but(roomBooking, "map.json", `"format": 1`, `"format": 2`), ...robot }, NEWER, "This map is written in format 2, and this app reads format 1."],
+    [{ ...but(roomBooking, "map.json", `"format": 1`, `"format": 3`), ...robot }, NEWER, "This map is written in format 3, and this app reads formats 1 and 2."],
     [{ ...roomBooking, ...robot }, OTHER, "parts/robot.md, line 4"],
   ] as const) {
     await page.goto(await send({ map, questions: { ...rooms, "broken-1.json": "{" } }));

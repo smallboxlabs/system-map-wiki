@@ -18,5 +18,8 @@ One small text file for every box, for every arrow, and for everything that happ
 - It says what holds now. What held before stands in its history in git.
 - A reason stands right under the rule or the promise that it belongs to. So does an idea that was turned down, and why.
   - Why: whoever comes later doesn't try it again.
+- A box can have a map of its own, which somebody else keeps. Here stands only the address of that one, and which version of it somebody has read to draw the box.
+  - Why not what is in it, too: then two maps would say the same, and after a month one of them would be wrong.
+  - Why only the address: a link has in it what opens the map, and everybody who gets the project gets these files, too.
 - What everybody shares is the version on the main branch. Only that one goes to a team's wiki, and never a draft.
   - Why: when two developers send two drafts, the last one wins, and nobody notices.
