@@ -19,9 +19,9 @@ export type Theirs = {
 export const SHORT = 7;
 const BEHIND = 15; // together they are as long as sixteen bytes in letters, and a link still fits into one line of a mail
 
-/** Another key for every purpose, made from somebody's own one (HKDF). None of them tells anything about the own one, or about another. */
-async function madeFrom(own: string, what: string, size: number): Promise<string> {
-  const its = inBytes(own, OWN);
+/** Another key for every purpose, made from somebody's own one (HKDF), or from the one for asking. None of them tells anything about that one, or about another. */
+async function madeFrom(key: string, what: string, size: number, itsSize = OWN): Promise<string> {
+  const its = inBytes(key, itsSize);
   if (!its) throw new Error("This is no key of System Map Wiki.");
   const all = await crypto.subtle.importKey("raw", its, "HKDF", false, ["deriveBits"]);
   return inLetters(new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(), info: utf8(`system-map-wiki: ${what}`) }, all, size * 8)));
@@ -32,6 +32,17 @@ export async function theirs(own: string, kind: Kind, name: string): Promise<The
   const [key, proof] = [await madeFrom(own, `opens ${kind}/${name}`, KEY), await madeFrom(own, `changes ${kind}/${name}`, OWN)];
   return { address: name + inLetters(await sha256(utf8(name + proof))).slice(-BEHIND), key, proof };
 }
+
+/**
+ * For asking at a map of theirs: the key that stands in the link to ask, and the proof with which only they delete what was asked. "nth" says how many
+ * links to ask they have thrown away before, so the next one is another.
+ */
+export const asksAt = async (own: string, name: string, nth: number): Promise<{ asks: string; deletes: string }> => ({
+  asks: await madeFrom(own, `asks at maps/${name}/${nth}`, KEY),
+  deletes: await madeFrom(own, `deletes at maps/${name}/${nth}`, OWN),
+});
+/** What everybody makes who has a link to ask: the key for what people say there, and the proof that they have this link. */
+export const madeOf = async (asks: string): Promise<{ opens: string; proof: string }> => ({ opens: await madeFrom(asks, "opens questions", KEY, KEY), proof: await madeFrom(asks, "asks", OWN, KEY) });
 
 /** The short name of something that was never sent before. */
 export const newName = (): string => byChance(KEY).slice(-SHORT);

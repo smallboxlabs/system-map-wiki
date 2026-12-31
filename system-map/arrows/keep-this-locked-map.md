@@ -1,20 +1,30 @@
 ---
 from: links
 to: hub
-when: somebody has said yes
+when: somebody has said yes to sending a map, or asks something at a link
 gets: a place for it, as long as people use it
-note: only after a yes
+note: a map after a yes
 aside: yes
 ---
-# Keep this locked map
+# Keep this, locked
+
+What the hub keeps is a locked map, and beside it what people have asked at its link. There are two links to a map: one to read it, and one to read it and ask.
 
 ## What the links can count on
 
-- Only whoever has made an address can put something there, replace it, or take it away. That holds also when it is gone again. For that they send a proof, which fits this one address and no other.
+- Only whoever has made an address can put a map there, replace it, or take it away. That holds also when it is gone again. For that they send a proof, which fits this one address and no other.
 - When the hub says that it has a map, it can be opened from everywhere.
 - When something newer stands there than somebody has read, they hear that, and nothing is written over.
 - It takes maps up to 128 kB, which is about seven times our largest one. It also has limits for each day, and says so. And it says how much of its room is still free, so whoever looks after it knows long before it is full.
   - Why no more: a limit can be raised on any day. When it goes down, some maps can't be changed any more.
+- Each question and each answer is a piece of its own, and is locked by itself. Only those with the link to ask can put one there, or see what stands there. They show it with a proof that is made from that link. And there is no such link before whoever has sent the map has allowed that.
+- Nobody can change or replace what somebody has asked or answered, also not whoever has sent the map.
+- Only whoever has sent the map can take a question away. Its answers go with it. When somebody has answered since they read it, it stays, and they hear that.
+- A new version of the map changes nothing about its questions. When the map is taken back, or its time is over, they go with it.
+- A hundred questions can be open at one map. As soon as one is resolved, there is room for the next. All of them together, with their answers, can have 256 kB.
+  - Why there is an end: it is a place where questions are resolved, and no collection of them.
+- It says how many questions stand there. Only whoever has sent the map also hears how much has come since they looked last.
+- When a line breaks and something is sent again, it stands there once.
 
 ## What the hub can count on
 

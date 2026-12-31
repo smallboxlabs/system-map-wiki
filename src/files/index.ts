@@ -7,7 +7,7 @@ import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
 export { handedOver };
-export { type KeyFile, keyFileIn } from "./own-key.ts";
+export { type KeyFile, keyFileIn, type LinkFile, linkFileIn } from "./own-key.ts";
 export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
 export type { Texts } from "./texts.ts";
 
@@ -29,11 +29,14 @@ export type Files = {
   /** The file in which it stands. */
   addressStands: string;
   keepAddress(address: string | null, version?: string | null): Promise<void>;
+  /** The address of somebody else's map, when its files were brought here with a link to ask. The link itself stands only in the home folder. */
+  askAt(): Promise<string | null>;
+  keepAskAt(address: string): Promise<void>;
 };
 
 const MAP = "system-map";
 const QUESTIONS = ".system-map-wiki";
-const ADDRESS = ".link"; // it begins with a dot, so it is never read as a question
+const [ADDRESS, ASK] = [".link", ".ask"]; // they begin with a dot, so they are never read as a question
 const MOST_TRIES = 50;
 
 /** The folder of the project whose map is here, or the nearest one above. */
@@ -71,7 +74,7 @@ export function openProject(folder: string): Files {
     }
   };
 
-  const line = async (n: number) => (await textOf(path.join(questions, ADDRESS)))?.split("\n")[n]?.trim() || null;
+  const line = async (n: number, of = ADDRESS) => (await textOf(path.join(questions, of)))?.split("\n")[n]?.trim() || null;
 
   return {
     folder, look, read, addressStands: path.join(questions, ADDRESS),
@@ -79,5 +82,7 @@ export function openProject(folder: string): Files {
     address: () => line(0),
     version: () => line(1),
     keepAddress: (address, version) => keepBeside(questions, ADDRESS, address && `${address}\n${version ? `${version}\n` : ""}`),
+    askAt: () => line(0, ASK),
+    keepAskAt: (address) => keepBeside(questions, ASK, `${address}\n`),
   };
 }

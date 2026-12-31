@@ -85,13 +85,19 @@ export const talkAt = (questions: readonly Question[]): string[] => [
  * see: a newer version of this app can have written it, or another program. A stranger can have written all of it, with anything.
  */
 export function readSent({ map: texts, questions }: Files): { map: SystemMap; questions: Question[]; wrong: Remark[] } {
-  const asTyped = ({ who, words }: Answer) => ({ who: nameIn(who), words: clean(words) });
-  const [{ map, wrong }, asked] = [read(texts), readQuestions(questions)];
+  const [{ map, wrong }, asked] = [read(texts), questionsSent(questions)];
   return {
     map: { ...map, wiki: "" },
-    questions: asked.questions.map((q) => ({ ...q, ...asTyped(q), answers: q.answers.map((a) => ({ ...a, ...asTyped(a) })) })),
+    questions: asked.questions,
     wrong: [...wrong, ...asked.wrong].map(({ file, line, says }) => ({ file: nameIn(file), line, says: nameIn(says) })),
   };
+}
+
+/** Only the questions that came along with such a map. */
+export function questionsSent(texts: Texts): { questions: Question[]; wrong: Remark[] } {
+  const asTyped = ({ who, words }: Answer) => ({ who: nameIn(who), words: clean(words) });
+  const { questions, wrong } = readQuestions(texts);
+  return { questions: questions.map((q) => ({ ...q, ...asTyped(q), answers: q.answers.map((a) => ({ ...a, ...asTyped(a) })) })), wrong };
 }
 
 /** "texts" is everything that goes, as it stands in the files. */

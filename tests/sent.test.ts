@@ -24,7 +24,7 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
     const mine = whatIsMine(own, { address: hub.address });
     const [its] = await mine.all();
     expect(its).toMatchObject({ address, name: says.name, day });
-    expect(await mine.look([its!])).toEqual(new Map([[address, "as sent"]]));
+    expect(await mine.look([its!])).toEqual(new Map([[address, { is: "as sent", asked: null }]]));
     const link = readLink(await mine.linkTo(address));
     const sent = "cannot" in link ? link : ((await openLink(link)) as Sent);
     expect(sent).toEqual((await mine.get(address)).sent);

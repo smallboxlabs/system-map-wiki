@@ -17,11 +17,13 @@ Everything else on this map runs on computers of yours. The hub runs on ours. So
 - What it keeps is locked, and it never keeps a key. So nobody can read a map there, also not whoever runs the hub, or breaks into it.
   - Why: a map says how a system hangs together. That is nobody's business but yours and that of whoever you show it to.
   - Turned down: accounts. People would have to believe that we don't look, and have one more password.
+- What people [ask at a map](../arrows/keep-this-locked-map.md) is locked, too. It sees how many questions there are, which answers belong to which, and when they came.
 - Nobody tells it whose a map is, or which maps belong together. Whoever watches it while somebody sends one, or looks at what they have sent, could work out the second, because their computer asks for their list and for their maps right after each other. The hub writes nothing down about that.
 - However much comes from one place on the internet, something is left for all others: on each day it gets a twentieth of what they have left, and no more. And a part of the room is only for maps that are there already, so they can still be changed when no new one gets in.
   - Why it isn't more: whoever has a hundred such places can still use up a day. Then no new map gets in before tomorrow, and every link still opens.
 - It counts what comes from a place for one day, and never writes down which place that is. What stands there instead is made with a secret that isn't kept with it.
 - A map stays until nobody has opened it for two years, and nobody has sent a new version. Then it goes by itself. The list of what you have sent stays for five years after you last used it.
+  What people have asked stays until it is resolved, or until the map goes.
   - Why: people put a link into a document, and somebody opens it much later. And a list that went as early as a map would leave you with maps that you can't find any more.
 - What was reported to us, and shouldn't be there, we can take away. Whoever sent it reads why, the next time they send it.
 - Whoever runs a hub of their own can ask for a pass. Then only people who have it can send something there. Nobody needs one to open a link.

@@ -1,8 +1,8 @@
-// Somebody's own key: one file in their home folder, for everything that they send from this computer. It stands in no project, so it can't get into git
-// with one. What the text in it means, this part doesn't know.
+// Somebody's own key: one file in their home folder, for everything that they send from this computer. And the links to ask that others have sent them,
+// because a key stands in each of those too. None of it stands in a project, so it can't get into git with one. What the texts mean, this part doesn't know.
 
 import path from "node:path";
-import { codeOf, pause, textOf, writeDown } from "./keep.ts";
+import { codeOf, keepBeside, pause, textOf, writeDown } from "./keep.ts";
 
 export type KeyFile = {
   /** Where it stands, so somebody can copy it. */
@@ -27,4 +27,12 @@ export function keyFileIn(home: string): KeyFile {
     return (await read()) ?? "";
   };
   return { place, read, make };
+}
+
+/** A link to ask that somebody else has sent, by the address of its map. */
+export type LinkFile = { read(): Promise<string | null>; keep(link: string): Promise<void> };
+
+export function linkFileIn(home: string, address: string): LinkFile {
+  const folder = path.join(home, ".system-map-wiki-links");
+  return { read: () => textOf(path.join(folder, address)), keep: (link) => keepBeside(folder, address, link, ONLY_FOR_ME) };
 }

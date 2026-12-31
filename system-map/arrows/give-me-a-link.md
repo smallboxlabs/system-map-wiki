@@ -16,3 +16,6 @@ aside: yes
 - They can tell whether what stands in the hub is what was sent last, and whether somebody has sent a newer version than the one that this folder has.
 - When two computers of yours change the list in the same moment, neither loses what the other has written.
 - What was taken back is gone, and its link never opens anything again.
+- With the link to ask it is the same: it stays the same one until you throw it away, and the next one is another. When the map is taken back, that link goes, too.
+- They hear how many questions stand at a map, and how much is new since you have opened it last.
+- When a hub can't keep questions, there is still the link to read, and they hear that.

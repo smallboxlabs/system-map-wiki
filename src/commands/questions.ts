@@ -2,7 +2,7 @@
 // What is to be done stands in a file, because quotes and some letters don't survive a command line, and because one rule can allow such a command.
 
 import path from "node:path";
-import { type Deed, read, readQuestions, whatComesOf } from "../core/index.ts";
+import { type Deed, type Question, read, readQuestions, whatComesOf } from "../core/index.ts";
 import { type Files, handedOver } from "../files/index.ts";
 import { moments } from "../server/index.ts";
 import type { Around } from "./around.ts";
@@ -13,8 +13,27 @@ export const WHAT_A_FILE_SAYS = `  [
     { "delete": "<name of a question>", "answers": 2 }                   deletes it, when it has the two answers that you have read
   ]`;
 
+/** What a file says that is to be done, and what still stands in it afterwards. Null, when it says nothing like that, and then they have read why. */
+export async function whatToDo({ folder, complain }: Around, its: string): Promise<{ deeds: Deed[]; leave: (left: readonly Deed[]) => Promise<void> } | null> {
+  const file = await handedOver(path.resolve(folder, its));
+  if (!file) {
+    complain(`There is no file ${its} here.`);
+    return null;
+  }
+  const deeds = deedsIn(file.text);
+  if (!deeds) {
+    complain(`Nothing is done, because ${its} isn't a list of what to do. In JSON it looks like this, with as many as you like:\n\n${WHAT_A_FILE_SAYS}`);
+    return null;
+  }
+  return { deeds, leave: (left) => file.leave(left.length ? `${JSON.stringify(left, null, 2)}\n` : null) }; // what is done goes, or whoever hands it over again would ask it twice
+}
+
+/** One line for what was done. */
+export const wasDone = (deed: Deed, question: Pick<Question, "id" | "at">) => ("at" in deed ? `Asked at ${question.at}: ${question.id}` : `${"to" in deed ? "Answered" : "Deleted"}: ${question.id}`);
+
 /** Whether all of it was done. "its" is the file with what to do. Without one, it gives all the questions. */
-export async function questions(files: Files, { folder, today, say, complain }: Around, its?: string): Promise<boolean> {
+export async function questions(files: Files, around: Around, its?: string): Promise<boolean> {
+  const { today, say, complain } = around;
   const there = await files.read();
   const { map } = read(there.map);
   if (map.wiki) {
@@ -26,17 +45,9 @@ export async function questions(files: Files, { folder, today, say, complain }: 
     return true;
   }
 
-  const file = await handedOver(path.resolve(folder, its));
-  if (!file) {
-    complain(`There is no file ${its} here.`);
-    return false;
-  }
-  const deeds = deedsIn(file.text);
-  if (!deeds) {
-    complain(`Nothing is done, because ${its} isn't a list of what to do. In JSON it looks like this, with as many as you like:\n\n${WHAT_A_FILE_SAYS}`);
-    return false;
-  }
-
+  const file = await whatToDo(around, its);
+  if (!file) return false;
+  const { deeds } = file;
   const moment = moments();
   const when = () => ({ day: today(), moment: moment() });
   const [then, no] = [{ ...there.questions }, [] as string[]]; // first only in mind, so that all of it is done, or nothing
@@ -57,9 +68,9 @@ export async function questions(files: Files, { folder, today, say, complain }: 
     if ("cannot" in made) {
       no.push(`${i + 1}. ${made.cannot}`);
       left.push(deed);
-    } else say("at" in deed ? `Asked at ${made.question.at}: ${made.question.id}` : `${"to" in deed ? "Answered" : "Deleted"}: ${made.question.id}`);
+    } else say(wasDone(deed, made.question));
   }
-  await file.leave(left.length ? `${JSON.stringify(left, null, 2)}\n` : null); // what is done goes, or whoever hands it over again would ask it twice
+  await file.leave(left);
   if (left.length) complain(`This wasn't done, because somebody has changed something in this moment. It still stands in ${its}, and nothing else does:\n\n${no.join("\n")}`);
   else say(`\n${its} has done its work, and is gone.`);
   return !left.length;

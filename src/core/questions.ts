@@ -40,6 +40,8 @@ export function answer(question: Question, said: Answer): Question | No {
   return "cannot" in by ? by : { ...question, answers: [...question.answers, by] };
 }
 
+export const NEWER = "Somebody has added something in the meantime, so the question stays. Read it again.";
+
 /** What somebody does: ask at a page, answer a question, or delete one and say how many answers they have read. */
 export type Deed = { at: string; who: string; words: string } | { to: string; who: string; words: string } | { delete: string; answers: number };
 /** The question as it is afterwards, and what its file says then. Or why nothing is different. "gone": it isn't there any more. "newer": somebody has added something. */
@@ -53,7 +55,7 @@ export function whatComesOf(map: SystemMap, there: Texts, deed: Deed, { day, mom
   if (!question) return { cannot: "This question isn't there any more.", because: "gone" };
   if ("to" in deed) return written(answer(question, { who: deed.who, words: deed.words, day }));
   // Whoever deletes says how many answers they have read. So nothing goes that somebody has added in the meantime
-  if (question.answers.length !== deed.answers) return { cannot: "Somebody has added something in the meantime, so the question stays. Read it again.", because: "newer", question };
+  if (question.answers.length !== deed.answers) return { cannot: NEWER, because: "newer", question };
   return { question, change: { file: fileOf(question), becomes: null } };
 }
 
@@ -102,7 +104,7 @@ function nameFrom(words: string): string {
 /* ---------- the files in which they stand ---------- */
 
 const FILE = /^([a-z0-9]+(?:-[a-z0-9]+)*)\.json$/;
-const PLACE = /^(?:parts|arrows|events)\/[a-z0-9-]+$/;
+export const PLACE = /^(?:parts|arrows|events)\/[a-z0-9-]+$/;
 
 export const fileOf = ({ id }: Pick<Question, "id">): string => `${id}.json`;
 
@@ -110,6 +112,8 @@ export const fileOf = ({ id }: Pick<Question, "id">): string => `${id}.json`;
 export const textOf = ({ id: _, ...rest }: Question): string => `${JSON.stringify(rest, null, 2)}\n`;
 
 const when = ({ day, id }: Question) => `${day} ${id.slice(id.lastIndexOf("-") + 1)} ${id}`;
+/** The oldest first. */
+export const inTheirOrder = (questions: readonly Question[]): Question[] => questions.toSorted((a, b) => (when(a) < when(b) ? -1 : 1));
 
 /** The questions, the oldest first. One that can't be read hides no other. */
 export function readQuestions(texts: Texts): { questions: Question[]; wrong: Remark[] } {
@@ -123,7 +127,7 @@ export function readQuestions(texts: Texts): { questions: Question[]; wrong: Rem
       wrong.push(...unseenIn(said).map((says) => ({ file, line: 1, says })));
     } else wrong.push({ file, line: 1, says: "This question can't be read. Correct the file, or take it away." });
   }
-  return { questions: questions.sort((a, b) => (when(a) < when(b) ? -1 : 1)), wrong };
+  return { questions: inTheirOrder(questions), wrong };
 }
 
 const AN_ANSWER = ["who", "day", "words"];
@@ -135,7 +139,7 @@ function unseenIn(question: Omit<Question, "id">): string[] {
   return [...new Set([...others(question, A_QUESTION, "a question"), ...question.answers.flatMap((a) => others(a, AN_ANSWER, "an answer"))])];
 }
 
-function parsed(text: string): unknown {
+export function parsed(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -143,7 +147,7 @@ function parsed(text: string): unknown {
   }
 }
 
-const isAnswer = (x: unknown): x is Answer => typeof x === "object" && x !== null && AN_ANSWER.every((k) => typeof (x as Record<string, unknown>)[k] === "string");
+export const isAnswer = (x: unknown): x is Answer => typeof x === "object" && x !== null && AN_ANSWER.every((k) => typeof (x as Record<string, unknown>)[k] === "string");
 const isQuestion = (x: unknown): x is Omit<Question, "id"> => isAnswer(x) && "at" in x && PLACE.test(String(x.at)) && "answers" in x && Array.isArray(x.answers) && x.answers.every(isAnswer);
 
 /* ---------- where they belong, and what is new ---------- */

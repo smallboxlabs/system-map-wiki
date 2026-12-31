@@ -12,3 +12,4 @@ aside: yes
 - There is one key for everything that somebody sends from this computer. It is made with the first link, and never written over.
 - It is one file in the home folder, and stands in no project. So it can't get into git with one. On another computer, a copy of that file is all that somebody needs.
 - The project knows which address it has in the hub, and which version this folder has sent or brought here last. That stands beside the questions, where git passes it over, so a colleague who sends the same project gets a link of their own.
+- A link to ask that somebody else has sent is kept in the home folder, too, and the project only knows which map it belongs to. So they paste it once, and can ask from that folder ever after.

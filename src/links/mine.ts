@@ -1,14 +1,17 @@
 // What somebody has sent. Their own key is all that this needs: from it come the key in every link, the proof that a map is theirs, and the place where
 // their list stands. The list is one more locked packet in the hub.
 
-import { type Hub, keep, type Place, takeAway, versionAt, whatStandsAt } from "./hub.ts";
-import { listName, newName, SHORT, type Theirs, theirs } from "./keys.ts";
-import { linkTo } from "./link.ts";
-import { lock, NO_MAP, TOO_LARGE, unlock, versionOf } from "./lock.ts";
+import { type Asked, type Hub, keep, letAsk, type Place, takeAway, versionAt, whatStandsAt } from "./hub.ts";
+import { asksAt, listName, madeOf, newName, SHORT, type Theirs, theirs } from "./keys.ts";
+import { type Link, linkForThem, linkTo } from "./link.ts";
+import { lock, NO_MAP, TOO_LARGE, unlock, utf8, versionOf } from "./lock.ts";
 import { EMPTY, type Kept, type List, readList, readMap, type Sent, textOfList, textOfMap, tooLong } from "./packets.ts";
 
 /** What stands in the hub for a map that somebody has sent: what they have sent last, something else, or nothing. That can also be because we have taken it away. */
 export type Stands = "as sent" | "something else" | "nothing" | "taken away";
+
+/** And what people ask at it. Null: nobody can. */
+export type Looked = { is: Stands; asked: Asked | null };
 
 /** An address belongs to whoever has the key that it was made with. All of these say so when it is somebody else's. */
 export type Mine = {
@@ -20,8 +23,14 @@ export type Mine = {
   addressOf(name: string): Promise<string>;
   /** Whoever sees this link can open the map. */
   linkTo(address: string): Promise<string>;
+  /** Whoever sees this link can also ask, and sees what others have said with it. It stays the same one until it is thrown away. The first time, this makes the place for it. Null: the hub has none, or not this map. */
+  linkToAsk(address: string): Promise<string | null>;
+  /** The link with which they open their own map: when it goes, they can ask there, and delete what was asked. It is for nobody else. */
+  linkToOpen(address: string): Promise<{ link: string; canAsk: boolean }>;
+  /** Nobody can ask any more with the link to ask, and what was asked is gone. The link to read stays. */
+  throwAway(address: string): Promise<void>;
   /** What stands in the hub for each of these, by their addresses. Asking doesn't count as a visit. */
-  look(maps: readonly Kept[]): Promise<Map<string, Stands>>;
+  look(maps: readonly Kept[]): Promise<Map<string, Looked>>;
   /** Locks a map, sends it, and gives the link, and which version this is. One that isn't new takes the place of what stands there, and whoever has the link gets this one from then on. */
   send(address: string, name: string, sent: Sent, how: { isNew: boolean }): Promise<{ link: string; version: string }>;
   /** Their links open nothing any more, and they go from the list. "but" says why it didn't get any further, and "gone" are the ones that are gone all the same. */
@@ -76,20 +85,50 @@ export function whatIsMine(own: string, hub: Hub): Mine {
     throw new Error("Your list has changed again and again on another computer. Try it once more.");
   }
 
+  /* ---------- asking at a map ---------- */
+
+  /** The link to ask, with the proof to delete. Null: they have no such map, or the hub can't keep questions. */
+  async function asking(address: string): Promise<(Link & { deletes: string }) | null> {
+    const { key, proof } = await its(address);
+    const kept = (await readIt()).list.maps.find((m) => m.address === address);
+    if (!kept) return null; // nobody knows how many were thrown away, and with a wrong one everything goes that people have asked
+    const { asks, deletes } = await asksAt(own, address.slice(0, SHORT), kept.thrownAway ?? 0);
+    const [mayAsk, mayDelete] = await Promise.all([(await madeOf(asks)).proof, deletes].map((letters) => versionOf(utf8(letters))));
+    return (await letAsk({ hub, kind: "questions", address }, proof, { asks: mayAsk!, deletes: mayDelete! })) ? { hub: hub.address, address, key, asks, deletes } : null;
+  }
+
   return {
     all: async () => (await readIt()).list.maps.toReversed(),
     newAddress: async () => (await theirs(own, "maps", newName())).address,
     addressOf: async (name) => (await theirs(own, "maps", name)).address,
     linkTo: async (address) => linkTo({ hub: hub.address, address, key: (await its(address)).key }),
 
+    linkToAsk: async (address) => {
+      const link = await asking(address);
+      return link && linkTo(link);
+    },
+
+    async linkToOpen(address) {
+      const { key } = await its(address);
+      const link = await asking(address).catch(() => null); // they want to see their map. When nobody can ask right now, they still can
+      return link ? { link: linkForThem(link), canAsk: true } : { link: linkTo({ hub: hub.address, address, key }), canAsk: false };
+    },
+
+    async throwAway(address) {
+      const { proof } = await its(address);
+      await change((maps) => maps.map((m) => (m.address === address ? { ...m, thrownAway: (m.thrownAway ?? 0) + 1 } : m))); // first, so the next one is another in any case
+      await takeAway({ hub, kind: "questions", address }, proof);
+    },
+
     async look(maps) {
-      const stands = new Map<string, Stands>();
+      const stands = new Map<string, Looked>();
       const left = [...maps];
       const some = async () => {
         for (let next = left.pop(); next; next = left.pop()) {
-          const there = await versionAt(at(next.address));
+          const { deletes } = await asksAt(own, next.address.slice(0, SHORT), next.thrownAway ?? 0);
+          const there = await versionAt(at(next.address), deletes);
           const isSame = !there.version || !next.version || there.version === next.version;
-          stands.set(next.address, there.version === null ? (there.isTaken ? "taken away" : "nothing") : isSame ? "as sent" : "something else");
+          stands.set(next.address, there.version === null ? { is: there.isTaken ? "taken away" : "nothing", asked: null } : { is: isSame ? "as sent" : "something else", asked: there.asked });
         }
       };
       await Promise.all(Array.from({ length: AT_ONCE }, some));

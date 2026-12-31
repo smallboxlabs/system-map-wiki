@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
-import { bringMap, keyFileIn, openProject } from "./index.ts";
+import { bringMap, keyFileIn, linkFileIn, openProject } from "./index.ts";
 
 const made: string[] = [];
 afterAll(() => made.forEach((f) => rmSync(f, { recursive: true, force: true, maxRetries: 5 })));
@@ -50,6 +50,34 @@ describe("somebody's own key [system-map: arrows/where-is-my-key]", () => {
   });
   test("a home folder that isn't there, or can't be written, says so", async () => {
     await expect(keyFileIn(path.join(empty(), "nowhere")).make("x")).rejects.toThrow("ENOENT");
+  });
+});
+
+describe("a link to ask that somebody else has sent [system-map: arrows/where-is-my-key, parts/files]", () => {
+  test("stands in the home folder, each in a file of its own, and a newer one takes its place", async () => {
+    const home = empty();
+    const [one, two] = ["6Tn4GkBybTYQUi2Vr2ZREa", "7Tn4GkBybTYQUi2Vr2ZREa"].map((address) => linkFileIn(home, address));
+    expect([await one!.read(), readdirSync(home)]).toEqual([null, []]); // asking makes nothing
+    await one!.keep("the first link");
+    await two!.keep("another");
+    await one!.keep("a newer link");
+    expect([await linkFileIn(home, "6Tn4GkBybTYQUi2Vr2ZREa").read(), await two!.read()]).toEqual(["a newer link", "another"]);
+    expect(readdirSync(path.join(home, ".system-map-wiki-links")).sort()).toEqual([".gitignore", "6Tn4GkBybTYQUi2Vr2ZREa", "7Tn4GkBybTYQUi2Vr2ZREa"]);
+  });
+  test("only whoever owns it can read it, where a computer knows such a thing", async (t) => {
+    if (process.platform === "win32") return t.skip();
+    const home = empty();
+    await linkFileIn(home, "6Tn4GkBybTYQUi2Vr2ZREa").keep("mine");
+    expect(statSync(path.join(home, ".system-map-wiki-links/6Tn4GkBybTYQUi2Vr2ZREa")).mode & 0o777).toBe(0o600);
+  });
+  test("the project knows only which map it is, beside the questions and never as one of them", async () => {
+    const folder = empty();
+    bringMap(folder, { "system-map": { "map.json": "{}" } });
+    const files = openProject(folder);
+    expect([await files.askAt(), existsSync(path.join(folder, ".system-map-wiki"))]).toEqual([null, false]);
+    await files.keepAskAt("6Tn4GkBybTYQUi2Vr2ZREa");
+    expect([await openProject(folder).askAt(), await files.address(), (await files.read()).questions]).toEqual(["6Tn4GkBybTYQUi2Vr2ZREa", null, {}]);
+    expect(readdirSync(path.join(folder, ".system-map-wiki")).sort()).toEqual([".ask", ".gitignore"]);
   });
 });
 

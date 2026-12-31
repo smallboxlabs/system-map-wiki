@@ -395,7 +395,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const [mine, theirs] = [await sayTo({}, folder, "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, other, "link", "--yes")].map(({ says }) => linkIn(says));
     const [first, second] = [theirs!.address.slice(0, 7), mine!.address.slice(0, 7)];
     const { status, says } = await sayTo({}, folder, "links");
-    expect([status, says]).toEqual([0, `You have sent 2 maps, the last one first:\n\n  ${first}  ${NAME}, sent on 4 January 2027\n  ${second}  ${NAME}, sent on 30 December 2026, from this project\n\nIn front stands the short name of each.\nTo see its link: npx system-map-wiki links ${first}\nTo take it back: npx system-map-wiki take-back ${first}`]);
+    expect([status, says]).toEqual([0, `You have sent 2 maps, the last one first:\n\n  ${first}  ${NAME}, sent on 4 January 2027\n  ${second}  ${NAME}, sent on 30 December 2026, from this project\n\nIn front stands the short name of each.\nTo see its link: npx system-map-wiki links ${first}\nFor one with which people can also ask: npx system-map-wiki links ${first} --to-ask\nTo take it back: npx system-map-wiki take-back ${first}`]);
     expect((await sayTo({}, empty("nowhere"), "links")).says).toBe(says.replace(", from this project", ""));
   });
 
@@ -422,8 +422,8 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const [mine, theirs] = [await sayTo({}, copy(), "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, copy(), "link", "--yes")].map(({ says }) => linkIn(says));
     hub.there.delete(`maps/${mine!.address}`);
     expect(await list()).toEqual({ maps: [
-      { short: theirs!.address.slice(0, 7), name: NAME, day: "2027-01-04", wrong: "" },
-      { short: mine!.address.slice(0, 7), name: NAME, day: "2026-12-30", wrong: expect.stringMatching(/^It isn't there now\. /) },
+      { short: theirs!.address.slice(0, 7), name: NAME, day: "2027-01-04", wrong: "", asked: null },
+      { short: mine!.address.slice(0, 7), name: NAME, day: "2026-12-30", wrong: expect.stringMatching(/^It isn't there now\. /), asked: null },
     ] });
   });
 
@@ -434,7 +434,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const { status, says, complains } = await sayTo({ browse }, empty("nowhere"), "links", link.address.slice(0, 7), "--open");
     expect([status, says, complains]).toEqual([0, `"${NAME}" is open in your browser.`, ""]);
     const seen = await Promise.all(comes);
-    expect(seen).toEqual([{ address: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}$/), status: 302, to: `${hub.address}/${link.address}#${link.key}` }]);
+    expect(seen).toEqual([{ address: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}$/), status: 302, to: expect.stringMatching(new RegExp(`^${hub.address}/${link.address}#${link.key}-[1-9A-HJ-NP-Za-km-z]{22}~[1-9A-HJ-NP-Za-km-z]{44}$`)) }]); // with it they can also ask there, and delete
     await expect(fetch(seen[0]!.address)).rejects.toThrow(); // it was good for one visit
   });
 

@@ -2,7 +2,7 @@
 from: links
 to: hub
 when: somebody opens a link
-gets: the locked map
+gets: the locked map, and with a link to ask what people have asked
 aside: yes
 ---
 # What stands at this address?
@@ -10,6 +10,7 @@ aside: yes
 ## What the links can count on
 
 - They get the map as it was sent, or hear that there is none any more.
+- With a link to ask they also get everything that people have asked and answered, in the order in which it came. When that link was thrown away, they hear it, and the map comes all the same.
 - When the map has opened on somebody's screen, the page tells the hub, and two new years begin for it. A preview in a chat, a robot that the hub knows, or a wrong key doesn't count.
 
 ## What the hub can count on

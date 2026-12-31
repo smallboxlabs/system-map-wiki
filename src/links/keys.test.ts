@@ -3,8 +3,8 @@
 import { createHash, hkdfSync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { fits } from "../../tests/a-hub.ts";
-import { listName, newName, theirs } from "./keys.ts";
-import { byChance, inBytes, inLetters, OWN } from "./letters.ts";
+import { asksAt, listName, madeOf, newName, theirs } from "./keys.ts";
+import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 
 const OURS = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
 const NAME = "6Tn4GkB";
@@ -36,6 +36,24 @@ describe("the keys that come from somebody's own one [system-map: parts/links]",
       const behind = inLetters(new Uint8Array(createHash("sha256").update(name + proof).digest())).slice(-15);
       expect(await theirs(OURS, kind, name)).toEqual({ address: name + behind, key, proof });
     }
+  });
+
+  test("for a link to ask there are three more, the same ones in every version, and as docs/links.md says it", async () => {
+    const made = (from: Uint8Array, what: string, size: number) => inLetters(new Uint8Array(hkdfSync("sha256", from, new Uint8Array(), `system-map-wiki: ${what}`, size)));
+    for (const nth of [0, 1]) {
+      const { asks, deletes } = await asksAt(OURS, NAME, nth);
+      expect([nth, asks, deletes]).toEqual([nth, made(inBytes(OURS, OWN)!, `asks at maps/${NAME}/${nth}`, 16), made(inBytes(OURS, OWN)!, `deletes at maps/${NAME}/${nth}`, 32)]);
+      expect([nth, await madeOf(asks)]).toEqual([nth, { opens: made(inBytes(asks, KEY)!, "opens questions", 16), proof: made(inBytes(asks, KEY)!, "asks", 32) }]);
+    }
+    const { asks, deletes } = await asksAt(OURS, NAME, 0);
+    expect({ asks, deletes, ...(await madeOf(asks)) }).toMatchInlineSnapshot(`
+      {
+        "asks": "PhNBmk2vAVNU3AbWKavfGF",
+        "deletes": "GZQ4TcnfgEUE7iwUsc1iCaQhLG83tAPahK27DEau4jcW",
+        "opens": "5QSgdDAhURi5RqonpkLMJG",
+        "proof": "2HM4vtcvJFg4V34wPjwD2XTaVz7jPJpHBwhvVwMKBiCG",
+      }
+    `);
   });
 
   test("are different for every map, for maps and lists, and for everybody", async () => {

@@ -45,13 +45,13 @@ export async function keep<Made extends { change: Change } | { cannot: string }>
   }
 }
 
-/** What stands beside the questions and is none, in a file of its own that begins with a dot. Null: it goes. */
-export async function keepBeside(folder: string, name: string, text: string | null): Promise<void> {
+/** What stands beside the questions and is none, in a file of its own that begins with a dot. Null: it goes. "mode" says who may read it. */
+export async function keepBeside(folder: string, name: string, text: string | null, mode?: number): Promise<void> {
   const place = path.join(folder, name);
   if (text === null) return whileBusy(() => rmSync(place, { force: true }));
   makeReady(folder);
   const mine = path.join(folder, `${HOLD}-${randomUUID()}`);
-  writeDown(mine, text);
+  writeDown(mine, text, mode);
   await whileBusy(() => renameSync(mine, place));
 }
 

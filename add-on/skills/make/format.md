@@ -273,6 +273,10 @@ The first one asks, the second one answers, and the third one deletes, as long a
 you like. When one of them can't be done, nothing is, and it says why. When all of it is done, the file goes, so nothing is asked twice. When somebody
 changes something in that very moment, what wasn't done still stands in it.
 
+**At a [link to ask](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md#what-people-ask-at-a-link) it goes the same way.** `npx system-map-wiki questions --at-the-link` gives what people have asked
+at the link of this map. With a file behind `questions`, it does there what stands in it. Everybody who has that link can read what goes there. So it shows
+all of it first, and nothing goes before somebody has said yes. Only whoever has sent the map can delete there.
+
 ## When the format changes
 
 `format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1.

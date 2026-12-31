@@ -41,7 +41,7 @@ const isTheList = (_: string, path: string) => path.startsWith("/api/lists/");
 const names = async (whose = mine) => (await whose.all()).map((m) => m.name);
 const mapsIn = (its: Hub) => [...its.there.keys()].filter((k) => k.startsWith("maps/")).map((k) => k.slice(5));
 /** What stands in the hub for one map, as somebody hears it who looks at their list. */
-const standsFor = async (at: string, whose = mine) => (await whose.look(await whose.all())).get(at);
+const standsFor = async (at: string, whose = mine) => (await whose.look(await whose.all())).get(at)?.is;
 
 /** The list of somebody, as a program of theirs reads and writes it. */
 const listOf = async (whose: string) => theirs(whose, "lists", await listName(whose));
@@ -207,7 +207,7 @@ describe("what stands in the hub", () => {
     hub.there.delete(`maps/${gone.at}`);
     hub.there.get(`maps/${reported.at}`)!.why = "Somebody has reported it.";
     const stands = await mine.look(await mine.all());
-    expect([same, other, gone, reported].map(({ at }) => stands.get(at))).toEqual(["as sent", "something else", "nothing", "taken away"]);
+    expect([same, other, gone, reported].map(({ at }) => stands.get(at)?.is)).toEqual(["as sent", "something else", "nothing", "taken away"]);
     expect((await mine.get(other.at)).version).not.toBe((await mine.all()).find((m) => m.address === other.at)!.version);
   });
   test("when a hub doesn't say which version it has, nobody is told that it is another one", async () => {
@@ -215,7 +215,7 @@ describe("what stands in the hub", () => {
     const plain = createServer((request, answer) => void answer.writeHead(200, { "Content-Type": "application/octet-stream" }).end(request.method === "HEAD" ? undefined : "x"));
     await new Promise<void>((ready) => plain.listen(0, "127.0.0.1", ready));
     const there = whatIsMine(own, { address: `http://127.0.0.1:${(plain.address() as AddressInfo).port}` });
-    expect((await there.look(await mine.all())).get(at)).toBe("as sent");
+    expect((await there.look(await mine.all())).get(at)?.is).toBe("as sent");
     plain.closeAllConnections();
     plain.close();
   });

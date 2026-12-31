@@ -6,8 +6,8 @@ export type Texts = Record<string, string>;
 /** A map as it was sent, with what people had asked about it, and the day. "toTry": whoever opens it can ask and answer there, on their own page. */
 export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true };
 
-/** What somebody knows of a map that they have sent: where it stands, what it is called, the day on which it last went, and which version that was. */
-export type Kept = { address: string; name: string; day: string; version?: string };
+/** What somebody knows of a map that they have sent: where it stands, what it is called, the day on which it last went, which version that was, and how many links to ask at it they have thrown away. */
+export type Kept = { address: string; name: string; day: string; version?: string; thrownAway?: number };
 
 /** The list, and everything that a newer version of this app has written into it. That one needs it again, so whoever changes the list keeps all of it. */
 export type List = { maps: Kept[]; others: unknown[]; more: Record<string, unknown> };
@@ -22,7 +22,7 @@ const LONGEST = 40_000; // and with a page that is much longer than this. Our lo
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string" && text.length <= LONGEST);
-const isKept = (x: unknown): x is Kept => isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && ["string", "undefined"].includes(typeof x.version);
+const isKept = (x: unknown): x is Kept => isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && ["string", "undefined"].includes(typeof x.version) && Number.isSafeInteger(x.thrownAway ?? 0);
 
 function parsed(text: string): Record<string, unknown> {
   try {

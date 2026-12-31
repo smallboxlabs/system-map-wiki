@@ -14,4 +14,6 @@ gets: the question is deleted, or the reason why it stays
 
 - A question that was answered goes only when the answer is on the main branch, and the team's wiki shows it. A draft doesn't count.
   - Why: a draft can be thrown away, and then the answer would be gone from both places.
+- A question at a link goes when the map at that link has the answer. So the new version is sent first, and only then the question is deleted.
+  - Why: whoever has asked opens the link again, and should find the answer there.
 - As long as a change of the map waits for somebody's yes, Claude says so at the question. When it becomes a no, Claude says why.

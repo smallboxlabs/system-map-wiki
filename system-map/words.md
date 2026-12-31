@@ -1,7 +1,7 @@
 # Words
 
 - **map**: the text files in the folder `system-map`, and the picture made from them. It says what holds now.
-- **wiki**: the page that shows the map, and the small server behind it. The questions stand there, and nowhere else.
+- **wiki**: the page that shows the map, and the small server behind it. The questions stand there. Only what somebody asks at a link stands with that link.
 - **part**: something with a responsibility of its own. It is a box in the picture, and other parts can be inside it.
 - **arrow**: what one part asks another, or does with it. It begins at the one who asks or does something.
 - **promise**: one line under "can count on". Somebody builds on it. So before it changes, Claude says who that is.
@@ -10,7 +10,7 @@
 - **answer**: what somebody says to a question. It counts when it stands on the map.
 - **instructions**: one page in the map's folder that says what belongs on the map, and how it changes. For people and Claude alike.
 - **page**: what the browser shows. Every box, arrow and event has one, with an address of its own, such as `arrows/save-this`.
-- **link**: an address that opens one map for whoever has it, also when they can't open the wiki. The key stands in it, behind the #.
+- **link**: an address that opens one map for whoever has it, also when they can't open the wiki. The key stands in it, behind the #. There is one to read, and one to read and ask.
 - **hub**: the place on the internet where a map stands that somebody has sent. It is locked there, and only its link opens it.
 - **short name**: the first seven letters that stand in a link behind the hub's name. With it you say which of your maps you mean, as in `take-back 6Tn4GkB`.
 - **your key**: one file in your home folder. With it you change what you have sent, and take it back. It isn't the key in a link: that one only opens one map.

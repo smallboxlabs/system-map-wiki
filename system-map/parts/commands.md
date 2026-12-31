@@ -33,7 +33,12 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - `links --open` and a short name opens that map in your browser, and `links --copy` puts its link into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links.
   - Why: a menu can do all of it with these three, and never has a key in its hands.
-- Without a short name, `fetch` asks for a link that somebody else has sent you, and brings the files of that map into a folder where none is yet. So you can go on with it as your own, and send it on with a link of your own. Theirs stays as it is.
+- With `--to-ask` behind it, `links` gives or copies the other link, with which people can ask, too. The first time, that makes the place for it. `links --open` always opens your own map with that one, so you can ask there yourself. `take-back --to-ask` throws only this link away, with everything that was asked there.
+- `questions --at-the-link` gives what was asked at the link of the map in this folder. With a file behind it, it asks, answers and deletes there. Everybody who has that link sees it, so it is another line than the one for the questions on this computer.
+  - Why: whoever has allowed the one hasn't said yes to the other.
+  - Deleting there only works for whoever has sent the map.
+- Without a short name, `fetch` asks for a link that somebody else has sent you, and brings the files of that map into a folder where none is yet. So you can go on with it as your own, and send it on with a link of your own. Theirs stays as it is. When it is a link to ask, `questions --at-the-link` works in that folder from then on, for you and for your Claude. The folder only remembers where the questions stand. The key stands in your home folder, beside your own.
+  - Why: a folder gets into git, or to somebody else, and the key shouldn't go along.
 - `take-back` takes a map away, and `fetch` brings its files into a folder again, also on another computer of yours. When something else stands in the hub than what you have sent last, or when nobody can tell, `fetch` says so first. It brings no map that a newer version of this app has sent, because something of it would get lost.
 - When the map in a folder has another name than the one that it would replace or take back, a yes behind the command isn't enough. You read both names, and say which one you mean.
   - Why: a folder can be a copy, or come from somebody else, and say that a map of yours is its own.
