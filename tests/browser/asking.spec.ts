@@ -110,6 +110,9 @@ async function comesBack(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
+/** From here on time goes by on this page only when the test says so. Then it never looks by itself, however slow the computer is. */
+const standsStill = async (page: Page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+
 test.describe("with a link to ask", () => {
   test("somebody asks, somebody else answers, and the first one sees it when they come back to their window. The hub can read none of it [system-map: events/somebody-asks-at-a-link, arrows/here-is-my-question, arrows/open-this-link, parts/browser]", async ({ page, elsewhere, hub, there, sendToAsk }) => {
     const { address, toRead, toAsk } = await sendToAsk();
@@ -135,7 +138,6 @@ test.describe("with a link to ask", () => {
     await expect(theQuestion(ben, DAY)).toContainText(HOW_FAR);
     await answers(ben, DAY, "Ben", "Hour by hour.");
 
-    await expect(theQuestion(page, DAY)).not.toContainText("Hour by hour.");
     await comesBack(page);
     await expect(theQuestion(page, DAY)).toContainText("Hour by hour.");
     await expect(says(page)).toHaveText(`New: Ben answers. ${DAY}`);
@@ -150,6 +152,7 @@ test.describe("with a link to ask", () => {
     const { toAsk } = await sendToAsk();
     await page.goto(`${toAsk}/${FREE}`);
     await expect(theQuestion(page, "Room 2 was free")).toBeVisible();
+    await standsStill(page);
     await whoever(toAsk).asks(DESK, "Codex", WHO);
     await theQuestion(page, "Room 2 was free").getByLabel("An answer, or a question back").fill("That nobody has asked for it.");
     await page.getByLabel("Answered by").fill("Ben");
@@ -157,7 +160,9 @@ test.describe("with a link to ask", () => {
     await expect(says(page)).toHaveText(`Saved.New: Codex asks. ${WHO}`);
     await expect(theQuestion(page, "Room 2 was free")).toContainText("2 answers");
     await comesBack(page);
-    await expect(says(page)).toHaveText(`New: Codex asks. ${WHO}`);
+    await page.waitForTimeout(250);
+    await expect(says(page)).toHaveText(`Saved.New: Codex asks. ${WHO}`); // nothing has come since, so nothing moves
+    await page.clock.resume();
     await page.reload();
     await expect(theQuestion(page, "Room 2 was free")).toContainText("That nobody has asked for it.");
     await expect(page.getByRole("button", { name: /^Questions/ })).toHaveText(`Questions ${Object.keys(rooms).length + 1}`);
@@ -314,37 +319,79 @@ test.describe("with a link to ask", () => {
     await expect(says(page)).toHaveText(`New: Marta asks. ${WEEK}`);
   });
 
-  test("it looks again when somebody comes back to the window, not more often than every three seconds, and never by itself [system-map: arrows/here-is-my-question]", async ({ page, hub, sendToAsk }) => {
+  test("a page that somebody has in front of them shows by itself what others ask. It looks every five seconds, seldom when nothing has happened there for a while, and not at all after an hour or when nobody can see it [system-map: arrows/here-is-my-question]", async ({ page, hub, ends, sendToAsk }) => {
     const { toAsk } = await sendToAsk();
     const looks = () => hub.heard.filter((h) => h.method === "GET" && isAboutQuestions("", h.path)).length;
     const maps = () => hub.heard.filter((h) => h.method === "GET" && h.path.startsWith("/api/maps/")).length;
-    await page.goto(toAsk);
-    await expect(page).toHaveTitle(NAME);
-    expect(looks()).toBe(1);
+    /** Something happens, and then the page looks once, or doesn't. */
+    const then = async (times: 0 | 1, what: () => Promise<unknown>) => {
+      const before = looks();
+      await what();
+      if (times) await expect.poll(looks).toBe(before + times);
+      await page.waitForTimeout(250); // what has come has to be read first, and only then the page waits for the next time
+      expect(looks()).toBe(before + times);
+    };
+    const goesBy = (ms: number) => () => page.clock.runFor(ms);
+    const isNow = (state: string) => () =>
+      page.evaluate((state) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+
+    await page.goto(`${toAsk}/${DESK}`);
+    await expect(theField(page)).toBeVisible();
+    await standsStill(page);
+    await then(1, () => comesBack(page));
+    await then(0, () => page.evaluate(() => window.dispatchEvent(new Event("focus")))); // it has only just looked
+    await then(0, goesBy(4_900));
+    await then(1, goesBy(100));
+    await whoever(toAsk).asks(BOOK, "Marta", DAY);
     const before = maps();
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await page.waitForTimeout(300);
-    expect(looks()).toBe(1);
-    await comesBack(page);
-    await expect.poll(looks).toBe(2);
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // a browser says both, one after the other
-    await page.waitForTimeout(300);
-    expect(looks()).toBe(2);
-    await page.clock.fastForward(4_000);
-    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect.poll(looks).toBe(3);
-    await page.clock.fastForward(4_000);
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await expect.poll(looks).toBe(4);
-    await page.clock.fastForward(4_000);
-    await page.evaluate(() => {
-      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await page.clock.runFor(60_000);
-    await page.waitForTimeout(300);
-    expect(looks()).toBe(4);
+    await then(1, goesBy(5_000));
+    await expect(says(page)).toHaveText(`New: Marta asks. ${DAY}`);
+    await then(1, () => comesBack(page));
+    await then(0, () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))); // a browser says both, one after the other
+    await then(0, goesBy(3_000));
+    await then(1, () => page.evaluate(() => window.dispatchEvent(new Event("online"))));
+
+    await then(1, () => page.clock.fastForward(5 * 60_000));
+    await then(0, goesBy(59_900));
+    await then(1, goesBy(100));
+    await then(0, goesBy(3_000));
+    await then(1, () => page.mouse.move(300, 300));
+    await then(1, goesBy(5_000));
+
+    await then(1, () => page.clock.fastForward(60 * 60_000));
+    await then(0, goesBy(10 * 60_000));
+    await then(1, () => page.mouse.move(310, 310));
+
+    await then(0, isNow("hidden"));
+    await then(0, goesBy(60_000));
+    await then(1, isNow("visible"));
+    await then(0, isNow("hidden"));
+    await then(0, isNow("visible")); // away for a moment only
+    await then(1, goesBy(5_000));
     expect(maps()).toBe(before); // the map itself comes again only when there is another version
+
+    await ends(toAsk);
+    await then(1, goesBy(5_000));
+    await expect(foot(page)).toContainText(SHUT);
+    await then(0, goesBy(60_000));
+  });
+
+  test("with a link only to read, the page asks the hub for nothing more after the map [system-map: arrows/what-stands-at-this-address]", async ({ page, hub, sendToAsk }) => {
+    const { toRead } = await sendToAsk();
+    await page.goto(toRead);
+    await expect(page).toHaveTitle(NAME);
+    await page.waitForLoadState("networkidle");
+    const before = hub.heard.length;
+    for (let i = 0; i < 3; i++) {
+      await page.clock.runFor(5_000);
+      await page.waitForTimeout(100);
+    }
+    await comesBack(page);
+    await page.waitForTimeout(250);
+    expect(hub.heard.length).toBe(before);
   });
 
   test("an older answer of the hub that comes late doesn't hide what somebody has asked since [system-map: arrows/here-is-my-question]", async ({ page, sendToAsk }) => {
@@ -402,9 +449,11 @@ test.describe("with a link to ask", () => {
     await page.goto(`${toAsk}/${BOOK}`);
     await asks(page, "Marta", DAY);
     await theField(page).fill(WEEK);
+    await standsStill(page);
     await ends(toAsk);
     await press(page, "Ask");
     await expect(foot(page).getByRole("alert")).toHaveText(SHUT);
+    await page.clock.resume();
     await expect(theField(page)).toHaveValue(WEEK);
     await expect(theQuestion(page, DAY)).toContainText("Marta, 31 December 2026");
     await expect(page.locator(".trouble")).toHaveCount(0);
@@ -445,6 +494,7 @@ test.describe("with a link to ask", () => {
     const its = theQuestion(page, "Room 2 was free");
     await its.getByLabel("An answer, or a question back").fill("That nobody sits in it.");
     await its.getByLabel("Answered by").fill("Ben");
+    await standsStill(page);
     await ends(toAsk);
     await press(page, "Answer");
     await expect(its.getByRole("alert")).toHaveText(SHUT);
@@ -460,12 +510,14 @@ test.describe("with a link to ask", () => {
     await whoever(toAsk).asks(BOOK, "Marta", DAY);
     await page.goto(`${toAsk}/${BOOK}`);
     await expect(theQuestion(page, DAY)).not.toContainText("version");
+    await standsStill(page); // so they don't get the new one before they answer
     for (const nth of [2, 3]) await sends(nth);
     await theQuestion(page, DAY).getByLabel("An answer").fill("Hour by hour.");
     await page.getByLabel("Answered by").fill("Ben");
     await press(page, "Answer");
     await expect(says(page)).toHaveText("Saved.");
     await expect(page).toHaveTitle("Can they have this room? · Rooms, for the 3th time"); // the new one comes by itself, and what they have typed got there
+    await page.clock.resume();
     await expect(theQuestion(page, DAY)).toContainText("Ben, 31 December 2026, about version 1");
     await expect(theQuestion(page, DAY).getByText("This is version 3 by now.")).toHaveCount(1);
     await seesNothingWrong(page, "an answer about an older version", NO_SKIPPING);
@@ -786,6 +838,8 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     const marta = whoever(toAsk);
     for (const words of [DAY, WEEK]) await marta.asks(BOOK, "Marta", words);
     await page.goto(`${toOpen}/${BOOK}`);
+    await expect(theQuestion(page, WEEK)).toBeVisible();
+    await standsStill(page);
     const deletes = async (words: string) => {
       await theQuestion(page, words).getByRole("button", { name: words }).click();
       await press(page, "Delete this question");
@@ -825,6 +879,7 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await whoever(toAsk).answers((await whoever(toAsk).all())[0]!, "Marta", "Yes.");
     await page.goto(`${toOpen}/questions`);
     await expect(allQuestions(page)).toContainText("When the map has the answer, send the new version. Then delete the question.");
+    await standsStill(page);
     await ends(toAsk);
     await page.goto(`${toRead}/${BOOK}`);
     await theField(page).fill(DAY);
@@ -839,6 +894,7 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await expect(page.getByRole("article")).toContainText(`This is your map, as you sent it on 28 December 2026. ${HOW}`);
     await press(page, "How to read this map");
     await expect(page.getByRole("article")).toContainText(`the same links show it. ${HOW}`);
+    await page.clock.resume();
     await page.reload(); // the map still opens with the usual link, and says the same
     await expect(page.getByRole("article")).toContainText(HOW);
     await page.goto("about:blank");
@@ -942,6 +998,7 @@ test.describe("somebody on the list of a map, who opens it from their own list",
     await page.goto((await marta.linkToOpen(address)).link);
     await inPicture(page, BOOK).click();
     await theField(page).fill(DAY);
+    await standsStill(page);
     await mine.takeOff(address, (await mine.people(address))!.all.find((one) => one.name === "Marta")!.way, { withQuestions: false });
     await press(page, "Ask");
     await expect(foot(page).getByRole("alert")).toHaveText(WINDOW_OVER);

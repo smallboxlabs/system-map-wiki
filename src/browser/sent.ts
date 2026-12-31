@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { nameIn } from "../core/index.ts";
 import { invitationInWords, isAddress, isInvitation, type Link, NO_KEY, readInvitation, readLink, type Sent } from "../links/index.ts";
-import { atThisLink } from "./at-this-link.ts";
+import { type AtThisLink, atThisLink } from "./at-this-link.ts";
 import type { Beside } from "./beside.ts";
 import { keepWindow, windowHere } from "./remembered.ts";
 import type { Now, Wiki } from "./server.ts";
@@ -56,8 +56,7 @@ export function useSent(): Wiki {
   useEffect(() => {
     if (link && !there) return void whatItOffers(link).then((trouble) => tell({ trouble }));
     if (!there) return tell({ trouble: noLink });
-    void there.look();
-    return whenBack(() => void there.look());
+    return whileInSight(there.look);
   }, []);
   const [isOpen, its] = [now.all !== null, now.all?.link];
   useEffect(() => {
@@ -114,19 +113,42 @@ function whenSeen(tell: () => void): () => void {
   return stop;
 }
 
-const AT_MOST_EVERY = 3_000;
+const [AT_MOST_EVERY, SOON, SELDOM] = [3_000, 5_000, 60_000];
+const [A_WHILE, AN_HOUR] = [5 * 60_000, 60 * 60_000];
 
-/** Somebody comes back to this window, or is online again. It looks only then, because every look is one more request to the hub. */
-function whenBack(look: () => void): () => void {
-  let last = Date.now();
-  const back = () => {
-    if (document.visibilityState !== "visible" || Date.now() - last < AT_MOST_EVERY) return;
-    last = Date.now();
-    look();
+/**
+ * Others can ask and answer at any moment, so it looks every few seconds while somebody has the page in front of them. But every look is one more request to
+ * the hub. When nothing has happened here for a while it looks seldom, and after an hour not at all, until somebody moves something here or comes back.
+ */
+function whileInSight(look: AtThisLink["look"]): () => void {
+  let [last, sign, timer, isOver, isStopped] = [0, Date.now(), 0, false, false]; // "sign" is when something happened here last
+  const waits = () => {
+    clearTimeout(timer);
+    const quiet = Date.now() - sign;
+    if (!isStopped && !isOver && document.visibilityState === "visible" && quiet < AN_HOUR) timer = window.setTimeout(looks, quiet < A_WHILE ? SOON : SELDOM);
   };
-  const all = [[document, "visibilitychange"], [window, "focus"], [window, "online"]] as const;
-  for (const [where, what] of all) where.addEventListener(what, back);
+  const looks = async () => {
+    clearTimeout(timer);
+    last = Date.now();
+    const its = await look();
+    isOver = its === "over";
+    if (its === "new") sign = Date.now();
+    waits();
+  };
+  /** Somebody comes back to this window, or is online again. */
+  const back = () => {
+    if (document.visibilityState !== "visible") return clearTimeout(timer);
+    sign = Date.now();
+    if (Date.now() - last < AT_MOST_EVERY) waits();
+    else void looks();
+  };
+  const moves = () => (Date.now() - sign < A_WHILE ? void (sign = Date.now()) : back());
+  const all = [[document, "visibilitychange", back], [window, "focus", back], [window, "online", back], ...(["pointermove", "pointerdown", "wheel", "keydown"] as const).map((what) => [window, what, moves] as const)] as const;
+  for (const [where, what, does] of all) where.addEventListener(what, does, { passive: true });
+  void looks();
   return () => {
-    for (const [where, what] of all) where.removeEventListener(what, back);
+    isStopped = true;
+    clearTimeout(timer);
+    for (const [where, what, does] of all) where.removeEventListener(what, does);
   };
 }

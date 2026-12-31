@@ -32,8 +32,8 @@ export type ItsLink = {
 };
 
 export type AtThisLink = {
-  /** Asks what stands there now, and tells the page. With a link only to read, nothing comes after the map. */
-  look: () => Promise<void>;
+  /** Asks what stands there now, and tells the page. "over": nothing comes after that, such as with a link only to read. */
+  look: () => Promise<"new" | "same" | "over">;
   /** Somebody has the map on their screen. */
   wasOpened: () => void;
   /** And everything that was said there up to this number. */
@@ -75,8 +75,12 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   /** Did it get there? A question that was to go is gone then. */
   const isDone = (deed: Deed, { id, answers }: Question) => ("delete" in deed ? !now().questions.some((q) => q.id === id) : stands({ id, answers }, now().questions));
 
+  let told = ""; // what the page knows already
   const show = (trouble: string) => {
     if (!canAsk) return tell({ all: sent, trouble });
+    const stands = JSON.stringify([sent!.number, me, canDelete, is, trouble, pieces]);
+    if (stands === told) return; // it looks every few seconds, and when nothing is new, nothing on the page moves
+    told = stands;
     const { questions, along, unread } = now();
     if (upTo !== null) before ??= atALink(sent!, pieces.filter(({ nth }) => nth <= upTo!)).questions;
     const its: ItsLink = {
@@ -166,7 +170,13 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   };
 
   return {
-    look: () => inTurn(async () => void (await look())),
+    look: () =>
+      inTurn(async () => {
+        const before = told;
+        await look();
+        if (!sent || !canAsk || is === "shut") return "over";
+        return told === before ? "same" : "new";
+      }),
     wasOpened: () => void wasOpened(opens),
     saw: (nth) => {
       if (!isOnTheList) keepSeen(address, nth);
