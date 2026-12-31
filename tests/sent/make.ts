@@ -4,19 +4,22 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { atALink, type Deed, read, readQuestions, stepsFor } from "../../src/core/index.ts";
-import { atTheLink, type AtTheLink, HUB, type Link, MAY, newKey, type Piece, readLink, whatIsMine } from "../../src/links/index.ts";
+import { ASKING, atTheLink, type AtTheLink, firstKey, HUB, letItWait, type Link, MAY, newKey, newSpare, ownList, type Piece, readLink, sayYesThere, signerOf, whatIsMine } from "../../src/links/index.ts";
+import { aMeeting, comeTo } from "../../src/links/meeting.ts";
+import { ownFrom } from "../../src/links/spare.ts";
 import { aHub, answersFor } from "../a-hub.ts";
 import { askedIn, oldAndNew } from "../maps.ts";
 
 const day = process.argv[2]!;
-const own = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
+const spare = "PhNBmk2vAVNU3AbWKavfGF"; // no key of anybody
+const [own, signer] = [await ownFrom(spare, 1), await signerOf(spare)];
 const LONG_AFTER = 60_000; // a day in 2134
 const questions = askedIn("examples/old-and-new");
 const { map } = read(oldAndNew);
 
 const hub = await aHub();
 const isOver = answersFor(hub, HUB); // what somebody comes with is made for the name of the hub, too
-const mine = whatIsMine(own, { address: HUB }, { day: () => day });
+const mine = whatIsMine(own, { address: HUB }, { signer, day: () => day });
 const address = await mine.addressOf("6Tn4GkB");
 const { link: toRead } = await mine.send(address, map.name, { day, map: oldAndNew, questions }, { instead: null });
 
@@ -46,17 +49,31 @@ await theirs.sayYes(readLink(await invites(person.name, person.may)) as Link);
 await mine.people(address);
 await says(await theirs.questionsAt(address), { to: id, who: person.name, words: "I count that from now on." });
 await (await mine.questionsAt(address)).saw(pieces.length - 1);
+// Somebody else says yes in a browser, and has nothing else. The spare key is written down, a phone is connected, and another spare key waits for its day
+const onlyThere = await firstKey();
+const inABrowser = { spare: onlyThere.spare!, name: "Oskar", may: ASKING };
+await sayYesThere(readLink(await invites(inABrowser.name, inABrowser.may)) as Link, onlyThere, { address: HUB }, day);
+await mine.people(address);
+await ownList(own, { address: HUB }).onPaper();
+const phone = { key: newKey(), name: "Safari on an iPhone", day };
+await mine.browsers.connect(phone);
+const another = newSpare();
+await letItWait(another, { own, nth: 1, signer }, { address: HUB });
+await mine.look(await mine.all());
+// And right now one more browser stands where it meets their computer
+const meeting = { ...(await aMeeting()), comes: { key: newKey(), number: "046213", name: "Firefox on Windows" } };
+await comeTo({ address: HUB }, meeting.open, meeting.comes);
 const invitation = await invites("Zoë", MAY.read);
 
 const { locked: _, opened: __, ...its } = hub.there.get(`maps/${address}`)!;
-its.ways.find(({ kind }) => kind === "invitation")!.until = LONG_AFTER; // so that it can still be read in later years
+for (const way of its.ways) if (way.kind === "invitation" || way.kind === "browser") way.until = LONG_AFTER; // so that they still get in in later years
 const standsAt = Object.fromEntries([...hub.there].map(([at, { locked }]) => [at, locked.toString("base64")]));
 isOver();
 await hub.close();
 
 const kept = {
   "what this is": `A map and a list, as somebody could have sent them on ${day}. Nobody changes this file: when it can't be opened any more, links that people have put somewhere open nothing.`,
-  day, own, address, person,
+  day, own, spare, address, person, inABrowser, phone, meeting, another: { spare: another, counts: its.ways.find(({ kind }) => kind === "owner")!.counts },
   says: { name: map.name, parts: map.parts.length, arrows: map.arrows.length, events: map.events.length, questions: came.length },
   standsAt,
   whoGetsIn: { ...its, said: its.said.map((s) => ({ ...s, locked: s.locked.toString("base64") })) },

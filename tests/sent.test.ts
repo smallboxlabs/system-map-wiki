@@ -7,8 +7,9 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { atALink, readSent } from "../src/core/index.ts";
-import { atTheLink, HUB, type Link, newKey, type Opened, openLink, readInvitation, readLink, whatIsMine } from "../src/links/index.ts";
-import { listName, theirs } from "../src/links/keys.ts";
+import { atTheLink, getReady, goOn, HUB, letIn, type Link, lookAtEach, mineThere, myMaps, newestFrom, newKey, nextFrom, type Opened, openLink, ownList, readInvitation, readLink, signerOf, whatIsMine, whereItWaits, whoHasCome } from "../src/links/index.ts";
+import { hidden, listName, secretAt, theirs } from "../src/links/keys.ts";
+import { NO_MEMORY } from "../src/links/one-map.ts";
 import { aHub, answersFor, type KeptThere, standsAgain } from "./a-hub.ts";
 import { root } from "./maps.ts";
 
@@ -19,6 +20,12 @@ type Kept = KeptThere & {
   links?: Record<"toRead" | "toAsk" | "Für die Gäste" | "ended" | "invitation", string>;
   person?: { own: string; name: string; may: number };
   asked?: string[];
+  /** Since there are spare keys: what is theirs beside the map, and somebody who has only a browser. */
+  spare?: string;
+  another?: { spare: string; counts: number };
+  phone?: { key: string; name: string; day: string };
+  meeting?: { closed: string; open: string; comes: { key: string; number: string; name: string } };
+  inABrowser?: { spare: string; name: string; may: number };
 };
 const folder = path.join(root, "tests/sent");
 const all = readdirSync(folder).filter((f) => f.endsWith(".json")).map((f): Kept => JSON.parse(readFileSync(path.join(folder, f), "utf8")));
@@ -35,7 +42,7 @@ async function onThatDay(kept: Kept, act: () => Promise<void>) {
 }
 
 describe.each(all)("what was sent on $day opens today [system-map: parts/links, arrows/what-stands-at-this-address]", (kept) => {
-  const { day, own, address, says, links, asked, person } = kept;
+  const { day, own, address, says, links, asked, person, spare, another, phone, meeting, inABrowser } = kept;
   const mine = whatIsMine(own, { address: HUB });
   const isMap = (sent: Opened["sent"]) => {
     const { map, questions } = readSent(sent);
@@ -45,7 +52,7 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
   test("the map with its questions, the list, and every link that leads there, also after whoever has sent it did something with it", () => onThatDay(kept, async () => {
     const [its] = await mine.all();
     expect(its).toMatchObject({ address, name: says.name, day });
-    expect((await mine.look([its!])).get(address)).toEqual({ is: "as sent", number: 1, ...(asked && { may: 511 }), asked: asked ? { questions: 2, fresh: 1 } : null });
+    expect((await mine.look([its!])).get(address)).toEqual({ is: "as sent", number: 1, ...(asked && { may: 511 }), asked: asked ? { questions: 2, fresh: 1 } : null, ...(another && { waits: another.counts }) });
     const toRead = links?.toRead ?? `${HUB}/${address}#${OLD_KEY}`;
     const opens = async (link: string) => (await openLink(here(link))) as Opened;
     isMap((await opens(toRead)).sent);
@@ -76,12 +83,40 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
     expect(await theirs.all()).toMatchObject([{ address, name: says.name, day, as: person!.name }]);
     isMap(await theirs.get(address));
     expect((await (await theirs.questionsAt(address)).read())!.pieces.at(-1)!.by).toEqual({ name: person!.name });
-    expect((await mine.people(address))!.all.map(({ is, name, may }) => [is, name, may])).toEqual([["owner", "", 511], ["person", person!.name, person!.may], ["invitation", "Zoë", 1]]);
+    expect((await mine.people(address))!.all.map(({ is, name, may }) => [is, name, may])).toEqual([["owner", "", 511], ["person", person!.name, person!.may], ...(inABrowser ? [["person", inABrowser.name, inABrowser.may]] : []), ["invitation", "Zoë", 1]]);
     expect(await theirs.newLink(address, { name: "One more", mayAsk: false, until: null })).toContain(`${HUB}/${address}#`);
     expect(await readInvitation(here(links!.invitation))).toMatchObject({ called: says.name, from: "Anna", name: "Zoë", may: 1, isTheirPlace: false });
     const zoe = whatIsMine(newKey(), { address: HUB });
     expect(await zoe.sayYes(here(links!.invitation))).toMatchObject({ name: "Zoë", may: 1 });
     isMap(await zoe.get(address));
+  }));
+
+  test.skipIf(!phone)("their phone still shows it, and so does the browser of somebody who has nothing else. One more is just being connected", () => onThatDay(kept, async () => {
+    expect((await ownList(own, { address: HUB }).now()).browsers).toEqual([phone]);
+    expect(await whoHasCome({ address: HUB }, meeting!)).toEqual(meeting!.comes);
+    const [key, heard] = [await hidden(phone!.key), [] as unknown[]];
+    const its = (await myMaps(key, { address: HUB }))!;
+    expect(its).toMatchObject({ name: phone!.name, day, maps: [{ address, name: says.name, may: 3 }] });
+    isMap(((await openLink(here(its.maps[0]!.link!))) as Opened).sent);
+    await lookAtEach(key, { address: HUB }, its, (...said) => void heard.push(said));
+    expect(heard).toEqual([[address, { number: 1, asked: { questions: 2, fresh: 1 }, waits: { guard: expect.any(String), counts: another!.counts } }]]); // so its page can say it, too
+    const theirs = mineThere(await letIn(inABrowser!.spare, { address: HUB }), { address: HUB }, day);
+    expect(await theirs.all()).toMatchObject([{ address, name: says.name, as: inABrowser!.name }]);
+    isMap(await theirs.get(address));
+  }));
+
+  test.skipIf(!spare)("what is on paper is still good: their spare key locks out a computer, and another one waits for its day", () => onThatDay(kept, async () => {
+    const [hub, signer] = [{ address: HUB }, await signerOf(spare!)];
+    expect(await newestFrom(spare!, hub)).toEqual({ nth: 1, own });
+    expect(await whereItWaits(another!.spare, { hub, memory: NO_MEMORY })).toEqual({ now: { own, nth: 1, signer }, from: another!.counts });
+    const { from, to, fresh } = await nextFrom(spare!, null, hub);
+    expect([from, to.nth, to.signer, fresh]).toEqual([{ own, signer }, 2, signer, null]);
+    const { left, maps } = await goOn(await getReady(from!, to, spare!, { hub, memory: NO_MEMORY }), to, { hub, memory: NO_MEMORY, day });
+    expect([left, maps.map(({ is }) => is)]).toEqual([null, ["moved"]]);
+    await expect(mine.all()).rejects.toThrow("This computer was locked out on");
+    const next = whatIsMine(to.own, hub, { signer });
+    isMap(await next.get(address));
+    expect((await next.links(address)).map(({ link }) => readLink(link))).toEqual([links!.toRead, links!.toAsk, links!["Für die Gäste"]].map(here));
   }));
 });
 
@@ -99,7 +134,7 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     return text;
   };
   const made = (from: Buffer, info: string, size: number) => {
-    expect(page).toContain(info.replace(/ of [1-9A-Za-z]{22}$/, " of WmTqL8dZcY3vNfJr5XeKpB").replace(/ computers, \d+$/, " computers, 1"));
+    expect(page).toContain(info.replace(/ of [1-9A-Za-z]{22}$/, " of WmTqL8dZcY3vNfJr5XeKpB").replace(/ computers, \d+$/, " computers, 1").replace(/ lists\/\w{7}$/, " maps/6Tn4GkB").replace(/ at https:\S+$/, ` at ${HERE}`));
     return Buffer.from(hkdfSync("sha256", from, "", info, size));
   };
   /** The two halves of an X25519 key, from the closed one. */
@@ -124,6 +159,9 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     const cipher = createDecipheriv("aes-128-gcm", expand(ofAll, secret, "key", context, 16), expand(ofAll, secret, "base_nonce", context, 12)).setAAD(Buffer.concat([format, Buffer.from(place)])).setAuthTag(rest.subarray(-16));
     return JSON.parse(gunzipSync(Buffer.concat([cipher.update(rest.subarray(0, -16)), cipher.final()])).toString("utf8"));
   };
+  /** The open half for signing, from a spare key. */
+  const signs = (spare: Buffer) =>
+    createPublicKey(createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), made(spare, "system-map-wiki: signs", 32)]), format: "der", type: "pkcs8" })).export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
   const textIn = (locked: string, key: Buffer, place = "") => {
     const its = Buffer.from(locked, "base64");
     const cipher = createDecipheriv("aes-128-gcm", key, its.subarray(1, 13)).setAAD(Buffer.concat([its.subarray(0, 1), Buffer.from(place)])).setAuthTag(its.subarray(-16));
@@ -143,8 +181,8 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     const [opensIt, knowsIt] = ["opens my box", "knows who fills my box"].map((what) => made(bytes("PhNBmk2vAVNU3AbWKavfGF", 16), `system-map-wiki: ${what}`, 32)) as [Buffer, Buffer];
     for (const its of [opensIt, halves(opensIt).open, knowsIt]) expect(page).toContain(`\`${inLetters(its)}\``);
     // the spare key makes the own keys, a guard, and what is signed
-    const [first, second, signs] = ["the key of my computers, 1", "the key of my computers, 2", "signs"].map((what) => made(bytes("PhNBmk2vAVNU3AbWKavfGF", 16), `system-map-wiki: ${what}`, 32)) as [Buffer, Buffer, Buffer];
-    const signer = createPublicKey(createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), signs]), format: "der", type: "pkcs8" })).export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
+    const [first, second] = ["the key of my computers, 1", "the key of my computers, 2"].map((what) => made(bytes("PhNBmk2vAVNU3AbWKavfGF", 16), `system-map-wiki: ${what}`, 32)) as [Buffer, Buffer];
+    const signer = signs(bytes("PhNBmk2vAVNU3AbWKavfGF", 16));
     const salt = inLetters(made(first, `system-map-wiki: guards my place at ${HERE}`, 32));
     for (const its of [inLetters(first), inLetters(second), signer, salt, createHash("sha256").update(signer + salt).digest("hex")]) expect(page).toContain(`\`${its}\``);
     const paper = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -152,7 +190,8 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     const typed = Array.from({ length: 28 }, (_, i) => paper[Number((all >> BigInt(5 * (27 - i))) & 31n)]).join("");
     expect(page).toContain(`\`${typed.match(/.{4}/g)!.join("-")}\``);
     // a connected browser has a secret for each map, and the letters of its link lead to a place where it meets a computer
-    expect(page).toContain(`\`${inLetters(made(bytes(own, 32), `system-map-wiki: a window at ${HERE}`, 16))}\``);
+    const secret = inLetters(made(bytes(own, 32), `system-map-wiki: a window at ${HERE}`, 16));
+    expect([page.includes(`\`${secret}\``), await secretAt(own, HUB, HERE.slice(-22))]).toEqual([true, secret]);
     const letters = /my\.systemmapwiki\.me\/#([1-9A-Za-z]{44})/.exec(page)![1]!;
     expect(page).toContain(`\`${inLetters(made(bytes(letters, 32), "system-map-wiki: connects a browser", 32))}\``);
     expect(page).toContain(`\`${(await theirs(letters, "lists", await listName(letters))).address}\``);
@@ -193,6 +232,44 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     const invited = bytes(links!.invitation.split("#")[1]!, 32);
     const theirs = comes(made(invited, "system-map-wiki: comes in", 32));
     expect(opens(theirs.box, made(invited, "system-map-wiki: opens the box", 16), `${address}/${theirs.way}/${lock}`)).toMatchObject({ map: box.map, name: "Zoë", letter: { called: all.at(-1)!.says.name, from: "Anna" }, half: expect.any(String) });
+  });
+
+  test("a spare key alone: their own key, their list, their phone, and the map that it opens. And another one, which waits", () => {
+    const { spare, another, phone, meeting, inABrowser, own, standsAt, address, whoGetsIn, says } = all.find((kept) => kept.spare)!;
+    const [at, { ways, lock }] = [`${HUB}/${address}`, whoGetsIn!];
+    const hash = (text: string) => createHash("sha256").update(text).digest();
+    const [first, second] = [bytes(spare!, 16), bytes(another!.spare, 16)];
+    const keyFrom = (its: Buffer, nth: number) => made(its, `system-map-wiki: the key of my computers, ${nth}`, 32);
+    const addressOf = (key: Buffer) => {
+      const short = inLetters(made(key, "system-map-wiki: the list", 16)).slice(-7);
+      return short + inLetters(hash(short + inLetters(made(key, `system-map-wiki: changes lists/${short}`, 32)))).slice(-15);
+    };
+    const listOf = (key: Buffer) => opens(standsAt[`lists/${addressOf(key)}`]!, made(key, `system-map-wiki: opens lists/${addressOf(key).slice(0, 7)}`, 16));
+    const mine = keyFrom(first, 1);
+    expect(inLetters(mine)).toBe(own);
+    expect(listOf(mine)).toMatchObject({ is: "list", spare: "on paper", maps: [{ address, name: says.name, number: 1 }], browsers: [phone], next: { signer: signs(second), from: another!.counts } });
+    expect(listOf(keyFrom(second, 0))).toMatchObject({ is: "list", before: { key: own, nth: 1, signer: signs(first) } });
+    const owner = ways.find(({ kind }) => kind === "owner")!;
+    const guard = (its: Buffer) => hash(signs(its) + inLetters(made(mine, `system-map-wiki: guards my place at ${at}`, 32))).toString("hex");
+    expect([owner.guard, owner.waits, owner.counts]).toEqual([guard(first), guard(second), another!.counts]);
+    // the phone has a key of its own, and its list leads to the map
+    const itsKey = bytes(phone!.key, 32);
+    const secret = made(itsKey, `system-map-wiki: a window at ${at}`, 16);
+    expect(listOf(itsKey)).toMatchObject({ is: "browser", name: phone!.name, came: expect.any(Number), maps: [{ address, name: says.name, may: 3, link: `${at}#~${inLetters(secret)}` }] });
+    const way = ways.find((line) => line.proof === hash(inLetters(made(secret, "system-map-wiki: comes in", 32))).toString("hex"))!;
+    const box = opensForOne(way.box, { closed: made(secret, "system-map-wiki: opens my box", 32), knows: made(secret, "system-map-wiki: knows who fills my box", 32) }, `${address}/${way.way}/${lock}`);
+    expect(opens(standsAt[`maps/${address}`]!, bytes(box.map, 16))).toMatchObject({ is: "map", number: 1, map: { "map.json": expect.any(String) } });
+    // one that is just being connected has left its key where it meets the computer
+    const open = bytes(meeting!.open, 32);
+    expect(opensForOne(standsAt[`lists/${addressOf(open)}`]!, { closed: bytes(meeting!.closed, 32), knows: made(open, "system-map-wiki: connects a browser", 32) }, addressOf(open))).toEqual({ is: "a browser", ...meeting!.comes });
+    // whoever looks after the list reads on the cards whose phone it is, and who has only a browser
+    const { list } = opensForOne(owner.box, { closed: made(mine, `system-map-wiki: opens my box at ${at}`, 32), knows: made(mine, `system-map-wiki: knows who fills my box at ${at}`, 32) }, `${address}/${owner.way}/${lock}`);
+    const people = ways.filter(({ kind }) => kind === "owner" || kind === "person").map((line) => opens(line.card, made(bytes(list, 16), "system-map-wiki: opens the cards of people", 16), `${address}/${line.way}`));
+    expect(people.map(({ name, may, key }) => [name, may, key])).toEqual([[undefined, 511, undefined], ["Marta", 11, undefined], [inABrowser!.name, 3, "in a browser"]]);
+    expect(opensForOne(way.card, { closed: made(bytes(list, 16), "system-map-wiki: opens the answers", 32), knows: made(bytes(people[0].knows, 32), "system-map-wiki: a way in of mine", 32) }, `${address}/${way.way}`)).toMatchObject({ kind: "browser", may: 3, until: null });
+    // on paper: 28 letters, and the last ten bits only notice a mistake
+    const typed = [...inABrowser!.spare.replaceAll("-", "")].reduce((sum, letter) => sum * 32n + BigInt("0123456789ABCDEFGHJKMNPQRSTVWXYZ".indexOf(letter)), 0n) >> 10n;
+    expect(listOf(keyFrom(Buffer.from(typed.toString(16).padStart(32, "0"), "hex"), 1))).toMatchObject({ is: "list", key: "in a browser", maps: [{ address, as: inABrowser!.name }] });
   });
 });
 
