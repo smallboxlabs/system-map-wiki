@@ -155,17 +155,18 @@ describe("the menu [system-map: arrows/make-a-map-of-this]", () => {
     expect(textOf("add-on/types/index.d.ts")).toContain(`"${its.name}": { menu: Menu }`);
   });
 
-  test("it runs this version of the app, and only four of its commands. None of them says a link [system-map: parts/commands]", () => {
+  test("it runs this version of the app, and only six of its commands. None of them says a link [system-map: parts/commands]", () => {
     expect(JSON.parse(/^const APP = (\[.*\]);$/m.exec(menu)![1]!)).toEqual(["npx", "-y", "--prefix", ".", `system-map-wiki@${version}`]);
     expect([...menu.matchAll(/\bapp\(\$, (.*?)\)\.then/g)].map((m) => m[1])).toEqual(['["links", "--json"]', "command(short)"]);
-    expect([...menu.matchAll(/command: \(short: string\) => \[(.*?)\]/g)].map((m) => m[1])).toEqual(['"links", short, "--open"', '"links", short, "--copy"', '"take-back", short, "--yes"']);
+    expect([...menu.matchAll(/command: \(short: string\) => \[(.*?)\]/g)].map((m) => m[1])).toEqual(['"links", short, "--open"', '"links", short, "--copy"', '"links", short, "--copy", "--to-ask"', '"take-back", short, "--to-ask", "--yes"', '"take-back", short, "--yes"']);
     expect(menu.match(/\$\.process\b/g)).toHaveLength(1);
     expect(menu).not.toMatch(/\$\.(?:http|fs|mcp|model|agent|tool)\b/); // it asks nobody else, and opens no file
   });
 
   test("it takes each map as the app tells it [system-map: parts/commands]", () => {
     const map = /export type SentMap = \{\n([^]*?)\n\};/.exec(textOf("add-on/types/index.d.ts"))![1]!;
-    expect([...map.matchAll(/^  (\w+): string;$/gm)].map((m) => m[1])).toEqual(["short", "name", "day", "wrong"]); // links.test.ts has the same four
+    expect([...map.matchAll(/^  (\w+): string;$/gm)].map((m) => m[1])).toEqual(["short", "name", "day", "wrong"]); // links.test.ts has the same four, and the next one
+    expect(map).toContain("\n  asked: { questions: number; new: number } | null;");
     const itsShort = new RegExp(/^const SHORT = \/(.*)\/;$/m.exec(menu)![1]!);
     for (const letter of LETTERS) expect(letter.repeat(SHORT)).toMatch(itsShort);
     for (const other of ["", "7KpXw2", "7KpXw2Rt", "a&calc", "7KpXw2 ", "--open"]) expect(other).not.toMatch(itsShort);

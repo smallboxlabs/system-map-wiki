@@ -32,7 +32,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - `links --open` and a short name opens that map in your browser, and `links --copy` puts its link into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links.
-  - Why: a menu can do all of it with these three, and never has a key in its hands.
+  - Why: a menu can do all of it with these, and never has a key in its hands.
 - With `--to-ask` behind it, `links` gives or copies the other link, with which people can ask, too. The first time, that makes the place for it. `links --open` always opens your own map with that one, so you can ask there yourself. `take-back --to-ask` throws only this link away, with everything that was asked there.
 - `questions --at-the-link` gives what was asked at the link of the map in this folder. With a file behind it, it asks, answers and deletes there. Everybody who has that link sees it, so it is another line than the one for the questions on this computer.
   - Why: whoever has allowed the one hasn't said yes to the other.
