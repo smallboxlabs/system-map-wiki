@@ -69,6 +69,7 @@ const [DAY, WEEK, WHO] = ["And for a whole day?", "And for a week?", "Who sits t
 const SAVED = "Saved, and everybody with this link can read it. Nobody gets a message about it, so tell whoever has sent you the map.";
 const HOW_FAR = "Everybody who has this link can read it. Nobody checks the name.";
 const [BACK, TAKEN_BACK] = ["Take this question back", "You have taken your question back."];
+const IT_STAYS = "You asked this, and somebody has answered, so it stays. When the map has the answer, whoever has sent the map deletes the question.";
 const SHUT = "Nobody can ask here any more with this link. Whoever has sent it can give you a new one.";
 const FULL = "A hundred questions are open here, and there is no room for more. This is a place to ask something and settle it, and no list that only grows. As soon as one is resolved, it goes, and there is room for the next. Until then you can answer the ones that are there.";
 
@@ -230,12 +231,13 @@ test.describe("with a link to ask", () => {
     await expect(page.getByRole("article").locator(".note")).toHaveCount(0); // they know that it is gone
   });
 
-  test("once somebody has answered, a question stays. When that happens in the very moment, the page says so [system-map: arrows/here-is-my-question, arrows/keep-this-locked-map]", async ({ page, hub, sendToAsk }) => {
+  test("once somebody has answered, a question stays, and whoever has asked it reads who deletes it. When that happens in the very moment, the page says so [system-map: arrows/here-is-my-question, arrows/keep-this-locked-map]", async ({ page, elsewhere, hub, sendToAsk }) => {
     const { toAsk } = await sendToAsk();
     await page.goto(`${toAsk}/${BOOK}`);
     await asks(page, "Marta", DAY);
     const ben = whoever(toAsk);
     const asked = (await ben.all()).find((q) => q.words === DAY)!;
+    await expect(page.getByText(IT_STAYS)).toHaveCount(0);
     await press(page, BACK);
     hub.before = async (method) => {
       if (method !== "DELETE") return;
@@ -246,9 +248,16 @@ test.describe("with a link to ask", () => {
     await expect(theQuestion(page, DAY).getByRole("alert")).toHaveText("Somebody has added something in the meantime, so the question stays. Read it again.");
     await expect(theQuestion(page, DAY)).toContainText("Hour by hour.");
     await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
+    await expect(page.getByText(IT_STAYS)).toHaveCount(0); // it was just said, in other words
     await page.reload();
     await expect(theQuestion(page, DAY)).toContainText("Hour by hour.");
     await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
+    await expect(theQuestion(page, DAY).getByText(IT_STAYS)).toBeVisible();
+
+    const other = await elsewhere();
+    await other.goto(`${toAsk}/${BOOK}`);
+    await expect(theQuestion(other, DAY)).toContainText("Hour by hour.");
+    await expect(other.getByText(IT_STAYS)).toHaveCount(0); // whoever hasn't asked it had nothing to take back
   });
 
   test("nobody takes back what has come into the map in the meantime [system-map: arrows/here-is-my-question]", async ({ page, mine, sendToAsk }) => {

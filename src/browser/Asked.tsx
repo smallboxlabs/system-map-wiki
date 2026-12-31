@@ -123,8 +123,9 @@ const deleting = ({ who, answers: { length: n } }: Question): Says => ({
   second: "Delete it",
 });
 const TAKING_BACK: Says = { first: "Take this question back", then: "You asked this in this browser, and nobody has answered yet. Somebody may have read it already.", second: "Take it back" };
+const IT_STAYS = "You asked this, and somebody has answered, so it stays. When the map has the answer, whoever has sent the map deletes the question.";
 
-/** A question goes with a second click, and before that one stands what goes with it. When somebody adds something in between, it begins again. Without "says" it can't go any more. */
+/** A question goes with a second click, and before that one stands what goes with it. When somebody adds something in between, it begins again. Without "says" whoever has asked it can't take it back any more, and reads why. */
 function Away({ q, says, ways, doing }: { q: Question; says: Says | null; ways: Ways; doing: Doing }) {
   const answers = q.answers.length;
   const [read, setRead] = useState<number | null>(null); // how many answers stood there at the first click
@@ -148,7 +149,7 @@ function Away({ q, says, ways, doing }: { q: Question; says: Says | null; ways: 
     setRead(null);
   };
 
-  if (!says && !cannot) return null;
+  if (!says && !cannot) return <p className="quiet">{IT_STAYS}</p>;
   return (
     <div
       ref={all}
