@@ -265,8 +265,8 @@ describe("whoever has sent the map [system-map: arrows/this-is-on-the-map-now]",
     line.until = today - 1;
     expect(await openLink(linkIn(opens))).toEqual({ sent: { ...payments, number: 1 }, canAsk: false, canDelete: false, isOver: true });
     line.until = today;
-    await mine.endLink(at, (await mine.links(at))[1]!.way, { withQuestions: false }); // with a new key all windows are over
-    expect(await openLink(linkIn(opens))).toMatchObject({ canDelete: false, isOver: true });
+    await mine.endLink(at, (await mine.links(at))[1]!.way, { withQuestions: false }); // the map gets a new key, and the window stays
+    expect(await openLink(linkIn(opens))).toEqual({ sent: { ...payments, number: 1 }, canAsk: true, canDelete: true });
   });
 
   test("what they say in such a window is said by them, and isn't new to them", async () => {

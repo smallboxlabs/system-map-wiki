@@ -11,7 +11,7 @@ import { ownList } from "./own-list.ts";
 import { ALL, type Kept, MAY, readMap, type Sent, textOfMap, tooLong, withItsNumber } from "./packets.ts";
 import { change, giveTo, invite, type Invites, isOnIt, peopleOf, readInvitation, sayYesTo, type Somebody } from "./people.ts";
 import { type AtTheLink, whatIsSaid } from "./said.ts";
-import { aLink, firstWays, openList, stillHolds, type WayIn } from "./ways.ts";
+import { aLink, aWindow, firstWays, openList, stillHolds, type WayIn } from "./ways.ts";
 
 /** A map of theirs. "isLost": their list hasn't got it, and this computer still knows it. Then its name and its day stand only in the map itself, and are empty here. */
 export type Found = Kept & { isLost?: true };
@@ -157,7 +157,7 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
   async function addLink(its: At, state: State, { name, mayAsk, until }: Pick<OneLink, "name" | "mayAsk" | "until">): Promise<string> {
     if (!(state.me.may & MAY.link)) throw new Error(NOT_ALLOWED("make links to this map"));
     const secret = byChance(KEY);
-    await addWay(its, memory, state, aLink({ by: state.me.way, may: mayAsk ? ASKING : MAY.read, until, name, day: day(), secret }), secret);
+    await addWay(its, memory, state, aLink({ by: state.me.way, may: mayAsk ? ASKING : MAY.read, until, name, day: day(), secret }));
     return secret;
   }
   /** The secret of the usual link. */
@@ -302,8 +302,8 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       if (!state) return { link: linkAt(its, its.first), canAsk: false };
       const secret = looksAfterIt(state) ? await usual(its, state, false) : ""; // everybody else doesn't know which links there are. Then the page opens with this window alone
       const window = byChance(KEY);
-      const line: WayIn = { kind: "window", by: state.me.way, may: state.me.may & IN_A_WINDOW, until: today() + A_WEEK, name: "", day: day(), way: byChance(KEY), proof: "", questions: 0 };
-      const canAsk = await addWay(its, memory, state, line, window).then(() => true, (e) => (secret ? false : Promise.reject(e as Error))); // they want to see their map. When nothing can be written right now, they still can
+      const line = await aWindow({ by: state.me.way, may: state.me.may & IN_A_WINDOW, until: today() + A_WEEK, day: day(), secret: window });
+      const canAsk = await addWay(its, memory, state, line).then(() => true, (e) => (secret ? false : Promise.reject(e as Error))); // they want to see their map. When nothing can be written right now, they still can
       return { link: canAsk ? linkForThem({ hub: its.place.hub.address, address, secret, window }) : linkAt(its, secret), canAsk: canAsk && (state.me.may & MAY.ask) !== 0 };
     },
 

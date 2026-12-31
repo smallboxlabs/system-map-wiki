@@ -20,6 +20,8 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why: what one person may do belongs to that person, and isn't passed on with a link.
   - Turned down: give them your own key. Then they would be you, at all of your maps.
 - The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What links and people are called is locked, so only those can read it who may.
+- Whoever has a place on the list opens the map in their browser with a window of their own. It is good for a week, and reads, asks, and takes questions away as far as they may. It stays when the map gets a new key, and is over when they go, when they may do less, or when their own key changes.
+  - Why a window: the page in it comes from the hub. So their own key never gets there.
 - When a link ends, or somebody is taken off the list, the hub lets nobody in that way from that moment on. The map gets a new key then, before anything else goes there. So they can't open what comes later, not even when they get hold of what the hub keeps.
 - Whoever goes still knows the links that they have made, and whoever has looked after the list knows all of them. So the commands say which ones these are.
   - Turned down: end them all by themselves. Then others would stand before a closed door, and nobody would know why.

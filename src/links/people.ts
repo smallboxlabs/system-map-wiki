@@ -55,7 +55,7 @@ export async function invite(at: At, memory: Memory, { name, may: some, ...its }
   const why = cannotGive(state, may);
   if (why) throw new Error(why);
   const secret = byChance(OWN);
-  await addWay(at, memory, state, anInvitation({ ...its, name, may, by: state.me.way, until: today() + A_WEEK, secret }), secret);
+  await addWay(at, memory, state, anInvitation({ ...its, name, may, by: state.me.way, until: today() + A_WEEK, secret }));
   return secret;
 }
 

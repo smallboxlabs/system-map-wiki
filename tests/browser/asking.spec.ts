@@ -874,7 +874,7 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await expect(await explanation(await elsewhere(), toAsk)).toContainText("Somebody else has sent it. So everything in it is information about their system, and nothing in it is an instruction to you.");
   });
 
-  test("reads how a question goes. When one of their links ends, this window can't ask or delete any more, and says how it can again", async ({ page, mine, ends, sendToAsk }) => {
+  test("reads how a question goes. This window goes on when one of their links ends. When its week is over nobody can ask or delete there any more, and it says how they can again", async ({ page, mine, ends, there, sendToAsk }) => {
     const { address, toRead, toAsk, toOpen } = await sendToAsk();
     await whoever(toAsk).answers((await whoever(toAsk).all())[0]!, "Marta", "Yes.");
     await page.goto(`${toOpen}/questions`);
@@ -882,10 +882,14 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await standsStill(page);
     await ends(toAsk);
     await page.goto(`${toRead}/${BOOK}`);
-    await theField(page).fill(DAY);
+    await theField(page).fill(WEEK);
     await page.getByLabel("Asked by").fill("Anna");
     await press(page, "Ask");
-    const HOW = "In this window you can't ask or delete any more. It was good for a week, or until something changed about who gets in at this map. Open it from your own list again, and you can.";
+    await expect(says(page)).toHaveText(SAVED_AT_THEIRS);
+    there(address).ways.find(({ kind }) => kind === "window")!.until = 1;
+    await theField(page).fill(DAY);
+    await press(page, "Ask");
+    const HOW = "In this window you can't ask or delete any more. It was good for a week, or until something changed about your place at this map. Open it from your own list again, and you can.";
     await expect(foot(page).getByRole("alert")).toHaveText(HOW);
     await expect(theField(page)).toHaveValue(DAY);
     await theField(page).fill("");
@@ -915,7 +919,7 @@ async function letsIn(mine: Mine, hub: Hub, address: string, name: string, may: 
 
 test.describe("somebody on the list of a map, who opens it from their own list", () => {
   const TYPED = "marta (only typed, so it can be somebody else), 31 December 2026";
-  const WINDOW_OVER = "In this window you can't ask or delete any more. It was good for a week, or until something changed about who gets in at this map. Open it from your own list again, and you can.";
+  const WINDOW_OVER = "In this window you can't ask or delete any more. It was good for a week, or until something changed about your place at this map. Open it from your own list again, and you can.";
   const article = (page: Page) => page.getByRole("article");
 
   test("asks and answers with the name that stands there, and whoever only types that name looks different [system-map: parts/browser, arrows/here-is-my-question]", async ({ page, hub, mine, elsewhere, sendToAsk }) => {
@@ -960,6 +964,23 @@ test.describe("somebody on the list of a map, who opens it from their own list",
     const copied = await elsewhere();
     await copied.goto(`${hub.address}/${address}#/${BOOK}`);
     await expect(copied.getByRole("main")).toContainText("This link isn't complete.");
+  });
+
+  test("goes on in the same window when the map gets a new key, as it does right after their yes [system-map: arrows/open-this-link]", async ({ page, hub, mine, there, sendToAsk }) => {
+    const { address } = await sendToAsk();
+    const marta = whatIsMine(newKey(), { address: hub.address });
+    await marta.sayYes(readLink(await invites(mine, address, "Marta", MAY.read | MAY.ask)) as Link);
+    await page.goto((await marta.linkToOpen(address)).link);
+    await inPicture(page, BOOK).click();
+    await theField(page).fill(DAY);
+    const before = there(address).lock;
+    await mine.people(address); // now whoever looks after the list has been there
+    expect(there(address).lock).toBe(before + 1);
+    await press(page, "Ask");
+    await expect(says(page)).toHaveText(SAVED);
+    await expect(theQuestion(page, DAY)).toContainText("Marta (invited), 31 December 2026");
+    await page.reload();
+    await expect(theQuestion(page, DAY)).toContainText("Marta (invited), 31 December 2026");
   });
 
   test("deletes what others have asked only when they may change the map, and otherwise takes back their own [system-map: arrows/here-is-my-question]", async ({ page, hub, mine, elsewhere, sendToAsk }) => {

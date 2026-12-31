@@ -1,7 +1,7 @@
 // Opens a link that somebody has got: on the hub's page in their browser, or on their own computer without it.
 
 import { NOTHING_HERE, sayOpened, whatStandsAt } from "./hub.ts";
-import { isInvitation, madeOf } from "./keys.ts";
+import { isInvitation, itsOwn, madeOf, shownBy } from "./keys.ts";
 import type { Link } from "./link.ts";
 import { DOESNT_FIT, NO_MAP, type No, unlock } from "./lock.ts";
 import { MAY, readMap, type Sent, withItsNumber } from "./packets.ts";
@@ -12,7 +12,7 @@ import { openBox } from "./ways.ts";
  * opens it now is their usual link. "name" is the one under which they stand on the list.
  */
 export type Opened = { sent: Sent; canAsk: boolean; canDelete: boolean; isOver?: true; name?: string };
-const WINDOW_IS_OVER = "This window has ended. It was good for a week, or until somebody was taken off the list. Open the map from your own list again.";
+const WINDOW_IS_OVER = "This window has ended. It was good for a week, or until something changed about your place at this map. Open it from your own list again.";
 const AN_INVITATION = "This is an invitation. It opens the map as soon as you have said yes to it, and that goes with the app: npx system-map-wiki open, and then the link.";
 
 /** Or a sentence that says why there is none. */
@@ -22,7 +22,7 @@ export async function openLink({ hub, address, secret, window }: Link): Promise<
     const place = { hub: { address: hub }, kind: "maps", address } as const;
     for (const its of [window, secret]) {
       if (!its) continue;
-      const { proof, opens } = await madeOf(its);
+      const { proof, opens } = await (its === window ? itsOwn(its) : madeOf(its));
       const there = await whatStandsAt(place, proof);
       if (!there) continue;
       const { way, lock, may, number } = there.door;
@@ -40,4 +40,4 @@ export async function openLink({ hub, address, secret, window }: Link): Promise<
 }
 
 /** Somebody has the map on their screen now, so it stays for two more years. Looking whether a link still works says nothing. */
-export const wasOpened = async ({ hub, address, secret, window }: Link): Promise<void> => sayOpened({ hub: { address: hub }, kind: "maps", address }, (await madeOf(window ?? secret)).proof);
+export const wasOpened = async (link: Link): Promise<void> => sayOpened({ hub: { address: link.hub }, kind: "maps", address: link.address }, (await shownBy(link)).proof);

@@ -67,7 +67,7 @@ export function whyNotAdded(line: Line, who: Who, today: number): "" | "no right
   return isTheirs && canGive(line.may, who) && canBe(line, today) ? "" : "no way in";
 }
 
-/** What a way in is never changes. There is one owner and no window, because those end with a new key. "proof" is the hash of what whoever sends the list has shown. */
+/** What a way in is never changes, and there is one owner. "proof" is the hash of what whoever sends the list has shown. */
 export function isAList(next: readonly Line[], now: readonly OnTheList[], who: Pick<Who, "kind" | "may" | "way">, proof: string, today: number): boolean {
   const [owner, ...others] = next.filter((w) => w.kind === "owner");
   const areOnce = (["way", "proof"] as const).every((what) => new Set(next.map((w) => w[what])).size === next.length);
@@ -78,7 +78,7 @@ export function isAList(next: readonly Line[], now: readonly OnTheList[], who: P
   const taker = there.get(owner.way);
   if (isGiven && !(who.kind === "owner" && taker?.kind === "person" && taker.may & MAY.own && taker.takes)) return false;
   return next.every((w) => {
-    if (w.kind === "window" || !next.some((its) => its.way === w.belongs) || !canBe(w, today)) return false;
+    if (!next.some((its) => its.way === w.belongs) || !canBe(w, today)) return false;
     if (w.place && next.find((its) => its.way === w.place)?.kind !== "person") return false;
     const was = there.get(w.way);
     if (!was) return who.kind === "owner" || (w.by === who.way && w.kind !== "person" && canGive(w.may, who));

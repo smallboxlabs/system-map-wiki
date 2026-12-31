@@ -292,7 +292,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const other = same ?? is.ways.find((w) => w.proof === line.proof);
     if (other) return other.way === way && other.proof === line.proof && other.box === line.box ? yes() : SAME_NAME;
     if (line.place && is.ways.find((w) => w.way === line.place)?.kind !== "person") return no(404, "Whoever this invitation is for isn't on the list any more.");
-    if (is.ways.length >= 200) return no(409, "There are two hundred ways in to this map. End one that nobody needs any more, and there is room again.");
+    if (is.ways.filter((w) => w.kind !== "window").length >= 200) return no(409, "There are two hundred ways in to this map. End one that nobody needs any more, and there is room again.");
     const letIn = is.ways.filter((w) => w.by === who.way && w.way !== who.way && w.kind !== "window").length;
     if (line.kind !== "window" && !manages && letIn >= 20) return no(409, "You have let in twenty already, with links and invitations. Whoever looks after the list of this map can let in more.");
     const { name: _, ...its } = line;
@@ -300,6 +300,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     called(is, line, lock);
     const windows = is.ways.filter((w) => w.kind === "window" && w.belongs === line.belongs);
     is.ways = is.ways.filter((w) => !windows.slice(0, -10).includes(w));
+    while (is.ways.length > 200) is.ways.splice(is.ways.findIndex((w) => w.kind === "window"), 1); // the oldest window goes, and nobody stands outside because of one
     return yes();
   }
 

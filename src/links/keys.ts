@@ -70,6 +70,17 @@ export async function ownAt(own: string, hub: string, address: string, signer?: 
   return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer) }) };
 }
 
+/**
+ * Somebody opens a map from their own list in a window of their own. That one comes with a secret, too, and has two halves as they have themselves: so whoever
+ * looks after the list locks the next keys for it, and never sees its secret.
+ */
+export async function itsOwn(secret: string): Promise<Own> {
+  const [proof, closed, knows] = [await madeFrom(secret, "comes in", OWN, KEY), await madeFrom(secret, "opens my box", OWN, KEY), await madeFrom(secret, "knows who fills my box", OWN, KEY)];
+  return { proof, opens: { closed, knows }, open: await openOf(closed) };
+}
+/** With what a page comes that was opened with this. */
+export const shownBy = ({ secret, window }: { secret: string; window?: string }): Promise<Shows> => (window === undefined ? madeOf(secret) : itsOwn(window));
+
 /** On a card stands what a way in is. This opens the cards of the links and invitations that one of them has made, and "list" is the key of the whole list. */
 export const opensCards = (list: string, by: string): Promise<string> => madeFrom(list, `opens the cards of ${by}`, KEY, KEY);
 /** And this the cards of the people themselves. Only whoever looks after the list has it, so nobody writes a card for themselves. */
@@ -84,6 +95,8 @@ export async function forAnswers(list: string): Promise<{ closed: string; open: 
 export const saysYes = (secret: string): Promise<string> => madeFrom(secret, "says yes", OWN);
 /** And when somebody gives their place another key. "knows" is what stood on their card until then. */
 export const saysAnotherKey = (knows: string): Promise<string> => madeFrom(knows, "another key", OWN);
+/** And when they put a way in on the list that belongs to them, such as a window. So nobody else can say of one that it is theirs. */
+export const saysItsMine = (knows: string): Promise<string> => madeFrom(knows, "a way in of mine", OWN);
 
 /**
  * The ticket for one question at a link: whoever has asked it takes it back with that. "own" is a key of theirs, wherever they have asked, and "question" the

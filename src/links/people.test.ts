@@ -3,11 +3,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
 import { atTheLink, type Memory, type Mine, type News, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
-import { madeOf, ownAt } from "./keys.ts";
+import { itsOwn, madeOf, ownAt } from "./keys.ts";
 import { byChance, fromBase64, KEY, OWN } from "./letters.ts";
 import { A_PIECE, unlock } from "./lock.ts";
 import { MAY, withAllOfIt } from "./packets.ts";
-import { anInvitation, lineOf as lineFor, openBox, openList } from "./ways.ts";
+import { anInvitation, lineOf as lineFor, openBox, openList, type WayIn } from "./ways.ts";
 
 const rooms: Sent = { day: "2026-12-31", map: { "map.json": `{ "name": "Room booking" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: {} };
 const later: Sent = { ...rooms, day: "2027-01-04", map: { ...rooms.map, "parts/desk.md": "# The desk\n\nIt says yes twice.\n" } };
@@ -248,8 +248,79 @@ describe("who says something at a map [system-map: arrows/here-is-my-question]",
     await atTheLink(linkIn(link), () => maria!.own).do([{ question: "From my browser" }], []);
     expect(await pieces(anna!.mine)).toEqual([["From my browser", "Maria"]]);
     await anna!.mine.change(at, await lineOf("Maria"), CHANGE);
-    expect(await openLink(linkIn(link))).toEqual({ cannot: expect.stringContaining("This window has ended.") }); // with every new key
+    expect(await openLink(linkIn(link))).toMatchObject({ canAsk: true, canDelete: false, name: "Maria" }); // it stays as it was
     expect(await openLink(linkIn((await maria!.mine.linkToOpen(at)).link))).toMatchObject({ canDelete: true, name: "Maria" });
+  });
+});
+
+describe("the window in which somebody opens a map from their own list [system-map: parts/links, arrows/open-this-link]", () => {
+  const OVER = { cannot: expect.stringContaining("This window has ended.") as string };
+  const windowOf = async (who: Somebody) => linkIn((await who.mine.linkToOpen(at)).link);
+  const linesThere = (kind: string) => there().ways.filter((line) => line.kind === kind);
+
+  test("stays when the map gets a new key, from their first minute on, and shows what is said after that", async () => {
+    await maria!.mine.sayYes(linkIn(await invites(anna!.mine, "Maria", ASK)));
+    const [hers, before] = [await windowOf(maria!), there().lock]; // nobody has seen her yes yet
+    await newsOf(anna!);
+    expect(there()).toMatchObject({ lock: before + 1, isDue: false });
+    await says(anna!.mine, "Said with the new key");
+    const inIt = atTheLink(hers, () => maria!.own);
+    expect((await inIt.read())!.pieces.map(({ text }) => text)).toEqual(["Said with the new key"]);
+    await inIt.do([{ question: "From my window" }], []);
+    await letIn(ben!, "Ben", ASK); // one more new key, and one more when he goes
+    await anna!.mine.takeOff(at, await lineOf("Ben"), { withQuestions: false });
+    expect(there().lock).toBeGreaterThan(before + 2);
+    expect(await openLink(hers)).toMatchObject({ canAsk: true, canDelete: false, name: "Maria" });
+    expect(await pieces(anna!.mine)).toEqual([["Said with the new key", "owner"], ["From my window", "Maria"]]);
+  });
+
+  test("also when somebody has let them in who doesn't look after the list, and nobody who does has been there since", async () => {
+    await letIn(ben!, "Ben", INVITES);
+    await maria!.mine.sayYes(linkIn(await invites(ben!.mine, "Maria", ASK)));
+    const hers = await windowOf(maria!);
+    await newsOf(anna!);
+    expect(await openLink(hers)).toMatchObject({ canAsk: true, name: "Maria" });
+  });
+
+  test("the owner's stays, too, also when they give the map to somebody else", async () => {
+    await letIn(maria!, "Maria", ASK);
+    const [annas, marias] = [await windowOf(anna!), await windowOf(maria!)];
+    await anna!.mine.giveTo(at, await lineOf("Maria"), "Anna");
+    await maria!.mine.takeIt(at);
+    expect(await anna!.mine.giveTo(at, await lineOf("Maria"), "Anna")).toBe("given");
+    expect(await openLink(annas)).toMatchObject({ canAsk: true, canDelete: true, name: "Anna" });
+    expect(await openLink(marias)).toEqual({ sent: { ...rooms, number: 1 }, canAsk: true, canDelete: false }); // an owner has no name there
+  });
+
+  test("is over when they go, and when they may do less than it. All others stay", async () => {
+    await letIn(maria!, "Maria", ASK);
+    await letIn(ben!, "Ben", CHANGE);
+    const [annas, marias, bens] = [await windowOf(anna!), await windowOf(maria!), await windowOf(ben!)];
+    await anna!.mine.change(at, await lineOf("Ben"), ASK);
+    expect(await Promise.all([annas, marias, bens].map(openLink))).toEqual([expect.objectContaining({ canDelete: true }), expect.objectContaining({ name: "Maria" }), OVER]);
+    await anna!.mine.takeOff(at, await lineOf("Maria"), { withQuestions: false });
+    expect(await openLink(marias)).toEqual(OVER);
+    expect(await openLink(annas)).toMatchObject({ canDelete: true });
+    expect(linesThere("window")).toHaveLength(1);
+  });
+
+  test("gets the next key only when its person has made it. So nobody else gets one, also together with the hub", async () => {
+    await letIn(maria!, "Maria", ASK);
+    await letIn(ben!, "Ben", READ);
+    const [hers, his] = [await windowOf(maria!), await windowOf(ben!)];
+    const [marias, bens] = linesThere("window");
+    const keys = (await openList(at, there() as never, await ownAt(ben!.own, hub.address, at)))!.keys;
+    const bensSecret = await itsOwn(his.window!);
+    // the hub shows a line of Ben's as if it were Maria's, once as she has made hers and once as he has made his own
+    for (const knows of [byChance(OWN), (await ownAt(ben!.own, hub.address, at)).opens.knows]) {
+      const line = { ...bens!, kind: "window", by: marias!.by, name: "", day: "", questions: 0, may: ASK, open: bensSecret.open, knows: bensSecret.opens.knows } as WayIn;
+      Object.assign(bens!, await lineFor(at, line, keys, there().lock, { knows, name: "Maria" }), { belongs: marias!.by });
+      there().isDue = true;
+      await newsOf(anna!);
+      expect(linesThere("window")).toHaveLength(1);
+      expect([await openLink(hers), await openLink(his)]).toEqual([expect.objectContaining({ name: "Maria" }), OVER]);
+      there().ways.push(bens!);
+    }
   });
 });
 
@@ -473,7 +544,7 @@ describe("the hub is wrong, or lies", () => {
   async function forges(name: string, place: string | null = null): Promise<string> {
     const { keys, me } = (await openList(at, there() as never, await ownAt(maria!.own, hub.address, at)))!;
     const secret = byChance(OWN);
-    const line = await lineFor(at, anInvitation({ name, may: MANAGES, by: me.way, until: TODAY + 7, day: "2026-12-31", secret, from: "Maria", called: "Room booking", place }), keys, there().lock, secret);
+    const line = await lineFor(at, anInvitation({ name, may: MANAGES, by: me.way, until: TODAY + 7, day: "2026-12-31", secret, from: "Maria", called: "Room booking", place }), keys, there().lock);
     there().ways.push({ ...line, may: MANAGES, lock: there().lock, came: ++there().changes, seen: 0 });
     there().ways.find((way) => way.way === me.way)!.may = MANAGES;
     return `${hub.address}/${at}#${secret}`;

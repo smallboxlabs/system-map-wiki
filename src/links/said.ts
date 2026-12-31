@@ -3,7 +3,7 @@
 // nobody has answered. What the pieces mean, this part doesn't know.
 
 import { NOTHING_HERE, type Place, removeSaid, say, saySeen, whatWasSaid } from "./hub.ts";
-import { madeOf, type Shows, ticketFor } from "./keys.ts";
+import { type Shows, shownBy, ticketFor } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
@@ -42,8 +42,8 @@ const TRIES = 4;
  * "ownKey" gives a key of whoever asks here, and the tickets for their questions are made from it. Nobody is asked for it before it is needed. Without one there
  * are no tickets. "canDelete": whether they may take away every question there, because then they need none for that.
  */
-export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: OwnKey, canDelete = () => false): AtTheLink =>
-  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), { isOnTheList: window !== undefined, ownKey, canDelete });
+export const atTheLink = (link: Link, ownKey?: OwnKey, canDelete = () => false): AtTheLink =>
+  whatIsSaid({ hub: { address: link.hub }, kind: "questions", address: link.address }, shownBy(link), { isOnTheList: link.window !== undefined, ownKey, canDelete });
 
 type OwnKey = () => string | Promise<string>;
 

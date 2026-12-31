@@ -99,7 +99,7 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     return text;
   };
   const made = (from: Buffer, info: string, size: number) => {
-    expect(page).toContain(info.replace(/ of [1-9A-Za-z]{22}$/, " of WmTqL8dZcY3vNfJr5XeKpB"));
+    expect(page).toContain(info.replace(/ of [1-9A-Za-z]{22}$/, " of WmTqL8dZcY3vNfJr5XeKpB").replace(/ computers, \d+$/, " computers, 1"));
     return Buffer.from(hkdfSync("sha256", from, "", info, size));
   };
   /** The two halves of an X25519 key, from the closed one. */
@@ -139,6 +139,19 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     for (const [what, size] of [["comes in", 32], ["opens the box", 16]] as const) expect(page).toContain(`\`${inLetters(made(bytes("PhNBmk2vAVNU3AbWKavfGF", 16), `system-map-wiki: ${what}`, size))}\``);
     const closed = made(bytes(own, 32), `system-map-wiki: opens my box at ${HERE}`, 32);
     for (const its of [closed, halves(closed).open, made(bytes(own, 32), `system-map-wiki: knows who fills my box at ${HERE}`, 32), made(bytes(own, 32), `system-map-wiki: comes in at ${HERE}`, 32)]) expect(page).toContain(`\`${inLetters(its)}\``);
+    // a window has two halves in place of the key of a box
+    const [opensIt, knowsIt] = ["opens my box", "knows who fills my box"].map((what) => made(bytes("PhNBmk2vAVNU3AbWKavfGF", 16), `system-map-wiki: ${what}`, 32)) as [Buffer, Buffer];
+    for (const its of [opensIt, halves(opensIt).open, knowsIt]) expect(page).toContain(`\`${inLetters(its)}\``);
+    // the spare key makes the own keys, a guard, and what is signed
+    const [first, second, signs] = ["the key of my computers, 1", "the key of my computers, 2", "signs"].map((what) => made(bytes("PhNBmk2vAVNU3AbWKavfGF", 16), `system-map-wiki: ${what}`, 32)) as [Buffer, Buffer, Buffer];
+    const signer = createPublicKey(createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), signs]), format: "der", type: "pkcs8" })).export({ format: "der", type: "spki" }).subarray(-32).toString("base64");
+    const salt = inLetters(made(first, `system-map-wiki: guards my place at ${HERE}`, 32));
+    for (const its of [inLetters(first), inLetters(second), signer, salt, createHash("sha256").update(signer + salt).digest("hex")]) expect(page).toContain(`\`${its}\``);
+    const paper = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    const all = (BigInt(`0x${bytes("PhNBmk2vAVNU3AbWKavfGF", 16).toString("hex")}`) << 10n) | (BigInt(`0x${createHash("sha256").update(bytes("PhNBmk2vAVNU3AbWKavfGF", 16)).digest("hex").slice(0, 4)}`) >> 6n);
+    const typed = Array.from({ length: 28 }, (_, i) => paper[Number((all >> BigInt(5 * (27 - i))) & 31n)]).join("");
+    expect(page).toContain(`\`${typed.match(/.{4}/g)!.join("-")}\``);
+    for (const what of ["another key", "a way in of mine"]) expect(page).toContain(`\`system-map-wiki: ${what}\``);
     for (const what of ["opens the cards of WmTqL8dZcY3vNfJr5XeKpB", "opens the cards of people"]) expect(page).toContain(`\`${inLetters(made(bytes("5QSgdDAhURi5RqonpkLMJG", 16), `system-map-wiki: ${what}`, 16))}\``);
   });
 

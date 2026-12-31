@@ -118,11 +118,11 @@ export type Box = { map: string; ask: Record<string, string>; list: string | nul
 
 type OnEach = { may: number; /** The last day, in days since 1970. */ until: number | null; /** The usual links have none. */ name: string; day: string };
 /**
- * What a way in is, as whoever has made it wrote it down. The secret of a window stands nowhere. With "open" and "knows" somebody locks the box of a person,
- * and "place" is the line of somebody who is on the list already, when an invitation gives their place a new key.
+ * What a way in is, as whoever has made it wrote it down. The secret of a window stands nowhere. With "open" and "knows" somebody locks the box of a person or
+ * of a window, and "place" is the line of somebody who is on the list already, when an invitation gives their place a new key.
  */
 export type Card = OnEach &
-  ({ kind: "owner" | "person"; open: string; knows: string } | { kind: "link"; secret: string } | { kind: "window" } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
+  ({ kind: "owner" | "person" | "window"; open: string; knows: string } | { kind: "link"; secret: string } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
 
 const are = (size: number) => (x: unknown): x is string => typeof x === "string" && inBytes(x, size) !== null;
 const [isKey, isOwn] = [are(KEY), are(OWN)];
@@ -157,7 +157,7 @@ export function readCard(text: string): Card | null {
   const each = { may, until, name, day };
   if (kind === "owner" || kind === "person") return isOwn(open) && isOwn(knows) ? { ...each, kind, open, knows } : null;
   if (kind === "link") return isKey(secret) && (may & ~ASKING) === 0 ? { ...each, kind, secret } : null;
-  if (kind === "window") return (may & ~(ASKING | MAY.clear)) === 0 ? { ...each, kind } : null;
+  if (kind === "window") return isOwn(open) && isOwn(knows) && (may & ~(ASKING | MAY.clear)) === 0 ? { ...each, kind, open, knows } : null;
   return kind === "invitation" && isOwn(secret) && isText(from) && isText(called) && (place === null || isKey(place)) ? { ...each, kind, secret, from, called, place } : null;
 }
 

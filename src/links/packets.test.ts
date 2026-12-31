@@ -13,13 +13,14 @@ const invitation: Card = { ...each, kind: "invitation", name: "Ben", secret: lon
 
 describe("a card says what a way in is [system-map: parts/links]", () => {
   test("and is read as it was written", () => {
-    for (const its of [link, { ...link, until: null, name: "" }, { ...link, kind: "window", secret: undefined }, person, { ...person, kind: "owner", may: 511, name: "" }, invitation, { ...invitation, place: way }] as Card[])
+    for (const its of [link, { ...link, until: null, name: "" }, { ...person, kind: "window", name: "" }, person, { ...person, kind: "owner", may: 511, name: "" }, invitation, { ...invitation, place: way }] as Card[])
       expect(readCard(textOfCard(its))).toEqual(JSON.parse(JSON.stringify(its)));
   });
   test("one with something on it that can't be is none", () => {
     const wrongs: [Card, object[]][] = [
       [link, [{ kind: "king" }, { may: 0 }, { may: "3" }, { may: 1.5 }, { until: "tomorrow" }, { until: undefined }, { name: 7 }, { day: undefined }, { secret: "too short" }, { secret: `${secret}x` }, { secret: null }]],
       [person, [{ open: secret }, { open: undefined }, { knows: 7 }, { knows: undefined }]],
+      [{ ...person, kind: "window" }, [{ open: undefined }, { knows: undefined }, { may: 7 }]], // a window never changes the map
       [invitation, [{ secret }, { place: "somewhere" }, { called: 7 }, { from: undefined }]],
     ];
     for (const [card, all] of wrongs) for (const wrong of all) expect([wrong, readCard(JSON.stringify({ ...card, ...wrong }))]).toEqual([wrong, null]);

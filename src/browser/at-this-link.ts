@@ -44,7 +44,7 @@ export type AtThisLink = {
 /** Why nobody can ask here any more. */
 export const whyShut = ({ isOnTheList }: Pick<ItsLink, "isOnTheList">): string =>
   isOnTheList
-    ? "In this window you can't ask or delete any more. It was good for a week, or until something changed about who gets in at this map. Open it from your own list again, and you can."
+    ? "In this window you can't ask or delete any more. It was good for a week, or until something changed about your place at this map. Open it from your own list again, and you can."
     : "This link has ended, so nobody can ask here with it any more. What you see is how it was until then. Whoever has sent the map can give you a new link.";
 
 const NOT_THERE = "What people have asked at this map can't be shown right now.";

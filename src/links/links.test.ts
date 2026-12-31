@@ -10,8 +10,8 @@ import { listName, madeOf, newName, opensCards, ownAt, theirs } from "./keys.ts"
 import { byChance, fromBase64, inBase64, inBytes, KEY, OWN } from "./letters.ts";
 import { HUB, linkTo } from "./link.ts";
 import { A_PIECE, lock, unlock, versionOf } from "./lock.ts";
-import { ALL, textOfCard, textOfMap } from "./packets.ts";
-import { openBox, openList } from "./ways.ts";
+import { ALL, MAY, textOfCard, textOfMap } from "./packets.ts";
+import { aLink, linesOf, openBox, openList } from "./ways.ts";
 
 const payments: Sent = { day: "2026-12-30", map: { "map.json": `{ "name": "Payments" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: { "why-7f3a.json": `{ "who": "Anna" }` } };
 const later: Sent = { ...payments, day: "2027-01-04", questions: {} };
@@ -670,12 +670,33 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     expect(home.files.size).toBe(0);
   });
 
-  test("a window isn't remembered: it is over with the next key, and nobody has its secret", async () => {
+  test("a window is remembered as everything else on the list, and nobody finds its secret there. When the hub has lost something, it is there again", async () => {
     const { at } = await sends();
-    await mine.linkToOpen(at);
-    expect(there(at).ways.map(({ kind }) => kind)).toEqual(["owner", "link", "window"]);
+    const back = hub.asItIs();
+    const { link } = await mine.linkToOpen(at);
+    expect(home.files.get(at)).not.toContain(linkIn(link).window);
+    back();
+    expect(await openLink(linkIn(link))).toMatchObject({ isOver: true });
     await elsewhere(hub, home).links(at);
-    expect((JSON.parse(home.files.get(at)!) as { ways: { kind: string }[] }).ways.map(({ kind }) => kind)).toEqual(["owner", "link"]);
+    expect(there(at).ways.map(({ kind }) => kind)).toEqual(["owner", "link", "window"]);
+    expect(await openLink(linkIn(link))).toEqual({ sent: { ...payments, number: 1 }, canAsk: true, canDelete: true });
+  });
+
+  test("a full list comes back, too: the oldest windows have no room there, as in the hub", async () => {
+    const { at } = await sends();
+    const { keys, me } = (await openList(at, there(at) as never, await mineAt(at)))!;
+    const links = Array.from({ length: 196 }, () => aLink({ by: me.way, may: MAY.read, until: null, name: "", day: "2026-12-30", secret: byChance(KEY) }));
+    there(at).ways.push(...(await linesOf(at, links, keys, 1)).map((line) => ({ ...line, lock: 1, came: 1, seen: 0 })));
+    there(at).changes++;
+    await mine.links(at); // this computer has seen them
+    const back = hub.asItIs();
+    const windows: string[] = [];
+    for (let i = 0; i < 4; i++) windows.push((await mine.linkToOpen(at)).link);
+    const areOpen = async () => (await Promise.all(windows.map((one) => openLink(linkIn(one))))).map((its) => !("isOver" in its));
+    expect(await areOpen()).toEqual([false, false, true, true]);
+    back();
+    await elsewhere(hub, home).links(at);
+    expect([await areOpen(), there(at).ways.length]).toEqual([[false, false, true, true], 200]);
   });
 
   test("a map and a list that don't belong together are never remembered as one, also when a new version comes while a computer looks", async () => {

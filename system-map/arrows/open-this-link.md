@@ -20,5 +20,6 @@ On the hub, the same page that shows your wiki opens a link. Whoever doesn't wan
 - With an invitation they get no map. They get what it says: which map it is, who invites them, under which name, and what they could do there. Nobody hears that they have looked.
 - They hear which version they read, and at each question and answer which one somebody had read by then. When a newer one stands there by now, they hear that, too.
 - When their link ends while the map is on their screen, they hear that nothing gets there with it any more. What they have got by then is still theirs.
+- When the map gets a new key while it is on their screen, because somebody else has gone, they notice nothing of it.
 - What came along with the map and what was asked at the link come together, and an answer stands under its question wherever that one came from.
 - What somebody with the link has written wrongly, on purpose or by mistake, hides nothing that others have written.

@@ -59,7 +59,7 @@ export async function copyOf(memory: Memory, address: string): Promise<Copy | nu
 }
 
 export const remember = (memory: Memory, address: string, { locked, ways, ...its }: Copy): Promise<void> =>
-  memory.keep(address, `${JSON.stringify({ "what this is": WHAT, ...its, locked: inBase64(locked), ways: ways.filter((line) => line.kind !== "window") })}\n`).catch(() => {});
+  memory.keep(address, `${JSON.stringify({ "what this is": WHAT, ...its, locked: inBase64(locked), ways })}\n`).catch(() => {});
 
 type Numbers = { number: number; lock: number; changes: number };
 /** Is the list of who gets in there older than this one? Whoever ends a link or brings something back makes a new key, and it has a higher number than all that they know of. So that one counts first. */
@@ -149,7 +149,7 @@ export async function asItIs({ address, place, own, first }: At): Promise<State 
   return { ...there, keys, ways, me: { way: ways[0]!.way, kind: "owner", may: ALL }, unread: [], changes, lines: there.ways, locks: [] };
 }
 
-/** Locks the map with a new key, and writes the whole list for it. Everybody on it keeps their way in, but for the windows. */
+/** Locks the map with a new key, and writes the whole list for it. Everybody on it keeps their way in. */
 async function anew(at: At, memory: Memory, there: OnTheList, { theirs, ours, without }: { theirs: Opened | null; ours: (Opened & { copy: Copy }) | null; without: string }): Promise<void> {
   // The newer map and the newer list, each by itself: another computer can have sent a version, or ended a link, since this one has looked
   const isOursTheMap = ours !== null && (ours.copy.number > there.number || (there.changes > 0 && !theirs));
@@ -157,7 +157,7 @@ async function anew(at: At, memory: Memory, there: OnTheList, { theirs, ours, wi
   const its = isOursTheMap ? await unlock(ours.copy.locked, ours.keys.map) : await textThere(at);
   if ("cannot" in its) throw new Error(its.cannot);
   const [number, nth] = [Math.max(there.number, ours?.copy.number ?? 0), Math.max(there.lock, ours?.copy.lock ?? 0) + 1];
-  const ways = isOursTheList ? ours.ways.filter((way) => stillHolds(way, today())) : (theirs?.ways ?? (await firstWays(dayIn(its.text), at.first, at.own)));
+  const ways = isOursTheList ? ours.ways : (theirs?.ways ?? (await firstWays(dayIn(its.text), at.first, at.own)));
   const older = stillNeeded({ ...theirs?.keys.ask, ...ours?.keys.ask }, there);
   await putAnew(at, memory, { number, lock: nth, text: its.text, older, ways: ways.filter(({ way }) => way !== without) }, there.changes);
 }
@@ -183,9 +183,19 @@ export async function changeList(at: At, memory: Memory, make: (state: State) =>
 /** On the day on which the map was sent its first link was made. */
 const dayIn = (text: string) => String(parsed(text).day ?? "");
 
-/** What can still stand on a list: no windows, because these end with every new key. And no invitation of somebody who has gone, or to a place that is gone. */
-const thatFit = (ways: readonly WayIn[]) =>
-  ways.filter((its) => its.kind !== "window" && (its.kind !== "invitation" || (ways.some(({ way }) => way === its.by) && (its.place === null || ways.some(({ way }) => way === its.place)))));
+/** A hub takes no longer list. */
+const MOST_WAYS = 200;
+/** What can still stand on a list: nothing that is over, and no window or invitation of somebody who has gone, or to a place that is gone. A window is over, too, when its person may do less by now than it. */
+function thatFit(ways: readonly WayIn[]): WayIn[] {
+  const there = new Map(ways.filter((its) => stillHolds(its, today())).map((its) => [its.way, its]));
+  const fit = [...there.values()].filter((its) => {
+    const whose = there.get(its.by);
+    if (its.kind === "window") return whose !== undefined && (its.may & ~whose.may) === 0;
+    return its.kind !== "invitation" || (whose !== undefined && (its.place === null || there.has(its.place)));
+  });
+  const [windows, others] = [fit.filter(({ kind }) => kind === "window"), fit.filter(({ kind }) => kind !== "window")];
+  return [...others, ...windows.slice(Math.max(0, fit.length - MOST_WAYS))]; // as in the hub, the oldest windows go first
+}
 
 /** Sends a map with its whole list and a new key. "older" are the keys for asking that something is still locked with, and "instead" is the state that it takes the place of. It is null when nothing stands there. */
 export async function putAnew({ address, place, own }: At, memory: Memory, { number, lock: nth, text, older, ways, signed }: { number: number; lock: number; text: string; older: Record<string, string>; ways: readonly WayIn[]; signed?: Signed | undefined }, instead: number | null): Promise<Awaited<ReturnType<typeof putWhole>>> {
@@ -198,11 +208,11 @@ export async function putAnew({ address, place, own }: At, memory: Memory, { num
 }
 const asListed = (nth: number) => (line: Awaited<ReturnType<typeof lineOf>>): Listed => ({ ...line, questions: 0, nameLock: line.name === undefined ? null : nth, answer: null, used: null, takes: false });
 
-/** Puts one more line on the list. Whoever comes that way has this secret. When the map gets another key in this moment, the line is made once more. */
-export async function addWay(at: At, memory: Memory, first: State, its: WayIn, secret: string): Promise<void> {
+/** Puts one more line on the list. When the map gets another key in this moment, the line is made once more. */
+export async function addWay(at: At, memory: Memory, first: State, its: WayIn): Promise<void> {
   let state: State | null = first;
   for (let round = 0; round < MOST_TRIES && state; round++) {
-    const line = await lineOf(at.address, its, state.keys, state.lock, secret);
+    const line = await lineOf(at.address, its, state.keys, state.lock, { name: state.keys.name ?? "", knows: at.own.opens.knows });
     if (await putWay(at.place, at.own.proof, line, state.lock)) {
       const copy = await copyOf(memory, at.address);
       if (copy) await remember(memory, at.address, { ...copy, changes: copy.changes && copy.changes + 1, ways: [...copy.ways, asListed(state.lock)(line)] });
