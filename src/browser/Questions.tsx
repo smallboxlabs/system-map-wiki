@@ -3,11 +3,12 @@
 import { inShort, pageAt, type Question } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { Mark } from "./Asked.tsx";
-import { some, useHere } from "./here.ts";
+import { canAsk, some, useHere } from "./here.ts";
 import { TheTeams } from "./TheTeams.tsx";
 
 export function Questions() {
-  const { map, questions, shared, sent, toTry, ways, question: open, isNew } = useHere();
+  const here = useHere();
+  const { map, questions, shared, sent, toTry, link, question: open, isNew } = here;
   /** What somebody writes in a map to try is gone when they load it again, and then its own address would lead nowhere. Its place is always there. */
   const wayTo = (q: Question) => hrefOf(toTry && isNew(q) ? `/${q.at}` : `/questions/${q.id}`);
   const isLost = (at: string) => pageAt(map, at) === undefined;
@@ -19,7 +20,7 @@ export function Questions() {
   return (
     <nav className="list" aria-label="All questions">
       <h2>{questions.length ? "Questions" : "Nobody has asked anything yet"}</h2>
-      {!questions.length && ways && <p>Click something on the map. At the foot of its page you can ask.</p>}
+      {!questions.length && canAsk(here) && <p>Click something on the map. At the foot of its page you can ask.</p>}
       {!shared && map.wiki && <p>Here stands only what was asked on this computer. What your team asks stands in <TheTeams at="questions" />.</p>}
       {groups.map(
         ({ heading, of }, i) =>
@@ -32,6 +33,7 @@ export function Questions() {
                   what would change. Where nobody has decided, the question stays.
                 </p>
               )}
+              {i === 1 && link?.isTheirs && link.is === "open" && <p className="quiet">A question can go when the map says it. Send the new version to the same link first, and delete the question then.</p>}
               <ul className="all">
                 {of.map((q) => (
                   <li key={q.id}>
@@ -47,6 +49,12 @@ export function Questions() {
               </ul>
             </section>
           ),
+      )}
+      {link && link.unread > 0 && (
+        <p className="quiet unread">
+          {some(link.unread, "thing")} here can't be read. Something else than this app has written {link.unread === 1 ? "it" : "them"}, or a newer version of it.
+          {link.isTheirs && " When it is nonsense, throw your link to ask away, and give people a new one."}
+        </p>
       )}
     </nav>
   );

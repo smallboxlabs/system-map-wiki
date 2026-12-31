@@ -72,7 +72,7 @@ export function whoWrites({ keptBy }: SystemMap, login: string, typed: string): 
 }
 
 /** Who said what, and on which day, or why that can't be kept. */
-function signed({ who: typed, day, words: said }: Answer): Answer | No {
+export function signed({ who: typed, day, words: said }: Answer): Answer | No {
   const [who, words] = [nameIn(typed), clean(said)];
   if (!words) return { cannot: "There is nothing to save yet. One sentence is enough." };
   if (words.length > MOST_LETTERS) return { cannot: "That is more than 20,000 letters. One real thing that happens is enough." };

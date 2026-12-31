@@ -3,7 +3,9 @@
 import { useEffect, useRef } from "react";
 import type { Question, Remark, SystemMap } from "../core/index.ts";
 import type { Sent as SentMap } from "../links/index.ts";
+import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings } from "./beside.ts";
+import { rememberNothing } from "./remembered.ts";
 import { IS_SENT, readBeside, useSent } from "./sent.ts";
 import { useThisPage } from "./this-page.ts";
 
@@ -11,11 +13,11 @@ import { useThisPage } from "./this-page.ts";
  * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
  * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, "toTry" says whether
  * they have sent it to try, and not only to look at, and "drawings" are its pictures. With a project's own map, the day is empty and there are none: each
- * is drawn when somebody looks at it.
+ * is drawn when somebody looks at it. "link" is there only when somebody has opened a link to ask.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; toTry: boolean; drawings: Drawings | null };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; toTry: boolean; drawings: Drawings | null; link: ItsLink | null };
 /** What the server says. When somebody has opened a link with it, on their own computer, it has only the texts, and the page reads them. */
-type Said = Omit<Everything, "sent" | "toTry" | "drawings"> | { theirs: SentMap };
+type Said = Omit<Everything, "sent" | "toTry" | "drawings" | "link"> | { theirs: SentMap };
 /** What was said last, and why there is nothing newer. */
 export type Now = { all: Everything | null; trouble: string };
 export type Wiki = Now & { /** Asks for it at once, and gives the newest. */ askNow: () => Promise<Everything | null>; ways: Ways };
@@ -24,7 +26,7 @@ const EVERY = 1000;
 const SILENT = "System Map Wiki doesn't answer. What you see is the map as it was. Start it again in the project, with npx system-map-wiki, and this page goes on by itself.";
 const SILENT_TO_ALL = "The wiki doesn't answer. What you see is the map as it was, and this page goes on by itself when it does. If your team has a login, open the wiki in another window and sign in again.";
 
-/** What stands there now. A map that somebody has sent comes from elsewhere, and stays as it is. */
+/** What stands there now. A map that somebody has sent comes from elsewhere. */
 export const useWiki: () => Wiki = IS_SENT ? useSent : useOurs;
 
 function useOurs(): Wiki {
@@ -58,10 +60,11 @@ function follow(tell: (news: Partial<Now>) => void) {
       if ("cannot" in said) return tell({ trouble: said.cannot });
       if ("theirs" in said) {
         stop(); // it stays as it was sent
+        rememberNothing();
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "", toTry: false, drawings: null }, trouble: "" });
+      tell({ all: { ...said, sent: "", toTry: false, drawings: null, link: null }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });

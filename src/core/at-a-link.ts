@@ -3,7 +3,7 @@
 // Everybody who has the link can have written a piece, with anything in it.
 
 import type { SystemMap } from "./map.ts";
-import { type Answer, clean, type Deed, fileOf, inTheirOrder, isAnswer, nameIn, NEWER, parsed, PLACE, type Question, textOf, whatComesOf } from "./questions.ts";
+import { type Answer, type Deed, fileOf, inTheirOrder, isAnswer, NEWER, parsed, PLACE, type Question, signed, textOf, whatComesOf } from "./questions.ts";
 
 /** A question has a name of its own there, and an answer stands at "<question>/<answer>". Without a text, nobody could open it. "nth" says in which order they came. */
 export type Piece = { nth: number; at: string; text: string | null };
@@ -52,11 +52,14 @@ export function atALink(came: readonly Question[], pieces: readonly Piece[]): At
 /** Before somebody answers one that came along, a copy of it goes there. The name of whoever asked can have been left out in between. */
 const isTheSame = (a: Question, b: Question) => a.at === b.at && a.words === b.words;
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** What nobody could have saved here, such as a name with a thousand letters, isn't read either. */
 function answerIn(text: string | null): Answer | null {
   const its = parsed(text ?? "");
-  if (!isAnswer(its)) return null;
-  const [who, words] = [nameIn(its.who), clean(its.words)];
-  return who && words ? { who, day: its.day, words } : null;
+  if (!isAnswer(its) || !DAY.test(its.day)) return null;
+  const said = signed(its);
+  return "cannot" in said ? null : said;
 }
 
 function questionIn(text: string | null): Question | null {
@@ -79,6 +82,6 @@ export function stepsFor(map: SystemMap, { questions, along, stands, unread }: A
     const answer = JSON.stringify(question.answers.at(-1));
     return { question, steps: places[0] ? [{ answer, to: places[0].name }] : [{ question: pieceOf(question) }, { answer }] };
   }
-  if (along.has(question.id)) return { cannot: "This question came along with the map, so it can't be deleted at the link. It goes when the map is sent again without it." };
+  if (along.has(question.id)) return { cannot: "This question came along with the map, so it stays at the link until the map is sent again without it." };
   return { question, steps: places.map(({ name, answers }) => ({ remove: name, answers })) };
 }

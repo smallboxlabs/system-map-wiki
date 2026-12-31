@@ -2,10 +2,10 @@
 
 export type { Asked, Hub } from "./hub.ts";
 export { SHORT } from "./keys.ts";
-export { HUB, isAddress, type Link, linkTo, NO_KEY, readLink } from "./link.ts";
+export { HALF, HUB, isAddress, type Link, linkTo, NO_KEY, readLink } from "./link.ts";
 export { markOf, type No } from "./lock.ts";
 export { type Looked, type Mine, type Stands, whatIsMine } from "./mine.ts";
 export { openLink, wasOpened } from "./open.ts";
 export { newKey, readKey, textOfKey } from "./own-key.ts";
 export type { Kept, Sent } from "./packets.ts";
-export { type AtTheLink, atTheLink, type Piece, type Step } from "./said.ts";
+export { type AtTheLink, atTheLink, MOST_QUESTIONS, type Piece, type Step } from "./said.ts";

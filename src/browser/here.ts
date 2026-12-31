@@ -3,6 +3,7 @@
 import { createContext, use } from "react";
 import { partNamed, type Question, type SystemMap } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
+import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings } from "./beside.ts";
 import type { Ways } from "./server.ts";
 
@@ -17,6 +18,8 @@ export type Here = {
   sent: string;
   /** Has somebody sent it to try? Then what people write here stays on this page, and nobody else sees it. */
   toTry: boolean;
+  /** The link to ask that somebody has opened. Null, when it was another one, or none. */
+  link: ItsLink | null;
   /** What somebody can do here with a question. Null in a map that was only sent to look at. */
   ways: Ways | null;
   /** All pictures of such a map. They were drawn beside the page already. */
@@ -47,6 +50,9 @@ export function useLinks() {
   const { paper } = useHere();
   return (page: string, address = `/${page}`) => (!paper ? hrefOf(address) : paper.has(page) ? `#${page}` : undefined);
 }
+
+/** Can somebody ask here? When their link was thrown away, the ways are still there for what they have typed, but nothing gets through any more. */
+export const canAsk = ({ ways, link }: Here): boolean => ways !== null && link?.is !== "shut";
 
 /** The day it is for whoever sits here. */
 export const todayInWords = (): string => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date());

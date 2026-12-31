@@ -9,6 +9,8 @@ import { A_PIECE, lock, unlock } from "./lock.ts";
 
 /** A question stands at a name of its own, and an answer at "<question>/<answer>". Without a text it can't be opened, or it isn't in its place. "nth" is its number: they come in this order. */
 export type Piece = { nth: number; at: string; text: string | null };
+/** So many questions can be open at one map. The hub says no to one more. */
+export const MOST_QUESTIONS = 100;
 /** One after the other. An answer that doesn't say where it goes is for the question that has just gone there. */
 export type Step = { question: string } | { answer: string; to?: string } | { remove: string; answers: number };
 

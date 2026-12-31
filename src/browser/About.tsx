@@ -2,7 +2,8 @@
 
 import { dayInWords, opensAt, type Page } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
-import { useHere } from "./here.ts";
+import { whyShut } from "./at-this-link.ts";
+import { type Here, useHere } from "./here.ts";
 import { Sections, Top } from "./Page.tsx";
 import { Said } from "./Said.tsx";
 import { IS_SENT } from "./sent.ts";
@@ -22,12 +23,24 @@ export const Labs = () => (
   </a>
 );
 
+/** Where a map comes from that somebody has sent, and what whoever has opened it can do with it. */
+function whereItComesFrom({ sent, toTry, link }: Here): string {
+  const day = dayInWords(sent);
+  if (link?.isTheirs) {
+    const its = `This is your map, as you sent it on ${day}. When you send a new version, the same link shows it.`;
+    return `${its} ${link.is === "shut" ? whyShut(link) : "Everybody who has your link to ask can ask and answer here, under any name, and nobody checks it. When the map has the answer, delete the question, and there is room for the next one."}`;
+  }
+  const its = `Somebody has sent this map, as it was on ${day}. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI`;
+  if (toTry) return `${its}, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does.`;
+  if (link?.is === "shut") return `${its}, and make a PDF. ${whyShut(link)}`;
+  if (link) return `${its}, make a PDF, ask and answer. Everybody who has this link can do the same, under any name, and nobody checks it. When the map has the answer, whoever has sent it deletes the question.`;
+  return `${its}, and make a PDF. Nobody can change anything here.${IS_SENT ? " To ask something, you need a link to ask from whoever has sent it." : ""}`;
+}
+
 export function About() {
-  const { map, shared, you, sent, toTry } = useHere();
+  const here = useHere();
+  const { map, shared, you, sent, link } = here;
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
-  const canDo = toTry
-    ? "You can look at all of it, take a picture to your AI, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does."
-    : "You can look at all of it, take a picture to your AI, and make a PDF. Nobody can change anything here.";
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
   return (
     <>
@@ -55,7 +68,7 @@ export function About() {
       <h3>{sent ? "Where it comes from" : "How it stays up to date"}</h3>
       <p>
         {sent
-          ? `Somebody has sent this map, as it was on ${dayInWords(sent)}. When they send a new version, the same link shows it. ${canDo}`
+          ? whereItComesFrom(here)
           : `Whoever can open this wiki can ask, answer and delete, under ${whose} Your team decides what the map says. When the map has the answer, the question is deleted. ${map.keptBy} can help you with the map.`}
         {map.instructions && (
           <>
@@ -66,7 +79,7 @@ export function About() {
       </p>
       {IS_SENT && (
         <p>
-          The map was locked before it was sent here, and only its link opens it. <a href="/about">What we keep, and how to report a map</a>
+          The map was locked before it was sent here, and {link ? "so is everything that people write here. Only the link opens it." : "only its link opens it."} <a href="/about">What we keep, and how to report a map</a>
         </p>
       )}
       <h3>About System Map Wiki</h3>

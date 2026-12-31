@@ -239,9 +239,9 @@ describe("questions --at-the-link, for Claude and other programs [system-map: ev
 
   test("when one of them can't be done, nothing is, and it says why", async () => {
     const { folder, toAsk } = await sent();
-    const { first, line } = await doThere(folder, [{ at: "parts/dask", who: "Anna", words: "Why?" }, { delete: NOBODY_COMES, answers: 1 }, { to: "never-asked-1", who: "Anna", words: "Yes." }, { at: "parts/desk", who: "Anna", words: "Why?" }]);
+    const { first, line } = await doThere(folder, [{ at: "parts/dask", who: "Anna", words: "Why?" }, { delete: NOBODY_COMES, answers: 1 }, { delete: NOBODY_COMES, answers: 0 }, { to: "never-asked-1", who: "Anna", words: "Yes." }, { at: "parts/desk", who: "Anna", words: "Why?" }]);
     expect([first.status, first.says, line]).toEqual([1, "", undefined]);
-    expect(first.complains).toMatch(/^Nothing is done, because of this in to-ask\.json:\n\n1\. .*Did you mean parts\/desk\?\n2\. (?:This question came along with the map, so it can't be deleted at the link\.|Somebody has added something in the meantime).*\n3\. This question isn't there any more\.$/);
+    expect(first.complains).toMatch(/^Nothing is done, because of this in to-ask\.json:\n\n1\. .*Did you mean parts\/desk\?\n2\. Somebody has added something in the meantime, .*\n3\. This question came along with the map, so it stays at the link until the map is sent again without it\.\n4\. This question isn't there any more\.$/);
     expect(readLink(toAsk)).toHaveProperty("asks");
     expect(heardThere("PUT")).toHaveLength(2); // both only let people ask
   });

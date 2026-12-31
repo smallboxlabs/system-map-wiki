@@ -1276,6 +1276,10 @@ input {
   display: none;
 }
 
+.list .unread {
+  margin-top: 16px;
+}
+
 .list .all .mark {
   position: absolute;
   left: 0;

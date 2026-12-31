@@ -1,57 +1,27 @@
-// A map that somebody has sent, opened by its link. The page is the built one. It stands on a hub that isn't on the internet, and says what it was asked.
+// A map that somebody has sent, opened by its link to read.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
-import { type Page, test as plain } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { forOthers } from "../../src/core/index.ts";
 import { newKey, whatIsMine } from "../../src/links/index.ts";
 import { openDoor } from "../../src/server/index.ts";
-import { aHub, type Hub } from "../a-hub.ts";
+import type { Hub } from "../a-hub.ts";
 import { pretend } from "../a-project.ts";
 import { and, askedIn, but, neverEnds, oldAndNew, roomBooking, root } from "../maps.ts";
-import { allQuestions, expect, inThePicture, look, seesNothingWrong, theField, theList, theQuestion, theWay, watching } from "./open.ts";
+import { asSomebody, everythingHeard, type Given, NAME, NO_SKIPPING, PAGE, rooms, test } from "./a-link.ts";
+import { allQuestions, expect, inThePicture, look, seesNothingWrong, theField, theList, theQuestion, theWay } from "./open.ts";
 
-const PAGE = path.join(root, "dist/page");
-const NAME = "An example: booking a meeting room";
 const FREE = "room-2-was-free-and-somebody-sat-in-it-mxor0qyo";
-const rooms = askedIn("examples/room-booking");
-
-type Given = { map?: Record<string, string>; questions?: Record<string, string>; day?: string; toTry?: true };
-const test = plain.extend<{ hub: Hub; send: (given?: Given) => Promise<string>; watched: (page: Page) => void }>({
-  hub: async ({}, use) => {
-    const hub = await aHub({ page: PAGE });
-    await use(hub);
-    await hub.close();
-  },
-  /** Sends a map as the command does, and gives the link. */
-  send: async ({ hub }, use) => {
-    const mine = whatIsMine(newKey(), { address: hub.address });
-    await use(async ({ map = roomBooking, questions = rooms, day = "2026-12-28", ...toTry } = {}) => (await mine.send(await mine.newAddress(), "A map", { day, map, questions, ...toTry }, { isNew: true })).link);
-  },
-  watched: watching,
-  // the hub comes first, so it is closed last
-  context: async ({ hub: _, context }, use) => use(context),
-  page: async ({ page, watched }, use) => {
-    watched(page);
-    await use(page);
-  },
-});
 
 /** An address where nothing stands. */
 const nowhere = () => whatIsMine(newKey(), { address: "https://hub.example" }).newAddress();
 const TOO_LONG = "This map takes too long to read, so the page has stopped. Ask whoever has sent it for a smaller one.";
 
-/** Every page of a sent map has an address behind the #. That rule takes such a link for one that skips something on the same page. */
-const NO_SKIPPING = ["skip-link"];
-
 const keyIn = (link: string) => link.split("#")[1]!;
-/** Every address that the hub was asked for by now, and everything that came with it. */
-const everythingHeard = (hub: Hub) => hub.heard.map((h) => `${h.method} ${h.url} ${JSON.stringify(h.headers)} ${h.body.toString("latin1")}`);
 /** What it was asked besides the page and its files. */
 const askedForMaps = (hub: Hub) => hub.heard.filter((h) => h.path.startsWith("/api/") && h.method !== "PUT").map((h) => `${h.method} ${h.path}`);
-/** A program that looks after the page says so. This is somebody. */
-const asSomebody = (page: Page) => page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
 
 /** At which heights something stands on the first page of a PDF. */
 function heightsOnFirstPage(file: Buffer): number[] {
@@ -158,6 +128,19 @@ test("there is nothing to ask, to answer or to delete, and this browser remember
   await expect(page.locator("form, input, textarea")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Ask|Answer|Delete/ })).toHaveCount(0);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, ""]);
+});
+
+test("where somebody looks for the field to ask, it says that this link is only to read, and what helps [system-map: parts/browser]", async ({ page, send }) => {
+  const link = await send();
+  await page.goto(`${link}/arrows/which-rooms-are-free`);
+  await expect(page.locator(".page > .ask")).toHaveText("This link is only to read. To ask here, you need a link to ask from whoever has sent it.");
+  await seesNothingWrong(page, "an arrow of a map that is only to read", NO_SKIPPING);
+  await page.goto(link);
+  await expect(page.getByRole("article")).toContainText("You can look at all of it, and nobody can change it here. To ask something, you need a link to ask from whoever has sent it.");
+  await expect(page.getByRole("article")).not.toContainText("At the foot of its page you can ask.");
+  await page.getByRole("button", { name: "How to read this map" }).click();
+  await expect(page.getByRole("article")).toContainText("Nobody can change anything here. To ask something, you need a link to ask from whoever has sent it.");
+  await expect(page.locator(".page > .ask")).toHaveCount(0); // beside the map there is nothing to ask at
 });
 
 test.describe("a map that somebody has sent to try [system-map: parts/browser]", () => {
@@ -556,9 +539,10 @@ test.describe("opened by the program on their own computer, without our page [sy
       await page.goto(`${address}/arrows/which-rooms-are-free`);
       await expect(page).toHaveTitle(`Which rooms are free? · ${NAME}`);
       await expect(theQuestion(page, "Room 2 was free")).toContainText("1 answer");
-      await expect(page.locator("form, input, textarea")).toHaveCount(0);
+      await expect(page.locator("form, input, textarea, .page > .ask")).toHaveCount(0);
       await page.getByRole("button", { name: "How to read this map" }).click();
       await expect(page.getByRole("article")).toContainText("28 December 2026");
+      await expect(page.getByRole("article")).not.toContainText("a link to ask"); // they have no link in front of them
       await page.waitForTimeout(1500); // an own wiki is asked once a second
       expect(asked.filter((its) => its.includes("/api/"))).toEqual(["GET /api/map"]);
     });
@@ -623,14 +607,30 @@ test("a map that can't be read says so, or shows what there is. Nobody waits for
   }
 });
 
+type Kept = { own: string; address: string; says: { name: string; questions: number }; standsAt: Record<string, string>; asked: { link: string; asks: string; deletes: string; seen: number; said: { nth: number; at: string; locked: string }[]; says: string[] } };
+const keptOn = (day: string): Kept => JSON.parse(readFileSync(path.join(root, `tests/sent/${day}.json`), "utf8"));
+
 test("a map that was sent on the first day opens in this version, too", async ({ page, hub }) => {
-  const { own, address, says, standsAt } = JSON.parse(readFileSync(path.join(root, "tests/sent/2026-12-30.json"), "utf8")) as { own: string; address: string; says: { name: string; questions: number }; standsAt: Record<string, string> };
+  const { own, address, says, standsAt } = keptOn("2026-12-30");
   for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, { locked: Buffer.from(locked, "base64"), opened: 0 });
   const theirs = whatIsMine(own, { address: hub.address });
   expect((await theirs.all()).map((m) => m.address)).toContain(address);
   await page.goto(await theirs.linkTo(address));
   await expect(page).toHaveTitle(says.name);
   await expect(page.getByRole("button", { name: /^Questions/ })).toHaveText(`Questions ${says.questions}`);
+});
+
+test("and so does the first link to ask, with everything that people had said there", async ({ page, hub }) => {
+  const { address, says, standsAt, asked } = keptOn("2026-12-31");
+  for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, { locked: Buffer.from(locked, "base64"), opened: 0 });
+  hub.asking.set(`maps/${address}`, { ...asked, last: asked.said.length, said: asked.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })) });
+  await page.goto(`${asked.link.replace(/^https:\/\/[^/]+/, hub.address)}/parts/new-system`);
+  await expect(page.locator("#title")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Questions/ })).toHaveText(`Questions ${says.questions + 1}`);
+  const both = theQuestion(page, "How long do both of them run at the same time?");
+  await expect(both).toContainText("Until nobody opens the old one any more.");
+  await expect(both).toContainText("Then somebody has to count that.");
+  await expect(theField(page)).toBeVisible();
 });
 
 test("where the page never begins, such as in an old browser, somebody reads that, and not at once", async ({ page, send }) => {

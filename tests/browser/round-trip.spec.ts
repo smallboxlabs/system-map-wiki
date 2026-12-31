@@ -80,7 +80,7 @@ test("what somebody else does in the moment in which I save something is news to
   await theQuestion(page, DATE).getByLabel("An answer").fill("It waits.");
   await theQuestion(page, DATE).getByRole("button", { name: "Answer", exact: true }).click();
   answered();
-  await expect(news).toHaveText("New: Ben asks. Who is told?", within(2));
+  await expect(news).toHaveText("Saved.New: Ben asks. Who is told?", within(2)); // first what they have done, and then what others have
   await expect(theQuestion(page, DATE).locator(".answer .words")).toHaveText("It waits.");
 
   const deleted = await held();
@@ -88,7 +88,7 @@ test("what somebody else does in the moment in which I save something is news to
   await theQuestion(page, DATE).getByRole("button", { name: "Delete this question" }).click();
   await theQuestion(page, DATE).getByRole("button", { name: "Delete it" }).click();
   deleted();
-  await expect(news).toHaveText("New: Ben asks. And at night?", within(2));
+  await expect(news).toHaveText("Deleted.New: Ben asks. And at night?", within(2));
   await expect(theQuestion(page, DATE)).toHaveCount(0);
 });
 

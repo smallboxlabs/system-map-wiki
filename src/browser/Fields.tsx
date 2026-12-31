@@ -34,7 +34,7 @@ const isSendingKey = (e: KeyboardEvent) => e.key === "Enter" && (e.ctrlKey || e.
 
 /** One field, and a name when no login gives it. It is one line until somebody comes to it. What they type is never lost: when it can't be saved, it stays. */
 export function Field({ field, label, placeholder, isShort = false, by, does, typed, send, onSaved, className }: OneField) {
-  const { map, shared, you, toTry, open: page } = useHere();
+  const { you } = useHere();
   const words = typed.words(field);
   const [isOpen, setIsOpen] = useState(words !== "");
   const [isSending, setIsSending] = useState(false);
@@ -94,8 +94,7 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
             </p>
           )}
           <p className="quiet">
-            {toTry ? "This map is here to try. Nobody else sees what you write, and it is gone when you load this page again." : shared ? "Everybody who can open this wiki can see it." : "It stays on this computer."}
-            {!shared && map.wiki && <> To reach your team, write it in <TheTeams at={page} />.</>}
+            <HowFarItGoes />
           </p>
           <button type="submit" className="do" aria-disabled={isSending}>
             {isSending ? "Saving" : does}
@@ -105,6 +104,14 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
       <Cannot says={cannot} />
     </form>
   );
+}
+
+function HowFarItGoes() {
+  const { map, shared, toTry, link, open } = useHere();
+  if (toTry) return "This map is here to try. Nobody else sees what you write, and it is gone when you load this page again.";
+  if (link) return `Everybody who has ${link.isTheirs ? "your link to ask" : "this link"} can read it. Nobody checks the name.`;
+  if (shared) return "Everybody who can open this wiki can see it.";
+  return <>It stays on this computer.{map.wiki && <> To reach your team, write it in <TheTeams at={open} />.</>}</>;
 }
 
 export const Cannot = ({ says }: { says: string }) =>

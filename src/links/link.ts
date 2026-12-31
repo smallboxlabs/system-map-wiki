@@ -27,7 +27,7 @@ export const isAddress = (letters: string): boolean => ADDRESS.test(letters);
 
 const NO_LINK = `This is no link to a map. One looks like this: ${HUB}/ and 22 letters, then a # and 22 more.`;
 export const NO_KEY = "This link isn't complete. The key is missing, which stands behind the #. Ask for the whole link again.";
-const HALF = "This link isn't complete. A part of what stands behind the - is missing. Ask for the whole link again.";
+export const HALF = "This link isn't complete. A part of what stands behind the - is missing. Ask for the whole link again.";
 
 /** Safe from others on its way. On one's own computer there is no way. */
 const IS_SAFE = /^(?:https:\/\/[^/]+|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)$/;

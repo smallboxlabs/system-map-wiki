@@ -3,14 +3,28 @@
 import { dayInWords, inShort, opensAt, partNamed, sentence } from "../core/index.ts";
 import { HOW_TO_READ, Labs, WhatItIs } from "./About.tsx";
 import { hrefOf } from "./address.ts";
-import { some, useHere } from "./here.ts";
+import { whyShut } from "./at-this-link.ts";
+import { canAsk, type Here, some, useHere } from "./here.ts";
 import { Top, WordsHere } from "./Page.tsx";
 import type { Mine } from "./remembered.ts";
 import { Said } from "./Said.tsx";
+import { IS_SENT } from "./sent.ts";
+
+/** What a map is that somebody has sent, and what whoever has opened it can do there. */
+function whatItIs({ sent, toTry, link }: Here): string {
+  const day = dayInWords(sent);
+  if (toTry) return `This map is here to try, as it was on ${day}. You can ask, answer and delete. Nobody else sees that, and it is gone when you load this page again.`;
+  if (link?.isTheirs) return `This is your map, as you sent it on ${day}. ${link.is === "shut" ? whyShut(link) : "Whoever has your link to ask can ask and answer here, and only you can delete."}`;
+  const what = `Somebody has sent this map, as it was on ${day}.`;
+  if (link?.is === "shut") return `${what} You can look at all of it. ${whyShut(link)}`;
+  if (link) return `${what} You can ask and answer in it, and everybody who has this link can read that. Nobody can change the map here.`;
+  return `${what} You can look at all of it, and nobody can change it here.${IS_SENT ? " To ask something, you need a link to ask from whoever has sent it." : ""}`;
+}
 
 /** What the system is about, in the team's own words. When they tell it step by step, the picture has the same numbers. "gone" are questions that somebody asked here, and that stand there no more. */
 export function Start({ gone }: { gone: readonly Mine[] }) {
-  const { map, questions, sent, toTry, ways } = useHere();
+  const here = useHere();
+  const { map, questions, sent } = here;
   const whole = partNamed(map, opensAt(map)); // the part that stands open at first
   const answered = questions.filter((q) => q.answers.length);
   return (
@@ -24,7 +38,7 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
       {whole && <div className="steps">{whole.before.length ? <Said of={whole.before} /> : <p>{sentence(whole.responsibleFor)}</p>}</div>}
       {whole && <WordsHere on={whole} />}
       <h3>Now try it</h3>
-      <p>Click an arrow, and read what you can count on there. {ways && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>
+      <p>Click an arrow, and read what you can count on there. {canAsk(here) && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>
       {answered.length === 1 && (
         <p>
           1 question has an answer: <a href={hrefOf(`/questions/${answered[0]!.id}`)}>{inShort(answered[0]!.words)}</a>
@@ -40,11 +54,7 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
       </p>
       {sent && (
         <>
-          <p>
-            {toTry
-              ? `This map is here to try, as it was on ${dayInWords(sent)}. You can ask, answer and delete. Nobody else sees that, and it is gone when you load this page again.`
-              : `Somebody has sent this map, as it was on ${dayInWords(sent)}. You can look at all of it, and nobody can change it here.`}
-          </p>
+          <p>{whatItIs(here)}</p>
           <p>
             It was made with System Map Wiki, which is free and open source, and built by <Labs />. <WhatItIs />
           </p>

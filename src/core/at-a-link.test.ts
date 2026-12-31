@@ -57,7 +57,7 @@ describe("what stands at a link [system-map: events/somebody-asks-at-a-link, arr
   });
 
   test("what can't be read hides nothing, and is counted", () => {
-    const broken = [null, "", "{", "[]", "null", "5", {}, { ...text, id: "../x" }, { ...text, id: "a".repeat(200) }, { ...text, at: "claude.md" }, { ...text, words: 5 }, { ...text, words: " " }, { ...text, who: "\u202E" }, { ...text, day: 7 }, { ...text, id: "constructor.json" }];
+    const broken = [null, "", "{", "[]", "null", "5", {}, { ...text, id: "../x" }, { ...text, id: "a".repeat(200) }, { ...text, at: "claude.md" }, { ...text, words: 5 }, { ...text, words: " " }, { ...text, who: "\u202E" }, { ...text, day: 7 }, { ...text, id: "constructor.json" }, { ...text, day: "yesterday" }, { ...text, day: `2026-12-31${" ".repeat(9)}x` }, { ...text, who: "x".repeat(101) }, { ...text, words: "x".repeat(20_001) }];
     for (const one of broken) {
       const its = atALink([came], there([N1, one], [`${N1}/${N3}`, said("Ben", "What?")], [N2, text], [`${N2}/${N4}`, one === null ? null : { who: "Ben" }]));
       expect([one, its.questions.map((q) => [q.words, q.answers.length]), its.unread]).toEqual([one, [["And at night?", 0], ["Who pays?", 1]], { questions: [{ delete: N1, answers: 1 }], answers: 1 }]);
@@ -103,7 +103,7 @@ describe("what somebody does there [system-map: arrows/here-is-my-question, arro
   });
 
   test("one that came along can't be deleted there, because the next one who opens the link would see it again", () => {
-    expect(did(its, { delete: came.id, answers: 1 })).toBe("This question came along with the map, so it can't be deleted at the link. It goes when the map is sent again without it.");
+    expect(did(its, { delete: came.id, answers: 1 })).toBe("This question came along with the map, so it stays at the link until the map is sent again without it.");
     const answered = atALink([came], there([N1, copyOf(came)]));
     expect(did(answered, { delete: came.id, answers: 1 })).toMatch(/^This question came along/);
   });

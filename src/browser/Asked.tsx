@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type Answer, dayInWords, inShort, named, type Question, whoKnows } from "../core/index.ts";
 import { Cannot, Field, type Typed } from "./Fields.tsx";
-import { some, useHere } from "./here.ts";
+import { canAsk, some, useHere } from "./here.ts";
 import type { Ways } from "./server.ts";
 import { keyboardTo } from "./sight.ts";
 
@@ -33,10 +33,13 @@ export function Asked({ of, doing }: { of: readonly Question[]; doing: Doing }) 
   );
 }
 
+const CAME_ALONG = "This question came along with the map, so it stays here until you send the map again without it.";
+
 const inARow = (names: string[]) => [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" or ");
 
 function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing }) {
-  const { map, questions, ways } = useHere();
+  const here = useHere();
+  const { map, questions, ways, link } = here;
   const first = inShort(q.words);
   const more = q.words.startsWith(first) ? q.words.slice(first.length).trim() : q.words; // what stands above already isn't said twice, when the words begin with it
   const isThere = questions.some((x) => x.id === q.id);
@@ -57,12 +60,12 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
             <Said key={i} id={answerAt(q.id, i + 1)} by={a} />
           ))}
           {!isThere ? (
-            <TooLate words={doing.typed.words(q.id)} onTaken={() => doing.typed.onWords(q.id, "")} />
+            <TooLate isShut={link?.is === "shut"} words={doing.typed.words(q.id)} onTaken={() => doing.typed.onWords(q.id, "")} />
           ) : (
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
-              {ways && <Reply q={q} ways={ways} doing={doing} />}
-              {ways && <Delete q={q} ways={ways} doing={doing} />}
+              {ways && (canAsk(here) || doing.typed.words(q.id)) && <Reply q={q} ways={ways} doing={doing} />}
+              {ways && (!link || link.isTheirs) && (link?.along.has(q.id) ? <p className="quiet">{CAME_ALONG}</p> : <Delete q={q} ways={ways} doing={doing} />)}
             </>
           )}
         </>
@@ -98,10 +101,10 @@ const Reply = ({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) =>
   />
 );
 
-/** Somebody has deleted the question while an answer was being typed. The words stay until they are taken away. */
-const TooLate = ({ words, onTaken }: { words: string; onTaken: () => void }) => (
+/** Somebody has deleted the question while an answer was being typed, or thrown away the link to ask, and all questions with it. The words stay until they are taken away. */
+const TooLate = ({ isShut, words, onTaken }: { isShut: boolean; words: string; onTaken: () => void }) => (
   <div className="late" role="alert">
-    <p>Somebody has deleted this question in the meantime, so your answer can't be saved here. These are your words:</p>
+    <p>{isShut ? "The link to ask was thrown away" : "Somebody has deleted this question"} in the meantime, so your answer can't be saved here. These are your words:</p>
     <blockquote className="words">{words}</blockquote>
     <button type="button" className="or" onClick={onTaken}>
       Throw them away
