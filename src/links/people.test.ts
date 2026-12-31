@@ -310,6 +310,9 @@ describe("somebody goes", () => {
     await letIn(ben!, "Ben", ASK, maria!);
     await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
     const knew = (await openList(at, there() as never, await ownAt(maria!.own, hub.address, at)))!;
+    const opensNow = async () => "text" in (await unlock(new Uint8Array(there().locked), knew.keys.map));
+    const herBox = async () => Promise.all(there().ways.map(async ({ way, box }) => openBox(at, way, there().lock, fromBase64(box), (await ownAt(maria!.own, hub.address, at)).opens)));
+    expect([await opensNow(), (await herBox()).filter(Boolean).length]).toEqual([true, 1]); // as long as she is there
     expect(await anna!.mine.takeOff(at, await lineOf("Maria"), { withQuestions: false })).toEqual({ but: null, letIn: ["Ben"], knew: ["", "For the guests"] });
     expect(await namesOf(anna!.mine)).toEqual(["owner", "person Ben"]);
     await anna!.mine.send(at, "Room booking", later, { instead: 1 });
