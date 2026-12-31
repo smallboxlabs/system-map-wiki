@@ -21,16 +21,21 @@ export type Kept = { address: string; name: string; day: string; number?: number
 /** A browser that somebody has connected, such as the one on their phone: its key, how it is called, and since when. */
 export type Connected = { key: string; name: string; day: string };
 
+/** Another spare key of somebody, before they have typed it: the half with which a hub checks what it signs, and the first day on which it counts, in days since 1970. */
+export type Waiting = { signer: string; from: number };
+/** And on a list that only that one finds stands which key is the one of now. */
+export type Before = { key: string; nth: number; signer: string };
+
 /** "me" is the name under which they invite others. "browsers" are the ones that they have connected. "over" is the day on which its key was over, because somebody was locked out with their spare key. And everything that a newer version of this app has written into the list: that one needs it again, so whoever changes the list keeps all of it. */
-export type List = { maps: Kept[]; me: string; over?: string; /** They have written down their spare key, and it lies on no computer of theirs any more. */ isOnPaper?: true; /** They have no computer with the app, and their key lies in a browser. */ isInABrowser?: true; browsers: Connected[]; others: unknown[]; more: Record<string, unknown> };
+export type List = { maps: Kept[]; me: string; over?: string; /** They have written down their spare key, and it lies on no computer of theirs any more. */ isOnPaper?: true; /** They have no computer with the app, and their key lies in a browser. */ isInABrowser?: true; next?: Waiting; before?: Before; browsers: Connected[]; others: unknown[]; more: Record<string, unknown> };
 export const EMPTY: List = { maps: [], me: "", browsers: [], others: [], more: {} };
 
 export const textOfMap = (sent: Sent): string => JSON.stringify({ is: "map", ...sent });
 /** So it stands on somebody's own list, on their card and in what they leave there: their key lies in a browser. */
 const inABrowser = ({ isInABrowser }: { isInABrowser?: true }) => isInABrowser && { key: IN_A_BROWSER };
 const isInABrowser = (key: unknown) => key === IN_A_BROWSER && ({ isInABrowser: true } as const);
-export const textOfList = ({ maps, me, over, isOnPaper, browsers, others, more, ...its }: List): string =>
-  JSON.stringify({ ...more, is: "list", ...(me && { me }), ...(over && { over }), ...(isOnPaper && { spare: ON_PAPER }), ...inABrowser(its), ...(browsers.length && { browsers }), maps: [...others, ...maps] });
+export const textOfList = ({ maps, me, over, isOnPaper, next, before, browsers, others, more, ...its }: List): string =>
+  JSON.stringify({ ...more, is: "list", ...(me && { me }), ...(over && { over }), ...(isOnPaper && { spare: ON_PAPER }), ...inABrowser(its), ...(next && { next }), ...(before && { before }), ...(browsers.length && { browsers }), maps: [...others, ...maps] });
 const [ON_PAPER, IN_A_BROWSER] = ["on paper", "in a browser"];
 
 /** A map on the page of a connected browser: what it is called, what this browser may do there, and the link with which it opens it. Null: that one opens only on a computer. */
@@ -49,6 +54,8 @@ export const isNumber = (x: unknown): x is number => Number.isSafeInteger(x) && 
 const isKept = (x: unknown): x is Kept =>
   isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && [x.version, x.as, x.hub].every((its) => ["string", "undefined"].includes(typeof its)) && [x.number, x.lock].every((n) => n === undefined || isNumber(n));
 
+const isWaiting = (x: unknown): x is Waiting => isObject(x) && isText(x.signer) && isNumber(x.from);
+const isBefore = (x: unknown): x is Before => isObject(x) && isOwn(x.key) && isNumber(x.nth) && isText(x.signer);
 const isConnected = (x: unknown): x is Connected => isObject(x) && isOwn(x.key) && [x.name, x.day].every(isText);
 
 export function parsed(text: string): Record<string, unknown> {
@@ -79,7 +86,7 @@ export const asSent = ({ day, map, questions, toTry, number }: Record<string, un
   typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }), ...(isNumber(number) && { number }) } : null;
 
 export function readList(text: string): List | null {
-  const { is, maps, me, over, spare, key, browsers, ...more } = parsed(text);
+  const { is, maps, me, over, spare, key, next, before, browsers, ...more } = parsed(text);
   if (is !== "list" || !Array.isArray(maps)) return null;
   return {
     maps: maps.filter(isKept),
@@ -87,6 +94,8 @@ export function readList(text: string): List | null {
     ...(typeof over === "string" && DAY.test(over) && { over }),
     ...(spare === ON_PAPER && { isOnPaper: true }),
     ...isInABrowser(key),
+    ...(isWaiting(next) && { next }),
+    ...(isBefore(before) && { before }),
     browsers: Array.isArray(browsers) ? browsers.filter(isConnected) : [],
     others: maps.filter((one) => !isKept(one)),
     more,

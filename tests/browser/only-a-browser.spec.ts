@@ -170,7 +170,7 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   expect(now).not.toBe(before);
   await mine(other, hub);
   await typesIt(other, before);
-  await expect(theAlert(other)).toContainText("This spare key opens nothing any more. A newer one has taken its place");
+  await expect(theAlert(other)).toContainText("This spare key opens nothing any more. Another one has taken its place");
   await typesIt(other, now);
   await press(other, "No, only show them here");
   await expect(theirMaps(other)).toHaveText([NAME]);

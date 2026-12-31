@@ -4,7 +4,7 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, atTheLink, changedKey, type Found, goOn, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
+import { ALL, type Asked, asSent, atTheLink, changedKey, dayOn, type Found, goOn, hasCome, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { WRITE_IT_DOWN } from "./me.ts";
@@ -283,6 +283,19 @@ export const whatIsWrong = ({ is, number, isBack }: Looked): string => (isBack ?
 
 const talkOf = (asked: Asked | null) => (asked?.questions || asked?.fresh ? `${some(asked.questions, "question")} ${asked.questions === 1 ? "is" : "are"} open there.${asked.fresh ? ` ${some(asked.fresh, "thing")} ${asked.fresh === 1 ? "is" : "are"} new since you have opened it last.` : ""}` : "");
 
+/** Another spare key of theirs, when one waits at any of their maps: the first day on which it counts. */
+function theNext(stands: ReadonlyMap<string, Looked>): { from: string; counts: boolean } | null {
+  const days = [...stands.values()].flatMap(({ waits }) => waits ?? []);
+  return days.length ? { from: dayOn(Math.min(...days)), counts: hasCome(Math.min(...days)) } : null;
+}
+/** They read it each time, also when they have asked for it themselves: only they can know that nobody else has. */
+function aboutTheNext({ from, counts }: NonNullable<ReturnType<typeof theNext>>): string {
+  const notYou = (where: string) => `If you haven't asked for it, somebody else has your key. Then lock them out ${where}, with the spare key that you have`;
+  return counts
+    ? `Another spare key of yours counts since ${dayInWords(from)}. Type it once, and the one from before opens nothing any more: npx system-map-wiki me\n${notYou("there")}.`
+    : `Another spare key of yours counts from ${dayInWords(from)}. Until then only the one from before locks out a computer.\n${notYou("now")}: npx system-map-wiki me`;
+}
+
 /** "files" is the project that somebody stands in, when it has a map. The links themselves stand only behind the short names that somebody asks for: whoever has them can open the maps. */
 export async function links(files: Files | null, around: Around): Promise<boolean> {
   const { say } = around;
@@ -293,23 +306,24 @@ export async function links(files: Files | null, around: Around): Promise<boolea
     return true;
   }
   const [stands, itsOwn] = [await me.look(all), await files?.address()];
+  const next = theNext(stands);
   const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, `${whatIsWrong(stands.get(m.address)!)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
   const first = short(all[0]!);
   const theName = all.length > 1 ? "the short name of each" : "its short name";
   const group = (these: readonly Found[], says: string) => (these.length ? [`${says} ${some(these.length, "map")}${these.length > 1 ? ", the last one first" : ""}:\n\n${linesOf(these).join("\n")}`] : []);
   const groups = [...group(all.filter((m) => !m.as), "You have sent"), ...group(all.filter((m) => m.as), "Others have let you in at")];
-  say(`${groups.join("\n\n")}\n\nIn front stands ${theName}.\nTo see its links: npx system-map-wiki links ${first}\nFor one with which people can also ask: npx system-map-wiki links ${first} --to-ask\nTo take it back: npx system-map-wiki take-back ${first}`);
+  say(`${groups.join("\n\n")}\n\nIn front stands ${theName}.\nTo see its links: npx system-map-wiki links ${first}\nFor one with which people can also ask: npx system-map-wiki links ${first} --to-ask\nTo take it back: npx system-map-wiki take-back ${first}${next ? `\n\n${aboutTheNext(next)}` : ""}`);
   return true;
 }
 
-/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "asked" is null where nobody can ask yet. */
+/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
 export async function linksForAProgram(around: Around): Promise<boolean> {
   const me = await whoSends(around);
   const all = (await me?.all()) ?? [];
   const stands = await me?.look(all);
   const its = (m: Kept) => stands!.get(m.address)!;
   const talk = (asked: Asked | null) => asked && { questions: asked.questions, new: asked.fresh };
-  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : 0)), news: newsOf(around, m) })) }, null, 2));
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
   return true;
 }
 

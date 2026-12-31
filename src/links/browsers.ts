@@ -9,7 +9,7 @@ import { linkForThem } from "./link.ts";
 import { utf8, versionOf } from "./lock.ts";
 import { addWay, type At, inOrder, type Memory, type State, today } from "./one-map.ts";
 import type { OwnList } from "./own-list.ts";
-import { ASKING, type Connected, type Its, type ItsMap, type Kept } from "./packets.ts";
+import { ASKING, type Connected, type Its, type ItsMap, type Kept, type List } from "./packets.ts";
 import { aBrowser } from "./ways.ts";
 
 /** It is over when it hasn't come for so many days. The hub says the same of its lines. */
@@ -32,8 +32,8 @@ export type Browsers = {
   connect(browser: Connected): Promise<void>;
   /** It gets in nowhere any more. "but" says why it couldn't be ended at some map yet. Then the next look at their maps goes on. */
   disconnect(id: string): Promise<{ but: string | null }>;
-  /** Brings lines and lists in step with what was seen at these maps. What stands there for any other one stays. "isNew": their place at these is a new one, so no browser gets in there yet, whatever its list says. */
-  inStep(looks: Looks, isNew?: boolean): Promise<void>;
+  /** Brings lines and lists in step with what was seen at these maps. What stands there for any other one stays. "isNew": their place at these is a new one, so no browser gets in there yet, whatever its list says. "all" is their own list, when somebody has just read it. */
+  inStep(looks: Looks, its?: { isNew?: boolean; all?: List | null }): Promise<void>;
 };
 
 const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -93,8 +93,8 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
     return { but };
   }
 
-  async function inStep(looks: Looks, isNew = false): Promise<void> {
-    const all = await list.whole();
+  async function inStep(looks: Looks, { isNew = false, all: read }: { isNew?: boolean; all?: List | null } = {}): Promise<void> {
+    const all = read ?? (await list.whole());
     if (!all?.browsers.length) return;
     const here: { browser: Connected; its: Its }[] = [];
     for (const browser of all.browsers) {

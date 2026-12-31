@@ -20,6 +20,9 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - Every version has a number. When something newer stands there than somebody has read, they hear that, and nothing is written over.
 - Each link and each person stands on the list alone: what they may do, and until when. One more comes, or one ends, and nothing happens to the others. There is room for two hundred.
 - A browser of somebody, such as the one on their phone, has a line of its own there as well. It can read and ask, and never more. It ends when they end it, when they go themselves, or when it hasn't come for thirty days.
+- Whoever has lost their spare key makes another one, and says so at each of their places. It counts there after thirty days. Until then the one from before stops it, and they hear that one is waiting, and from which day it counts, on each of their computers and in each browser that they have connected.
+  - Why so long: whoever has found their computer could say the same, and would lock them out.
+- From its day on it is as good as the one from before, and with the key of that place alone nobody takes it away any more.
 - When the hub says that a link has ended, or that somebody is off the list, nobody gets in that way from that moment on. The map needs a new key then, and the hub says so until it has come. What was asked that way stays, or goes at once when whoever has ended it wants that.
 - It takes maps up to 128 kB, which is about seven times our largest one. It also has limits for each day, and says so. And it says how much of its room is still free, so whoever looks after it knows long before it is full.
   - Why no more: a limit can be raised on any day. When it goes down, some maps can't be changed any more.

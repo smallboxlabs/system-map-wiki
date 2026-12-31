@@ -1,6 +1,6 @@
 // How somebody talks to the hub. It keeps locked packets at addresses, and for each map the list of who gets in. What it says no with is said on.
 
-import type { Kind } from "./keys.ts";
+import type { Guards, Kind } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { LARGER, MOST_BYTES, utf8, versionOf } from "./lock.ts";
 import type { Card } from "./packets.ts";
@@ -149,15 +149,19 @@ export async function whatStandsAt(place: Place, proof?: string): Promise<There 
 
 /** How many questions are open at a map, and how much has come since whoever has sent it has looked. */
 export type Asked = { questions: number; fresh: number };
-/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, "changes" goes up with every change of the map or of its list, and "may" is what they may do there. "isDue": the map needs a new key. */
-export type Seen = { version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null };
+/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, "changes" goes up with every change of the map or of its list, and "may" is what they may do there. "isDue": the map needs a new key. "waits" is the guard of another spare key at their place, and the first day on which it counts. */
+export type Seen = { version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null; waits: { guard: string; counts: number } | null };
+const waitsIn = (headers: Headers): Seen["waits"] => {
+  const [, counts, guard] = /^(\d{1,9}) ([0-9a-f]{64})$/.exec(headers.get("hub-waits") ?? "") ?? [];
+  return guard ? { guard, counts: Number(counts) } : null;
+};
 
 /** Null, when nothing stands there, or when we have taken it away. Asking for this doesn't count as a visit. */
 export async function lookAt(place: Place, proof: string): Promise<Seen | { version: null; isTaken: boolean }> {
   const answer = await ask("HEAD", place, { proof });
   const { headers } = answer;
   const [questions, fresh] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new")];
-  if (answer.ok) return { version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 } };
+  if (answer.ok) return { version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 }, waits: waitsIn(headers) };
   if (answer.status === 404 || answer.status === 410) return { version: null, isTaken: answer.status === 410 };
   throw new Error(answer.status === 429 ? TOO_MUCH : SILENT);
 }
@@ -192,7 +196,7 @@ export type Signed = { open: string; salt: string; sign: string };
  * One way in, as the hub keeps it. It can't open the box, the card or the name, and knows only the hash of what somebody shows there. "until" is the last day,
  * in days since 1970, and "place" the line of somebody else, when an invitation gives that one a new key. With a "guard" only the spare key puts another key there.
  */
-export type Line = { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string; name?: string; guard?: string };
+export type Line = Partial<Guards> & { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string; name?: string };
 /**
  * "questions": so many came by this way, and are still there. "nameLock" is the number of the key that the name is locked with. "answer" is what somebody has
  * left who has said yes, and "used" the invitation with which they came, when it led to a line that was there already. "moved" is what they
@@ -272,7 +276,7 @@ export async function whatIsOffered(place: Place, proof: string): Promise<{ lock
 }
 
 /** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on, and in "may" the most that they want to do there. It gives their line, and what they may do. Null: the map has another key by now. */
-export async function sayYes(place: Place, proof: string, yes: { proof: string; box: string; answer: string; lock: number; may: number; guard?: string | undefined }): Promise<{ way: string; may: number } | null> {
+export async function sayYes(place: Place, proof: string, yes: Partial<Guards> & { proof: string; box: string; answer: string; lock: number; may: number }): Promise<{ way: string; may: number } | null> {
   const answer = await ask("POST", place, { proof, body: JSON.stringify(yes) }, "/yes");
   if (!(await isWritten(answer, place))) return null;
   const { way, may } = await jsonIn(answer, 10_000);
@@ -285,6 +289,14 @@ export async function putKey(place: Place, proof: string, next: { proof: string;
   const answer = await ask("POST", place, { proof, body: JSON.stringify(next) }, "/keys");
   if (answer.status === 404) return "gone";
   return (await isWritten(answer, place)) ? "written" : "newer";
+}
+
+/** Another guard waits at somebody's own place from now on, and with null none does. It gives the first day on which one counts there beside the first, or null. */
+export async function putGuard(place: Place, proof: string, guard: string | null): Promise<number | null> {
+  const answer = await ask("POST", place, { proof, body: JSON.stringify({ guard }) }, "/guard");
+  if (!answer.ok) throw await whyNot(answer, place);
+  const { counts } = await jsonIn(answer, 10_000);
+  return typeof counts === "number" ? counts : null;
 }
 
 /** Whoever the owner wants to give the map to says that they take it. */

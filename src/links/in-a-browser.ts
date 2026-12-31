@@ -1,7 +1,7 @@
 // Somebody who has only a browser. They say yes to an invitation there, and their own key lies there from then on, so that the page can use it and nobody can take
 // it out. But that page comes from the hub. So with a yes from there somebody reads and asks, and never more, and the page takes no spare key of a computer.
 
-import { getReady, goOn, isReplaced, type Moving, newestFrom, nextFrom, replacedOn } from "./another-key.ts";
+import { getReady, goOn, type Moving, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
 import type { Hub } from "./hub.ts";
 import { type Hidden, hidden } from "./keys.ts";
 import type { Link } from "./link.ts";
@@ -51,8 +51,8 @@ async function read(typed: string, hub: Hub): Promise<{ spare: string; newest: {
   if (typeof spare !== "string") throw new Error(spare.cannot);
   const newest = await newestFrom(spare, hub);
   if (!newest) {
-    const day = await replacedOn(spare, hub);
-    throw new Error(day ? isReplaced(day) : NOBODY);
+    if (await whereItWaits(spare, { hub, memory: NO_MEMORY })) throw new Error(OF_A_COMPUTER);
+    throw new Error((await whyItIsOver(spare, hub)) ?? NOBODY);
   }
   if (!(await ownList(newest.own, hub).whole())?.isInABrowser) throw new Error(OF_A_COMPUTER);
   return { spare, newest };

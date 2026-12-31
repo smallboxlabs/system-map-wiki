@@ -60,6 +60,8 @@ export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Compute
   },
 });
 
+/** As people read it, so many days from today. */
+export const inDays = (days: number) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(Date.now() + days * 86_400_000);
 export const part = (page: Page, title: string) => page.locator("details", { has: page.getByRole("heading", { name: title }) });
 /** What has just happened. */
 export const news = (page: Page) => page.locator("main > [role=status]");

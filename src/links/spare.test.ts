@@ -11,10 +11,14 @@ const made = (from: string, what: string, size: number, itsSize = KEY) => inLett
 /** The open half of an Ed25519 key, as Node makes it. */
 const pairOf = (closed: string) =>
   createPublicKey(createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), inBytes(closed, OWN)!]), format: "der", type: "pkcs8" }));
+const guardOf = async (...its: Parameters<typeof guardAt>) => {
+  const { salt, puts } = await guardAt(...its);
+  return { salt, ...puts };
+};
 
 describe("the spare key [system-map: parts/links]", () => {
   test("makes the same keys in every version", async () => {
-    expect({ paper: await onPaper(SPARE), first: await ownFrom(SPARE, 1), second: await ownFrom(SPARE, 2), signer: await signerOf(SPARE), guard: await guardAt(await ownFrom(SPARE, 1), HUB, ADDRESS, await signerOf(SPARE)) }).toMatchInlineSnapshot(`
+    expect({ paper: await onPaper(SPARE), first: await ownFrom(SPARE, 1), second: await ownFrom(SPARE, 2), signer: await signerOf(SPARE), guard: await guardOf(await ownFrom(SPARE, 1), HUB, ADDRESS, await signerOf(SPARE)) }).toMatchInlineSnapshot(`
       {
         "first": "3Cw83bbTiktzaU1fJoeiyQJAvihrUwvzr1FScjjyJWLJ",
         "guard": {
@@ -32,7 +36,11 @@ describe("the spare key [system-map: parts/links]", () => {
     const [own, signer] = [made(SPARE, "the key of my computers, 7", 32), pairOf(made(SPARE, "signs", 32)).export({ format: "der", type: "spki" }).subarray(-32).toString("base64")];
     expect([await ownFrom(SPARE, 7), await signerOf(SPARE)]).toEqual([own, signer]);
     const salt = made(own, `guards my place at ${HUB}/${ADDRESS}`, 32, OWN);
-    expect(await guardAt(own, `${HUB}/`, ADDRESS, signer)).toEqual({ salt, guard: createHash("sha256").update(signer + salt).digest("hex") });
+    const guard = (half: string) => createHash("sha256").update(half + salt).digest("hex");
+    expect(await guardOf(own, `${HUB}/`, ADDRESS, signer)).toEqual({ salt, guard: guard(signer) });
+    const another = await signerOf(newSpare()); // and one that waits has the same salt
+    expect(await guardOf(own, HUB, ADDRESS, signer, { signer: another, from: 20848 })).toEqual({ salt, guard: guard(signer), waits: guard(another), counts: 20848 });
+    expect(await ownFrom(SPARE, 0)).toBe(made(SPARE, "the key of my computers, 0", 32)); // which finds the others, and comes in nowhere
   });
 
   test("signs one thing at one place, and whoever has the open half can check it", async () => {
@@ -80,5 +88,5 @@ async function onPaperAndBack(): Promise<[string, string]> {
 test("two places of one person show the hub nothing that is the same [system-map: parts/links]", async () => {
   const [own, signer] = [await ownFrom(SPARE, 1), await signerOf(SPARE)];
   const all = await Promise.all([[own, HUB, ADDRESS], [own, HUB, byChance(KEY)], [own, "https://maps.our-team.example", ADDRESS], [await ownFrom(SPARE, 2), HUB, ADDRESS]].map(([key, hub, address]) => guardAt(key!, hub!, address!, signer)));
-  expect(new Set(all.flatMap(({ salt, guard }) => [salt, guard])).size).toBe(8);
+  expect(new Set(all.flatMap(({ salt, puts }) => [salt, puts.guard])).size).toBe(8);
 });

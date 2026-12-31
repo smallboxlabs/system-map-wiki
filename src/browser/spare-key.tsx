@@ -10,6 +10,7 @@ const LAST = 4;
 
 type Shown = { spare: string; more?: ReactNode };
 type Lies<Its extends object> = {
+  title?: string;
   /** What it is good for, and why it shouldn't stay here. */
   children: ReactNode;
   show: () => Promise<Shown | No>;
@@ -19,13 +20,13 @@ type Lies<Its extends object> = {
 };
 
 /** As long as it lies here, somebody can look at it. It goes when they show that they have it elsewhere. */
-export function TheSpareKey<Its extends object>({ children, show, written, then }: Lies<Its>) {
+export function TheSpareKey<Its extends object>({ title = "Your spare key", children, show, written, then }: Lies<Its>) {
   const [its, setIts] = useState<Shown | null>(null);
   const [says, setSays] = useState("");
   const place = useRef<HTMLElement>(null);
   useEffect(() => keyboardTo(place.current), [its]); // the button that had it has gone
   return (
-    <Part title="Your spare key" isOpen>
+    <Part title={title} isOpen>
       <p>{children}</p>
       {its ? (
         <>
@@ -50,4 +51,5 @@ export function TheSpareKey<Its extends object>({ children, show, written, then 
   );
 }
 
-export const WithTheKey = <Its extends object>(how: { does: string; ask: (spare: string) => Promise<Its | No>; then: (its: Its) => void }) => <Typed label="Your spare key" capitals {...how} />;
+/** "label" says which one, when they can have two. */
+export const WithTheKey = <Its extends object>({ label = "Your spare key", ...how }: { label?: string; does: string; ask: (spare: string) => Promise<Its | No>; then: (its: Its) => void }) => <Typed label={label} capitals {...how} />;

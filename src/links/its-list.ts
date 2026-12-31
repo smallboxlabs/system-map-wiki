@@ -51,10 +51,10 @@ export async function myMaps(browser: Key, hub: Hub): Promise<Its | null> {
 
 /**
  * Then it looks at each of these maps, and so it stays on their lists for another month. "hears" gets what it finds there, one after the other: which version
- * stands there by now, and what people ask. Null: this browser doesn't get in there any more. It says so on its own list, and the next look of a computer lets
+ * stands there by now, what people ask, and whether another spare key of its person waits there. Null: this browser doesn't get in there any more. It says so on its own list, and the next look of a computer lets
  * it in once more, or takes the map away here. A page can ask no other hub than its own.
  */
-export async function lookAtEach(browser: Key, hub: Hub, { maps }: Its, hears: (address: string, its: Pick<Seen, "number" | "asked"> | null) => void): Promise<void> {
+export async function lookAtEach(browser: Key, hub: Hub, { maps }: Its, hears: (address: string, its: Pick<Seen, "number" | "asked" | "waits"> | null) => void): Promise<void> {
   const out: string[] = [];
   await sideBySide(maps, async ({ address, link }) => {
     const its = readLink(link ?? "");
@@ -62,7 +62,7 @@ export async function lookAtEach(browser: Key, hub: Hub, { maps }: Its, hears: (
     const there = await lookAt({ hub, kind: "maps", address }, (await itsOwn(its.window)).proof).catch(() => null);
     if (!there) return; // it doesn't answer, and that says nothing about this map
     if (there.version === null) out.push(address);
-    hears(address, there.version === null ? null : { number: there.number, asked: there.asked });
+    hears(address, there.version === null ? null : { number: there.number, asked: there.asked, waits: there.waits });
   });
   const isOut = ({ address }: { address: string }) => out.includes(address);
   if (out.length) await changeIts(browser, hub, (now) => now && { ...now, maps: now.maps.map((one) => (isOut(one) ? { ...one, link: null } : one)) }).catch(() => {});

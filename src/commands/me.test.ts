@@ -12,7 +12,8 @@ import type { HowItWent, You } from "../server/index.ts";
 const NAME = "An example: booking a meeting room";
 const KEY = ".system-map-wiki-key.json";
 const LOCKED_OUT = "This computer was locked out on 2026-12-31, with your spare key, and gets in nowhere any more.";
-const REPLACED = "This spare key opens nothing any more. A newer one has taken its place on 2026-12-31, so look for that one.";
+const REPLACED = "This spare key opens nothing any more. Another one has taken its place on 2026-12-31, so look for that one.";
+const NOT_THIS_ONE = "This is a spare key, and not the one that belongs here.";
 const ON_PAPER = /(?:[0-9A-Z]{4}-){6}[0-9A-Z]{4}/;
 
 let hub: Hub;
@@ -209,7 +210,7 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
       expect(await does<No>("lock-out", { spare: other })).toEqual({ cannot: "This is a spare key, and not the one that belongs here." });
       for (const none of ["", "my spare key", undefined, 7]) expect((await does<No>("lock-out", { spare: none })).cannot).toContain("This is no spare key. It has 28 letters and digits");
     });
-    expect([textAt(patrick), hub.heard.slice(heard).filter(({ method }) => method !== "GET")]).toEqual([before, []]);
+    expect([textAt(patrick), hub.heard.slice(heard).filter(({ method }) => method !== "GET" && method !== "HEAD")]).toEqual([before, []]);
   });
 
   test("where a map can't be reached, it says so, and the next command goes on without the spare key", async () => {
@@ -225,6 +226,128 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     heal();
     expect(await works(nowhere(), ["links"], patrick)).toContain("You have sent 2 maps");
     expect([keyAt(patrick).moving, (await complains(["links", one.short], laptop)).includes(LOCKED_OUT)]).toEqual([undefined, true]);
+  });
+});
+
+describe("somebody can't find their spare key [system-map: parts/commands, arrows/where-is-my-key]", () => {
+  const A_DAY = 86_400_000;
+  /** The clock is only for the hub and for the key. What the commands call today stays the last day of the year. */
+  const daysGoBy = (days: number) => {
+    const then = Date.now() + days * A_DAY;
+    vi.spyOn(Date, "now").mockReturnValue(then);
+  };
+  const inDays = (days: number) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(Date.now() + days * A_DAY);
+  afterEach(() => void vi.restoreAllMocks());
+  /** They make another one in the window, and write it down. */
+  const asksForOne = async (by: By) => {
+    await inTheWindow(by, (does) => does("another-that-waits"));
+    return (await inTheWindow(by, async (does) => {
+      const { spare } = await does<{ spare: string }>("show");
+      await does("written", { last: spare.slice(-4) });
+      return spare;
+    })).got;
+  };
+  const [iso, notYou] = [(days: number) => new Date(Date.now() + days * A_DAY).toISOString().slice(0, 10), "If you haven't asked for it, somebody else has your key. Then lock them out"];
+
+  test("so they make another one, which lies there until they have written it down. It counts after thirty days, and until then whoever looks at the maps reads that", async () => {
+    await sends(patrick);
+    const [first, office] = [await writesItDown(patrick), sameOn("the office", patrick)];
+    const next = { from: inDays(30), counts: false };
+    const { got } = await inTheWindow(patrick, async (does) => {
+      expect(await does("look")).toEqual({ is: "paper", waits: [], browsers: [] });
+      expect(await does("another-that-waits")).toEqual({ is: "paper", waits: [], browsers: [], next: { ...next, isHere: true } });
+      const { spare } = await does<{ spare: string }>("show");
+      expect((await does<No>("written", { last: first.slice(-4) })).cannot).toContain("That isn't how it ends.");
+      expect(await does("written", { last: spare.slice(-4) })).toEqual({ is: "paper", waits: [], browsers: [], next: { ...next, isHere: false } });
+      expect(await does<No>("show")).toEqual({ cannot: "It isn't on this computer any more." });
+      for (const deed of ["lock-out", "another"]) expect((await does<No>(deed, { spare })).cannot).toMatch(/^This spare key counts from 2\d{3}-\d\d-\d\d\. Until then only the one from before can do that\.$/);
+      return spare;
+    });
+    expect([got, got === first, textAt(patrick).includes(got)]).toEqual([expect.stringMatching(ON_PAPER), false, false]);
+    for (const by of [patrick, office]) {
+      expect(await works(nowhere(), ["links"], by)).toContain(`Another spare key of yours counts from ${next.from}. Until then only the one from before locks out a computer.\n${notYou} now, with the spare key that you have: npx system-map-wiki me`);
+      expect(JSON.parse(await works(nowhere(), ["links", "--json"], by))).toMatchObject({ next: { from: iso(30), counts: false } });
+    }
+    expect((await inTheWindow(office, (does) => does("look"))).got.next).toEqual({ ...next, isHere: false });
+    expect((await inTheWindow(office, (does) => does<HowItWent>("lock-out", { spare: first }))).got.maps).toHaveLength(1); // and the one from before is as good as ever
+    const says = await works(nowhere(), ["links"], office);
+    expect([says.includes("Another spare key"), JSON.parse(await works(nowhere(), ["links", "--json"], office)).next]).toEqual([false, null]);
+  });
+
+  test("when its day has come, they type it once. The one from before opens nothing any more, and their other computers come in again with the new one", async () => {
+    const { short } = await sends(patrick);
+    const [first, office] = [await writesItDown(patrick), sameOn("the office", patrick)];
+    const [spare, day] = [await asksForOne(patrick), inDays(30)];
+    daysGoBy(30);
+    expect(await works(nowhere(), ["links"], patrick)).toContain(`Another spare key of yours counts since ${day}. Type it once, and the one from before opens nothing any more: npx system-map-wiki me\n${notYou} there, with the spare key that you have.`);
+    const { got } = await inTheWindow(patrick, async (does) => {
+      expect((await does("look")).next).toEqual({ from: day, counts: true, isHere: false });
+      return does<HowItWent>("lock-out", { spare });
+    });
+    expect(got).toEqual({ you: { is: "paper", waits: [], browsers: [] }, maps: [{ name: NAME, short, is: "moved", links: [], people: [], knows: 1 }] });
+    expect(await works(nowhere(), ["links"], patrick)).not.toContain("Another spare key");
+    await inTheWindow(office, async (does) => {
+      expect((await does("look")).is).toBe("out");
+      expect(await does<No>("let-in", { spare: first })).toEqual({ cannot: REPLACED });
+      expect((await does<HowItWent>("let-in", { spare })).you).toEqual({ is: "paper", waits: [], browsers: [] });
+    });
+    expect(keyAt(office)).toEqual(keyAt(patrick));
+  });
+
+  test("they find the one from before again. With that the new one goes, for as long as it doesn't count", async () => {
+    await sends(patrick);
+    const [first, office] = [await writesItDown(patrick), sameOn("the office", patrick)];
+    await inTheWindow(patrick, (does) => does("another-that-waits"));
+    const { got: spare } = await inTheWindow(patrick, async (does) => {
+      const { spare } = await does<{ spare: string }>("show");
+      expect(await does<No>("found", { spare })).toEqual({ cannot: NOT_THIS_ONE });
+      expect(await does("found", { spare: first })).toEqual({ is: "paper", waits: [], browsers: [] });
+      expect(await does<No>("show")).toEqual({ cannot: "It isn't on this computer any more." });
+      return spare;
+    });
+    for (const by of [patrick, office]) expect(await works(nowhere(), ["links"], by)).not.toContain("Another spare key");
+    expect((await inTheWindow({ home: empty("a new one") }, (does) => does<No>("let-in", { spare }), itsOwn())).got).toEqual({ cannot: "This spare key opens nothing any more. Another one has taken its place, so look for that one." });
+
+    await asksForOne(patrick);
+    const day = inDays(30);
+    daysGoBy(30);
+    expect((await inTheWindow(patrick, (does) => does<No>("found", { spare: first }))).got).toEqual({ cannot: `The new one counts since ${day}. When you don't want it, lock all others out with the one from before.` });
+    expect((await inTheWindow(patrick, (does) => does<HowItWent>("lock-out", { spare: first }))).got.you).toEqual({ is: "paper", waits: [], browsers: [] });
+  });
+
+  test("the new one is lost, too, or another computer has asked for one as well. Then the days begin anew, and only the last one is good", async () => {
+    await sends(patrick);
+    await writesItDown(patrick);
+    const [office, one] = [sameOn("the office", patrick), await asksForOne(patrick)];
+    daysGoBy(10);
+    await inTheWindow(office, (does) => does("another-that-waits"));
+    expect((await inTheWindow(patrick, (does) => does("another-that-waits"))).got.next).toEqual({ from: inDays(30), counts: false, isHere: true });
+    const { got } = await inTheWindow(office, async (does) => [(await does("look")).next, await does<{ spare: string }>("show")] as const); // what lies there isn't the last one
+    expect(got).toEqual([{ from: inDays(30), counts: false, isHere: false }, { cannot: "It isn't on this computer any more." }]);
+    expect((await inTheWindow({ home: empty("a new one") }, (does) => does<No>("let-in", { spare: one }), itsOwn())).got.cannot).toContain("This spare key opens nothing any more.");
+  });
+
+  test("what breaks off goes on with the same one, and nothing is asked for while the first one can still be shown", async () => {
+    await sends(patrick);
+    expect((await inTheWindow(patrick, (does) => does("another-that-waits"))).got).toEqual({ is: "here", waits: [], browsers: [] });
+    await writesItDown(patrick);
+    const heal = hub.break("before", Infinity, (method, to) => method === "PUT" && to.startsWith("/api/lists/"));
+    expect((await inTheWindow(patrick, (does) => does<No>("another-that-waits"))).got.cannot).toContain("The hub doesn't answer.");
+    const lies = keyAt(patrick).next;
+    heal();
+    expect((await inTheWindow(patrick, (does) => does("another-that-waits"))).got.next?.isHere).toBe(true);
+    expect([lies, keyAt(patrick).next]).toEqual([expect.stringMatching(ON_PAPER), lies]);
+  });
+
+  test("the only computer breaks. A new one comes in with the one that waits, and knows that", async () => {
+    await sends(patrick);
+    await writesItDown(patrick);
+    const [spare, key] = [await asksForOne(patrick), keyAt(patrick)];
+    const bought: By = { home: empty("a new one") };
+    const { got } = await inTheWindow(bought, (does) => does<HowItWent>("let-in", { spare }), itsOwn());
+    expect(got).toEqual({ you: { is: "paper", waits: [], browsers: [], next: { from: inDays(30), counts: false, isHere: false } }, maps: [] });
+    expect(keyAt(bought)).toEqual(key);
+    expect(await works(nowhere(), ["links"], bought)).toContain("You have sent 1 map:");
   });
 });
 

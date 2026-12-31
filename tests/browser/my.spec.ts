@@ -3,7 +3,7 @@
 
 import { type Browser, devices, type Page } from "@playwright/test";
 import { codeToScan } from "../../src/links/index.ts";
-import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
+import { type Computer, fits, inDays, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong, theField } from "./open.ts";
 
 const TITLE = "Your phone, and other browsers";
@@ -138,6 +138,43 @@ test("the phone follows what they do on their computer, and says what others hav
   await patrick.types(["links"]).ends;
   await phone.reload();
   await expect(phone.getByRole("listitem")).toHaveCount(2);
+  await phone.context().close();
+});
+
+test("another spare key waits, and their phone says so until it is gone, on a phone [system-map: parts/browser, arrows/keep-this-locked-map]", async ({ page, browser, watched, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const { ends, link } = await showsACode(page, patrick);
+  const phone = await aPhone(browser, watched);
+  await connects(page, phone, link);
+  await expect(theirMaps(phone)).toHaveText([NAME], GOES_BY);
+  const waits = phone.locator(".waits");
+  await expect(waits).toHaveCount(0);
+
+  await press(page, "Show it");
+  const code = part(page, "Your spare key").locator(".key code");
+  await expect(code).toBeFocused(); // or what is typed next goes nowhere
+  const spare = (await code.textContent())!;
+  await page.getByLabel("When you have it, look there, and type its last 4 letters").fill(spare.slice(-4));
+  await press(page, "I have it");
+  await page.getByRole("heading", { name: "I can't find my spare key" }).click();
+  await press(page, "Make another one");
+  await expect(news(page)).toHaveText("You have another spare key. Write it down now.");
+  await phone.reload();
+  await expect(waits).toContainText(`Another spare key of yours counts from ${inDays(30)}.`);
+  await expect(waits).toContainText("If you haven't asked for it, somebody else has your key. Then lock them out now, with the spare key that you have. For that, type this on a computer of yours: npx system-map-wiki me");
+  await seesNothingWrong(phone, "while another spare key waits");
+  await fits(phone);
+
+  await page.getByRole("heading", { name: `Another spare key counts from ${inDays(30)}` }).click();
+  await page.getByLabel("Your spare key from before").fill(spare);
+  await press(page, "I have found it");
+  await expect(news(page)).toContainText("Good. The new one is gone");
+  await phone.reload();
+  await expect(theirMaps(phone)).toHaveText([NAME]);
+  await expect(waits).toHaveCount(0);
+  await page.close();
+  await ends;
   await phone.context().close();
 });
 

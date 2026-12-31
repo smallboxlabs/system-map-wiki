@@ -16,7 +16,9 @@ import { TheSpareKey, WithTheKey } from "./spare-key.tsx";
 /* ---------- what the app says ---------- */
 
 /** "here": the spare key still lies on this computer. "paper": it doesn't. "none": there never was one. "new": this computer has no key. "out": it was locked out. */
-type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits: string[]; browsers?: OneBrowser[] | null; only?: { title: string; says: string; does: string } };
+type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits: string[]; browsers?: OneBrowser[] | null; next?: Next; only?: { title: string; says: string; does: string } };
+/** Another spare key, because they couldn't find the one from before. It counts from this day on, or since then. "isHere": it still lies on this computer. */
+type Next = { from: string; counts: boolean; isHere: boolean };
 /** "isLeaving": it is out, but at some map that couldn't be reached. */
 type OneBrowser = { id: string; name: string; since: string; isLeaving: boolean };
 type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
@@ -120,7 +122,8 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
         </Part>
       )}
       {you.browsers !== undefined && <Browsers all={you.browsers} now={now} />}
-      {you.is === "here" && <OnThisComputer then={(its) => now(its, <p>It isn't on this computer any more. Keep it where you will find it in a year: nobody can show it to you again.</p>)} />}
+      {you.is === "here" && <OnThisComputer then={(its) => now(its, WRITTEN)} />}
+      {you.next && <Another next={you.next} now={now} went={went} />}
       {you.is === "paper" && (
         <Part title="Somebody has seen my spare key">
           <p>Then make another one. All of your maps get a new key, and nobody gets in any more with what they have seen. Links that you have given to others stay as they are.</p>
@@ -139,6 +142,7 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
           <p>All of your maps get a new key, and the lost computer gets in nowhere any more. Links that you have given to others stay as they are.</p>
           <p>Your other computers go out with it, because nobody can tell them apart from the lost one. Each comes in again with your spare key.</p>
           {you.is === "here" && <p>That one can lie on the lost computer, too. So you get a new one, and write it down afterwards.</p>}
+          {you.next && !you.next.counts && <p>It has to be the one from before. The new spare key goes by that, too.</p>}
           {you.is === "here" ? (
             <Does does="Lock all others out" ask={() => asks<HowItWent>("lock-out")} then={(its) => went(its, LOCKED)} />
           ) : (
@@ -146,6 +150,52 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
           )}
         </Part>
       )}
+      {you.is === "paper" && !you.next && (
+        <Part title="I can't find my spare key">
+          <p>Then make another one. It counts in thirty days. Whoever has found a computer of yours could ask for one, too, and so you have time to see that.</p>
+          <p>Until then everything goes on as it is, and only the one from before locks out a computer. When you find it again, the new one goes.</p>
+          <Does does="Make another one" ask={() => asks<You>("another-that-waits")} then={(its) => now(its, ANOTHER)} />
+        </Part>
+      )}
+    </>
+  );
+}
+
+const WRITTEN = <p>It isn't on this computer any more. Keep it where you will find it in a year: nobody can show it to you again.</p>;
+const ANOTHER = <p>You have another spare key. Write it down now.</p>;
+
+/** Another spare key of theirs, until they have typed it. Somebody else can have asked for it, and only they can know that. So it always says what they do then. */
+function Another({ next: { from, counts, isHere }, now, went }: { next: Next; now: (its: You, says: ReactNode) => void; went: (its: HowItWent, done: string) => void }) {
+  return (
+    <>
+      {isHere && (
+        <TheSpareKey title="Your new spare key" show={theirSpare} written={(last) => asks<You>("written", { last })} then={(its) => now(its, WRITTEN)}>
+          With it you get in on another computer at once. It still lies on this one, where a thief would find it, too. Write it on paper, or put it where you keep your passwords.
+        </TheSpareKey>
+      )}
+      <Part title={counts ? "Your new spare key counts now" : `Another spare key counts from ${from}`} isOpen={!isHere}>
+        {counts ? (
+          <>
+            <p>{isHere ? "Write it down first. Then you type it here." : "Type it here once. All of your maps get a new key, and the one from before opens nothing any more. Links that you have given to others stay as they are."}</p>
+            <p>Your other computers go out with it, and each comes in again with the new one. A phone is connected here once more.</p>
+            {!isHere && <WithTheKey label="Your new spare key" does="Take the new one" ask={(spare) => asks<HowItWent>("lock-out", { spare })} then={(its) => went(its, "From now on only your new spare key is good.")} />}
+          </>
+        ) : (
+          <>
+            <p>Until then only the one from before locks out a computer. When you have that one again, you don't need the new one.</p>
+            <WithTheKey label="Your spare key from before" does="I have found it" ask={(spare) => asks<You>("found", { spare })} then={(its) => now(its, <p>Good. The new one is gone, and everything is as it was before.</p>)} />
+          </>
+        )}
+        <p>
+          <b>You haven't asked for it?</b> Then somebody else has your key. Lock them out now, under "I have lost a computer", with the spare key that you have.
+        </p>
+        {!isHere && (
+          <>
+            <p>Have you lost the new one, too? Then make one more, and the thirty days begin anew.</p>
+            <Does does="Make one more" isQuiet ask={() => asks<You>("another-that-waits")} then={(its) => now(its, ANOTHER)} />
+          </>
+        )}
+      </Part>
     </>
   );
 }

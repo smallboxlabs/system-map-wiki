@@ -17,9 +17,10 @@ export const textOfKey = (key: string, hub?: string): string => `${JSON.stringif
 
 /**
  * What stands in that file besides the key: which one it is of those that the spare key makes, the half with which a hub checks what that one signs, and the
- * spare key itself, as it stands on paper, until somebody has written it down. "moving" is there while their places go from one key to another one.
+ * spare key itself, as it stands on paper, until somebody has written it down. "next" is another spare key that waits for its day, and it stands there just as
+ * long. "moving" is there while their places go from one key to another one.
  */
-export type More = { nth?: number | undefined; signer?: string | undefined; spare?: string | undefined; moving?: Moving<string> | null | undefined };
+export type More = { nth?: number | undefined; signer?: string | undefined; spare?: string | undefined; next?: string | undefined; moving?: Moving<string> | null | undefined };
 
 /** The same file, with something else in it. Whatever somebody has written beside the key stays. */
 export function changedKey(text: string, { key, ...more }: More & { key?: string }): string {
@@ -53,7 +54,7 @@ export function readKey(text: string): OwnKey | No {
   } catch {
     said = null;
   }
-  const { key, hub = HUB, pass, nth, signer, spare, moving } = (typeof said === "object" && said !== null ? said : {}) as Record<string, unknown>;
+  const { key, hub = HUB, pass, nth, signer, spare, next, moving } = (typeof said === "object" && said !== null ? said : {}) as Record<string, unknown>;
   if (!isKey(key)) return { cannot: "There is no key in it that System Map Wiki could have made." };
   const address = typeof hub === "string" ? /^(https:\/\/[^/\s]+|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)\/?$/.exec(hub)?.[1] : undefined;
   if (!address) return { cannot: `"hub" is the address of your own hub, such as "https://maps.our-team.example", with nothing behind it.` };
@@ -63,6 +64,7 @@ export function readKey(text: string): OwnKey | No {
     ...(Number.isSafeInteger(nth) && { nth: nth as number }),
     ...(typeof signer === "string" && { signer }),
     ...(typeof spare === "string" && { spare }),
+    ...(typeof next === "string" && { next }),
     ...(movingIn(moving) && { moving: movingIn(moving) }),
   };
 }

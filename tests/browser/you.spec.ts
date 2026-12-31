@@ -3,12 +3,23 @@
 
 import type { Page } from "@playwright/test";
 import { openForOne } from "../../src/server/index.ts";
-import { NAME, news, part, press, test } from "./a-computer.ts";
+import { ownList, type OwnKey, readKey } from "../../src/links/index.ts";
+import type { Hub } from "../a-hub.ts";
+import { type Computer, inDays, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong } from "./open.ts";
 
 const ON_PAPER = /(?:[0-9A-Z]{4}-){6}[0-9A-Z]{4}/;
 const ALL_OUT = "Every other computer is locked out, also the one that you have lost.";
 const theKey = (page: Page) => page.locator(".key code");
+/** Thirty days have gone by for the spare key that waits, as their list and the hub know it. */
+async function itsDayHasCome(by: Computer, hub: Hub) {
+  const [{ key, hub: its }, today] = [readKey(by.fileOf()) as OwnKey, Math.floor(Date.now() / 86_400_000)];
+  const list = ownList(key, its);
+  const { next } = await list.now();
+  await list.next(null);
+  await list.next({ ...next!, from: today });
+  for (const { ways } of hub.there.values()) for (const line of ways) if (line.waits) line.counts = today;
+}
 
 test("somebody writes down their spare key, loses a computer and locks it out, also in the browser of a Mac [system-map: parts/commands, parts/browser, arrows/open-the-wiki]", async ({ page, hub, aComputer, sends }) => {
   const patrick = aComputer();
@@ -99,7 +110,7 @@ test("as long as it still lies on a computer, they get a new one with it. And th
   const field = part(there, "Let this computer in again").getByLabel("Your spare key");
   await field.fill(before);
   await press(there, "Let it in");
-  await expect(there.getByRole("alert")).toHaveText("This spare key opens nothing any more. A newer one has taken its place on 2026-12-31, so look for that one.");
+  await expect(there.getByRole("alert")).toHaveText("This spare key opens nothing any more. Another one has taken its place on 2026-12-31, so look for that one.");
   await field.fill(spare);
   await press(there, "Let it in");
   await expect(news(there)).toHaveText("This computer is in. To see your maps, type this in a terminal: npx system-map-wiki links");
@@ -120,7 +131,7 @@ test("somebody has seen their spare key. They type it once more, and get another
   await expect(news(page)).toContainText("It isn't on this computer any more.");
 
   // what can happen to somebody stands there, and nothing else
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Your phone, and other browsers", "Somebody has seen my spare key", "I have lost a computer"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Your phone, and other browsers", "Somebody has seen my spare key", "I have lost a computer", "I can't find my spare key"]);
   const its = part(page, "Somebody has seen my spare key");
   await page.getByRole("heading", { name: "Somebody has seen my spare key" }).click();
   await expect(its).toContainText("Your other computers go out with it, and each comes in again with the new one.");
@@ -135,6 +146,93 @@ test("somebody has seen their spare key. They type it once more, and get another
   await page.close();
   expect((await ends).status).toBe(0);
   expect((await patrick.types(["links"]).ends).said).toContain("You have sent 1 map:");
+});
+
+test("somebody can't find their spare key, and makes another one. It waits for thirty days, and goes when they find the one from before [system-map: parts/commands, parts/links]", async ({ page, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const { ends } = patrick.types(["me"], { page });
+  const writesItDown = async (title: string) => {
+    await press(page, "Show it");
+    await expect(theKey(page)).toBeFocused(); // or what is typed next goes nowhere
+    const spare = (await theKey(page).textContent())!;
+    await part(page, title).getByLabel("When you have it, look there, and type its last 4 letters").fill(spare.slice(-4));
+    await press(page, "I have it");
+    return spare;
+  };
+  const first = await writesItDown("Your spare key");
+  const cantFindIt = part(page, "I can't find my spare key");
+  await cantFindIt.getByRole("heading").click();
+  await expect(cantFindIt).toContainText("Then make another one. It counts in thirty days");
+  await seesNothingWrong(page, "before they make another one");
+  await press(page, "Make another one");
+  await expect(news(page)).toHaveText("You have another spare key. Write it down now.");
+  await expect(cantFindIt).toHaveCount(0);
+
+  const next = await writesItDown("Your new spare key");
+  expect(next).not.toBe(first);
+  await expect(news(page)).toHaveText("It isn't on this computer any more. Keep it where you will find it in a year: nobody can show it to you again.");
+  const waits = part(page, `Another spare key counts from ${inDays(30)}`);
+  await expect(waits).toHaveAttribute("open", "");
+  await expect(waits).toContainText('You haven\'t asked for it? Then somebody else has your key. Lock them out now, under "I have lost a computer", with the spare key that you have.');
+  await seesNothingWrong(page, "while another one waits");
+
+  // it does nothing yet, and the one from before stops it
+  await page.getByRole("heading", { name: "I have lost a computer" }).click();
+  await expect(part(page, "I have lost a computer")).toContainText("It has to be the one from before. The new spare key goes by that, too.");
+  await part(page, "I have lost a computer").getByLabel("Your spare key").fill(next);
+  await press(page, "Lock all others out");
+  await expect(page.getByRole("alert")).toContainText("Until then only the one from before can do that.");
+  const field = waits.getByLabel("Your spare key from before");
+  await field.fill(next);
+  await press(page, "I have found it");
+  await expect(waits.getByRole("alert")).toHaveText("This is a spare key, and not the one that belongs here.");
+  await expect(field).toBeFocused();
+  await field.fill(first);
+  await press(page, "I have found it");
+  await expect(news(page)).toHaveText("Good. The new one is gone, and everything is as it was before.");
+  await expect(waits).toHaveCount(0);
+  await expect(cantFindIt).toHaveCount(1);
+  await page.close();
+  expect((await ends).status).toBe(0);
+});
+
+test("when the day of the new spare key has come, they type it once, and the one from before opens nothing any more [system-map: parts/commands, parts/links]", async ({ page, context, watched, hub, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const letters = (on: Page, title: string) => part(on, title).getByLabel("When you have it, look there, and type its last 4 letters");
+  const { ends } = patrick.types(["me"], { page });
+  await press(page, "Show it");
+  await expect(theKey(page)).toBeFocused();
+  await letters(page, "Your spare key").fill((await theKey(page).textContent())!.slice(-4));
+  await press(page, "I have it");
+  await page.getByRole("heading", { name: "I can't find my spare key" }).click();
+  await press(page, "Make another one");
+  await expect(news(page)).toHaveText("You have another spare key. Write it down now.");
+  await page.close();
+  await ends;
+  await itsDayHasCome(patrick, hub);
+
+  const later = await context.newPage();
+  watched(later);
+  const { ends: over } = patrick.types(["me"], { page: later });
+  const counts = part(later, "Your new spare key counts now");
+  await expect(counts).toContainText("Write it down first. Then you type it here.");
+  await seesNothingWrong(later, "when it counts and still lies there");
+  await press(later, "Show it");
+  await expect(theKey(later)).toBeFocused();
+  const next = (await theKey(later).textContent())!;
+  await letters(later, "Your new spare key").fill(next.slice(-4));
+  await press(later, "I have it");
+  await expect(counts).toContainText("the one from before opens nothing any more");
+  await seesNothingWrong(later, "when it counts");
+  await counts.getByLabel("Your new spare key").fill(next);
+  await press(later, "Take the new one");
+  await expect(news(later)).toContainText("From now on only your new spare key is good. One map has a new key.");
+  await expect(news(later)).not.toContainText("You have a new spare key"); // they have it on paper already
+  await expect(counts).toHaveCount(0);
+  await later.close();
+  await over;
 });
 
 test("a map that can't be reached waits, and stands there by its name until it is done [system-map: parts/commands]", async ({ page, hub, aComputer, sends }) => {

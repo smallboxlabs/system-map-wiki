@@ -79,8 +79,13 @@ export function fits(address: string, proof: string): boolean {
 
 /** What only a spare key can do: docs/links.md, "The spare key". "open" is the half that is known, and the guard was made from it. */
 type Signed = { open: string; salt: string; sign: string };
-function isSigned(guard: string | null | undefined, signed: Signed | null | undefined, what: string, its: (string | number)[]): boolean {
-  if (!guard) return true;
+/** Why not, or null. Another spare key that waits at this place is as good as the first one from its day on. */
+function notSigned({ guard, waits, counts }: Pick<Line, "guard" | "waits" | "counts">, signed: Signed | null | undefined, what: string, its: (string | number)[]): Says | null {
+  if (!guard || isSigned(guard, signed, what, its)) return null;
+  if (!waits || !isSigned(waits, signed, what, its)) return no(403, "Only the spare key of whoever has this place can do that.");
+  return counts! > today() ? no(403, `This spare key counts here from ${new Date(counts! * 86_400_000).toISOString().slice(0, 10)} on. Until then only the one from before can do that.`) : null;
+}
+function isSigned(guard: string, signed: Signed | null | undefined, what: string, its: (string | number)[]): boolean {
   if (!signed || sha256(signed.open + signed.salt) !== guard) return false;
   const key = createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(signed.open, "base64")]), format: "der", type: "spki" });
   return verify(null, Buffer.from([`system-map-wiki: ${what}`, ...its].join("\n")), key, Buffer.from(signed.sign, "base64"));
@@ -104,7 +109,6 @@ const NOBODY_HERE = no(405, "Nobody can do that here.");
 const NO_WAY_IN = no(400, "This is no way in that the hub could keep.");
 const SAME_NAME = no(409, "Something else has this name already.");
 const USED = no(410, "Somebody has said yes to this invitation already, so it opens nothing any more.");
-const ONLY_THE_SPARE_KEY = no(403, "Only the spare key of whoever has this place can do that.");
 const IS_THEIRS = no(409, "This map belongs to you already.");
 const cannot = ({ kind }: Pick<Who, "kind">, what: string) =>
   no(403, kind === "invitation" ? "This is an invitation. It opens the map as soon as somebody has said yes to it." : kind === "person" ? `You can't ${what}. Whoever looks after the list of this map can allow it.` : `With this link nobody can ${what}.`);
@@ -161,6 +165,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const its = { is, who, proof, isTheirs, headers, body, at };
     if (more === "/yes") return saysYes(method, its);
     if (more === "/keys") return changesKey(method, its);
+    if (more === "/guard") return asksForAnother(method, its);
     if (!who && is?.ways.some((w) => w.was === sha256(proof ?? ""))) return USED;
     if (who?.kind === "invitation" && more !== "/ways") return cannot(who, "");
     if (kind === "questions") return askAt(method, more, its);
@@ -199,6 +204,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const its: Record<string, string> = {
       ETag: etagOf(is.locked), "Hub-Number": `${is.number}`, "Hub-Lock": `${is.lock}`, "Hub-May": `${who.may}`,
       ...(who.way && { "Hub-Way": who.way, "Hub-Box": who.box }),
+      ...(who.its?.waits && { "Hub-Waits": `${who.its.counts} ${who.its.waits}` }), // a window and a phone of somebody hear it, too
       ...((who.may & MAY.manage || !is.changes) && { "Hub-Changes": `${is.changes}`, "Hub-Due": is.isDue ? "1" : "0" }),
       ...(method === "HEAD" && who.may & MAY.ask && { "Hub-Questions": `${is.said.filter((s) => !s.at.includes("/")).length}`, ...(who.kind !== "link" && { "Hub-New": `${is.said.filter((s) => s.nth > who.its!.seen).length}` }) }),
     };
@@ -221,7 +227,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
 
   /** The lines of a list, as somebody reads them. */
   const linesOf = (is: There, whose: string | null) =>
-    thatHold(is).filter((w) => whose === null || w.way === whose || w.by === whose).map(({ seen: _, was: __, ...w }) => {
+    thatHold(is).filter((w) => whose === null || w.way === whose || w.by === whose).map(({ seen: _, was: __, waits: ___, counts: ____, ...w }) => {
       const name = is.names.find((n) => n.way === w.way);
       const questions = is.said.filter((s) => s.way === w.way && !s.at.includes("/")).length;
       return { ...w, place: w.place ?? null, answer: w.answer ?? null, used: w.used ?? null, moved: w.moved ?? null, guard: w.guard ?? null, takes: w.takes ? 1 : 0, name: name?.name ?? null, nameLock: name?.lock ?? null, questions };
@@ -257,13 +263,15 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const comes = is?.changes ? who! : { kind: "owner", may: ALL, way: "" };
     if ((is && (number < is.number || lock <= is.lock)) || !isAList(ways, is?.ways ?? [], comes, sha256(proof), today())) return NO_LIST;
     const [owner, after] = [is?.ways, ways].map((all) => all?.find((w) => w.kind === "owner"));
-    if (owner && owner.way !== after!.way && !isSigned(owner.guard, signed, "another owner", [at.slice(5), owner.way, after!.way, is!.changes])) return ONLY_THE_SPARE_KEY;
+    const not = owner && owner.way !== after!.way && notSigned(owner, signed, "another owner", [at.slice(5), owner.way, after!.way, is!.changes]);
+    if (not) return not;
     const before = new Map(is?.ways.map((w) => [w.way, w]));
     const next: There = {
       ...(is ?? asBefore(bytes)), locked: bytes, number, lock, changes, isDue: false,
       ways: ways.map(({ name: _, ...w }) => {
         const { came = changes, seen = 0, was, takes = false, guard = w.guard ?? null } = before.get(w.way) ?? {};
-        return { ...w, guard, lock, came, seen, ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
+        const { waits = null, counts = null } = before.get(w.way) ?? w;
+        return { ...w, guard, waits, counts, lock, came, seen, ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
       }),
     };
     for (const w of ways) called(next, w, lock);
@@ -324,7 +332,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       return who.its!.takes || (Object.assign(who.its!, { takes: true }), is.changes++), yes();
     }
     if (who && who.kind !== "invitation") return cannot(who, "say yes to anything");
-    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string; may?: number };
+    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string; waits?: string; counts?: number; may?: number };
     if (!who) return used!.proof === its.proof ? yes({ way: used!.way, may: used!.may }) : USED; // the answer got lost on its way, or somebody else was faster
     if (!who.gets) return no(403, "Whoever has sent this invitation can't let anybody in any more.");
     if (its.lock !== is.lock) return OTHER_KEY;
@@ -335,7 +343,8 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const [to, may] = who.place ? [who.place, gets] : there ? [there.way, there.may | gets] : [who.way, gets];
     const [line, { way, by, card }] = [is.ways.find((w) => w.way === to)!, is.ways.find((w) => w.way === who.way)!];
     const guard = line.proof === its.proof ? (line.guard ?? its.guard) : its.guard; // whoever comes with the same key can't put another guard there
-    Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, moved: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
+    const { waits = null, counts = null } = line.proof === its.proof ? line : its;
+    Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, waits, counts, moved: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
     Object.assign(is, { ways: is.ways.filter((w) => w === line || w.way !== way), changes: is.changes + 1, isDue: true });
     return yes({ way: to, may });
   }
@@ -350,13 +359,28 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (!who) return other && other.box === next.box ? yes() : NOTHING;
     if (who.kind !== "owner" && who.kind !== "person") return cannot(who, "change the key of a place");
     const its = who.its!;
-    if (!isSigned(its.guard, next.signed, "another key", [at.slice(5), its.proof, next.proof, next.guard ?? ""])) return ONLY_THE_SPARE_KEY;
+    const not = notSigned(its, next.signed, "another key", [at.slice(5), its.proof, next.proof, next.guard ?? ""]);
+    if (not) return not;
     if (next.lock !== is.lock) return OTHER_KEY;
     if (other) return no(409, "Something else has this key already.");
     if ((its.moved?.length ?? 0) >= 5) return no(409, "This place has got five new keys since anybody has looked after the list of this map. As soon as somebody has, there is room for the next.");
-    Object.assign(its, { proof: next.proof, box: next.box, lock: next.lock, guard: next.guard ?? null, moved: [...(its.moved ?? []), next.answer] });
+    Object.assign(its, { proof: next.proof, box: next.box, lock: next.lock, guard: next.guard ?? null, waits: null, counts: null, moved: [...(its.moved ?? []), next.answer] });
     Object.assign(is, { ways: is.ways.filter((w) => w === its || w.belongs !== its.way), changes: is.changes + 1, isDue: true });
     return yes();
+  }
+
+  /** They have lost their spare key, and another one should count at their place. It does after thirty days. */
+  function asksForAnother(method: string, { is, who, body }: Comes): Says {
+    if (method !== "POST") return NOBODY_HERE;
+    if (!is || !who) return NOTHING;
+    if (who.kind !== "owner" && who.kind !== "person") return cannot(who, "change the key of a place");
+    const [{ guard }, its] = [JSON.parse(body.toString()) as { guard: string | null }, who.its!];
+    if (guard !== null && !/^[0-9a-f]{64}$/.test(guard)) return no(400, "This is no key that the hub could keep.");
+    const isIn = Boolean(its.waits) && its.counts! <= today(); // from its day on nobody takes it away with the key of the place alone
+    if (!its.guard) Object.assign(its, { guard }); // at a place without one it is the guard at once
+    else if (guard && guard !== its.guard && guard !== its.waits) Object.assign(its, { ...(isIn && { guard: its.waits }), waits: guard, counts: today() + 30 });
+    else if (guard !== its.waits && !isIn) Object.assign(its, { waits: null, counts: null });
+    return yes({ counts: its.counts ?? null });
   }
 
   /** What people ask at a map, and what others answer. */

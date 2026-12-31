@@ -134,7 +134,7 @@ The key on somebody's computers is made from a spare key: 16 bytes by chance. It
 
 | Info | Bytes | What it is |
 |---|---|---|
-| `system-map-wiki: the key of my computers, 1` | 32 | their own key. When somebody has locked out a computer, the next one has a `2` |
+| `system-map-wiki: the key of my computers, 1` | 32 | their own key. When somebody has locked out a computer, the next one has a `2`. The one with a `0` is none of a computer: it only [finds the others](#another-spare-key) |
 | `system-map-wiki: signs` | 32 | the closed half of a pair for signing (Ed25519). Their computers know only the open half |
 
 **A place on a list can have a guard.** Then the hub gives it another key only when the spare key has signed for that. The guard is the SHA-256 of two texts, one written after the other: the open half for signing in base64, and a salt, which is made from their own key. So the hub has another guard at every map, and sees the open half only when somebody uses the spare key.
@@ -158,6 +158,16 @@ system-map-wiki: another key
 To give a map away, the owner needs the spare key as well when their place has a guard. Then the lines are `system-map-wiki: another owner`, the address, the way of the owner, the way of the next one, and the number of changes.
 
 When the spare key can still lie on the lost computer, somebody gets another one in the same moment, and the one from before is good for nothing any more. It goes in the same way when they want another one because somebody has seen theirs.
+
+### Another spare key
+
+Somebody can't find their spare key. So they make another one without it, and that one counts after thirty days, because whoever has found their computer could do the same. Until then a second guard waits at each of their places. It is made like the first one, with the same salt. From its day on either of the two spare keys can sign for another key there.
+
+**On their own list** stands `"next": { "signer": "…", "from": 20848 }`: the open half for signing that the new one has, and the first day on which it counts, in days since 1 January 1970. So each of their computers puts that guard wherever it is missing, and takes away one that this list doesn't know. A place that comes later gets both guards at once, with the same day.
+
+**The new spare key alone finds everything,** also before its day. The key with the number `0` that it makes is never used at a map. On its list stands only which key is the one of now, with the number and the open half that belong to that: `"before": { "key": "…", "nth": 1, "signer": "…" }`. The computers of somebody don't know this list, so whoever has found one can't change it. And it says `"spare": "on paper"` when they have written down the new one.
+
+When the new one is typed after its day, every place gets the key with the number `1` that it makes, and the one from before opens nothing any more. When the one from before has locked out a computer in the meantime, or their list doesn't have the new one any more, that one opens nothing.
 
 ### A phone, or another browser
 
@@ -316,7 +326,7 @@ Whoever comes shows their proof as `Authorization: Bearer <proof>`. Whoever isn'
 
 | Request | What it does |
 |---|---|
-| `GET` | gives the locked map, as `application/octet-stream`. The `ETag` is its SHA-256, in hexadecimal digits. `Hub-Number` says which version it is, `Hub-Lock` with which key it is locked, and `Hub-May` what whoever comes may do here. `Hub-Way` is their way in, and `Hub-Box` their box, in base64. Whoever may change who gets in also reads in `Hub-Changes` how often the map or its list has changed, and in `Hub-Due` a `1` when a new key is due |
+| `GET` | gives the locked map, as `application/octet-stream`. The `ETag` is its SHA-256, in hexadecimal digits. `Hub-Number` says which version it is, `Hub-Lock` with which key it is locked, and `Hub-May` what whoever comes may do here. `Hub-Way` is their way in, and `Hub-Box` their box, in base64. Whoever may change who gets in also reads in `Hub-Changes` how often the map or its list has changed, and in `Hub-Due` a `1` when a new key is due. When [another guard waits](#another-spare-key) at the place of whoever comes, or of the person to whom their window or browser belongs, `Hub-Waits` says the first day on which it counts, and behind a space the guard |
 | `HEAD` | gives the same without the map. Whoever may ask reads in `Hub-Questions` how many questions are open. The owner and every person also read in `Hub-New` how much has come since they have looked last. Neither of these two counts as a visit |
 | `PUT` | puts the next version there, locked with the key of now. It needs `If-Match` with the `ETag` of the version whose place it takes, and in `Hub-Number` its own number, which is higher |
 | `DELETE` | takes the map back, with everything that belongs to it. Nothing can stand at this address after that |
@@ -331,13 +341,15 @@ Whoever comes shows their proof as `Authorization: Bearer <proof>`. Whoever isn'
 | `PUT …/ways/<way>` | puts one more line there, a link, an invitation, a window or a browser, with `"lock"`, the number of the key in its box. The last day of a window or an invitation is in eight days at the latest, and the one of a browser in 31. Each person can have five browsers there. The ten newest windows of each person stay, and when the list is full the oldest windows go, so that something else has room |
 | `DELETE …/ways/<way>` | ends one, at once, with the windows, the browsers and the invitations that belong to it. Then a new key is due. Whoever looks after the list can end everybody but the owner, and everybody else only themselves, and the links and invitations that they have made. With `Hub-With-Questions: yes` everything goes that was asked and answered this way, for whoever may delete that |
 
-This is what somebody writes into a line: `{ "way": "…", "kind": "link", "belongs": "…", "by": "…", "proof": "…", "may": 3, "until": null, "box": "…", "card": "…" }`. An invitation can also have `"place"`, and an invitation or a person `"name"`. `proof` is the SHA-256 of the proof. `by` is the line that has made this one, and `belongs` the one without which it is good for nothing: a window, a browser and an invitation belong to whoever has made them, and every other line to itself. The hub adds `lock`, `came` (with which change), `questions` (how many have come this way and are still there), `nameLock`, `takes` (`1` when this person takes the map), and `answer` and `used` from a yes until the next list is written. In `moved` stand the answers of whoever has given their place another key since then. The owner and a person can also have a `"guard"`. It comes with the first list, with a yes, or with another key, and nothing else changes it.
+This is what somebody writes into a line: `{ "way": "…", "kind": "link", "belongs": "…", "by": "…", "proof": "…", "may": 3, "until": null, "box": "…", "card": "…" }`. An invitation can also have `"place"`, and an invitation or a person `"name"`. `proof` is the SHA-256 of the proof. `by` is the line that has made this one, and `belongs` the one without which it is good for nothing: a window, a browser and an invitation belong to whoever has made them, and every other line to itself. The hub adds `lock`, `came` (with which change), `questions` (how many have come this way and are still there), `nameLock`, `takes` (`1` when this person takes the map), and `answer` and `used` from a yes until the next list is written. In `moved` stand the answers of whoever has given their place another key since then. The owner and a person can also have a `"guard"`. It comes with the first list, with a yes, or with another key. With the first list and with a yes another one can come along that `"waits"`, and `"counts"` is the first day on which it counts, in 31 days at the latest. The list doesn't show these two.
 
 A list can have 200 lines. Somebody who doesn't look after it can let in twenty. A box can have 4,000 letters, a card or an answer 2,000, and a name 400.
 
-**A yes** goes to `/api/maps/<address>/yes`, as a `POST` with the proof of the invitation: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1 }`. It gives `{ "way": "…", "may": 3 }`. With `"may"` in it, somebody takes only that much of what the invitation allows. Whoever the owner wants to give the map to sends one with their own proof, and with nothing in it. A yes can also have a `"guard"` for the place.
+**A yes** goes to `/api/maps/<address>/yes`, as a `POST` with the proof of the invitation: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1 }`. It gives `{ "way": "…", "may": 3 }`. With `"may"` in it, somebody takes only that much of what the invitation allows. Whoever the owner wants to give the map to sends one with their own proof, and with nothing in it. A yes can also have a `"guard"` for the place, and with it `"waits"` and `"counts"`.
 
 **Another key for one's own place** goes to `/api/maps/<address>/keys`, as a `POST` with the proof until now: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1, "guard": "…", "signed": { … } }`. `signed` is needed when the place has a guard. A hub that takes nothing new takes this all the same. At most five of them fit at one place until the next list is written.
+
+**Another guard for one's own place** goes to `/api/maps/<address>/guard`, as a `POST` with one's own proof: `{ "guard": "…" }`. It waits for thirty days, and the hub gives the first day on which it counts: `{ "counts": 20848 }`. The same one sent again changes nothing, and another one begins anew. `null` takes it away, but not any more when it counts already. When another one comes then, the one that counts takes the place of the first. At a place without a guard it is the guard at once, and `counts` is `null`. The next key of the place takes away what waits there.
 
 **What people ask** stands at `/api/questions/<address>`, for whoever may ask. When the map goes, all of this goes with it, and a new version of the map changes nothing about it.
 
@@ -361,7 +373,7 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 |---|---|
 | 400 | something is missing, such as the number of a version, or it is no list that a hub could keep |
 | 401 | there is no proof, or not the pass that this hub wants |
-| 403 | with this proof somebody gets in, but may not do this. It is the same with an invitation before a yes, and when whoever has made it can't let anybody in any more. Or the proof doesn't fit the address, or the ticket doesn't fit the question. Or only the spare key can do this |
+| 403 | with this proof somebody gets in, but may not do this. It is the same with an invitation before a yes, and when whoever has made it can't let anybody in any more. Or the proof doesn't fit the address, or the ticket doesn't fit the question. Or only the spare key can do this, and the day of another one hasn't come yet |
 | 404 | nothing stands there, nobody gets in this way, or the question is gone |
 | 409 | a hundred questions are open at this map, or there is no more room for what people say there, for one more way in, or for one more new key at this place. Also when something else has this name, or when somebody says yes who is on the list already, at another place |
 | 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and its last owner asks who gets in there, or wants to put something there again. Or somebody has said yes to this invitation already |

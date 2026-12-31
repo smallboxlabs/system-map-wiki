@@ -2,14 +2,14 @@
 // that a place at a map is theirs, what opens it for them, and the place where their own list stands. Who else gets in at a map stands on the list of that map.
 
 import { type Browsers, browsersOf } from "./browsers.ts";
-import { type Asked, endWay, type Hub, keep, lookAt, putNext, sayThatTheyTakeIt, sideBySide, takeAway, wasTakenBack } from "./hub.ts";
-import { type Key, newName, SHORT, theirs } from "./keys.ts";
+import { type Asked, endWay, type Hub, keep, lookAt, putGuard, putNext, sayThatTheyTakeIt, type Seen, sideBySide, takeAway, wasTakenBack } from "./hub.ts";
+import { guardAt, type Key, newName, SHORT, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { type Link, linkForThem, linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
-import { addWay, asItIs, type At, type Copy, copyOf, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
+import { addWay, asItIs, type At, type Copy, copyOf, hasCome, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
 import { ownList } from "./own-list.ts";
-import { ALL, ASKING, type Kept, MAY, readMap, type Sent, textOfMap, tooLong, withItsNumber } from "./packets.ts";
+import { ALL, ASKING, EMPTY, type Kept, type List, MAY, readMap, type Sent, textOfMap, tooLong, type Waiting, withItsNumber } from "./packets.ts";
 import { change, giveTo, invite, type Invites, isOnIt, peopleOf, readInvitation, sayYesTo, type Somebody } from "./people.ts";
 import { type AtTheLink, whatIsSaid } from "./said.ts";
 import { aLink, aWindow, firstWays, openList, stillHolds, type WayIn } from "./ways.ts";
@@ -25,9 +25,9 @@ export type Stands = "as sent" | "something else" | "nothing" | "taken away" | "
 /**
  * "number": which version that is, when the hub says it. "may": what they may do there, when it has a list that says so. "asked": what people ask there, or null
  * when nobody can yet. "isBack": the hub had lost something, and this computer has just brought it there again. "isForgotten": nothing stands there, and this
- * computer doesn't know who got in, so the next version has other links.
+ * computer doesn't know who got in, so the next version has other links. "waits": another spare key of theirs counts there from this day on, in days since 1970.
  */
-export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true };
+export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true; waits?: number };
 
 /** Who is on the list of a map, as this one sees it. "isAll": they look after it, and see everybody. Everybody else sees only themselves and whom they have let in. "me" is what they may do there. */
 export type People = { all: (Omit<Somebody, "secret"> & { /** Of an invitation that is still open. */ link?: string })[]; isAll: boolean; me: { is: "owner" | "person"; may: number } };
@@ -115,7 +115,8 @@ const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () => new Date().toISOString().slice(0, 10), hears = () => {}, signer }: { signer?: string | undefined; memory?: Memory; day?: () => string; hears?: (address: string, news: readonly News[]) => void } = {}): Mine {
   const list = ownList(own, hub);
-  const placeAt = async (address: string, itsHub = hub): Promise<At> => ({ ...(await itsPlace({ own, signer }, itsHub, address)), hears: (news) => hears(address, news) });
+  /** "next" is another spare key that waits. Only a place that is new needs it, and gets it with the same day as all others. */
+  const placeAt = async (address: string, itsHub = hub, next?: Waiting): Promise<At> => ({ ...(await itsPlace({ own, signer, next }, itsHub, address)), hears: (news) => hears(address, news) });
   /** A map of somebody else can stand in another hub than their own ones. What this computer remembers says which one, or their list does. The pass is only for their own. */
   async function at(address: string): Promise<At> {
     const isOwn = (await theirs(own, "maps", address.slice(0, SHORT))).address === address;
@@ -127,7 +128,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   }
   const browsers = browsersOf({ list, hub, memory, at, day });
   /** What stands there for their phone follows what they have done. When that doesn't work now, the next look does it. */
-  const theirBrowsers = (looks: [address: string, may: number | null][] = [], isNew = false) => browsers.inStep(new Map(looks), isNew).catch(() => {});
+  const theirBrowsers = (looks: [address: string, may: number | null][] = [], its: { isNew?: boolean; all?: List | null } = {}) => browsers.inStep(new Map(looks), its).catch(() => {});
   const linkAt = ({ address, place }: At, secret: string) => linkTo({ hub: place.hub.address, address, secret });
   /** What the list says of a map from now on. Whatever a newer version of this app has written there stays. */
   const onTheList = (its: Kept) => list.change((maps) => {
@@ -185,28 +186,40 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
 
   /* ---------- what stands there ---------- */
 
-  async function lookAfter(kept: Kept): Promise<Looked> {
+  async function lookAfter(kept: Kept, next: Waiting | null | undefined): Promise<Looked> {
     const its = await at(kept.address);
     const copy = await copyOf(memory, kept.address);
     const isAllOfIt = copy !== null && copy.number >= (kept.number ?? 0) && copy.lock >= (kept.lock ?? 0); // or another computer has done something since
-    const { isDue, ...stands } = await seeing(its, kept, copy);
+    const { isDue, waits, ...stands } = await seeing(its, kept, copy);
     if (stands.is === "nothing" && kept.lock !== undefined && !isAllOfIt) return { ...stands, isForgotten: true };
     const hasLost = stands.is === "something else" && isAllOfIt;
-    if (!hasLost && !isDue) return stands;
-    await inOrder(its, memory).catch(() => null); // the hub has lost something, or somebody has said yes or has gone
-    if (!hasLost) return stands;
-    const { isDue: _, ...then } = await seeing(its, kept, copy);
-    return then.is === "as sent" ? { ...then, isBack: true } : then;
+    if (hasLost || isDue) await inOrder(its, memory).catch(() => null); // the hub has lost something, or somebody has said yes or has gone
+    if (!hasLost) return { ...stands, ...(await waiting(its, stands, waits, next)) };
+    const { isDue: _, waits: now, ...then } = await seeing(its, kept, copy);
+    return { ...then, ...(then.is === "as sent" && { isBack: true }), ...(await waiting(its, then, now, next)) };
   }
 
-  async function seeing({ place, own: me }: At, kept: Kept, copy: Copy | null): Promise<Looked & { isDue?: boolean }> {
+  /**
+   * Another spare key of theirs waits at each of their places when their list says so, and nowhere else. So a place gets it that hasn't got it yet, and one that their list doesn't know goes, as long as
+   * it doesn't count. They hear of that one all the same: somebody else can have put it there. "next" is undefined when their list couldn't be read, and then nothing changes.
+   */
+  async function waiting({ address, place, own: me }: At, { may }: Pick<Looked, "may">, there: Seen["waits"] | undefined, next: Waiting | null | undefined): Promise<Pick<Looked, "waits">> {
+    if (may === undefined) return {}; // nobody has a place of their own there
+    const wanted = next ? (await guardAt(own, place.hub.address, address, next.signer)).puts.guard : null;
+    const isRight = next === undefined || (there?.guard ?? null) === wanted || (wanted === null && hasCome(there!.counts));
+    const counts = isRight ? null : await putGuard(place, me.proof, wanted).catch(() => null); // when that doesn't work now, the next look does it
+    const day = counts ?? there?.counts;
+    return day === undefined ? {} : { waits: day };
+  }
+
+  async function seeing({ place, own: me }: At, kept: Kept, copy: Copy | null): Promise<Omit<Looked, "waits"> & { isDue?: boolean; waits?: Seen["waits"] }> {
     const there = await lookAt(place, me.proof);
     if (there.version === null) return { is: kept.as !== undefined ? "no way in" : there.isTaken ? "taken away" : "nothing", number: null, asked: null };
     const nth = Math.max(kept.lock ?? 0, copy?.lock ?? 0);
     const known = { number: Math.max(kept.number ?? 0, copy?.number ?? 0), lock: nth, changes: there.changes !== null && copy?.lock === nth ? copy.changes : 0 }; // their own list doesn't count the changes, and the hub tells them only to whoever looks after the one of the map
     const isOlder = there.number !== null && isBehind({ number: there.number, lock: there.lock, changes: there.changes ?? 0 }, known);
     const isOther = there.lock === 0 && Boolean(there.version && kept.version) && there.version !== kept.version; // before there were numbers, only this said which one it is
-    return { is: isOlder || isOther ? "something else" : "as sent", number: there.number, ...(there.changes !== 0 && there.may !== null && { may: there.may }), asked: there.asked, isDue: there.isDue };
+    return { is: isOlder || isOther ? "something else" : "as sent", number: there.number, ...(there.changes !== 0 && there.may !== null && { may: there.may }), asked: there.asked, isDue: there.isDue, waits: there.waits };
   }
 
   /** A map can get another owner, and only its list says who that is. So somebody's own list follows as soon as they look. */
@@ -263,10 +276,10 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     addressOf: async (name) => (await theirs(own, "maps", name)).address,
 
     async look(maps) {
-      const stands = new Map<string, Looked>();
-      await sideBySide(maps, async (one) => void stands.set(one.address, await lookAfter(one)));
+      const [stands, all] = [new Map<string, Looked>(), await list.whole().catch(() => null)];
+      await sideBySide(maps, async (one) => void stands.set(one.address, await lookAfter(one, all ? (all.next ?? null) : undefined)));
       await whoseTheyAre(maps, stands).catch(() => {}); // the next time it is seen again
-      await theirBrowsers([...stands].map(([address, { is, may = ALL }]) => [address, is === "as sent" || is === "something else" ? may : null]));
+      await theirBrowsers([...stands].map(([address, { is, may = ALL }]) => [address, is === "as sent" || is === "something else" ? may : null]), { all });
       return stands;
     },
 
@@ -317,11 +330,11 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     async send(address, name, sent, { instead }) {
       if (!readMap(textOfMap(sent))) throw new Error(tooLong(sent) || TOO_LARGE); // nobody could open it
       await lock(textOfMap(sent), byChance(KEY)); // and it isn't too large when it is packed. So whatever is said no to here has gone nowhere
-      const its = await at(address);
-      const [kept, state] = [(await list.read()).find((m) => m.address === address), await inOrder(its, memory)];
+      const [its, { maps, next }] = [await at(address), await list.now()];
+      const [kept, state] = [maps.find((m) => m.address === address), await inOrder(its, memory)];
       if (!state) {
-        const went = await sendAnew(its, kept, name, sent);
-        await theirBrowsers([[address, ALL]], true);
+        const went = await sendAnew(await placeAt(address, its.place.hub, next), kept, name, sent);
+        await theirBrowsers([[address, ALL]], { isNew: true });
         return went;
       }
       if (!(state.me.may & MAY.change)) throw new Error(`${NOT_ALLOWED("change this map")} Nothing was sent, and what you have changed stays in your folder.`);
@@ -407,12 +420,12 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     async sayYes(link) {
       const theirHub = link.hub === hub.address ? hub : { address: link.hub };
       const [{ address }, { called, ...offered }] = [link, await readInvitation(link, theirHub)];
-      const its = await placeAt(address, theirHub);
-      const isKnown = (await list.read().catch(() => [])).some((m) => m.address === address);
+      const { maps, next } = await list.now().catch(() => EMPTY);
+      const [its, isKnown] = [await placeAt(address, theirHub), maps.some((m) => m.address === address)];
       const onTheirs = (more: Partial<Kept>) => onTheList({ address, name: called, day: day(), as: offered.name, ...more, ...(link.hub !== hub.address && { hub: link.hub }) }).then(() => null, whyIn);
       const why = await onTheirs({}); // first, so they find the map again when the line breaks right after their yes
       if (why !== null && memory === NO_MEMORY) throw new Error(why); // then nothing else would know it
-      const said = await sayYesTo(link, theirHub, { own, signer }, day()).catch(async (e: Error) => {
+      const said = await sayYesTo(link, theirHub, { own, signer, next }, day()).catch(async (e: Error) => {
         const there = await inOrder(its, memory).catch(() => null); // or before anybody heard of it here
         if (there?.me.kind === "person") return { name: there.keys.name ?? offered.name, may: there.me.may };
         if (!isKnown) await list.change((maps) => maps.filter((m) => m.address !== address)).catch(() => {});
@@ -420,7 +433,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
       });
       const state = await inOrder(its, memory).catch(() => null); // so this computer remembers the map
       const but = await onTheirs({ as: said.name, ...(state && { number: state.number, lock: state.lock }) });
-      await theirBrowsers([[address, said.may]], true);
+      await theirBrowsers([[address, said.may]], { isNew: true });
       return { address, called, name: said.name, may: said.may, but };
     },
 

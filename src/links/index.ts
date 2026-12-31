@@ -1,6 +1,6 @@
 // The door of links: the only part that sends something to the hub, or gets something from it. What goes is locked before it goes.
 
-export { getReady, goOn, isReplaced, type KeysHere, type Moved, newestFrom, nextFrom, replacedOn } from "./another-key.ts";
+export { getReady, goOn, isGoodHere, isOnPaper, type KeysHere, letItWait, type Moved, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
 export { codeToScan } from "./code-to-scan.ts";
 export type { Asked, Hub } from "./hub.ts";
 export { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere, whenOver } from "./in-a-browser.ts";
@@ -10,10 +10,10 @@ export { HUB, hubOfPage, isAddress, type Link, linkTo, linkToConnect, linkToSayY
 export { markOf, type No } from "./lock.ts";
 export { type Found, type Gone, type Looked, type Mine, type OneLink, type People, type Stands, type Went, whatIsMine } from "./mine.ts";
 export { aMeeting, aNewBrowser, type Comes, isStillThere, type Meeting, nobodyWaits, whatItIs, whoHasCome } from "./meeting.ts";
-export type { Memory, News } from "./one-map.ts";
+export { dayOn, hasCome, type Memory, type News } from "./one-map.ts";
 export { type Opened, openLink, wasOpened } from "./open.ts";
 export { changedKey, isKey, keysIn, newKey, type OwnKey, readKey, textOfKey, textOfNewKey } from "./own-key.ts";
-export { ALL, ASKING, asSent, type Its, type ItsMap, type Kept, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
+export { ALL, ASKING, asSent, type Its, type ItsMap, type Kept, type List, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
 export { type Invitation, invitationInWords, readInvitation, type Somebody } from "./people.ts";
 export { ownList } from "./own-list.ts";
 export { type AllOfIt, type AtTheLink, atTheLink, MOST_QUESTIONS, type Piece, type Step } from "./said.ts";

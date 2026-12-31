@@ -6,7 +6,7 @@ import { type Hub, type Listed, type OnTheList, type PartOfIt, type Place, putWa
 import { type Key, type Own, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
-import { ALL, type Box, isNumber, MAY, parsed } from "./packets.ts";
+import { ALL, type Box, isNumber, MAY, parsed, type Waiting } from "./packets.ts";
 import { firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, stillHolds, type WayIn } from "./ways.ts";
 
 /**
@@ -16,11 +16,15 @@ import { firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, st
 export type Memory = { all(): Promise<string[]>; read(address: string): Promise<string | null>; keep(address: string, text: string | null): Promise<void> };
 export const NO_MEMORY: Memory = { all: async () => [], read: async () => null, keep: async () => {} };
 
+const A_DAY = 86_400_000;
 /** In days since 1970, as the hub counts them. */
-export const today = (): number => Math.floor(Date.now() / 86_400_000);
+export const today = (): number => Math.floor(Date.now() / A_DAY);
+/** And one of these as people write it: "2026-12-31". */
+export const dayOn = (nth: number): string => new Date(nth * A_DAY).toISOString().slice(0, 10);
+export const hasCome = (nth: number): boolean => nth <= today();
 
-/** What lies on the computers of somebody, or in their browser: their own key, and the half with which a hub checks what only their spare key can say. Whoever has made their key before there were any has no "signer". */
-export type Keys<Its extends Key = Key> = { own: Its; signer?: string | undefined };
+/** What lies on the computers of somebody, or in their browser: their own key, and the half with which a hub checks what only their spare key can say. Whoever has made their key before there were any has no "signer". "next" is another spare key that waits, for a place that is new. */
+export type Keys<Its extends Key = Key> = { own: Its; signer?: string | undefined; next?: Waiting | undefined };
 
 /**
  * An address, and what they show there. "first" is the secret in its first link, when they have sent the map themselves before there was a list of who gets in.
@@ -28,8 +32,8 @@ export type Keys<Its extends Key = Key> = { own: Its; signer?: string | undefine
  */
 export type At = { address: string; place: Place; own: Own; first: string; hears?: (news: News[]) => void };
 
-export async function itsPlace({ own, signer }: Keys, hub: Hub, address: string): Promise<At> {
-  const [its, mine] = [await ownAt(own, hub.address, address, signer), await theirs(own, "maps", address.slice(0, SHORT))];
+export async function itsPlace({ own, signer, next }: Keys, hub: Hub, address: string): Promise<At> {
+  const [its, mine] = [await ownAt(own, hub.address, address, signer, next), await theirs(own, "maps", address.slice(0, SHORT))];
   return { address, place: { hub, kind: "maps", address }, own: its, first: mine.address === address ? mine.key : "" };
 }
 

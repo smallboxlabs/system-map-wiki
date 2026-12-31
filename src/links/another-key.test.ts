@@ -1,8 +1,8 @@
 // Somebody loses a computer. With their spare key they lock it out: every place of theirs gets another key. Whoever has found that computer knows this app, too.
 
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { aHub, asBefore, type Hub } from "../../tests/a-hub.ts";
-import { getReady, goOn, type KeysHere, type Moving, newestFrom, nextFrom, replacedOn } from "./another-key.ts";
+import { getReady, goOn, type KeysHere, isGoodHere, isOnPaper as isWrittenDown, letItWait, type Moving, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
 import { type Memory, type News, newKey, openLink, ownList, readLink, type Sent, whatIsMine } from "./index.ts";
 import { listName, ownAt, theirs } from "./keys.ts";
 import { lock } from "./lock.ts";
@@ -11,6 +11,7 @@ import { ownFrom, newSpare, signerOf } from "./spare.ts";
 import { saysTheirKey } from "./ways.ts";
 
 const DAY = "2026-12-31";
+const REPLACED = `This spare key opens nothing any more. Another one has taken its place on ${DAY}, so look for that one.`;
 const rooms: Sent = { day: DAY, map: { "map.json": `{ "name": "Room booking" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: {} };
 const later: Sent = { ...rooms, map: { ...rooms.map, "parts/desk.md": "# The desk\n\nIt says yes twice.\n" } };
 const [ASK, CHANGE, MANAGES] = [MAY.read | MAY.ask, withAllOfIt(MAY.change | MAY.link), withAllOfIt(MAY.manage)];
@@ -36,7 +37,7 @@ const listOf = async (own: string) => theirs(own, "lists", await listName(own));
 /** They sit at this computer, or at a new one without anything, and lock out all others. */
 async function locksOut(spare: string, at: Computer | null, { isAnother = false, ...how }: { breaks?: () => void; isAnother?: boolean } = {}) {
   const memory = at?.memory ?? computer({ own: "" }).memory;
-  const { from, to, fresh } = await nextFrom(spare, at?.keys ?? null, here(), { isAnother });
+  const { from, to, fresh } = await nextFrom(spare, at?.keys ?? null, here(), { isAnother, memory });
   const moving = await getReady(from!, to, spare, { hub: here(), memory });
   how.breaks?.();
   const its = await goOn(moving, to, { hub: here(), memory, day: DAY });
@@ -178,8 +179,8 @@ describe("a spare key that may lie on the lost computer, too [system-map: parts/
 
     const [finder, before] = [computer(laptop.keys, laptop.files), JSON.stringify(there(at).ways)];
     await expect(finder.mine.all()).rejects.toThrow("This computer was locked out on 2026-12-31");
-    await expect(locksOut(spare, finder)).rejects.toThrow("This spare key opens nothing any more. A newer one has taken its place on 2026-12-31, so look for that one.");
-    expect([await newestFrom(spare, here()), (await nextFrom(spare, null, here())).from, await replacedOn(spare, here())]).toEqual([null, null, DAY]);
+    await expect(locksOut(spare, finder)).rejects.toThrow(REPLACED);
+    expect([await newestFrom(spare, here()), (await nextFrom(spare, null, here())).from, await whyItIsOver(spare, here())]).toEqual([null, null, REPLACED]);
     expect(JSON.stringify(there(at).ways)).toBe(before);
 
     expect(await newestFrom(fresh!, here())).toEqual({ nth: 1, own: to.own }); // the new one finds everything
@@ -206,7 +207,7 @@ describe("a spare key that may lie on the lost computer, too [system-map: parts/
     const [home, seen] = [computer(patrick!.first.keys), patrick!.spare]; // it is on paper, and somebody has read it there
     const { fresh, left, maps, now, to } = await locksOut(seen, home, { isAnother: true });
     expect([left, maps.map(({ is }) => is), to]).toEqual([null, ["moved", "moved"], { own: await ownFrom(fresh!, 1), signer: await signerOf(fresh!), nth: 1 }]);
-    expect([await newestFrom(seen, here()), await replacedOn(seen, here()), await stands(now, at), await stands(now, theirMap.at)]).toEqual([null, DAY, "as sent", "as sent"]);
+    expect([await newestFrom(seen, here()), await whyItIsOver(seen, here()), await stands(now, at), await stands(now, theirMap.at)]).toEqual([null, REPLACED, "as sent", "as sent"]);
     await expect(patrick!.first.mine.all()).rejects.toThrow("This computer was locked out on 2026-12-31");
     expect((await openLink(linkIn(link)) as { sent: Sent }).sent.map).toEqual(rooms.map);
     expect((await locksOut(fresh!, now)).maps.map(({ is }) => is)).toEqual(["moved", "moved"]); // and the new one signs for both
@@ -234,9 +235,175 @@ describe("a spare key that may lie on the lost computer, too [system-map: parts/
   });
 });
 
+describe("another spare key, when they can't find theirs [system-map: parts/links, arrows/keep-this-locked-map, arrows/where-is-my-key]", () => {
+  const A_DAY = 86_400_000;
+  const inDays = (days: number) => Math.floor(Date.now() / A_DAY) + days;
+  const date = (day: number) => new Date(day * A_DAY).toISOString().slice(0, 10);
+  const daysGoBy = (days: number) => {
+    const then = Date.now() + days * A_DAY; // for the hub as well
+    vi.spyOn(Date, "now").mockReturnValue(then);
+  };
+  afterEach(() => void vi.restoreAllMocks());
+  /** They ask for one at this computer, and write it down. */
+  async function asksFor(at: Computer, { spare = newSpare(), isOnPaper = true } = {}) {
+    await letItWait(spare, at.keys, here());
+    if (isOnPaper) await isWrittenDown(spare, here());
+    await looks(at);
+    return spare;
+  }
+  const looks = async ({ mine }: Computer) => mine.look(await mine.all());
+  const waitsAt = async (who: Computer, at: string) => (await looks(who)).get(at)?.waits;
+  const nowOf = async (spare: string) => (await whereItWaits(spare, { hub: here(), memory: computer({ own: "" }).memory }))?.now ?? null;
+  const lineOf = (at: string, kind = "owner") => there(at).ways.find((one) => one.kind === kind)!;
+  const isOut = (who: Computer) => expect(who.mine.all()).rejects.toThrow("This computer was locked out on 2026-12-31");
+
+  test("counts after thirty days, at every place of theirs. Until then only the one from before locks out a computer. When the new one does, that one opens nothing any more", async () => {
+    const [laptop, { at, link }, theirMap] = [patrick!.first, await aMap(patrick!.first), await aMap(anna!.first, "The kitchen")];
+    const home = computer(laptop.keys);
+    await letsIn(anna!.first, laptop, theirMap.at, "Patrick", ASK);
+    const [next, day] = [await asksFor(home), inDays(30)];
+    expect([await waitsAt(home, at), await waitsAt(laptop, theirMap.at), await waitsAt(anna!.first, theirMap.at)]).toEqual([day, day, undefined]);
+    const before = JSON.stringify(there(at).ways);
+    const notYet = `This spare key counts from ${date(day)}. Until then only the one from before can do that.`;
+    for (const from of [home, null]) await expect(locksOut(next, from)).rejects.toThrow(notYet);
+    daysGoBy(29);
+    await expect(locksOut(next, home)).rejects.toThrow(notYet);
+    expect(JSON.stringify(there(at).ways)).toBe(before);
+
+    daysGoBy(1);
+    const { left, maps, now, to, fresh } = await locksOut(next, home);
+    expect([left, maps.map(({ is }) => is), to, fresh]).toEqual([null, ["moved", "moved"], { own: await ownFrom(next, 1), signer: await signerOf(next), nth: 1 }, null]);
+    await isOut(laptop);
+    expect([await whyItIsOver(patrick!.spare, here()), await nowOf(next), await waitsAt(now, at)]).toEqual([REPLACED, null, undefined]);
+    await expect(locksOut(patrick!.spare, now)).rejects.toThrow("not the one that belongs here");
+    expect(await ownList(to.own, here()).whole()).toMatchObject({ isOnPaper: true, maps: [{ address: at }, { address: theirMap.at }] });
+    expect(await ownList(to.own, here()).whole()).not.toHaveProperty("next");
+    expect((await openLink(linkIn(link)) as { sent: Sent }).sent.map).toEqual(rooms.map);
+    expect((await locksOut(next, now)).to.nth).toBe(2); // from now on it is a spare key like any other
+  }, 20_000);
+
+  test("lets a new computer in at once, so the maps aren't lost when the only one breaks. And when the day has come, it is enough by itself", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    const next = await asksFor(laptop);
+    const now = (await nowOf(next))!;
+    expect(now).toEqual(laptop.keys);
+    expect(await stands(computer(now), at)).toBe("as sent");
+    daysGoBy(30);
+    const its = await locksOut(next, null); // at a computer without anything
+    expect([its.maps.map(({ is }) => is), its.to.own, await stands(its.now, at)]).toEqual([["moved"], await ownFrom(next, 1), "as sent"]);
+    await isOut(laptop);
+  });
+
+  test("the one from before stops it: by locking out a computer, or when they have found it again. Then the new one opens nothing", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    const home = computer(laptop.keys);
+    const first = await asksFor(home);
+    await ownList(home.keys.own, here()).next(null); // they have found it
+    expect(await waitsAt(laptop, at)).toBe(inDays(30)); // it is said once more, and gone with that look
+    expect([await waitsAt(home, at), lineOf(at).waits, await nowOf(first)]).toEqual([undefined, null, null]);
+    expect(await whyItIsOver(first, here())).toBe("This spare key opens nothing any more. Another one has taken its place, so look for that one.");
+
+    const second = await asksFor(home);
+    const { now } = await locksOut(patrick!.spare, home);
+    expect([await waitsAt(now, at), await nowOf(second), await whyItIsOver(second, here())]).toEqual([undefined, null, REPLACED]);
+    daysGoBy(40);
+    for (const over of [first, second]) {
+      expect((await nextFrom(over, null, here())).from).toBeNull();
+      await expect(locksOut(over, now)).rejects.toThrow("not the one that belongs here");
+    }
+    expect(await stands(now, at)).toBe("as sent");
+  });
+
+  test("a map that comes later has it with the same day, whether they send it or somebody lets them in there", async () => {
+    const [laptop, first] = [patrick!.first, await aMap(patrick!.first)];
+    const [next, day] = [await asksFor(laptop), inDays(30)];
+    daysGoBy(10);
+    const [sent, theirMap] = [await aMap(laptop, "Two"), await aMap(anna!.first, "The kitchen")];
+    await letsIn(anna!.first, laptop, theirMap.at, "Patrick", ASK);
+    for (const line of [lineOf(first.at), lineOf(sent.at), lineOf(theirMap.at, "person")]) expect(line).toMatchObject({ guard: expect.any(String), waits: expect.any(String), counts: day });
+    expect(new Set([lineOf(first.at), lineOf(sent.at), lineOf(theirMap.at, "person")].map(({ waits }) => waits)).size).toBe(3); // and nobody can tell that they belong together
+    daysGoBy(20);
+    expect((await locksOut(next, laptop)).maps.map(({ is }) => is)).toEqual(["moved", "moved", "moved"]);
+  });
+
+  test("a map that couldn't be reached gets it from the next computer that looks", async () => {
+    const [laptop, one, two] = [patrick!.first, await aMap(patrick!.first, "One"), await aMap(patrick!.first, "Two")];
+    const [home, heal] = [computer(laptop.keys), hub.break("before", Infinity, (_, path) => path === `/api/maps/${two.at}/guard`)];
+    await asksFor(laptop);
+    expect([lineOf(one.at).waits, lineOf(two.at).waits]).toEqual([expect.any(String), null]);
+    heal();
+    daysGoBy(2);
+    const stand = await looks(home);
+    expect([stand.get(one.at)!.waits, stand.get(two.at)!.waits]).toEqual([inDays(28), inDays(30)]);
+  }, 20_000);
+
+  test("may lie on the lost computer when nobody has written it down. Then it is over with that, and they get one more", async () => {
+    await aMap(patrick!.first);
+    const next = await asksFor(patrick!.first, { isOnPaper: false });
+    daysGoBy(30);
+    const { fresh, to, maps } = await locksOut(next, computer(patrick!.first.keys));
+    expect([maps.map(({ is }) => is), to.own]).toEqual([["moved"], await ownFrom(fresh!, 1)]);
+    expect([fresh === next, (await nextFrom(next, null, here())).from]).toEqual([false, null]);
+  });
+
+  test("two computers type it at the same time, and end with the same key", async () => {
+    const maps = [await aMap(patrick!.first, "One"), await aMap(patrick!.first, "Two")];
+    const next = await asksFor(patrick!.first);
+    daysGoBy(31);
+    const [a, b] = await Promise.all([locksOut(next, computer(patrick!.first.keys)), locksOut(next, computer(patrick!.first.keys))]);
+    expect([a.to, a.left, b.left]).toEqual([b.to, null, null]);
+    for (const { now } of [a, b]) expect(await Promise.all(maps.map(({ at }) => stands(now, at)))).toEqual(["as sent", "as sent"]);
+  }, 20_000);
+
+  test("gives a map away, too, from its day on", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    await letsIn(laptop, anna!.first, at, "Anna", ASK);
+    const [next, where] = [await asksFor(laptop), { hub: here(), memory: laptop.memory }];
+    const isGood = (spare: string) => isGoodHere(spare, laptop.keys, where).then(() => "good", (e: Error) => e.message);
+    const notYet = `This spare key counts from ${date(inDays(30))}. Until then only the one from before can do that.`;
+    expect(await Promise.all([patrick!.spare, next, newSpare()].map(isGood))).toEqual(["good", notYet, "This is a spare key, and not the one that belongs here."]);
+    const annas = lineOf(at, "person").way;
+    expect(await laptop.mine.giveTo(at, annas, "Patrick")).toBe("offered");
+    await anna!.first.mine.takeIt(at);
+    await expect(laptop.mine.giveTo(at, annas, "Patrick", next)).rejects.toThrow("This spare key counts here from");
+    daysGoBy(30);
+    expect([await isGood(next), await laptop.mine.giveTo(at, annas, "Patrick", next)]).toEqual(["good", "given"]);
+    expect(lineOf(at).way).toBe(annas);
+  });
+
+  test("whoever has found a computer asks for one, too. Everybody who looks reads that, and the one from before locks them out", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    const [finder, home] = [computer(laptop.keys), computer(laptop.keys)];
+    const theirs = await asksFor(finder);
+    expect([await waitsAt(home, at), (await ownList(home.keys.own, here()).whole())!.next]).toEqual([inDays(30), { signer: await signerOf(theirs), from: inDays(30) }]);
+    const { now } = await locksOut(patrick!.spare, home);
+    await isOut(finder);
+    daysGoBy(30);
+    expect([(await nextFrom(theirs, null, here())).from, await stands(now, at)]).toEqual([null, "as sent"]);
+  });
+
+  test("nor can a finder take the new one away when it counts already, whatever they write on the list", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    const home = computer(laptop.keys);
+    const next = await asksFor(home);
+    daysGoBy(30);
+    const finder = computer(laptop.keys);
+    const hears = [];
+    await ownList(finder.keys.own, here()).next(null);
+    hears.push(await waitsAt(finder, at), await waitsAt(home, at)); // it can't go any more, so it is said each time
+    await asksFor(finder);
+    hears.push(await waitsAt(home, at));
+    expect(hears).toEqual([inDays(0), inDays(0), inDays(30)]);
+    const { maps, now, to } = await locksOut(next, home);
+    expect([maps.map(({ is }) => is), to.own, await stands(now, at)]).toEqual([["moved"], await ownFrom(next, 1), "as sent"]);
+    await isOut(finder);
+  });
+});
+
 describe("with nothing but the paper [system-map: parts/links]", () => {
   test("a new computer finds everything: which key it is by now, and all maps", async () => {
-    expect(await newestFrom(newSpare(), here())).toBeNull();
+    const none = newSpare();
+    expect([await newestFrom(none, here()), await whyItIsOver(none, here())]).toEqual([null, null]);
     const { at } = await aMap(patrick!.first);
     expect(await newestFrom(patrick!.spare, here())).toEqual({ nth: 1, own: patrick!.first.keys.own });
     const { now } = await locksOut(patrick!.spare, patrick!.first);

@@ -5,6 +5,7 @@
 import { openHalfOf } from "./hpke.ts";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 import { type Opens, sha256, utf8, versionOf } from "./lock.ts";
+import type { Waiting } from "./packets.ts";
 
 /** Maps and lists stand beside each other in the hub. */
 export type Kind = "maps" | "lists";
@@ -57,12 +58,15 @@ export async function madeOf(secret: string): Promise<{ proof: string; opens: st
 
 /**
  * What the hub keeps at a place of somebody, so that only their spare key puts another key there. It is another one at every map, so it doesn't show which
- * places belong together. Whoever comes with the spare key shows the salt and the half that is known, and the hub sees that this is the guard.
+ * places belong together. Whoever comes with the spare key shows the salt and the half that is known, and the hub sees that this is the guard. When another
+ * spare key waits, a second one "waits" there, and "counts" is the first day on which that one is as good.
  */
-export type Guard = { salt: string; guard: string };
-export async function guardAt(own: Key, hub: string, address: string, signer: string): Promise<Guard> {
+export type Guards = { guard: string; waits?: string; counts?: number };
+export type Guard = { salt: string; puts: Guards };
+export async function guardAt(own: Key, hub: string, address: string, signer: string, next?: Waiting): Promise<Guard> {
   const salt = await madeFrom(own, `guards my place at ${new URL(hub).origin}/${address}`, OWN);
-  return { salt, guard: await versionOf(utf8(signer + salt)) };
+  const of = (half: string) => versionOf(utf8(half + salt));
+  return { salt, puts: { guard: await of(signer), ...(next && { waits: await of(next.signer), counts: next.from }) } };
 }
 
 /**
@@ -75,12 +79,12 @@ export const openOf = async (closed: string): Promise<string> => inLetters(await
 
 /**
  * It is another one at every hub and every address, so what whoever looks after one list knows of somebody is good for no other one. Only whoever has sent a
- * map first shows the proof that its address was made from. "signer" is the known half of their spare key, when they have one.
+ * map first shows the proof that its address was made from. "signer" is the known half of their spare key, when they have one, and "next" the one that waits.
  */
-export async function ownAt(own: Key, hub: string, address: string, signer?: string): Promise<Own> {
+export async function ownAt(own: Key, hub: string, address: string, signer?: string, next?: Waiting): Promise<Own> {
   const at = `${new URL(hub).origin}/${address}`;
   const [first, proof, closed, knows] = [await theirs(own, "maps", address.slice(0, SHORT)), await madeFrom(own, `comes in at ${at}`, OWN), await madeFrom(own, `opens my box at ${at}`, OWN), await madeFrom(own, `knows who fills my box at ${at}`, OWN)];
-  return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer) }), ...(typeof own !== "string" && { isInABrowser: true }) };
+  return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer, next) }), ...(typeof own !== "string" && { isInABrowser: true }) };
 }
 
 /**

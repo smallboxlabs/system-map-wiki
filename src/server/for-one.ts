@@ -23,6 +23,8 @@ export type You = {
   waits: string[];
   /** The browsers that they have connected, such as the one on their phone. "isLeaving": it is out, but at some map that couldn't be reached. Null: the hub doesn't say. Whoever has no key here has none. */
   browsers?: { id: string; name: string; since: string; isLeaving: boolean }[] | null;
+  /** They have another spare key, because they couldn't find the one from before. It counts from this day on, or since then when it "counts" already. "isHere": it still lies on this computer. */
+  next?: { from: string; counts: boolean; isHere: boolean };
   /** Something that needs the spare key once, and for which this window was opened. Then nothing else stands in it. */
   only?: { title: string; says: string; does: string };
 };

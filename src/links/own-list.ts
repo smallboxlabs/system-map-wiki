@@ -3,10 +3,12 @@
 import { type Hub, keep, type Place, whatStandsAt } from "./hub.ts";
 import { type Key, listName, type Theirs, theirs } from "./keys.ts";
 import { lock, unlock } from "./lock.ts";
-import { type Connected, EMPTY, type Kept, type List, readList, textOfList } from "./packets.ts";
+import { type Before, type Connected, EMPTY, type Kept, type List, readList, textOfList, type Waiting } from "./packets.ts";
 
 export type OwnList = {
   read(): Promise<readonly Kept[]>;
+  /** All of it, as long as its key is good. */
+  now(): Promise<List>;
   /** Two computers can have the same key. Whoever has read an older list hears that, and reads it again. */
   change(make: (maps: readonly Kept[]) => Kept[]): Promise<void>;
   /** The name under which they invite others. It is empty, as long as they have invited nobody. */
@@ -17,6 +19,10 @@ export type OwnList = {
   disconnect(key: string): Promise<void>;
   /** All of it, also when its key is over. Null: nothing stands there. */
   whole(): Promise<List | null>;
+  /** From now on another spare key waits for its day. The same one once more keeps the day that it has. Null: none does. */
+  next(next: Waiting | null): Promise<void>;
+  /** This is the list that only a spare key finds which waits, and there stands which key is the one of now. */
+  leadsTo(now: Before): Promise<void>;
   /** They have written down their spare key, and it lies on no computer of theirs any more. */
   onPaper(): Promise<void>;
   /** Their key lies in a browser. So a computer that comes with their spare key takes the next one, and nobody gives that browser more than it should have. */
@@ -74,6 +80,7 @@ export function ownList(own: Key, hub: Hub): OwnList {
 
   return {
     read: async () => (await readIt()).maps,
+    now: readIt,
     change: (make) => write((list) => {
       const maps = make(list.maps);
       return maps.length === list.maps.length && maps.every((m, i) => m === list.maps[i]) ? list : { ...list, maps };
@@ -86,6 +93,12 @@ export function ownList(own: Key, hub: Hub): OwnList {
       const { list, version } = await read();
       return version === null ? null : list;
     },
+    next: (next) => write((list) => {
+      if (next?.signer === list.next?.signer) return list;
+      const { next: _, ...rest } = list;
+      return { ...rest, ...(next && { next }) };
+    }),
+    leadsTo: (now) => write((list) => (JSON.stringify(list.before) === JSON.stringify(now) ? list : { ...list, before: now }), { isFirst: true }),
     onPaper: () => write((list) => (list.isOnPaper ? list : { ...list, isOnPaper: true })),
     inABrowser: () => write((list) => (list.isInABrowser ? list : { ...list, isInABrowser: true }), { isFirst: true }),
     takeIn: ({ maps, me, isOnPaper = false, others, more }) => write((list) => {

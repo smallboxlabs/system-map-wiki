@@ -7,8 +7,8 @@ import "./style.css";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { dayInWords, nameIn } from "../core/index.ts";
-import { aNewBrowser, type Asked, forgetIts, type Hidden, isStillThere, type Its, lookAtEach, myMaps, type No, nobodyWaits } from "../links/index.ts";
-import { Does, Part } from "./asking.tsx";
+import { aNewBrowser, type Asked, dayOn, forgetIts, hasCome, type Hidden, isStillThere, type Its, lookAtEach, myMaps, type No, nobodyWaits } from "../links/index.ts";
+import { Does, Line, Part } from "./asking.tsx";
 import { whileInSight } from "./in-sight.ts";
 import { forgetHere, keepHere, type Waiting } from "./kept.ts";
 import { Invited, IsIt, Out, Theirs } from "./my-own.tsx";
@@ -119,7 +119,7 @@ function Waits({ own, its: { open, number, until }, goes }: { own: Hidden; its: 
 
 /* ---------- their maps ---------- */
 
-type AtAMap = { number: number | null; asked: Asked | null } | null;
+type AtAMap = { number: number | null; asked: Asked | null; waits: { counts: number } | null } | null;
 const SOON = 15_000;
 const MOST_AT_ONCE = 40; // the hub says no to more than fifty requests in ten seconds
 
@@ -168,8 +168,10 @@ function Maps({ own, isAgain, goes }: { own: Hidden; isAgain: boolean; goes: Goe
       return { cannot: whyIn(e) };
     }
   };
+  const days = [...there.values()].flatMap((at) => at?.waits?.counts ?? []);
   return (
     <>
+      {days.length > 0 && <AnotherWaits from={Math.min(...days)} />}
       <p role="status">{trouble || (isAgain && "This browser is connected already. For another code, disconnect it first.")}</p>
       {its && (its.maps.length ? <ul className="maps">{its.maps.map(({ address, name, link }) => <ItsMap key={address} name={name} link={link} there={there.get(address)} />)}</ul> : <p>There is no map yet. What you send from your computer stands here at once, and so does every map at which somebody lets you in.</p>)}
       {its && (
@@ -184,6 +186,19 @@ function Maps({ own, isAgain, goes }: { own: Hidden; isAgain: boolean; goes: Goe
     </>
   );
 }
+
+/** Somebody has asked for another spare key. Only they can know whether they were that themselves, so it stands here for as long as it waits. */
+const AnotherWaits = ({ from }: { from: number }) => (
+  <div className="waits">
+    <p>
+      <b>
+        Another spare key of yours counts {hasCome(from) ? "since" : "from"} {dayInWords(dayOn(from))}.
+      </b>{" "}
+      {hasCome(from) && "Type it once in the window for your key, and the one from before opens nothing any more. "}
+      If you haven't asked for it, somebody else has your key. Then lock them out now, with the spare key that you have. For that, type this on a computer of yours: <Line says="me" />
+    </p>
+  </div>
+);
 
 function ItsMap({ name, link, there }: { name: string; link: string | null; there: AtAMap | undefined }) {
   if (link && there !== null) return <OneMap name={name} asked={there?.asked} opens={async () => link} />;

@@ -152,9 +152,9 @@ export async function readInvitation(link: Link, hub: Hub = { address: link.hub 
  * Says yes, with their own key. From now on that one opens the map for them, and the invitation nothing. It gives the name under which they stand on the list.
  * A key in a browser takes only reading and asking, whatever the invitation allows.
  */
-export async function sayYesTo(link: Link, hub: Hub, { own, signer }: Keys, day: string): Promise<{ called: string; name: string; may: number }> {
+export async function sayYesTo(link: Link, hub: Hub, { own, signer, next }: Keys, day: string): Promise<{ called: string; name: string; may: number }> {
   const { address, secret } = link;
-  const [me, place] = [await ownAt(own, hub.address, address, signer), { hub, kind: "maps", address } as const];
+  const [me, place] = [await ownAt(own, hub.address, address, signer, next), { hub, kind: "maps", address } as const];
   const most = me.isInABrowser ? ASKING : ALL;
   for (let round = 0; round < MOST_TRIES; round++) {
     const its = await offered(link, hub);
