@@ -375,7 +375,7 @@ describe("somebody opens a link [system-map: arrows/open-this-link, arrows/what-
   });
   test("what is locked well and isn't a map isn't shown as one", async () => {
     for (const none of ["", "[]", "null", "{}", `{"is":"list","maps":[]}`, `{"is":"map","day":"2026-12-30","map":{"map.json":1},"questions":{}}`, `{"is":"map","day":"today","map":{},"questions":{}}`, `{"is":"map","day":"2026-12-30","map":[],"questions":{}}`, `{"is":"map","map":{},"questions":{}}`])
-      expect([none, await openLink(await putThere(none))]).toEqual([none, { cannot: "What stands here isn't a map." }]);
+      expect([none, await openLink(await putThere(none))]).toEqual([none, { cannot: "What stands here isn't a map that this version of System Map Wiki can open. Perhaps the newest one can." }]);
     expect(await openLink(await putThere(`{"is":"map","day":"2026-12-30","map":{},"questions":{},"more":"from a later version"}`))).toEqual({ day: "2026-12-30", map: {}, questions: {} });
   });
   test("it says whether it was sent to try, and only when that is what stands there", async () => {

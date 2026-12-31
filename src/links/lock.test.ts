@@ -77,7 +77,7 @@ describe("locking and opening [system-map: arrows/open-this-link]", () => {
     for (const shorter of [its.length - 1, 30, 14, 13]) expect(await unlock(its.slice(0, shorter), EASY)).toHaveProperty("cannot");
   });
   test("what a newer version has locked says that, and what was never locked is no map", async () => {
-    expect(await unlock(changed(await locked("x"), 0, () => 2), EASY)).toEqual({ cannot: expect.stringContaining("a newer version") });
+    expect(await unlock(changed(await locked("x"), 0, () => 2), EASY)).toEqual({ cannot: "This map was locked by a newer version of System Map Wiki than this one. The newest one opens it." });
     for (const none of [[], [0], [1], Array.from("<!doctype html><p>Please sign in</p>", (l) => l.charCodeAt(0) & 1)]) expect(await unlock(Uint8Array.from(none), EASY)).toHaveProperty("cannot");
   });
   test("a browser that is too old to unpack it says that, and nothing about the map", async () => {
