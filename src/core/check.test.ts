@@ -66,7 +66,6 @@ const broken: Record<string, Broken[]> = {
     ["a part that something stands inside", but(webShop, "parts/pick.md", "inside: warehouse", "inside: warehose"), "parts/pick.md", 2, /"warehose".*warehouse/],
     ["the page of a link", but(webShop, EVENT, "../arrows/this-is-everything.md", "../arrows/this-is-everthing.md"), EVENT, "this-is-everthing.md", /arrows\/this-is-everthing.*this-is-everything/],
     ["the page of a link in the instructions", and(webShop, "instructions.md", "# How\n\n[the desk](parts/dsk.md)\n"), "instructions.md", "dsk", /There is no page parts\/dsk/],
-    ["instructions that aren't there", and(webShop, MONEY, "\n[how](../instructions.md)\n"), MONEY, "../instructions.md", /leads nowhere/],
     ["a link without .md", but(webShop, EVENT, "this-is-everything.md)", "this-is-everything)"), EVENT, "this-is-everything)", /\.md/],
     ["the level of an event", but(webShop, EVENT, "inside: shop", "inside: shopp"), EVENT, 2, /"shopp"/],
     ["a box in places.json", but(webShop, "places.json", `"courier": [52`, `"curier": [52`), "places.json", "curier", /"curier"/],
@@ -161,6 +160,11 @@ describe("what is only worth a look", () => {
     expect(look(webShop)).toEqual([]);
     expect(look(but(webShop, DOOR, "## What the order service can count on", "## Notes"))).toEqual([nothing]);
     expect(look(but(webShop, DOOR, /(## What the order service can count on\n)[\s\S]*/, "## What the order service can count on\n"))).toEqual([nothing]);
+  });
+
+  test("a link to instructions that aren't there, because a map that was fetched comes without them, and can still be sent", () => {
+    const its = and(webShop, MONEY, "\n[how](../instructions.md)\n");
+    expect(read(its)).toMatchObject({ wrong: [], look: [{ file: MONEY, line: lineOf(its, MONEY, "../instructions.md"), says: expect.stringMatching(/^This leads to the instructions, and there are none here\./) }] });
   });
 
   // these came after 0.1.0, and what has passed once always passes

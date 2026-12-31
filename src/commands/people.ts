@@ -267,10 +267,11 @@ export async function sayYes(around: Around, link: Link, isYes: boolean): Promis
     say(known.as ? `You are on the list of this map already, as "${known.as}": ${sentOn(known)}\n\n${howOn(known)}` : `This map is yours, so nobody has to let you in: ${sentOn(known)}`);
     return true;
   }
-  if (its instanceof Error) {
-    complain(`${its.message}\nWhen somebody has used it who isn't you, tell whoever has sent it to you. They can take that one off the list, and invite you again.`);
-    return false;
-  }
+  const isGood = (now: Invitation | Error): now is Invitation => {
+    if (now instanceof Error) complain(`${now.message}\nWhen somebody has used it who isn't you, tell whoever has sent it to you. They can take that one off the list, and invite you again.`);
+    return !(now instanceof Error);
+  };
+  if (!isGood(its)) return false;
   const clean: Invitation = { ...its, called: nameIn(its.called), from: nameIn(its.from), name: nameIn(its.name) };
   const isOurs = link.hub === HUB;
   const key = before ? "" : `\n\nThis would be the first time from this computer, so it makes a key of your own for that.${isOurs ? "" : ` It is for the hub at ${hostOf(link.hub)}, and maps that you send yourself would go there, too.`}`;
@@ -281,7 +282,12 @@ export async function sayYes(around: Around, link: Link, isYes: boolean): Promis
   const file = keyFileIn(home);
   if (!before) await file.make(textOfKey(newKey(), isOurs ? undefined : link.hub));
   const me = (await whoSends(around))!;
-  const { address, name, but } = await me.sayYes(link);
+  const said = await me.sayYes(link).catch((e: Error) => e);
+  if (said instanceof Error) {
+    if (isGood(await readInvitation(link).catch((e: Error) => e))) throw said; // else somebody was faster
+    return false;
+  }
+  const { address, name, but } = said;
   const one = { address, name: clean.called, day: "", as: name } satisfies Found;
   say(`\nYou are on the list of "${clean.called}" now, as "${name}".\n\n${howOn(one)}`);
   if (!before) say(`\nThis was the first time from this computer, so you have a key of your own now: ${file.place}\nOnly with it do you get in. Keep a copy of that file in a safe place, and show it to nobody.`);

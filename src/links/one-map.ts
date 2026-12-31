@@ -87,7 +87,9 @@ export async function inOrder(at: At, memory: Memory, without = ""): Promise<Sta
     const theirs = hasList ? await openList(address, there, own) : null;
     if (!("changes" in there)) {
       if (!theirs) throw new Error(NOT_FOR_YOU);
+      const heard = whatIsNew(theirs, copy && (await openList(address, copy, own)), without); // about those whom they have let in
       await seen(at, memory, { ...there, changes: 0 }, copy);
+      if (heard.length) at.hears?.(heard.map(([, its]) => its));
       return { ...there, ...theirs, changes: 0, lines: there.ways, locks: [] };
     }
     const isOlder = copy !== null && (isBehind(there, copy) || (hasList && !theirs));
@@ -108,12 +110,21 @@ export async function inOrder(at: At, memory: Memory, without = ""): Promise<Sta
 /** The links that somebody knows whom this list has: those that they have made, and when they look after the list, all of them. */
 export const linksOf = ({ way, may }: Pick<WayIn, "way" | "may">, ways: readonly WayIn[]): WayIn[] => ways.filter(({ kind, by }) => kind === "link" && (by === way || (may & MAY.manage) !== 0));
 
-/** "before" is the list as this computer has seen it last. Whoever has just been taken off by this command is no news. */
+/**
+ * "before" is the list as this computer has seen it last. Somebody else can have been there since, and has put in order what was new. So whoever isn't there
+ * before, or comes with another key now, has come. Nobody is news to themselves, and whoever has just been taken off by this command is none either.
+ */
 function whatIsNew(now: Opened | null, before: Opened | null, without: string): [string, News][] {
   if (!now) return [];
+  const [seesAll, sawAll] = [now.keys.list !== null, before !== null && before.keys.list !== null]; // when that has changed, others are only seen now, or not any more
+  const wasThere = ({ way, proof }: WayIn) => before === null || (seesAll && !sawAll) || before.ways.some((its) => its.way === way && its.kind !== "invitation" && its.proof === proof);
   const hasSaidSo = (way: string) => before === null || before.ways.some((its) => its.way === way && its.takes);
-  const came = now.ways.flatMap(({ way, name, may, isNew, takes }): [string, News][] => (isNew ? [[way, { came: name, may }]] : takes && !hasSaidSo(way) ? [[way, { takes: name }]] : []));
-  const left = before?.ways.filter(({ kind, way }) => kind === "person" && way !== without && !now.ways.some((its) => its.way === way)) ?? [];
+  const came = now.ways.flatMap((its): [string, News][] => {
+    const { way, kind, name, may, isNew, takes } = its;
+    if (way === now.me.way || kind !== "person") return [];
+    return isNew || !wasThere(its) ? [[way, { came: name, may }]] : takes && !hasSaidSo(way) ? [[way, { takes: name }]] : [];
+  });
+  const left = before && (seesAll || !sawAll) ? before.ways.filter(({ kind, way }) => kind === "person" && way !== without && !now.ways.some((its) => its.way === way)) : [];
   const knew = (its: WayIn) => linksOf(its, before!.ways).filter(({ way }) => now.ways.some((one) => one.way === way)).map(({ name }) => name);
   return [...came, ...left.map((its): [string, News] => [its.way, { gone: its.name, knew: knew(its) }]), ...now.unread.map((name): [string, News] => [`unread ${name}`, { unread: name }])];
 }
@@ -195,7 +206,8 @@ export async function addWay(at: At, memory: Memory, first: State, its: WayIn, s
 
 /** What this computer remembers follows what stands in the hub. The map itself is only got when another computer has sent it. */
 async function seen({ address, place, own }: At, memory: Memory, there: PartOfIt & { changes: number }, copy: Copy | null): Promise<void> {
-  if (memory === NO_MEMORY || (copy && copy.changes === there.changes && copy.lock === there.lock && copy.version === there.version)) return;
+  const isSame = copy && copy.changes === there.changes && copy.lock === there.lock && copy.version === there.version;
+  if (memory === NO_MEMORY || (isSame && (there.changes > 0 || JSON.stringify(copy.ways) === JSON.stringify(there.ways)))) return; // whoever doesn't look after the list hears of no number of changes
   const locked = copy?.version === there.version ? copy.locked : (await whatStandsAt(place, own.proof).catch(() => null))?.locked;
   if (locked && (await versionOf(locked)) === there.version) await remember(memory, address, { hub: place.hub.address, number: there.number, lock: there.lock, changes: there.changes, version: there.version, ways: there.ways, locked });
 }

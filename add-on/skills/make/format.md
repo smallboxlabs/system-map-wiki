@@ -353,6 +353,7 @@ Each of these comes with the file, the line, and what to write instead. **They a
 - An arrow where nobody can read what can be counted on.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
 - Steps on the first page that stand under a heading, because nobody sees them at the start.
+- A link to the instructions when there are none. A map that somebody has fetched comes without them, and there it is only a word.
 - Something in `map.json` that isn't on this page, a line among the facts that says none, or words there that lose the first one to a `&` or a `!`.
 - "Known from" among the words, because there it goes along when somebody gets a link.
 - Something that stands on something else in a picture, such as words on an arrow, or a box from outside on the frame. Then a box has to move a little.

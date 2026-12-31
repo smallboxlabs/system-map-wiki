@@ -119,8 +119,9 @@ describe("the instructions, one page for everybody who keeps the map [system-map
     expect(links(texts)).not.toContain("instructions"); // when they aren't there, it is only a word
   });
 
-  test("and a map works without them", () => {
+  test("and a map works without them, also when a page links to them: whoever has fetched a map has none", () => {
     expect(read(webShop)).toMatchObject({ map: { instructions: null }, wrong: [] });
+    expect(read(but(webShop, "parts/pick.md", /^# .*$/m, "# Pick\n\n[How](../instructions.md)\n")).wrong).toEqual([]);
   });
 });
 

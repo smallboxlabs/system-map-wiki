@@ -54,7 +54,7 @@ export function read(texts: Texts): Read {
   };
 
   checkNames(map, found, settings, placeLine, say);
-  checkLinks(instructions ? [...found, instructions] : found, texts, say);
+  checkLinks(instructions ? [...found, instructions] : found, texts, say, mention);
   for (const f of found) {
     if (f.page.kind === "arrows") checkPromises(map, f.page, f.file, say, mention);
     if (f.page.kind === "events") checkSteps(f.page.steps, f.file, say);
@@ -303,7 +303,7 @@ function checkNames(map: SystemMap, found: Found[], settings: Settings, placeLin
 
 const noPage = (page: string, pages: readonly string[]) => `There is no page ${page}.${didYouMean(page, pages)}`;
 
-function checkLinks(all: readonly Text[], texts: Texts, say: Say) {
+function checkLinks(all: readonly Text[], texts: Texts, say: Say, mention: Say) {
   const pages = all.map((t) => t.page.page);
   for (const { page, file, links } of all)
     for (const { url, line: at } of links) {
@@ -311,7 +311,8 @@ function checkLinks(all: readonly Text[], texts: Texts, say: Say) {
       if (!leads || "web" in leads) continue;
       const inMap = /^system-map\/(.+)$/.exec(leads.file)?.[1];
       if (inMap !== undefined && !Object.hasOwn(texts, inMap)) {
-        if (Object.hasOwn(texts, `${inMap}.md`)) say(file, at, `The link to ${inMap} needs .md at the end.`);
+        if (inMap === `${INSTRUCTIONS}.md`) mention(file, at, "This leads to the instructions, and there are none here. A map that somebody has fetched comes without them. So on the page it is only a word.");
+        else if (Object.hasOwn(texts, `${inMap}.md`)) say(file, at, `The link to ${inMap} needs .md at the end.`);
         else say(file, at, `The link leads nowhere. ${noPage(inMap.replace(/\.md$/, ""), pages)}`);
       }
     }

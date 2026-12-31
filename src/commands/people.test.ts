@@ -83,6 +83,15 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link]", ()
     expect(await works(nowhere(), ["open"], { ...anna!, pastes: await invites(short, "Zoë") })).toContain("This map is yours, so nobody has to let you in: ");
   });
 
+  test("two come with it in the same moment, and whoever is later reads the same", async () => {
+    const { short } = await sent();
+    const link = await invites(short, "Marta");
+    const both = await Promise.all([marta!, ben!].map((by) => type(nowhere(), ["open", "--yes"], { ...by, pastes: link })));
+    const [first, late] = both.sort((a, b) => a.status - b.status);
+    expect([first!.status, first!.complains, late!.status]).toEqual([0, "", 1]);
+    expect(late!.complains).toContain("Somebody has said yes to this invitation already, so it opens nothing any more.\nWhen somebody has used it who isn't you, tell whoever has sent it to you. They can take that one off the list, and invite you again.");
+  });
+
   test("says the name that the map calls responsible, until somebody types another one, and that one stays", async () => {
     const { short } = await sent();
     const from = async (...more: string[]) => /They read that "(.*?)" invites them/.exec(await works(nowhere(), ["people", short, "--invite", `Guest ${more.length} ${Math.random()}`, ...more], anna!))![1];

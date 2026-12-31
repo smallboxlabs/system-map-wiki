@@ -97,6 +97,26 @@ describe("an invitation [system-map: parts/links]", () => {
     expect(await openLink(linkIn(toRead))).toMatchObject({ sent: { ...rooms, number: 1 } });
   });
 
+  test("is heard of by everybody who looks after the list, and by whoever has made it. Whoever has said yes can have opened it before them, and hears nothing about themselves", async () => {
+    await letIn(maria!, "Maria", MANAGES);
+    expect(await newsOf(maria!)).toEqual([]);
+    const way = await (async () => (await ben!.mine.sayYes(linkIn(await invites(anna!.mine, "Ben", MANAGES))), await newsOf(ben!)))().then((heard) => (expect(heard).toEqual([]), lineOf("Ben")));
+    for (const who of [maria!, anna!]) expect([await newsOf(who), await newsOf(who)]).toEqual([[{ came: "Ben", may: MANAGES }], []]);
+
+    const again = somebody(); // to the same place, with another key
+    await again.mine.sayYes(linkIn(await invites(anna!.mine, "Ben", MANAGES, way)));
+    for (const who of [again, maria!, anna!]) expect([await newsOf(who), await newsOf(who)]).toEqual([who === again ? [] : [{ came: "Ben", may: MANAGES }], []]);
+
+    // somebody who invites, and doesn't look after the list. When that changes, nobody has come or gone who was there before
+    await anna!.mine.change(at, await lineOf("Maria"), INVITES);
+    expect(await newsOf(maria!)).toEqual([]);
+    const ines = somebody();
+    await ines.mine.sayYes(linkIn(await invites(maria!.mine, "Ines", ASK)));
+    for (const who of [maria!, anna!]) expect([await newsOf(who), await newsOf(who)]).toEqual([[{ came: "Ines", may: ASK }], []]);
+    await anna!.mine.change(at, await lineOf("Maria"), MANAGES);
+    expect(await newsOf(maria!)).toEqual([]);
+  });
+
   test("ends after a week, when it is taken back, and with whoever has made it", async () => {
     const [old, back] = [await invites(anna!.mine, "Maria", ASK), await invites(anna!.mine, "Ben", ASK)];
     there().ways.find(({ way }) => way === there().ways.at(-2)!.way)!.until = TODAY - 1;
