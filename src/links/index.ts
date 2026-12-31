@@ -8,6 +8,6 @@ export { type Found, type Gone, type Looked, type Mine, type OneLink, type Peopl
 export type { Memory, News } from "./one-map.ts";
 export { type Opened, openLink, wasOpened } from "./open.ts";
 export { isKey, newKey, readKey, textOfKey } from "./own-key.ts";
-export { ALL, asSent, type Kept, MAY, RIGHTS_IN_WORDS, rightsFrom, type Sent, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
+export { ALL, asSent, type Kept, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
 export { type Invitation, invitationInWords, readInvitation, type Somebody } from "./people.ts";
 export { type AllOfIt, type AtTheLink, atTheLink, MOST_QUESTIONS, type Piece, type Step } from "./said.ts";

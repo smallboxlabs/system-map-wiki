@@ -100,8 +100,10 @@ export function rightsFrom(typed: string): number | { isNone: string } {
   }
   return may && withAllOfIt(may);
 }
-/** What this lets somebody do, one by one. */
-export const whatTheyCan = (may: number): string[] => RIGHTS.filter(([right]) => (may & right) === right).map(([, , does]) => does);
+const theirs = (may: number) => RIGHTS.filter(([right]) => (may & right) === right);
+/** What this lets somebody do, one by one: as somebody would say it, and as somebody types it. */
+export const whatTheyCan = (may: number): string[] => theirs(may).map(([, , does]) => does);
+export const rightsInWords = (may: number): string[] => theirs(may).map(([, word]) => word);
 
 /** What an invitation says to whoever has got it: what the map is called, and who lets them in. */
 export type Letter = { called: string; from: string };

@@ -275,7 +275,7 @@ describe("what each one may do [system-map: parts/links]", () => {
     const way = await lineOf("Ben");
     for (const may of [INVITES, MANAGES]) await expect(maria!.mine.change(at, way, may)).rejects.toThrow("Only whoever the map belongs to can let somebody invite others");
     await expect(invites(maria!.mine, "Zoë", INVITES)).rejects.toThrow("Only whoever the map belongs to");
-    await expect(maria!.mine.giveTo(at, way)).rejects.toThrow("Only whoever the map belongs to can give it to somebody else.");
+    await expect(maria!.mine.giveTo(at, way, "Anna")).rejects.toThrow("Only whoever the map belongs to can give it to somebody else.");
     await anna!.mine.change(at, await lineOf("Maria"), INVITES);
     await expect(invites(maria!.mine, "Zoë", CHANGE)).rejects.toThrow("Nobody can allow others what they may not do themselves.");
     await expect(maria!.mine.change(at, way, READ)).rejects.toThrow("Only whoever looks after the list of this map can do that.");
@@ -338,14 +338,14 @@ describe("the map gets another owner", () => {
     await says(maria!.mine, "By Maria");
     await expect(maria!.mine.takeIt(at)).rejects.toThrow("Nobody wants to give this map to you.");
     await anna!.mine.invite(at, { name: "Ben", may: ASK, from: "Anna", called: "Room booking", place: null }); // so she has a name
-    expect(await anna!.mine.giveTo(at, way)).toBe("offered");
-    expect(await anna!.mine.giveTo(at, way)).toBe("offered"); // nobody gets it who hasn't said so
+    expect(await anna!.mine.giveTo(at, way, "Anna")).toBe("offered");
+    expect(await anna!.mine.giveTo(at, way, "Anna")).toBe("offered"); // nobody gets it who hasn't said so
     expect((await people(anna!.mine)).all.find((its) => its.way === way)!.takesIt).toBe("asked");
     await maria!.mine.takeIt(at);
     await maria!.mine.takeIt(at);
     const now = await people(anna!.mine);
     expect([now.all.find((its) => its.way === way)!.takesIt, anna!.mine.news(at)]).toEqual(["yes", [{ takes: "Maria" }]]);
-    expect(await anna!.mine.giveTo(at, way)).toBe("given");
+    expect(await anna!.mine.giveTo(at, way, "Anna")).toBe("given");
     expect((await people(maria!.mine)).all.map(({ is, name, may }) => [is, name, may])).toEqual([["person", "Anna", 383], ["owner", "Maria", 511], ["invitation", "Ben", ASK]]);
     expect([(await people(maria!.mine)).me, (await people(anna!.mine)).me]).toEqual([{ is: "owner", may: 511 }, { is: "person", may: 383 }]);
     expect(await openLink(linkIn(toRead))).toMatchObject({ sent: { ...rooms, number: 1 } });
@@ -422,9 +422,9 @@ describe("the hub is wrong, or lies", () => {
     await says(maria!.mine, "Who has the last word?");
     await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
     await maria!.mine.linkToOpen(at);
-    await anna!.mine.giveTo(at, await lineOf("Maria"));
+    await anna!.mine.giveTo(at, await lineOf("Maria"), "Anna");
     await maria!.mine.takeIt(at);
-    await anna!.mine.giveTo(at, await lineOf("Maria"));
+    await anna!.mine.giveTo(at, await lineOf("Maria"), "Anna");
     const { closed, knows } = (await ownAt(maria!.own, hub.address, at)).opens;
     const secret = linkIn(link).secret;
     const secrets = [anna!.own, maria!.own, secret, (await madeOf(secret)).opens, closed, knows];

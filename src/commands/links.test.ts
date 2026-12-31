@@ -135,13 +135,12 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     change(other, "parts/desk.md", (text) => `${text}\nIt has a bell now.\n`);
     expect((await sayTo({}, other, "link", "--instead-of", address.slice(0, 7), "--yes")).status).toBe(0); // on another computer, with the same key
     const old = await sayTo({}, mine, "link", "--yes");
-    expect(old.says).toContain(`\nSomebody has sent it again since this folder has it, from another folder or from another computer with your key. What is new in that version would be gone. To bring that one here first, type this in an empty folder: npx system-map-wiki fetch ${address.slice(0, 7)}\n`);
-    expect([old.status, lineIn(old.complains)]).toEqual([1, ["link", "--instead-of", address.slice(0, 7), "--yes", expect.stringMatching(MARK)]]);
+    expect(old).toEqual({ status: 1, says: "", complains: `Version 2 stands there by now, and this folder has version 1. So nothing was sent, because what is new in version 2 would be gone. To bring that one here, type this in an empty folder: npx system-map-wiki fetch ${address.slice(0, 7)}\nAs soon as everything of it stands in this map, too: npx system-map-wiki link --after 2` });
     expect((await them().get(address)).map["parts/desk.md"]).toContain("a bell now");
     const here = empty("here");
     expect((await sayTo({}, here, "fetch", address.slice(0, 7))).status).toBe(0);
     for (const folder of [here, other, mine]) expect([folder, (await sayTo({}, folder, "link", "--yes")).status]).toEqual([folder, folder === here ? 0 : 1]); // whoever has brought it goes on with it, and then both others are older
-    expect((await sayTo({}, mine, ...lineIn((await sayTo({}, mine, "link")).complains))).status).toBe(0);
+    expect((await sayTo({}, mine, ...lineIn((await sayTo({}, mine, "link", "--after", "3")).complains))).status).toBe(0);
     expect((await them().get(address)).map["parts/desk.md"]).not.toContain("a bell now");
   });
 
@@ -151,11 +150,11 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     for (const folder of [one, two]) expect((await sayTo({}, folder, "fetch", address.slice(0, 7))).status).toBe(0);
     const next = () => sayTo({}, one, "link", "--yes");
     expect((await next()).status).toBe(0);
-    const old = await sayTo({}, two, "link", "--yes");
-    expect([old.status, old.says]).toEqual([1, expect.stringContaining("\nSomebody has sent it again since this folder has it,")]);
+    const old = await sayTo({}, two, "link", "--after", "2");
+    expect(lineIn(old.complains)).toEqual(["link", "--after", "2", "--yes", expect.stringMatching(MARK)]);
     expect((await next()).status).toBe(0);
     const late = await sayTo({}, two, ...lineIn(old.complains)); // the yes was for version 2, and version 3 stands there by now
-    expect([late.status, late.says]).toEqual([1, expect.stringContaining("This isn't what the yes was for: something is different since then. So nothing was sent.")]);
+    expect([late.status, late.complains]).toEqual([1, expect.stringContaining("Version 3 stands there by now, and this folder knows only version 2. So nothing was sent,")]);
     expect((await them().get(address)).number).toBe(3);
   });
 
@@ -470,8 +469,8 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const [mine, theirs] = [await sayTo({}, copy(), "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, copy(), "link", "--yes")].map(({ says }) => linkIn(says));
     hub.there.delete(`maps/${mine!.address}`);
     expect(await list()).toEqual({ maps: [
-      { short: theirs!.address.slice(0, 7), name: NAME, day: "2027-01-04", number: 1, wrong: "", asked: { questions: 0, new: 0 } },
-      { short: mine!.address.slice(0, 7), name: NAME, day: "2026-12-30", number: 1, wrong: expect.stringMatching(/^It isn't there now\. /), asked: null },
+      { short: theirs!.address.slice(0, 7), name: NAME, day: "2027-01-04", number: 1, wrong: "", asked: { questions: 0, new: 0 }, as: null, can: ["read", "ask", "change", "links", "invite", "take back", "people"], news: "" },
+      { short: mine!.address.slice(0, 7), name: NAME, day: "2026-12-30", number: 1, wrong: expect.stringMatching(/^It isn't there now\. /), asked: null, as: null, can: expect.any(Array), news: "" },
     ] });
   });
 
@@ -795,7 +794,7 @@ describe("open [system-map: arrows/open-this-link, arrows/open-the-wiki]", () =>
 
 describe("what somebody types wrong around a link", () => {
   test("comes back with how it goes, and a 2", async () => {
-    for (const args of [["link", "x"], ["link", "--instead-of"], ["links", "--yes"], ["links", "--open"], ["links", "a", "b", "--open"], ["links", "a", "b", "--json"], ["links", "a", "--json", "--open"], ["check", "--json"], ["fetch", "a", "b"], ["fetch", "--to-try"], ["open", "--look"], ["open", "--yes"], ["take-back", "--hub", "x"], ["check", "--without-questions"], ["constructor"], ["__proto__"]])
+    for (const args of [["link", "x"], ["link", "--instead-of"], ["links", "--yes"], ["links", "--open"], ["links", "a", "b", "--open"], ["links", "a", "b", "--json"], ["links", "a", "--json", "--open"], ["check", "--json"], ["fetch", "a", "b"], ["fetch", "--to-try"], ["open", "--look"], ["open", "a.md", "--yes"], ["people"], ["people", "a", "--may", "ask"], ["people", "a", "--invite", "b", "--yes"], ["people", "a", "--take", "--leave"], ["take-back", "--hub", "x"], ["check", "--without-questions"], ["constructor"], ["__proto__"]])
       expect([args, await sayTo({}, copy(), ...args)]).toEqual([args, { status: 2, says: "", complains: expect.stringContaining("npx system-map-wiki link    gives you a link to the map") }]);
   });
 });

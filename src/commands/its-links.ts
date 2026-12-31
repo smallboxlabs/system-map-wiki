@@ -9,7 +9,7 @@ import { hostOf, oneThatOpens, sentOn, short, type Them } from "./links.ts";
 
 /** The two that have no name are called by what people can do with them. So no other one can be called like that. */
 const USUAL = { read: "to read", ask: "to ask" };
-const LONGEST_NAME = 60;
+export const LONGEST_NAME = 60;
 
 const calledOf = ({ name, mayAsk }: OneLink) => name || (mayAsk ? USUAL.ask : USUAL.read);
 const can = (mayAsk: boolean) => (mayAsk ? "to read and ask" : "to read");
@@ -36,7 +36,7 @@ const lastDay = (day: string): number => {
   return Date.UTC(y, m - 1, d) / A_DAY + (later(day) < 0 ? 1 : 0);
 };
 /** And back: the day where they are. */
-function dayOf(until: number): string {
+export function dayOf(until: number): string {
   const inGreenwich = new Date(until * A_DAY).toISOString().slice(0, 10);
   return new Date(until * A_DAY + Math.min(0, later(inGreenwich))).toISOString().slice(0, 10);
 }
@@ -127,10 +127,10 @@ export async function copyOne(around: Around, name: string, { which, mayAsk }: W
   return copied(around, link, `The link to ${map}${named?.name ? ` with the name "${named.name}"` : ""} is copied. Whoever has it can read the map${(named?.mayAsk ?? mayAsk) ? ", and ask and answer there" : ""}.${but}`, one);
 }
 
-async function copied({ say, complain, copy }: Around, link: string, says: string, one: Found): Promise<boolean> {
+export async function copied({ say, complain, copy }: Around, link: string, says: string, one: Found, where = "links"): Promise<boolean> {
   const isCopied = await (copy?.(link) ?? Promise.reject(new Error("no clipboard"))).then(() => true, () => false);
   if (isCopied) say(says);
-  else complain(`No program here could copy it. On Linux that is wl-clipboard or xclip. This shows its links, so you can copy it yourself: npx system-map-wiki links ${short(one)}`);
+  else complain(`No program here could copy it. On Linux that is wl-clipboard or xclip. This shows ${where === "links" ? "its links" : "it"}, so you can copy it yourself: npx system-map-wiki ${where} ${short(one)}`);
   return isCopied;
 }
 

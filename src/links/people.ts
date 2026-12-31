@@ -86,6 +86,7 @@ export async function giveTo(at: At, memory: Memory, way: string, name: string):
   let is: "offered" | "given" = "offered";
   await changeList(at, memory, (state) => {
     if (state.me.kind !== "owner") throw new Error("Only whoever the map belongs to can give it to somebody else.");
+    if (peopleOf(state).some((one) => same(one.name, name) && !one.isMe)) throw new Error(`There is a ${name} on this list already, and you would stand there with the same name. Take another one for yourself.`);
     is = theLine(state, way).takes ? "given" : "offered";
     return state.ways.map((one): WayIn => {
       if (is === "offered") return one.kind === "person" ? { ...one, may: one.way === way ? one.may | MAY.own : one.may & ~MAY.own } : one;

@@ -79,7 +79,7 @@ describe("whoever has sent a map [system-map: arrows/give-me-a-link, parts/comma
 
   test("sees in their list how many questions are open there, and how much of it is new", async () => {
     const { folder, short, toAsk } = await sent();
-    expect(JSON.parse(await works(folder, ["links", "--json"]))).toEqual({ maps: [{ short, name: NAME, day: "2026-12-31", number: 1, wrong: "", asked: { questions: 0, new: 0 } }] });
+    expect(JSON.parse(await works(folder, ["links", "--json"]))).toEqual({ maps: [{ short, name: NAME, day: "2026-12-31", number: 1, wrong: "", asked: { questions: 0, new: 0 }, as: null, can: ["read", "ask", "change", "links", "invite", "take back", "people"], news: "" }] });
     await atTheLink(theLink(toAsk)).do([{ question: `{"words":"?"}` }, { answer: `{"words":"!"}` }], []);
     expect(JSON.parse(await works(folder, ["links", "--json"]))).toMatchObject({ maps: [{ asked: { questions: 1, new: 2 } }] });
     expect(await works(folder, ["links"])).toContain("from this project\n           1 question is open there. 2 things are new since you have opened it last.\n");

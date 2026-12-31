@@ -9,7 +9,7 @@ import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
 import { addWay, asItIs, type At, type Copy, copyOf, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
 import { ownList } from "./own-list.ts";
 import { ALL, type Kept, MAY, readMap, type Sent, textOfMap, tooLong, withItsNumber } from "./packets.ts";
-import { change, giveTo, invite, type Invites, isOnIt, peopleOf, sayYesTo, type Somebody } from "./people.ts";
+import { change, giveTo, invite, type Invites, isOnIt, peopleOf, readInvitation, sayYesTo, type Somebody } from "./people.ts";
 import { type AtTheLink, whatIsSaid } from "./said.ts";
 import { aLink, firstWays, openList, stillHolds, type WayIn } from "./ways.ts";
 
@@ -29,7 +29,7 @@ export type Stands = "as sent" | "something else" | "nothing" | "taken away" | "
 export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true };
 
 /** Who is on the list of a map, as this one sees it. "isAll": they look after it, and see everybody. Everybody else sees only themselves and whom they have let in. "me" is what they may do there. */
-export type People = { all: Somebody[]; isAll: boolean; me: { is: "owner" | "person"; may: number } };
+export type People = { all: (Omit<Somebody, "secret"> & { /** Of an invitation that is still open. */ link?: string })[]; isAll: boolean; me: { is: "owner" | "person"; may: number } };
 /** What there is to say when somebody has gone: whom they had let in, and which links they know. Those go on, until somebody ends them. */
 export type Gone = { letIn: string[]; knew: string[] };
 
@@ -84,8 +84,8 @@ export type Mine = {
   change(address: string, way: string, may: number): Promise<void>;
   /** This person, or this invitation, gets nobody in any more. It says what others may want to end now, too. */
   takeOff(address: string, way: string, how: { withQuestions: boolean }): Promise<Gone & { but: string | null }>;
-  /** Offers the map to this person, and when they have said that they take it, it is theirs. */
-  giveTo(address: string, way: string): Promise<"offered" | "given">;
+  /** Offers the map to this person, and when they have said that they take it, it is theirs. "name" is the one with which whoever gives it stands on the list from then on. */
+  giveTo(address: string, way: string, name: string): Promise<"offered" | "given">;
   /** And this says that they take it. */
   takeIt(address: string): Promise<void>;
   /** Says yes to an invitation. "but" says why the map isn't on their own list. Then only this computer knows it. */
@@ -355,8 +355,9 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     /* ---------- the people ---------- */
 
     async people(address) {
-      const state = await lookedAfter(await at(address));
-      return state && { all: peopleOf(state), isAll: looksAfterIt(state), me: { is: state.me.kind === "owner" ? "owner" : "person", may: state.me.may } };
+      const its = await at(address);
+      const state = await lookedAfter(its);
+      return state && { all: peopleOf(state).map(({ secret, ...one }) => ({ ...one, ...(secret && { link: linkTo({ hub: its.place.hub.address, address, secret }) }) })), isAll: looksAfterIt(state), me: { is: state.me.kind === "owner" ? "owner" : "person", may: state.me.may } };
     },
     news(address) {
       const its = fresh.get(address) ?? [];
@@ -387,8 +388,7 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       return { but, letIn, knew: one.kind === "person" ? linksOf(one, state.ways).map(({ name }) => name) : [] };
     },
 
-    async giveTo(address, way) {
-      const name = (await list.theirName()) || "Whoever had it first";
+    async giveTo(address, way, name) {
       const is = await giveTo(await at(address), memory, way, name);
       if (is === "given") await list.change((maps) => maps.map((m) => (m.address === address ? { ...m, as: name } : m))).catch(() => {}); // whoever looks at it sees it, too
       return is;
@@ -399,13 +399,20 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     },
 
     async sayYes(link) {
-      const { address } = link;
-      const { called, name, may } = await sayYesTo(link, own, day());
+      const [{ address }, { called, ...offered }] = [link, await readInvitation(link)];
       const its = await placeAt(address, link.hub === hub.address ? hub : { address: link.hub });
+      const isKnown = (await list.read().catch(() => [])).some((m) => m.address === address);
+      const onTheirs = (more: Partial<Kept>) => onTheList({ address, name: called, day: day(), as: offered.name, ...more, ...(link.hub !== hub.address && { hub: link.hub }) }).then(() => null, whyIn);
+      await onTheirs({}); // first, so they find the map again when the line breaks right after their yes
+      const said = await sayYesTo(link, own, day()).catch(async (e: Error) => {
+        const there = await inOrder(its, memory).catch(() => null); // or before anybody heard of it here
+        if (there?.me.kind === "person") return { name: there.keys.name ?? offered.name, may: there.me.may };
+        if (!isKnown) await list.change((maps) => maps.filter((m) => m.address !== address)).catch(() => {});
+        throw e;
+      });
       const state = await inOrder(its, memory).catch(() => null); // so this computer remembers the map
-      const kept: Kept = { address, name: called, day: day(), as: name, ...(state && { number: state.number, lock: state.lock }), ...(link.hub !== hub.address && { hub: link.hub }) };
-      const but = await onTheList(kept).then(() => null, whyIn);
-      return { address, called, name, may, but };
+      const but = await onTheirs({ as: said.name, ...(state && { number: state.number, lock: state.lock }) });
+      return { address, called, name: said.name, may: said.may, but };
     },
 
     async leave(address) {
