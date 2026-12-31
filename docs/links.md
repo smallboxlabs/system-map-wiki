@@ -351,7 +351,7 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 | 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and its last owner asks who gets in there, or wants to put something there again. Or somebody has said yes to this invitation already |
 | 412 | something newer stands there, or the map has another key by now. Or the question has other answers by now, or one at all, when somebody wants to take it back |
 | 413 | it is too large |
-| 429 | it was too much in a short time, or on this day |
+| 429 | it was too much in a short time, or on this day. When it says `Retry-After`, everybody from this address can come again after so many seconds |
 | 503 | the hub takes nothing now |
 | 507 | the hub is full |
 

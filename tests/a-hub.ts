@@ -39,7 +39,7 @@ export type Hub = {
   /** Called before a request is done, so a test can do something in between. */
   before: ((method: string, path: string) => Promise<void> | void) | null;
   /** What it says to everybody, whatever they ask, as when something else answers in its place. Or only to those requests that "to" is true for. */
-  answers: { status: number; body: string; type: string; to?: (method: string, path: string) => boolean } | null;
+  answers: { status: number; body: string; type: string; /** What it says besides, such as after how many seconds somebody may come again. */ more?: Record<string, string>; to?: (method: string, path: string) => boolean } | null;
   /** Remembers how everything stands. What comes back sets the hub to that day again, as when somebody has brought back an older copy of it. */
   asItIs(): () => void;
   close(): Promise<void>;
@@ -124,7 +124,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       const broken = breaks.find((b) => b.left > 0 && b.which(method, at));
       if (broken) broken.left--;
       if (broken?.how === "before") return void request.socket.destroy();
-      if (hub.answers && (hub.answers.to?.(method, at) ?? true)) return void answer.writeHead(hub.answers.status, { "Content-Type": hub.answers.type }).end(hub.answers.body);
+      if (hub.answers && (hub.answers.to?.(method, at) ?? true)) return void answer.writeHead(hub.answers.status, { "Content-Type": hub.answers.type, ...hub.answers.more }).end(hub.answers.body);
       if (page && !at.startsWith("/api/")) return void give(at, answer);
       await hub.before?.(method, at);
       const [status, says, more] = act(method, at, request.headers, body);

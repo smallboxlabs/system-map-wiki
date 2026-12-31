@@ -915,6 +915,30 @@ describe("somebody takes a map back", () => {
   });
 });
 
+describe("too much in a short time from one address, such as from an office with many people", () => {
+  const tooMuch = (seconds: number) => (hub.answers = { status: 429, type: "text/plain", body: "error code: 1015", more: { "Retry-After": `${seconds}` } });
+  const took = async (what: Promise<unknown>) => {
+    const began = performance.now();
+    await what;
+    return performance.now() - began;
+  };
+  test("whoever is told for how long waits so long, and goes on where they were [system-map: parts/links]", async () => {
+    const { at } = await sends();
+    tooMuch(1);
+    setTimeout(() => (hub.answers = null), 500);
+    const looks = async () => expect((await mine.look(await mine.all())).get(at)!.is).toBe("as sent");
+    expect(await took(looks())).toBeGreaterThan(990);
+  });
+  test("it isn't tried for ever, and nobody waits for a minute", async () => {
+    tooMuch(0);
+    await expect(mine.all()).rejects.toThrow("That was a lot in a short time. Try it again in a minute.");
+    expect(hub.heard.length).toBe(3);
+    tooMuch(60);
+    expect(await took(expect(mine.all()).rejects.toThrow("That was a lot in a short time."))).toBeLessThan(500);
+    expect(hub.heard.length).toBe(4);
+  });
+});
+
 describe("what the hub says no with is said on", () => {
   const says = (status: number, body: string, type = "application/json") => (hub.answers = { status, body, type });
   const host = () => new URL(hub.address).host;

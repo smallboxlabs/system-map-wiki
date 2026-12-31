@@ -28,6 +28,15 @@ const SOMETHING_ELSE = (status: number) => `${SILENT} Something else has answere
 /** It can be over in a moment. When the hub is full or closed (507 and 503), it says so, and asking again doesn't help. */
 const isAHiccup = (status: number) => status >= 500 && ![503, 507].includes(status);
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/**
+ * What stands in front of a hub can say no for some seconds to everybody who comes from one address, such as from an office, and then it says for how long. Not
+ * all of them come again in the same moment. Null: nobody has said so, or it is too long to wait for.
+ */
+const LONGEST_WAIT = 15;
+const waitsFor = ({ status, headers }: Response): number | null => {
+  const seconds = status === 429 ? numberIn(headers, "retry-after") : null;
+  return seconds === null || seconds > LONGEST_WAIT ? null : (seconds + Math.random()) * 1000;
+};
 
 const AT_ONCE = 6;
 /** Does this for each of them, and never for more than a few at once. */
@@ -52,13 +61,16 @@ async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, ki
     redirect: "manual", // a hub answers itself. One of a stranger could send this computer on to something that only this computer can reach
   };
   for (let round = 1; ; round++) {
+    let ms = 300 * round;
     try {
       const answer = await fetch(`${hub.address}/api/${kind}/${address}${more}`, { ...init, signal: AbortSignal.timeout(PATIENCE) });
-      if (!isAHiccup(answer.status) || round === TRIES) return answer;
+      const waits = isAHiccup(answer.status) ? ms : waitsFor(answer);
+      if (waits === null || round === TRIES) return answer;
+      ms = waits;
     } catch (cause) {
       if (round === TRIES) throw new Error(SILENT, { cause });
     }
-    await pause(300 * round);
+    await pause(ms);
   }
 }
 
