@@ -12,6 +12,7 @@ import type { HowItWent, You } from "../server/index.ts";
 const NAME = "An example: booking a meeting room";
 const KEY = ".system-map-wiki-key.json";
 const LOCKED_OUT = "This computer was locked out on 2026-12-31, with your spare key, and gets in nowhere any more.";
+const REPLACED = "This spare key opens nothing any more. A newer one has taken its place on 2026-12-31, so look for that one.";
 const ON_PAPER = /(?:[0-9A-Z]{4}-){6}[0-9A-Z]{4}/;
 
 let hub: Hub;
@@ -96,11 +97,11 @@ describe("the window with somebody's spare key [system-map: parts/commands, arro
 
   test("a key that is older than any spare one gets one there, and from then on it opens nothing any more", async () => {
     writeFileSync(fileOf(patrick), textOfKey(newKey(), hub.address));
-    const { link } = await sends(patrick);
+    const { link, short } = await sends(patrick);
     const old = sameOn("a copy of the old key", patrick);
     await inTheWindow(patrick, async (does) => {
       expect(await does("look")).toEqual({ is: "none", waits: [] });
-      expect(await does<HowItWent>("make")).toEqual({ you: { is: "here", waits: [] }, maps: [{ name: NAME, is: "moved", links: [], people: [], knows: 1 }] });
+      expect(await does<HowItWent>("make")).toEqual({ you: { is: "here", waits: [] }, maps: [{ name: NAME, short, is: "moved", links: [], people: [], knows: 1 }] });
       expect(await does<HowItWent>("make")).toEqual({ you: { is: "here", waits: [] }, maps: [] }); // and only once
     });
     expect(keyAt(patrick)).toMatchObject({ nth: 1, spare: expect.stringMatching(ON_PAPER) });
@@ -123,11 +124,11 @@ describe("the window with somebody's spare key [system-map: parts/commands, arro
 
 describe("somebody has lost a computer [system-map: parts/commands, arrows/where-is-my-key]", () => {
   test("they type their spare key at home, and it is locked out at once. Later they have it back, and let it in again", async () => {
-    const { link } = await sends(patrick);
+    const { link, short } = await sends(patrick);
     const spare = await writesItDown(patrick);
     const laptop = sameOn("the laptop that is lost", patrick);
     const { got, status } = await inTheWindow(patrick, (does) => does<HowItWent>("lock-out", { spare: spare.toLowerCase().replaceAll("-", " ") }));
-    expect([status, got]).toEqual([0, { you: { is: "paper", waits: [] }, maps: [{ name: NAME, is: "moved", links: [], people: [], knows: 1 }] }]);
+    expect([status, got]).toEqual([0, { you: { is: "paper", waits: [] }, maps: [{ name: NAME, short, is: "moved", links: [], people: [], knows: 1 }] }]);
     expect(await works(nowhere(), ["links"], patrick)).toContain("You have sent 1 map:");
     expect(await complains(["links"], laptop)).toContain(LOCKED_OUT);
     expect((await type(nowhere(), ["open"], { ...laptop, pastes: link })).status).toBe(0); // the link is everybody's, and still opens
@@ -140,15 +141,45 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     expect(keyAt(laptop)).toEqual(keyAt(patrick));
   });
 
-  test("while the spare key still lies on this computer, nobody has to type it. And they read what has come there in their name", async () => {
+  test("while the spare key still lies on this computer, nobody has to type it. They get a new one, because it can lie on the lost one, too. And they read what has come there in their name", async () => {
     const { short } = await sends(patrick);
     await works(nowhere(), ["people", short, "--invite", "Marta", "--from", "Patrick"], patrick);
     const laptop = sameOn("the laptop that is lost", patrick);
-    const before = (await works(nowhere(), ["links", short], patrick), keyAt(patrick).spare); // this computer has seen the list as it is
+    const before = (await works(nowhere(), ["links", short], patrick), keyAt(patrick).spare!); // this computer has seen the list as it is
     await works(nowhere(), ["links", short, "--new", "For a friend"], laptop);
     const { got } = await inTheWindow(patrick, (does) => does<HowItWent>("lock-out"));
-    expect(got.maps).toEqual([{ name: NAME, is: "moved", links: ["For a friend"], people: [], knows: 2 }]);
-    expect(keyAt(patrick)).toMatchObject({ nth: 2, spare: before });
+    expect(got).toEqual({ you: { is: "here", waits: [] }, maps: [{ name: NAME, short, is: "moved", links: ["For a friend"], people: [], knows: 2 }] });
+    const spare = keyAt(patrick).spare!;
+    expect([spare, spare === before, keyAt(patrick).nth]).toEqual([expect.stringMatching(ON_PAPER), false, 1]);
+    // whoever has the laptop finds the old one in its file. And when Patrick has it back, they type the new one there
+    await inTheWindow(laptop, async (does) => {
+      expect(await does("look")).toEqual({ is: "out", day: "31 December 2026", waits: [] });
+      for (const deed of ["let-in", "lock-out"]) expect([deed, await does<No>(deed, { spare: before })]).toEqual([deed, { cannot: REPLACED }]);
+      expect(keyAt(laptop).spare).toBe(before);
+      expect(await does("let-in", { spare })).toEqual({ is: "paper", waits: [] });
+    });
+    expect([keyAt(laptop).key, keyAt(laptop).spare]).toEqual([keyAt(patrick).key, undefined]);
+    expect(await works(nowhere(), ["links"], laptop)).toContain("You have sent 1 map:");
+  });
+
+  test("a computer that was locked out locks out all others, when they have nothing else left. Also with a spare key that is newer than what lies there", async () => {
+    await sends(patrick);
+    const laptop = sameOn("the laptop that is lost", patrick);
+    await inTheWindow(patrick, (does) => does("lock-out"));
+    const spare = await writesItDown(patrick);
+    const { got } = await inTheWindow(laptop, (does) => does<HowItWent>("lock-out", { spare }));
+    expect([got.you, got.maps.map(({ is }) => is)]).toEqual([{ is: "paper", waits: [] }, ["moved"]]);
+    expect(await works(nowhere(), ["links"], laptop)).toContain("You have sent 1 map:");
+    expect(await complains(["links"], patrick)).toContain(LOCKED_OUT);
+  });
+
+  test("what is on paper stays good only when their list could say that it has gone from the computer. Otherwise they get a new one", async () => {
+    await sends(patrick);
+    const heal = hub.break("before", Infinity, (method, to) => method === "PUT" && to.startsWith("/api/lists/"));
+    const spare = await writesItDown(patrick); // nobody has to wait for the hub with that
+    heal();
+    const { got } = await inTheWindow(patrick, (does) => does<HowItWent>("lock-out", { spare }));
+    expect([got.you, keyAt(patrick).spare === spare]).toEqual([{ is: "here", waits: [] }, false]);
   });
 
   test("a spare key with a mistake in it, or the one of somebody else, changes nothing", async () => {
@@ -172,7 +203,7 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     const heal = hub.break("before", Infinity, (_, to) => to.startsWith(`/api/maps/${two.address}`));
     const { got } = await inTheWindow(patrick, async (does) => [await does<HowItWent>("lock-out", { spare }), await does("look"), await does<HowItWent>("go-on")] as const);
     expect(got[0].maps.map(({ is, but }) => [is, but])).toEqual([["moved", undefined], ["not yet", expect.stringContaining("The hub doesn't answer.")]]);
-    expect([got[0].you, got[1], got[2].you, got[2].maps.map(({ is }) => is)]).toEqual([...Array.from({ length: 3 }, () => ({ is: "paper", waits: [two.short] })), ["not yet"]]);
+    expect([got[0].you, got[1], got[2].you, got[2].maps.map(({ is }) => is)]).toEqual([...Array.from({ length: 3 }, () => ({ is: "paper", waits: [NAME] })), ["not yet"]]);
     expect(await complains(["links"], patrick)).toContain(`The computer that you have locked out still gets in at "${NAME}". The next command tries it once more.`);
     expect(textAt(patrick)).not.toContain(spare);
     heal();

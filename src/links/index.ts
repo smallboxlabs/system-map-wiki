@@ -1,6 +1,6 @@
 // The door of links: the only part that sends something to the hub, or gets something from it. What goes is locked before it goes.
 
-export { getReady, goOn, type KeysHere, type Moved, newestFrom, nextFrom } from "./another-key.ts";
+export { getReady, goOn, isReplaced, type KeysHere, type Moved, newestFrom, nextFrom, replacedOn } from "./another-key.ts";
 export type { Asked, Hub } from "./hub.ts";
 export { isInvitation, SHORT } from "./keys.ts";
 export { HUB, isAddress, type Link, linkTo, NO_KEY, readLink } from "./link.ts";
@@ -11,6 +11,6 @@ export { type Opened, openLink, wasOpened } from "./open.ts";
 export { changedKey, isKey, keysIn, newKey, type OwnKey, readKey, textOfKey, textOfNewKey } from "./own-key.ts";
 export { ALL, asSent, type Kept, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
 export { type Invitation, invitationInWords, readInvitation, type Somebody } from "./people.ts";
-export { dayWhenOver } from "./own-list.ts";
+export { ownList } from "./own-list.ts";
 export { type AllOfIt, type AtTheLink, atTheLink, MOST_QUESTIONS, type Piece, type Step } from "./said.ts";
 export { fromPaper, newSpare, onPaper, signerOf } from "./spare.ts";

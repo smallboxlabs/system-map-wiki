@@ -2,9 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, asBefore, type Hub } from "../../tests/a-hub.ts";
-import { getReady, goOn, type KeysHere, type Moving, newestFrom, nextFrom } from "./another-key.ts";
-import { type Memory, type News, newKey, openLink, readLink, type Sent, whatIsMine } from "./index.ts";
-import { ownAt, theirs } from "./keys.ts";
+import { getReady, goOn, type KeysHere, type Moving, newestFrom, nextFrom, replacedOn } from "./another-key.ts";
+import { type Memory, type News, newKey, openLink, ownList, readLink, type Sent, whatIsMine } from "./index.ts";
+import { listName, ownAt, theirs } from "./keys.ts";
 import { lock } from "./lock.ts";
 import { MAY, textOfMap, withAllOfIt } from "./packets.ts";
 import { ownFrom, newSpare, signerOf } from "./spare.ts";
@@ -23,20 +23,24 @@ function computer(keys: KeysHere, files = new Map<string, string>()) {
   return { keys, files, memory, heard, mine: whatIsMine(keys.own, { address: hub.address }, { signer: keys.signer, memory, day: () => DAY, hears: (_, news) => void heard.push(...news) }) };
 }
 type Computer = ReturnType<typeof computer>;
-/** Somebody with a spare key, and the first computer of theirs. */
-async function somebody() {
-  const spare = newSpare();
-  return { spare, first: computer({ own: await ownFrom(spare, 1), signer: await signerOf(spare), nth: 1 }) };
-}
 const here = () => ({ address: hub.address });
+/** Somebody with a spare key, and the first computer of theirs. They have written it down, and it lies on none of their computers any more. */
+async function somebody({ isOnPaper = true } = {}) {
+  const spare = newSpare();
+  const first = computer({ own: await ownFrom(spare, 1), signer: await signerOf(spare), nth: 1 });
+  if (isOnPaper) await ownList(first.keys.own, here()).onPaper();
+  return { spare, first };
+}
+/** Where the list of whoever has this key stands in the hub. */
+const listOf = async (own: string) => theirs(own, "lists", await listName(own));
 /** They sit at this computer, or at a new one without anything, and lock out all others. */
 async function locksOut(spare: string, at: Computer | null, how: { breaks?: () => void } = {}) {
   const memory = at?.memory ?? computer({ own: "" }).memory;
-  const { from, to } = await nextFrom(spare, at?.keys ?? null, here());
+  const { from, to, fresh } = await nextFrom(spare, at?.keys ?? null, here());
   const moving = await getReady(from!, to, spare, { hub: here(), memory });
   how.breaks?.();
   const its = await goOn(moving, to, { hub: here(), memory, day: DAY });
-  return { ...its, now: computer(to, at?.files), moving, to };
+  return { ...its, now: computer(to, at?.files), moving, to, fresh };
 }
 const aMap = async ({ mine }: Computer, name = "Room booking") => {
   const at = await mine.newAddress();
@@ -156,14 +160,71 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     const again = await locksOut(patrick!.spare, now);
     expect([now.keys.nth, again.now.keys.nth, again.now.keys.own]).toEqual([2, 3, await ownFrom(patrick!.spare, 3)]);
     for (const old of [patrick!.first, now]) {
+      const list = ownList(old.keys.own, here());
+      expect(await list.whole()).toEqual({ over: DAY, maps: [], me: "", others: [], more: {} }); // and no name of any map
+      for (const what of [() => list.callThem("Nobody"), () => list.onPaper(), () => list.takeIn({ maps: [], me: "Nobody", others: [], more: {} })]) await expect(what()).rejects.toThrow("locked out");
       for (const what of [() => old.mine.all(), () => old.mine.theirName(), () => old.mine.send("x".repeat(22), "", rooms, { instead: null })]) await expect(what()).rejects.toThrow("This computer was locked out on 2026-12-31, with your spare key, and gets in nowhere any more.");
     }
   });
 });
 
+describe("a spare key that may lie on the lost computer, too [system-map: parts/links, arrows/where-is-my-key]", () => {
+  test("is over then, and they get a new one. Whoever has found the old one gets in nowhere with it, and locks out nobody", async () => {
+    const { spare, first: laptop } = await somebody({ isOnPaper: false });
+    const { at, link } = await aMap(laptop);
+    const { left, maps, now, to, fresh } = await locksOut(spare, computer(laptop.keys));
+    expect([left, maps.map(({ is }) => is), to]).toEqual([null, ["moved"], { own: await ownFrom(fresh!, 1), signer: await signerOf(fresh!), nth: 1 }]);
+    expect(fresh).not.toBe(spare);
+
+    const [finder, before] = [computer(laptop.keys, laptop.files), JSON.stringify(there(at).ways)];
+    await expect(finder.mine.all()).rejects.toThrow("This computer was locked out on 2026-12-31");
+    await expect(locksOut(spare, finder)).rejects.toThrow("This spare key opens nothing any more. A newer one has taken its place on 2026-12-31, so look for that one.");
+    expect([await newestFrom(spare, here()), (await nextFrom(spare, null, here())).from, await replacedOn(spare, here())]).toEqual([null, null, DAY]);
+    expect(JSON.stringify(there(at).ways)).toBe(before);
+
+    expect(await newestFrom(fresh!, here())).toEqual({ nth: 1, own: to.own }); // the new one finds everything
+    expect((await now.mine.send(at, "Room booking", later, { instead: 1 })).link).toBe(link);
+    expect((await locksOut(fresh!, now)).maps).toMatchObject([{ is: "moved" }]);
+  });
+
+  test("stays the same one when it has gone from there: they have written it down, and said so", async () => {
+    const { spare, first: laptop } = await somebody({ isOnPaper: false });
+    await aMap(laptop);
+    await ownList(laptop.keys.own, here()).onPaper();
+    const once = await locksOut(spare, computer(laptop.keys));
+    const twice = await locksOut(spare, null); // also at a new computer, and also the next time
+    expect([once.fresh, once.to.nth, twice.fresh, twice.to.nth]).toEqual([null, 2, null, 3]);
+    // where it still lies on the one in front of them, it can lie on others, too. And nobody has written down the new one yet
+    const third = await locksOut(spare, { ...twice.now, keys: { ...twice.to, hasSpare: true } });
+    expect(third.fresh).not.toBeNull();
+    expect((await locksOut(third.fresh!, null)).fresh).not.toBeNull();
+  });
+
+  test("the list goes along with everything that stands in it, also when it has no map, and with what a newer version of this app has written there", async () => {
+    const { address, key } = await listOf(patrick!.first.keys.own);
+    const others = [{ kind: "something newer" }];
+    hub.there.get(`lists/${address}`)!.locked = Buffer.from(await lock(JSON.stringify({ is: "list", me: "Patrick", spare: "on paper", colour: "blue", maps: others }), key));
+    const { now, to } = await locksOut(patrick!.spare, patrick!.first);
+    expect(await ownList(to.own, here()).whole()).toEqual({ me: "Patrick", isOnPaper: true, maps: [], others, more: { colour: "blue" } });
+    const empty = await locksOut(anna!.spare, anna!.first); // she has sent nothing yet, but her spare key is on paper
+    expect([await now.mine.theirName(), (await nextFrom(anna!.spare, empty.now.keys, here())).fresh]).toEqual(["Patrick", null]);
+  });
+
+  test("a finder who writes that everything is over keeps nobody from locking them out", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    const home = computer(laptop.keys);
+    await home.mine.links(at); // it has seen the map
+    const { address, key } = await listOf(laptop.keys.own);
+    hub.there.get(`lists/${address}`)!.locked = Buffer.from(await lock(JSON.stringify({ is: "list", over: "2026-12-30", maps: [] }), key));
+    const { maps, now, fresh } = await locksOut(patrick!.spare, home);
+    expect([maps.map((one) => [one.address, one.is]), await stands(now, at)]).toEqual([[[at, "moved"]], "as sent"]);
+    expect(await newestFrom(fresh ?? patrick!.spare, here())).toMatchObject({ own: now.keys.own }); // and what is on paper finds it
+  });
+});
+
 describe("with nothing but the paper [system-map: parts/links]", () => {
   test("a new computer finds everything: which key it is by now, and all maps", async () => {
-    expect(await newestFrom(patrick!.spare, here())).toBeNull();
+    expect(await newestFrom(newSpare(), here())).toBeNull();
     const { at } = await aMap(patrick!.first);
     expect(await newestFrom(patrick!.spare, here())).toEqual({ nth: 1, own: patrick!.first.keys.own });
     const { now } = await locksOut(patrick!.spare, patrick!.first);
@@ -179,12 +240,10 @@ describe("with nothing but the paper [system-map: parts/links]", () => {
   test("also when whoever has found the old computer has taken its list away, or has put another one there", async () => {
     await aMap(patrick!.first);
     const { now } = await locksOut(patrick!.spare, patrick!.first);
-    const old = [...hub.there.keys()].filter((key) => key.startsWith("lists/"));
-    expect(old).toHaveLength(2);
-    const its = (await theirs(patrick!.first.keys.own, "lists", old.map((key) => key.slice(6, 13)).find((name) => name !== undefined)!)).address;
-    for (const key of old) if (key.endsWith(its.slice(7))) hub.there.delete(key);
+    const old = `lists/${(await listOf(patrick!.first.keys.own)).address}`;
+    expect(hub.there.delete(old)).toBe(true);
     expect(await newestFrom(patrick!.spare, here())).toEqual({ nth: 2, own: now.keys.own });
-    for (const key of old) hub.there.set(key, key.includes(its.slice(7)) ? asBefore(Buffer.from("no list")) : hub.there.get(key)!);
+    hub.there.set(old, asBefore(Buffer.from("no list")));
     expect((await newestFrom(patrick!.spare, here()))!.nth).toBe(2);
   });
 
@@ -224,14 +283,16 @@ describe("what whoever has found the computer has done until then [system-map: p
   test("the links and the people that have come in one's name since are named, and which links the lost one knows", async () => {
     const [laptop, { at }, stranger] = [patrick!.first, await aMap(patrick!.first), await somebody()];
     const home = computer(laptop.keys);
+    await letsIn(laptop, anna!.first, at, "Anna", MANAGES, "Patrick");
     await home.mine.usualLink(at, true);
     await home.mine.look(await home.mine.all()); // so far this computer has seen it
     await laptop.mine.newLink(at, { name: "for later", mayAsk: true, until: null });
+    await anna!.first.mine.newLink(at, { name: "Anna's own", mayAsk: true, until: null }); // and this one isn't in Patrick's name
     await letsIn(laptop, stranger.first, at, "A friend", ASK, "Patrick");
     await laptop.mine.invite(at, { name: "One more", may: ASK, from: "Patrick", called: "Room booking", place: null });
     const { maps, now } = await locksOut(patrick!.spare, home);
-    expect(maps).toEqual([{ address: at, name: "Room booking", is: "moved", since: { links: ["for later"], people: ["A friend"] }, knows: ["", "", "for later"] }]);
-    expect((await now.mine.people(at))!.all.map(({ name }) => name)).toEqual(["", "A friend"]); // the invitation that nobody has used is gone
+    expect(maps).toEqual([{ address: at, name: "Room booking", is: "moved", since: { links: ["for later"], people: ["A friend"] }, knows: ["", "", "for later", "Anna's own"] }]);
+    expect((await now.mine.people(at))!.all.map(({ name }) => name)).toEqual(["", "Anna", "A friend"]); // the invitation that nobody has used is gone
   });
 
   test("a map that they have taken back in the meantime is gone, and all others still go on", async () => {

@@ -14,7 +14,9 @@ export type OwnList = {
   callThem(name: string): Promise<void>;
   /** All of it, also when its key is over. Null: nothing stands there. */
   whole(): Promise<List | null>;
-  /** Everything that stands on another list of theirs stands here from now on, too. What stands here already stays as it is. */
+  /** They have written down their spare key, and it lies on no computer of theirs any more. */
+  onPaper(): Promise<void>;
+  /** Everything that stands on another list of theirs stands here from now on, too. What stands here already stays as it is. There is a list here then, also an empty one. */
   takeIn(other: List): Promise<void>;
   /** Nothing stands here any more but the day, so a computer that comes with this key later hears what has happened. */
   end(day: string): Promise<void>;
@@ -51,13 +53,13 @@ export function ownList(own: string, hub: Hub): OwnList {
   };
 
   /** "make" gives the same list again when nothing has to change. */
-  async function write(make: (list: List) => List, { isLast = false } = {}): Promise<void> {
+  async function write(make: (list: List) => List, { isLast = false, isFirst = false } = {}): Promise<void> {
     const { place, key, proof } = await itsPlace();
     for (let round = 0; round < MOST_TRIES; round++) {
       const { list, version } = await read();
       if (list.over && !isLast) throw new Error(isOver(list.over));
       const next = make(list);
-      if (next === list) return;
+      if (next === list && !(isFirst && version === null)) return;
       const locked = await lock(textOfList(next), key).catch(() => null);
       if (!locked) throw new Error("Your list of what you have sent is full. Take back what nobody needs any more.");
       if (await keep(place, proof, locked, version)) return;
@@ -77,12 +79,13 @@ export function ownList(own: string, hub: Hub): OwnList {
       const { list, version } = await read();
       return version === null ? null : list;
     },
-    takeIn: ({ maps, me, others, more }) => write((list) => {
+    onPaper: () => write((list) => (list.isOnPaper ? list : { ...list, isOnPaper: true })),
+    takeIn: ({ maps, me, isOnPaper = false, others, more }) => write((list) => {
       const isNew = maps.filter((m) => !list.maps.some(({ address }) => address === m.address));
-      const isMore = Object.keys(more).some((name) => !(name in list.more)) || (me !== "" && !list.me) || others.some((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)));
+      const isMore = Object.keys(more).some((name) => !(name in list.more)) || (me !== "" && !list.me) || (isOnPaper && !list.isOnPaper) || others.some((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)));
       if (!isNew.length && !isMore) return list;
-      return { ...list, maps: [...isNew, ...list.maps], me: list.me || me, others: [...list.others, ...others.filter((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)))], more: { ...more, ...list.more } };
-    }),
+      return { ...list, ...(isOnPaper && { isOnPaper }), maps: [...isNew, ...list.maps], me: list.me || me, others: [...list.others, ...others.filter((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)))], more: { ...more, ...list.more } };
+    }, { isFirst: true }),
     end: (day) => write((list) => (list.over ? list : { ...EMPTY, over: day }), { isLast: true }),
   };
 }

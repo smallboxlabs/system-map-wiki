@@ -35,7 +35,7 @@ const withoutAPage: Plugin = { name: "without-a-page", enforce: "pre", resolveId
 const LICENSES = "licenses.txt";
 const beside = besideThePage();
 
-// The page. It goes to dist/page, where the server takes it from.
+// The page, and the one of the window for somebody alone. They go to dist/page, where the server takes them from.
 export default defineConfig({
   root: "src/browser",
   base: "/",
@@ -43,6 +43,7 @@ export default defineConfig({
   build: {
     outDir: "../../dist/page",
     emptyOutDir: true,
+    rolldownOptions: { input: ["src/browser/index.html", "src/browser/you.html"] },
     license: { fileName: LICENSES }, // of everything of others that is in these files
     assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
     modulePreload: { polyfill: false },

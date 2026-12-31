@@ -1,0 +1,313 @@
+// The window for what belongs to somebody, and to no map: their spare key, and what they do when they have lost a computer. It comes from the app on this
+// computer, for one visit. As soon as that is over it shows nothing any more, because a spare key shouldn't stay on a screen.
+
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/newsreader/wght.css";
+import "./style.css";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { copyWords } from "./clipboard.ts";
+import { Cannot } from "./Fields.tsx";
+import { keyboardTo } from "./sight.ts";
+
+/* ---------- what the app says ---------- */
+
+/** "here": the spare key still lies on this computer. "paper": it doesn't. "none": there never was one. "new": this computer has no key. "out": it was locked out. */
+type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits: string[]; only?: { title: string; says: string; does: string } };
+type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
+type HowItWent = { you: You; maps: AtOneMap[] };
+type No = { cannot: string };
+
+/** Only the browser that was led here has it. It stands behind the #, so it is in nothing that the browser asks for. */
+const ITS_KEY = { Authorization: `Bearer ${location.hash.slice(1)}` };
+
+async function asks<Its extends object>(deed: string, said: object = {}): Promise<Its | No> {
+  try {
+    const answer = await fetch(`/you/${deed}`, { method: "POST", cache: "no-store", headers: { ...ITS_KEY, "Content-Type": "application/json" }, body: JSON.stringify(said) });
+    return (await answer.json()) as Its | No;
+  } catch {
+    return { cannot: "This window is over." };
+  }
+}
+
+/** The app sees by this that the page is still open, and the page that the app is still there. */
+async function untilItIsOver(): Promise<void> {
+  try {
+    const { ok, body } = await fetch("/you/here", { cache: "no-store", headers: ITS_KEY });
+    const reads = ok ? body!.getReader() : null;
+    while (reads && !(await reads.read()).done);
+  } catch {
+    // the app has gone, and that is what this waits for
+  }
+}
+
+/* ---------- the window ---------- */
+
+function Alone() {
+  const [you, setYou] = useState<You | null>(null);
+  const [news, setNews] = useState<{ nth: number; says: ReactNode }>({ nth: 0, says: null }); // what has just happened. It stands on top, and the keyboard goes there
+  const [isDone, setIsDone] = useState(false);
+  const [isOver, setIsOver] = useState(false);
+  const status = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    void asks<You>("look").then((its) => ("cannot" in its ? setIsOver(true) : setYou(its)));
+    void untilItIsOver().then(() => setIsOver(true));
+  }, []);
+  useEffect(() => {
+    if (news.says) keyboardTo(status.current);
+  }, [news]);
+
+  const now = (its: You, says: ReactNode) => {
+    setYou(its);
+    setNews(({ nth }) => ({ nth: nth + 1, says }));
+  };
+  const went = (its: HowItWent, done: string) => now(its.you, <Went its={its} done={done} />);
+
+  if (isDone) return <Over title={you?.only?.title}>That is done. You can close this window, and go back to where you were.</Over>;
+  if (isOver) return <Over>This window is over, and shows nothing any more. To open it again, type this on your computer: <Line says="me" /></Over>;
+  if (!you) return null;
+  if (you.only)
+    return (
+      <>
+        <h1>{you.only.title}</h1>
+        <p>{you.only.says}</p>
+        <WithTheKey does={you.only.does} ask={(spare) => asks("only", { spare })} then={() => setIsDone(true)} />
+      </>
+    );
+  return (
+    <>
+      <h1>Your key, and your computers</h1>
+      <p className="quiet">This window is for you alone. What stands here goes into no terminal, where an AI that helps you would read it.</p>
+      <div role="status" ref={status} tabIndex={-1}>
+        {news.says}
+      </div>
+      {you.waits.length > 0 && <Waits you={you} went={(its) => went(its, LOCKED)} />}
+      <Parts key={news.nth} you={you} now={now} went={went} />
+    </>
+  );
+}
+
+const LOCKED = "Every other computer is locked out, also the one that you have lost.";
+
+/** What somebody can do here. After each thing that they have done, all of it stands there as at the beginning, and nothing that they have typed. */
+function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) => void; went: (its: HowItWent, done: string) => void }) {
+  return (
+    <>
+      {(you.is === "new" || you.is === "out") && (
+        <Part title={you.is === "new" ? "Let this computer in" : "Let this computer in again"} isOpen>
+          {you.is === "new" ? (
+            <p>This computer has no key yet. Your spare key brings everything here that you have sent from another one, and every map at which others have let you in. If there is nothing like that, you need nothing here: the first map that you send makes your key.</p>
+          ) : (
+            <p>This computer was locked out on {you.day}, with your spare key, and gets in nowhere any more. When it is yours, and you have it back, your spare key lets it in again. If you have got a new one since, take that one.</p>
+          )}
+          <WithTheKey does="Let it in" ask={(spare) => asks<You>("let-in", { spare })} then={(its) => now(its, <p>This computer is in. To see your maps, type this in a terminal: <Line says="links" /></p>)} />
+        </Part>
+      )}
+      {you.is === "here" && <OnThisComputer then={(its) => now(its, <p>It isn't on this computer any more. Keep it where you will find it in a year: nobody can show it to you again.</p>)} />}
+      {you.is === "paper" && (
+        <Part title="Your spare key">
+          <p>You have written it down, so it isn't on this computer any more, and nobody can show it to you again.</p>
+        </Part>
+      )}
+      {you.is === "none" ? (
+        <Part title="Your spare key" isOpen>
+          <p>You have none yet, because your key is older than that. With one you lock out a computer that you have lost, and you get in again when you have none left.</p>
+          <p>When you make one, all of your maps get a new key. Every other computer of yours goes out by that, also one that you have lost. Each comes in again with the spare key.</p>
+          <Does does="Make a spare key" ask={() => asks<HowItWent>("make")} then={(its) => went(its, "You have a spare key now. Write it down next.")} />
+        </Part>
+      ) : (
+        <Part title="I have lost a computer">
+          <p>All of your maps get a new key, and the lost computer gets in nowhere any more. Links that you have given to others stay as they are.</p>
+          <p>Your other computers go out with it, because nobody can tell them apart from the lost one. Each comes in again with your spare key.</p>
+          {you.is === "here" && <p>That one can lie on the lost computer, too. So you get a new one, and write it down afterwards.</p>}
+          {you.is === "here" ? (
+            <Does does="Lock all others out" ask={() => asks<HowItWent>("lock-out")} then={(its) => went(its, LOCKED)} />
+          ) : (
+            <WithTheKey does="Lock all others out" ask={(spare) => asks<HowItWent>("lock-out", { spare })} then={(its) => went(its, LOCKED)} />
+          )}
+        </Part>
+      )}
+    </>
+  );
+}
+
+/** A line for a terminal. */
+const Line = ({ says }: { says: string }) => <code className="line">npx system-map-wiki {says}</code>;
+
+const Over = ({ title = "Your key, and your computers", children }: { title?: string | undefined; children: ReactNode }) => (
+  <>
+    <h1>{title}</h1>
+    <p role="status">{children}</p>
+  </>
+);
+
+/** One thing that somebody can do here. It is one line until they open it. */
+const Part = ({ title, isOpen = false, children }: { title: string; isOpen?: boolean; children: ReactNode }) => (
+  <details open={isOpen}>
+    <summary>
+      <h2>{title}</h2>
+    </summary>
+    {children}
+  </details>
+);
+
+/* ---------- the spare key ---------- */
+
+const LAST = 4;
+
+/** As long as it lies here, somebody can look at it. It goes when they show that they have it elsewhere. */
+function OnThisComputer({ then }: { then: (you: You) => void }) {
+  const [its, setIts] = useState<{ spare: string; hub?: string } | null>(null);
+  const [says, setSays] = useState("");
+  const place = useRef<HTMLElement>(null);
+  useEffect(() => keyboardTo(place.current), [its]); // the button that had it has gone
+  return (
+    <Part title="Your spare key" isOpen>
+      <p>With it you lock out a computer that you have lost, and you get in again when you have none left. It still lies on this computer, where a thief would find it, too. Write it on paper, or put it where you keep your passwords.</p>
+      {its ? (
+        <>
+          <p className="key">
+            <code ref={place} tabIndex={-1}>
+              {its.spare}
+            </code>
+          </p>
+          <div className="does">
+            <button className="or" onClick={() => void copyWords(its.spare, place.current!).then((is) => setSays(is ? "Copied. Paste it where you keep your passwords." : "It is marked, so you can copy it yourself."))}>
+              Copy
+            </button>
+            <p role="status">{says}</p>
+          </div>
+          {its.hub && (
+            <p>
+              Your maps stand in a hub of your own. Write that down, too: <b>{its.hub}</b>
+            </p>
+          )}
+          <Typed label={`When you have it, look there, and type its last ${LAST} letters`} most={LAST} does="I have it" ask={(last) => asks<You>("written", { last })} then={then} />
+        </>
+      ) : (
+        <Does does="Show it" ask={() => asks<{ spare: string; hub?: string }>("show")} then={setIts} />
+      )}
+    </Part>
+  );
+}
+
+const WithTheKey = <Its extends object>(how: Omit<Asking<Its>, "ask"> & { ask: (spare: string) => Promise<Its | No> }) => <Typed label="Your spare key" {...how} />;
+
+type Asking<Its extends object> = { does: string; ask: (typed: string) => Promise<Its | No>; then: (its: Its) => void };
+
+/** One field, and what is done with it. What somebody has typed stays there until it is right. */
+function Typed<Its extends object>({ label, most, does, ask, then }: Asking<Its> & { label: string; most?: number }) {
+  const [typed, setTyped] = useState("");
+  const { isBusy, cannot, go } = useAsking(() => ask(typed), then);
+  const [field, id] = [useRef<HTMLInputElement>(null), useId()];
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!typed.trim()) return field.current?.focus();
+    void go().then((isRight) => isRight || field.current?.focus());
+  };
+  return (
+    <form onSubmit={submit}>
+      <label htmlFor={id}>{label}</label>
+      {/* a browser can send what somebody types to its maker, to look for mistakes in it */}
+      <input ref={field} id={id} className={most ? "few" : "all"} value={typed} maxLength={most} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
+      <button type="submit" className="do" aria-disabled={isBusy}>
+        {isBusy ? "One moment" : does}
+      </button>
+      <Cannot says={cannot} />
+    </form>
+  );
+}
+
+function Does<Its extends object>({ does, ask, then }: Omit<Asking<Its>, "ask"> & { ask: () => Promise<Its | No> }) {
+  const { isBusy, cannot, go } = useAsking(ask, then);
+  return (
+    <>
+      <button className="do" aria-disabled={isBusy} onClick={() => void go()}>
+        {isBusy ? "One moment" : does}
+      </button>
+      <Cannot says={cannot} />
+    </>
+  );
+}
+
+/** One thing after the other: a second click while the first one is still being done does nothing. */
+function useAsking<Its extends object>(ask: () => Promise<Its | No>, then: (its: Its) => void) {
+  const [isBusy, setIsBusy] = useState(false);
+  const [cannot, setCannot] = useState("");
+  const go = async () => {
+    if (isBusy) return true;
+    setIsBusy(true);
+    const its = await ask();
+    setIsBusy(false);
+    setCannot("cannot" in its ? its.cannot : "");
+    if ("cannot" in its) return false;
+    then(its);
+    return true;
+  };
+  return { isBusy, cannot, go };
+}
+
+/* ---------- how it has gone ---------- */
+
+const maps = (n: number) => (n === 1 ? "One map" : `${n} maps`);
+const names = (its: readonly string[]) => its.map((name) => `"${name}"`).join(", ");
+
+/** What somebody has to look at stands here by its name, and everything else only as a number. "done" is what is true as soon as no map waits any more. */
+function Went({ its: { you, maps: all }, done }: { its: HowItWent; done: string }) {
+  const moved = all.filter((one) => one.is === "moved");
+  const gone = all.filter((one) => one.is === "no way in");
+  const haveIt = moved.length > 0 && `${maps(moved.length)} ${moved.length === 1 ? "has" : "have"} a new key`;
+  const waits = `${you.waits.length === 1 ? "one is" : `${you.waits.length} are`} still waiting`;
+  return (
+    <>
+      <p>
+        <b>{you.waits.length === 0 ? done : haveIt ? `${haveIt}, and ${waits}.` : "No map could be reached."}</b>
+        {you.waits.length === 0 && haveIt && ` ${haveIt}.`}
+      </p>
+      {you.is === "here" && <p>You have a new spare key. One from before opens nothing any more, so write down the new one now.</p>}
+      {moved.map(
+        ({ name, short, links, people }) =>
+          links.length + people.length > 0 && (
+            <div key={short}>
+              <p>This has come at "{name}" in your name, since this computer has looked last:</p>
+              <ul>
+                {links.length > 0 && (
+                  <li>
+                    {links.length === 1 ? "A link" : "Links"}: {names(links)}. To see and end links: <Line says={`links ${short}`} />
+                  </li>
+                )}
+                {people.length > 0 && (
+                  <li>
+                    On the list: {names(people)}. To see everybody, and take somebody off: <Line says={`people ${short}`} />
+                  </li>
+                )}
+              </ul>
+            </div>
+          ),
+      )}
+      {moved.some(({ knows }) => knows > 0) && (
+        <p>
+          Whoever has the lost computer still knows the links to {moved.length === 1 ? "this map" : "these maps"}, like everybody who has got one. You can end a link, and make a new one: <Line says="links" />
+        </p>
+      )}
+      {gone.length > 0 && <p>You aren't on the list any more, or the map is gone: {names(gone.map(({ name }) => name))}</p>}
+    </>
+  );
+}
+
+function Waits({ you: { waits }, went }: { you: You; went: (its: HowItWent) => void }) {
+  return (
+    <div className="waits">
+      <p>
+        <b>The computer that you have locked out still gets in at {waits.length === 1 ? "one map" : `${waits.length} maps`}:</b> {names(waits)}. {waits.length === 1 ? "It" : "They"} couldn't be reached. Whatever command you type next tries it once more, and so does this:
+      </p>
+      <Does does="Try it once more" ask={() => asks<HowItWent>("go-on")} then={went} />
+    </div>
+  );
+}
+
+createRoot(document.getElementById("app")!).render(
+  <main className="alone">
+    <Alone />
+  </main>,
+);

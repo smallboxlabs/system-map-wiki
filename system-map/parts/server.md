@@ -22,3 +22,4 @@ The questions stand in one place, and everybody comes to them through one door. 
 - A strange web page gets nothing here. So the server looks at the address that was asked, and at the page the request comes from.
 - It keeps nothing in mind that isn't on the disk. Started again, it knows the same.
 - Claude uses the same addresses as the page. There is no second way in.
+- The window with somebody's spare key is no part of the wiki. It has [a door of its own](../arrows/open-the-wiki.md), for one visit, and the wiki's door knows nothing of it.

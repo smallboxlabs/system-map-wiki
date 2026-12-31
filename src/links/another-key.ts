@@ -7,9 +7,9 @@ import { ownAt } from "./keys.ts";
 import { fromBase64 } from "./letters.ts";
 import { utf8, versionOf } from "./lock.ts";
 import { type At, copyOf, inOrder, itsPlace, type Keys, linksOf, type Memory } from "./one-map.ts";
-import { ownList } from "./own-list.ts";
-import type { Kept } from "./packets.ts";
-import { ANOTHER_KEY, ownFrom, signedWith, signerOf } from "./spare.ts";
+import { dayWhenOver, ownList } from "./own-list.ts";
+import { EMPTY, type Kept } from "./packets.ts";
+import { ANOTHER_KEY, newSpare, ownFrom, signedWith, signerOf } from "./spare.ts";
 import { openBox, openList, saysTheirKey, type WayIn } from "./ways.ts";
 
 /** The keys that somebody goes away from, and what their spare key has signed for each map, by its address. It is good for this one step, and for nothing else. */
@@ -36,23 +36,35 @@ export async function newestFrom(spare: string, hub: Hub): Promise<{ nth: number
   }
 }
 
-/** The keys on a computer. "nth" says which of those it is that the spare one makes, and one that is older than any spare key has none. */
-export type KeysHere = Keys & { nth?: number | undefined };
+/** Since when a newer spare key has the place of this one. Null: it hasn't, or nothing was ever sent with this one. */
+export const replacedOn = async (spare: string, hub: Hub): Promise<string | null> => ((await newestFrom(spare, hub)) ? null : dayWhenOver(await ownFrom(spare, 1), hub));
+export const isReplaced = (day: string) => `This spare key opens nothing any more. A newer one has taken its place on ${day}, so look for that one.`;
+
+/** The keys on a computer. "nth" says which of those it is that the spare one makes, and one that is older than any spare key has none. "hasSpare": that one lies there, too. */
+export type KeysHere = Keys & { nth?: number | undefined; hasSpare?: boolean };
+export type Next = { from: Keys | null; to: Required<Omit<KeysHere, "hasSpare">>; /** Another spare key, when the one of now can lie on the lost computer. From now on only this one is any good. */ fresh: string | null };
 const NOT_THIS_ONE = "This is a spare key, and not the one that belongs to this computer.";
 
 /**
  * From which keys to which ones somebody goes who locks out a computer. "here" is what lies on the one in front of them. Null: nothing, or they have only the
  * paper. When another computer of theirs has begun already, this one goes to the same key. "from" is null when nothing was ever sent with any of them.
  */
-export async function nextFrom(spare: string, here: KeysHere | null, hub: Hub): Promise<{ from: Keys | null; to: Required<KeysHere> }> {
+export async function nextFrom(spare: string, onIt: KeysHere | null, hub: Hub): Promise<Next> {
   const signer = await signerOf(spare);
-  if (here?.signer && here.signer !== signer) throw new Error(NOT_THIS_ONE);
+  const isOther = onIt !== null && onIt.signer !== undefined && onIt.signer !== signer;
+  if (isOther && !(await dayWhenOver(onIt.own, hub))) throw new Error(NOT_THIS_ONE);
+  const here = isOther ? null : onIt; // it was locked out, and they come with the spare key that is newer than what lies there
   const newest = await newestFrom(spare, hub);
   const nthHere = here?.nth ?? 0;
   const isAhead = newest !== null && newest.nth > nthHere;
   const isBegun = isAhead && here !== null && !(await ownList(here.own, hub).whole())?.over;
+  const from = isAhead && !isBegun ? { own: newest.own, signer } : here && { own: here.own, signer: here.signer };
+  if (from?.signer && (here?.hasSpare || !(await ownList(from.own, hub).whole())?.isOnPaper)) {
+    const fresh = newSpare();
+    return { from, to: { own: await ownFrom(fresh, 1), signer: await signerOf(fresh), nth: 1 }, fresh };
+  }
   const nth = isBegun ? newest.nth : Math.max(nthHere, newest?.nth ?? 0) + 1;
-  return { from: isAhead && !isBegun ? { own: newest.own, signer } : here && { own: here.own, signer: here.signer }, to: { own: await ownFrom(spare, nth), signer, nth } };
+  return { from, to: { own: await ownFrom(spare, nth), signer, nth }, fresh: null };
 }
 
 /** The hub in which a map stands: their own one, or the one of whoever has let them in there. */
@@ -64,9 +76,10 @@ const hashOf = (proof: string) => versionOf(utf8(proof));
  * "spare" is the one that belongs to the keys from which they go away.
  */
 export async function getReady(from: Keys, to: Keys, spare: string, { hub, memory }: Omit<Where, "day">): Promise<Moving> {
-  const list = await ownList(from.own, hub).whole();
-  await isItsHubNewEnough(from, { hub, memory });
-  if (list && !list.over) await ownList(to.own, hub).takeIn(list);
+  const { over, isOnPaper, ...list } = (await ownList(from.own, hub).whole()) ?? EMPTY;
+  const getsIn = await somewhere(from, { hub, memory });
+  if (over && !getsIn) throw new Error(isReplaced(over)); // whoever has found a computer can write there that it is over. So the maps say whether that is true
+  await ownList(to.own, hub).takeIn({ ...list, ...(isOnPaper && to.signer === from.signer && { isOnPaper }) });
   const maps = await allOf(to, { hub, memory });
   const signs = await Promise.all(maps.map(async ({ address, hub: its }): Promise<[string, string]> => {
     const [before, after] = [await ownAt(from.own, its.address, address, from.signer), await ownAt(to.own, its.address, address, to.signer)];
@@ -77,14 +90,18 @@ export async function getReady(from: Keys, to: Keys, spare: string, { hub, memor
 
 const CANT_YET = "This hub can't give a place another key yet.";
 
-/** That has to be known before anything changes. The first map that answers says it for all. One that doesn't keeps no lost computer in: it waits, and all others move. */
-async function isItsHubNewEnough(from: Keys, where: Omit<Where, "day">): Promise<void> {
+/**
+ * Whether these keys get in anywhere, and whether the hub knows how to give a place another one. That has to be known before anything changes. The first map
+ * that lets them in says it for all. One that doesn't answer keeps no lost computer in: it waits, and all others move.
+ */
+async function somewhere(from: Keys, where: Omit<Where, "day">): Promise<boolean> {
   for (const { address, hub } of await allOf(from, where)) {
     const { place, own } = await itsPlace(from, hub, address);
     const its = await whoGetsIn(place, own.proof).then((there) => ({ there }), () => null);
-    if (its?.there) return;
+    if (its?.there) return true;
     if (its && (await lookAt(place, own.proof).catch(() => null))?.version) throw new Error(`${CANT_YET} Nothing has changed.`);
   }
+  return false;
 }
 
 /** Every map that their list knows, or this computer. */

@@ -3,7 +3,7 @@
 
 import { dayInWords } from "../core/index.ts";
 import { keyFileIn, rememberedIn } from "../files/index.ts";
-import { changedKey, dayWhenOver, fromPaper, getReady, goOn, type Hub, HUB, type KeysHere, keysIn, type Moved, newestFrom, newKey, newSpare, nextFrom, onPaper, type OwnKey, readKey, SHORT, signerOf, textOfKey } from "../links/index.ts";
+import { changedKey, fromPaper, getReady, goOn, type Hub, HUB, isReplaced, type KeysHere, keysIn, type Moved, newestFrom, newKey, newSpare, nextFrom, onPaper, type OwnKey, ownList, readKey, replacedOn, SHORT, signerOf, textOfKey } from "../links/index.ts";
 import { type AtOneMap, type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
 import type { Around } from "./around.ts";
 
@@ -91,19 +91,31 @@ function deedsOf(around: Around, theirs: Hub): Deeds {
   const look = async (): Promise<You> => {
     const { its } = await here(around);
     if (!its) return { is: "new", waits: [] };
-    const day = await dayWhenOver(its.key, its.hub).catch(() => null); // without the hub the spare key can still be written down
-    if (day) return { is: "out", day: dayInWords(day), waits: [] };
-    return { is: its.spare ? "here" : its.signer ? "paper" : "none", waits: Object.keys(its.moving?.signs ?? {}).map((address) => address.slice(0, SHORT)) };
+    const list = await ownList(its.key, its.hub).whole().catch(() => null); // without the hub the spare key can still be written down
+    if (list?.over) return { is: "out", day: dayInWords(list.over), waits: [] };
+    const nameOf = (address: string) => list?.maps.find((m) => m.address === address)?.name || address.slice(0, SHORT);
+    return { is: its.spare ? "here" : its.signer ? "paper" : "none", waits: Object.keys(its.moving?.signs ?? {}).map(nameOf) };
   };
 
-  /** All places of theirs go from one key to the next. The new one stands on this computer before anything changes elsewhere, so it can break off anywhere. */
+  /** The spare key that they have typed to lock out all others, or to let this computer in. When this one was locked out itself, it can be a newer one than what lies here. */
+  const typedFor = async (typed: unknown, its: OwnKey | null) => read(typed, its && (await ownList(its.key, its.hub).whole())?.over ? null : its);
+  const whyNothing = async (spare: string, hub: Hub) => {
+    const day = await replacedOn(spare, hub);
+    return new Error(day ? isReplaced(day) : NOTHING_WITH_IT);
+  };
+
+  /**
+   * All places of theirs go from one key to the next. The new one stands on this computer before anything changes elsewhere, so it can break off anywhere. A new
+   * spare key lies here, too, until they have written it down. "isNew": this one is.
+   */
   const move = async (spare: string, { isNew = false } = {}): Promise<HowItWent> => {
     const { text, its } = await here(around);
     const hub = hubOf(its);
-    const { from, to } = await nextFrom(spare, its && keysIn(its), hub);
-    if (!from) throw new Error(NOTHING_WITH_IT);
+    const { from, to, fresh } = await nextFrom(spare, its && { ...keysIn(its), hasSpare: Boolean(its.spare) }, hub);
+    if (!from) throw await whyNothing(spare, hub);
     const moving = await getReady(from, to, spare, { hub, memory });
-    const kept = await keep(around, text, changedKey(text ?? textOfKey(to.own, named(hub)), { ...inTheFile(to), ...(isNew && { spare: await onPaper(spare) }), moving }));
+    const toWriteDown = fresh ?? (isNew ? spare : null);
+    const kept = await keep(around, text, changedKey(text ?? textOfKey(to.own, named(hub)), { ...inTheFile(to, its), ...(toWriteDown && { spare: await onPaper(toWriteDown) }), moving }));
     return goOnWith(kept);
   };
 
@@ -122,12 +134,16 @@ function deedsOf(around: Around, theirs: Hub): Deeds {
       if (!its?.spare) throw new Error("It isn't on this computer any more.");
       return { spare: its.spare, hub: named(its.hub) };
     },
-    /** They have it elsewhere, and show it with its last letters. From now on it isn't here any more. */
+    /**
+     * They have it elsewhere, and show it with its last letters. From now on it isn't here any more, and their list says so. When the hub doesn't hear that,
+     * the next time that they lock out a computer they get a new one, which is as good.
+     */
     written: async ({ last }) => {
       const { text, its } = await here(around);
       if (!its?.spare) return look();
       if (typeof last !== "string" || last.trim().toUpperCase() !== its.spare.slice(-LAST)) throw new Error("That isn't how it ends. Look at it once more, where you have written it down.");
       await keep(around, text, changedKey(text!, { spare: undefined }));
+      await ownList(its.key, its.hub).onPaper().catch(() => {});
       return look();
     },
     /** For a key that is older than any spare one. */
@@ -138,16 +154,16 @@ function deedsOf(around: Around, theirs: Hub): Deeds {
     },
     "lock-out": async ({ spare }) => {
       const { its } = await here(around);
-      return move(await read(its?.spare ?? spare, its));
+      return move(await typedFor(spare ?? its?.spare, its));
     },
     /** A computer without a key, or one that was locked out, gets the key of now. Nobody else is locked out by that. */
     "let-in": async ({ spare: typed }) => {
       const { text, its } = await here(around);
-      const spare = await read(typed, its);
-      const newest = await newestFrom(spare, hubOf(its));
-      if (!newest) throw new Error(NOTHING_WITH_IT);
+      const [spare, hub] = [await typedFor(typed, its), hubOf(its)];
+      const newest = await newestFrom(spare, hub);
+      if (!newest) throw await whyNothing(spare, hub);
       const next: KeysHere = { ...newest, signer: await signerOf(spare) };
-      await keep(around, text, changedKey(text ?? textOfKey(next.own, named(hubOf(its))), inTheFile(next)));
+      await keep(around, text, changedKey(text ?? textOfKey(next.own, named(hub)), inTheFile(next, its)));
       return look();
     },
     "go-on": async () => {
@@ -158,10 +174,12 @@ function deedsOf(around: Around, theirs: Hub): Deeds {
 }
 
 const LAST = 4;
-const inTheFile = ({ own, nth, signer }: KeysHere) => ({ key: own, nth, signer });
+/** What stands in the file from now on, in the place of what lies there. A spare key goes with the keys that it has made. */
+const inTheFile = ({ own, nth, signer }: KeysHere, before: OwnKey | null) => ({ key: own, nth, signer, ...(signer !== before?.signer && { spare: undefined }) });
 
 const atOneMap = (one: Moved): AtOneMap => ({
   name: one.name || one.address.slice(0, SHORT),
+  short: one.address.slice(0, SHORT),
   is: one.is,
   ...(one.is === "not yet" && { but: one.but }),
   ...(one.is === "moved" ? { ...one.since, knows: one.knows.length } : { links: [], people: [], knows: 0 }),

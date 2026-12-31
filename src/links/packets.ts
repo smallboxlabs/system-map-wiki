@@ -19,11 +19,12 @@ export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true; nu
 export type Kept = { address: string; name: string; day: string; number?: number; lock?: number; version?: string; as?: string; hub?: string };
 
 /** "me" is the name under which they invite others. "over" is the day on which its key was over, because somebody was locked out with their spare key. And everything that a newer version of this app has written into the list: that one needs it again, so whoever changes the list keeps all of it. */
-export type List = { maps: Kept[]; me: string; over?: string; others: unknown[]; more: Record<string, unknown> };
+export type List = { maps: Kept[]; me: string; over?: string; /** They have written down their spare key, and it lies on no computer of theirs any more. */ isOnPaper?: true; others: unknown[]; more: Record<string, unknown> };
 export const EMPTY: List = { maps: [], me: "", others: [], more: {} };
 
 export const textOfMap = (sent: Sent): string => JSON.stringify({ is: "map", ...sent });
-export const textOfList = ({ maps, me, over, others, more }: List): string => JSON.stringify({ ...more, is: "list", ...(me && { me }), ...(over && { over }), maps: [...others, ...maps] });
+export const textOfList = ({ maps, me, over, isOnPaper, others, more }: List): string => JSON.stringify({ ...more, is: "list", ...(me && { me }), ...(over && { over }), ...(isOnPaper && { spare: ON_PAPER }), maps: [...others, ...maps] });
+const ON_PAPER = "on paper";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOST_FILES = 500; // with many more, a browser would stand still for whoever opens it
@@ -63,8 +64,8 @@ export const asSent = ({ day, map, questions, toTry, number }: Record<string, un
   typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }), ...(isNumber(number) && { number }) } : null;
 
 export function readList(text: string): List | null {
-  const { is, maps, me, over, ...more } = parsed(text);
-  return is === "list" && Array.isArray(maps) ? { maps: maps.filter(isKept), me: typeof me === "string" ? me : "", ...(typeof over === "string" && DAY.test(over) && { over }), others: maps.filter((one) => !isKept(one)), more } : null;
+  const { is, maps, me, over, spare, ...more } = parsed(text);
+  return is === "list" && Array.isArray(maps) ? { maps: maps.filter(isKept), me: typeof me === "string" ? me : "", ...(typeof over === "string" && DAY.test(over) && { over }), ...(spare === ON_PAPER && { isOnPaper: true }), others: maps.filter((one) => !isKept(one)), more } : null;
 }
 
 /* ---------- who gets in at a map ---------- */

@@ -65,9 +65,12 @@ describe("a window for whoever sits at this computer [system-map: arrows/open-th
   });
 
   test("is over when the page is closed, and not when it is loaded anew. Without a page it doesn't wait for good", async () => {
-    const its = await opens({}, { grace: 150 });
+    const its = await opens({ look: async () => ({}) }, { grace: 150 });
     const leaves = await isHere(its);
     expect(await isOver(its, 300)).toBe(false);
+    await asks(its, "nothing");
+    await asks(its, "look");
+    expect(await isOver(its, 300)).toBe(false); // also when something has been done there
     leaves();
     const again = await isHere(its);
     expect(await isOver(its, 300)).toBe(false);
@@ -78,14 +81,24 @@ describe("a window for whoever sits at this computer [system-map: arrows/open-th
     expect(await isOver(await opens({}, { patience: 50 }), 1000)).toBe(true);
   });
 
+  test("tells an open page when it is over, and lets nobody wait for that", async () => {
+    const its = await opens({});
+    const answer = await fetch(at(its.address, "/you/here"), { headers: { Authorization: `Bearer ${keyIn(its.address)}` } });
+    const [ends, begins] = [answer.text(), Date.now()]; // it would complain if the line only broke off
+    its.close();
+    expect([await ends, await isOver(its, 1000)]).toEqual(["here\n", true]);
+    expect(Date.now() - begins).toBeLessThan(400);
+    await expect(fetch(its.address)).rejects.toThrow();
+  });
+
   test("finishes what it is doing when somebody closes the page in the middle of it", async () => {
     let done = false;
-    const its = await opens({ slow: () => new Promise((ends) => setTimeout(() => ((done = true), ends({})), 400)) }, { grace: 30 });
+    const its = await opens({ slow: () => new Promise((ends) => setTimeout(() => ((done = true), ends({})), 900)) }, { grace: 30 });
     const leaves = await isHere(its);
     void asks(its, "slow").catch(() => {});
     await new Promise((later) => setTimeout(later, 60));
     leaves();
-    expect([await isOver(its, 150), done]).toEqual([false, false]);
-    expect([await isOver(its, 1000), done]).toEqual([true, true]);
+    expect([await isOver(its, 700), done]).toEqual([false, false]);
+    expect([await isOver(its, 1500), done]).toEqual([true, true]);
   });
 });

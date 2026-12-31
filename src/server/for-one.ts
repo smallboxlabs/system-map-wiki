@@ -19,13 +19,13 @@ export type You = {
    */
   is: "here" | "paper" | "none" | "new" | "out";
   day?: string;
-  /** Maps at which the computer that they have locked out still gets in, because that couldn't be reached. */
+  /** The names of the maps at which the computer that they have locked out still gets in, because these couldn't be reached. */
   waits: string[];
   /** Something that needs the spare key once, and for which this window was opened. Then nothing else stands in it. */
   only?: { title: string; says: string; does: string };
 };
 /** How it has gone at one map, when all of their places got another key. "links" and "people" have come there in their name since this computer has looked last. */
-export type AtOneMap = { name: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
+export type AtOneMap = { name: string; /** Its short name, for a command. */ short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
 export type HowItWent = { you: You; maps: AtOneMap[] };
 
 /** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. When "isOver" stands in it, nothing is left to do there, and the window ends with that answer. */
@@ -38,16 +38,20 @@ const MOST_BYTES = 4 * 1024;
 /** "patience" is how long it waits for the page, and "grace" how long after it has gone. Somebody can load it anew. */
 export async function openForOne(does: Deeds, { page = PAGE, patience = 30_000, grace = 3_000 }: { page?: string; patience?: number; grace?: number } = {}): Promise<ForOne> {
   const key = randomBytes(16).toString("base64url");
-  let [here, busy, waiting] = [0, 0, undefined as NodeJS.Timeout | undefined];
+  const pages = new Set<ReadableStreamDefaultController>(); // the open ones, and there can be a second one while somebody loads it anew
+  let [busy, waiting] = [0, undefined as NodeJS.Timeout | undefined];
   let end!: () => void;
-  const over = new Promise<void>((done) => (end = done)).finally(() => {
+  const over = new Promise<void>((done) => (end = done)).then(async () => {
     clearTimeout(waiting);
-    server.close();
-    if ("closeAllConnections" in server) server.closeAllConnections();
+    const isClosed = new Promise((done) => server.close(done));
+    for (const to of pages) to.close();
+    const hangs = setTimeout(() => "closeAllConnections" in server && server.closeAllConnections(), 500); // whoever hasn't read to the end by then
+    await isClosed;
+    clearTimeout(hangs);
   });
   const lookAgain = (after: number) => {
     clearTimeout(waiting);
-    if (!here && !busy) waiting = setTimeout(end, after);
+    if (!pages.size && !busy) waiting = setTimeout(end, after);
   };
 
   const app = new Hono();
@@ -61,10 +65,13 @@ export async function openForOne(does: Deeds, { page = PAGE, patience = 30_000, 
 
   /** It goes on for as long as the page is open. So both hear when the other one has gone. */
   app.get("/you/here", (c) => {
-    here++;
     clearTimeout(waiting);
-    (c.env as { outgoing: ServerResponse }).outgoing.once("close", () => (here--, lookAgain(grace)));
-    return c.body(new ReadableStream({ start: (to) => to.enqueue(new TextEncoder().encode("here\n")) }), 200, { "Content-Type": "text/plain" });
+    const start = (to: ReadableStreamDefaultController) => {
+      pages.add(to);
+      (c.env as { outgoing: ServerResponse }).outgoing.once("close", () => (pages.delete(to), lookAgain(grace)));
+      to.enqueue(new TextEncoder().encode("here\n"));
+    };
+    return c.body(new ReadableStream({ start }), 200, { "Content-Type": "text/plain", Connection: "close" });
   });
   app.post("/you/:deed", async (c) => {
     const deed = Object.hasOwn(does, c.req.param("deed")) ? does[c.req.param("deed")]! : null;

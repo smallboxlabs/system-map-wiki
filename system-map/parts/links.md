@@ -30,6 +30,12 @@ It is the only part that sends something away from your computer. So whoever wan
 - [Your own key](../arrows/where-is-my-key.md) proves that a map is yours, and finds all of its links again. It goes nowhere.
   - Why: so there is one thing to look after, and no account.
   - Turned down: send your own key along with every map. Then the hub would have what changes all of them.
+- Your spare key makes your own key. It is for paper, or for the place where you keep your passwords. When you have lost a computer, it makes the next one, and every place of yours gets that: at your own maps, and at those of others. The lost computer gets in nowhere any more, and all links that you have given away go on.
+  - It stays the same one when it has gone from your computers, and you have it on paper. Otherwise you get a new one with it, because whoever has the lost computer could have found the old one there.
+  - Why your other computers go out, too: whoever has the lost one can have let in one of their own, and it would look like all others. Each of yours comes in again with the spare key.
+  - Turned down: a key for each computer, and a note about each. Somebody would have to know which of them are theirs, and a finder could be faster.
+- The hub gives a place another key only when the spare key has signed for exactly that. It gives a map to somebody else only in the same way.
+  - Why: whoever has found your computer knows this app, too. They would lock you out first.
 - An address says itself whose it is. Its first seven letters are by chance, and are the map's short name. The others are made from the proof. So the hub can tell who may change what stands there, and has to remember nobody.
   - Why: a link that somebody has taken back still stands in old documents, with its key. It must never open something of somebody else.
   - Turned down: the hub remembers who came first. When it loses that, or gets an older state back, whoever comes next has the address.

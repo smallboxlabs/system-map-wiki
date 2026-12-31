@@ -1250,6 +1250,96 @@ input {
   }
 }
 
+/* ---------- the window for somebody alone, with their spare key ---------- */
+
+.alone {
+  display: block;
+  max-width: 660px;
+  margin: 0 auto;
+  padding: 44px 30px 60px;
+  overflow-wrap: break-word;
+}
+
+.alone h1 {
+  margin-bottom: 10px;
+  font: 400 32px/1.2 var(--serif);
+}
+
+/* everything in a part, and in what has just happened, stands under each other */
+.alone :is(details, form, [role="status"], .waits) > * + * {
+  margin-top: 12px;
+}
+
+.alone :is([role="status"], code) {
+  outline: none; /* the keyboard is brought here, and nothing can be done with it */
+}
+
+.alone div[role="status"]:not(:empty),
+.alone .waits,
+.alone .key {
+  padding: 15px 19px;
+  border: 1.3px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.alone div[role="status"]:not(:empty),
+.alone .waits,
+.alone details {
+  margin-top: 22px;
+}
+
+.alone .waits {
+  border-color: var(--now);
+}
+
+.alone details {
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+
+.alone summary {
+  cursor: pointer;
+}
+
+.alone summary h2 {
+  display: inline;
+  font-size: 21px;
+}
+
+.alone ul {
+  margin-top: 5px;
+  padding-left: 19px;
+}
+
+.alone .line {
+  white-space: nowrap;
+}
+
+/* somebody copies it by hand, letter by letter */
+.alone .key code {
+  font-size: 21px;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.alone form input {
+  display: block;
+  margin-top: 5px;
+  padding: 7px 13px;
+  font-family: var(--mono);
+}
+
+/* all of it can be seen, so somebody can compare it with what they have on paper */
+.alone .all {
+  width: 100%;
+}
+
+.alone .few {
+  width: 7em;
+}
+
 /* ---------- the same as a list ---------- */
 
 .list {

@@ -31,6 +31,7 @@ People who never open the code read the map here, and ask here. So it has to be 
 - When a new version of the map comes, what was written before it says which version they had read. When a link ends, a page that stands open says so, and nothing goes away that somebody sees there or has typed.
 - It remembers the name that somebody has typed, so they type it once.
 - The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing of what was sent. It remembers nothing, but with a link to ask: there it knows the next time what they have asked, and says it when that was resolved. And it keeps a key of its own, from which the tickets for their questions are made.
+- The window with your spare key is a page of its own, and no part of a map. As soon as the command that has opened it ends, it shows nothing any more.
 - A link to another website stands on such a page as words, with its address. Nobody can click it.
   - Why: anybody can send a map, and nobody has looked at it first. So it can't be used to lead people somewhere bad.
 - What somebody copies or drags out of such a page is only words, and on paper no address stands at the edge.

@@ -12,6 +12,6 @@ export default defineConfig({
   use: { viewport: { width: 1200, height: 830 }, trace: "retain-on-failure" },
   projects: [
     { name: "chrome", use: { browserName: "chromium" } },
-    { name: "safari", use: { browserName: "webkit" }, grep: /on a phone|a finger/ }, // every iPhone has this one, whatever stands on its icon
+    { name: "safari", use: { browserName: "webkit" }, grep: /on a phone|a finger|of a Mac/ }, // every iPhone has this one, whatever stands on its icon
   ],
 });
