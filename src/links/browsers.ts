@@ -137,7 +137,8 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
     },
     isFull,
     async connect(browser) {
-      const [all, why] = [await list.whole(), await isFull()];
+      const all = await list.whole();
+      const why = all?.browsers.some(({ key }) => key === browser.key) ? null : await isFull(); // it stands there already when connecting it has broken off in the middle
       if (why) throw new Error(why);
       await list.connect(browser);
       await changeIts(browser.key, hub, (its) => its ?? { name: browser.name, day: browser.day, came: today(), maps: [], more: {} }); // now the page there knows that it is in, and its maps come one after the other

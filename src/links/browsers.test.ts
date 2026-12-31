@@ -412,6 +412,19 @@ describe("when something goes wrong on the way", () => {
     expect(await anna!.mine.browsers.all()).toHaveLength(5);
   }, 20_000);
 
+  test("when it breaks off in the middle, the same number connects it with a second try, also the fifth one", async () => {
+    const at = await aMap(anna!);
+    for (const nth of [1, 2, 3, 4]) await connects(anna!, `Browser ${nth}`);
+    const fifth = { key: byChance(OWN), name: "Browser 5", day: DAY };
+    let lists = 0;
+    const mend = hub.break("before", Infinity, (method, path) => method === "PUT" && path.startsWith("/api/lists/") && ++lists > 1); // it stands on their own list, and has none itself
+    await expect(anna!.mine.browsers.connect(fifth)).rejects.toThrow("The hub doesn't answer.");
+    mend();
+    await anna!.mine.browsers.connect(fifth);
+    expect(await opens(fifth, at)).toMatchObject({ canAsk: true });
+    expect(await anna!.mine.browsers.all()).toHaveLength(5);
+  }, 30_000);
+
   test("a newer version has written on its list, and that stays", async () => {
     await aMap(anna!);
     const phone = await connects(anna!);
