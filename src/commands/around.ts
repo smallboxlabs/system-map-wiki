@@ -16,6 +16,8 @@ export type Around = {
   paste: (question: string) => Promise<string>;
   /** Starts their browser with an address of this computer. Other programs can read that address, so no key may stand in it. */
   browse?: (address: string) => Promise<void>;
+  /** How long a window for them alone waits for its page, and after that has gone, in thousandths of a second. */
+  window?: { patience?: number; grace?: number };
   /** Puts something into their clipboard. */
   copy?: (text: string) => Promise<void>;
   /** What this command has heard of the lists of their maps, by the address of the map, and hasn't said yet. */

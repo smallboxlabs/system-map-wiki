@@ -28,7 +28,7 @@ export type You = {
 export type AtOneMap = { name: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
 export type HowItWent = { you: You; maps: AtOneMap[] };
 
-/** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. */
+/** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. When "isOver" stands in it, nothing is left to do there, and the window ends with that answer. */
 export type Deeds = Record<string, (said: Record<string, unknown>) => Promise<object>>;
 
 export type ForOne = { /** Where it can be opened, with the key of this visit in it. It stands behind no command: the browser is led there. */ address: string; /** It is closed again, and nothing is being done any more. */ over: Promise<void>; close: () => void };
@@ -73,7 +73,9 @@ export async function openForOne(does: Deeds, { page = PAGE, patience = 30_000, 
     busy++;
     clearTimeout(waiting);
     try {
-      return c.json(await deed(typeof said === "object" && said !== null ? (said as Record<string, unknown>) : {}));
+      const its = await deed(typeof said === "object" && said !== null ? (said as Record<string, unknown>) : {});
+      if ("isOver" in its) (c.env as { outgoing: ServerResponse }).outgoing.once("finish", end);
+      return c.json(its);
     } catch (e) {
       return c.json({ cannot: e instanceof Error ? e.message : String(e) }, 422);
     } finally {

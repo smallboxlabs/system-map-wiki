@@ -3,16 +3,19 @@
 
 import { dayInWords } from "../core/index.ts";
 import { keyFileIn, rememberedIn } from "../files/index.ts";
-import { changedKey, dayWhenOver, fromPaper, getReady, goOn, type Hub, HUB, type KeysHere, keysIn, type Moved, newestFrom, newSpare, nextFrom, onPaper, type OwnKey, readKey, SHORT, signerOf, textOfKey } from "../links/index.ts";
+import { changedKey, dayWhenOver, fromPaper, getReady, goOn, type Hub, HUB, type KeysHere, keysIn, type Moved, newestFrom, newKey, newSpare, nextFrom, onPaper, type OwnKey, readKey, SHORT, signerOf, textOfKey } from "../links/index.ts";
 import { type AtOneMap, type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
 import type { Around } from "./around.ts";
 
 const AT_THE_SAME_TIME = "Another command has changed your key on this computer in the same moment. Try it once more.";
 const NOTHING_WITH_IT = "Nothing was ever sent with this spare key, and nobody has said yes to an invitation with it. So there is nothing to let this computer into.";
 
-/** Opens the window, and is done when somebody closes it. */
-export async function me(around: Around): Promise<boolean> {
-  return inAWindow(around, deedsOf(around), "It shows your spare key, and there you lock out a computer that you have lost.");
+/** Opens the window, and is done when somebody closes it. "typed" is the hub in which their maps stand: a computer without a key can't know that by itself. */
+export async function me(around: Around, typed?: string): Promise<boolean> {
+  const { its } = await here(around);
+  const hub = typed === undefined ? { address: HUB } : hubIn(typed);
+  if (its && typed !== undefined && its.hub.address !== hub.address) throw new Error(`The key on this computer is for ${its.hub.address}. Another hub needs a key of its own.`);
+  return inAWindow(around, deedsOf(around, hub), "It shows your spare key, and there you lock out a computer that you have lost.");
 }
 
 /**
@@ -25,14 +28,14 @@ export async function withTheSpareKey(around: Around, only: NonNullable<You["onl
   let isDone = false;
   const deeds: Deeds = {
     look: async () => ({ is: "paper", waits: [], only }) satisfies You,
-    only: async ({ spare }) => (await doIt(await read(spare, its)), (isDone = true), {}),
+    only: async ({ spare }) => (await doIt(await read(spare, its)), (isDone = true), { isOver: true }),
   };
   await inAWindow(around, deeds, "It asks for your spare key, and this command goes on when you have typed it there.");
   return isDone || null;
 }
 
-async function inAWindow({ browse, say, complain }: Around, deeds: Deeds, what: string): Promise<boolean> {
-  const window = await openForOne(deeds);
+async function inAWindow({ browse, say, complain, window: waits }: Around, deeds: Deeds, what: string): Promise<boolean> {
+  const window = await openForOne(deeds, waits);
   const { address, came, close } = await leadOnce(window.address); // the key of the window stands behind no command
   await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
   if (!(await came)) {
@@ -55,6 +58,12 @@ async function here({ home }: Pick<Around, "home">): Promise<{ text: string | nu
   return { text, its };
 }
 
+function hubIn(typed: string): Hub {
+  const its = readKey(textOfKey(newKey(), typed));
+  if ("cannot" in its) throw new Error(its.cannot);
+  return its.hub;
+}
+
 /** All of it or nothing, and never over something that another command has written there in the meantime. */
 async function keep({ home }: Around, before: string | null, text: string): Promise<string> {
   const file = keyFileIn(home);
@@ -72,10 +81,12 @@ async function read(typed: unknown, its: Pick<OwnKey, "signer"> | null): Promise
 
 /* ---------- what the window can do ---------- */
 
-function deedsOf(around: Around): Deeds {
+function deedsOf(around: Around, theirs: Hub): Deeds {
   const { home, today } = around;
   const memory = rememberedIn(home);
-  const hubOf = (its: OwnKey | null): Hub => its?.hub ?? { address: HUB };
+  const hubOf = (its: OwnKey | null): Hub => its?.hub ?? theirs;
+  /** Where it is ours, nobody has to know that there is one. */
+  const named = ({ address }: Hub) => (address === HUB ? undefined : address);
 
   const look = async (): Promise<You> => {
     const { its } = await here(around);
@@ -92,7 +103,7 @@ function deedsOf(around: Around): Deeds {
     const { from, to } = await nextFrom(spare, its && keysIn(its), hub);
     if (!from) throw new Error(NOTHING_WITH_IT);
     const moving = await getReady(from, to, spare, { hub, memory });
-    const kept = await keep(around, text, changedKey(text ?? textOfKey(to.own), { ...inTheFile(to), ...(isNew && { spare: await onPaper(spare) }), moving }));
+    const kept = await keep(around, text, changedKey(text ?? textOfKey(to.own, named(hub)), { ...inTheFile(to), ...(isNew && { spare: await onPaper(spare) }), moving }));
     return goOnWith(kept);
   };
 
@@ -107,9 +118,9 @@ function deedsOf(around: Around): Deeds {
   return {
     look,
     show: async () => {
-      const spare = (await here(around)).its?.spare;
-      if (!spare) throw new Error("It isn't on this computer any more.");
-      return { spare };
+      const { its } = await here(around);
+      if (!its?.spare) throw new Error("It isn't on this computer any more.");
+      return { spare: its.spare, hub: named(its.hub) };
     },
     /** They have it elsewhere, and show it with its last letters. From now on it isn't here any more. */
     written: async ({ last }) => {
@@ -136,7 +147,7 @@ function deedsOf(around: Around): Deeds {
       const newest = await newestFrom(spare, hubOf(its));
       if (!newest) throw new Error(NOTHING_WITH_IT);
       const next: KeysHere = { ...newest, signer: await signerOf(spare) };
-      await keep(around, text, changedKey(text ?? textOfKey(next.own), inTheFile(next)));
+      await keep(around, text, changedKey(text ?? textOfKey(next.own, named(hubOf(its))), inTheFile(next)));
       return look();
     },
     "go-on": async () => {
