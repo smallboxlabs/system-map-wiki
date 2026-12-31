@@ -11,7 +11,7 @@ import { createAdaptorServer } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { type Deed, nameIn, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
+import { type Deed, forOthers, inOneFile, nameIn, nameOfOneFile, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
 import type { Files } from "../files/index.ts";
 
 /** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */
@@ -98,6 +98,15 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     const tag = name ? tagOf(its + name) : its; // somebody else can sign in in the same browser, and for them everything is new
     if (c.req.header("if-none-match")?.replace(/^W\//, "") === tag) return c.body(null, 304, { ETag: tag }); // whatever packs an answer on its way writes W/ before it
     return c.body(name ? JSON.stringify({ ...all, you: name } satisfies Everything) : everything, 200, { ETag: tag, "Content-Type": "application/json; charset=utf-8" });
+  });
+
+  /** The whole map in one file. The page hasn't got the texts, only what they mean. */
+  app.get("/api/file", async (c) => {
+    const texts = await files.read();
+    const { map, wrong } = read(texts.map);
+    if (wrong.length) return c.json({ cannot: `${wrong.length} ${wrong.length === 1 ? "thing" : "things"} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it can't be saved as a file. What it is stands on top of this page.` }, 422);
+    const day = today();
+    return c.json({ name: nameOfOneFile({ name: map.name, day }), text: inOneFile({ day, ...forOthers(texts, { withAnswers: true, withNames: false }) }) });
   });
 
   app.get("/api/questions", async (c) => c.body((await now()).asked, 200, { "Content-Type": "application/json; charset=utf-8" }));

@@ -8,6 +8,7 @@ import { todayInWords, useHere } from "./here.ts";
 import { painted } from "./paint.ts";
 import { Picture } from "./Picture.tsx";
 import { keyboardTo } from "./sight.ts";
+import { saveWholeMap } from "./whole-map.ts";
 
 export function CopyForAI({ level, onClosed }: { level: Level; onClosed: () => void }) {
   const { sent } = useHere();
@@ -42,12 +43,14 @@ export function CopyForAI({ level, onClosed }: { level: Level; onClosed: () => v
 const COPIED = "Copied. Paste it into a chat.";
 
 function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: string; isBack: boolean; onPaper: () => void; close: () => void }) {
-  const { map, questions, open, sent, link, isWhole } = useHere();
+  const here = useHere();
+  const { map, questions, open, sent, link, isWhole } = here;
   const [isSent, canOthersAsk] = [sent !== "" && !link?.isTheirs, link?.is === "open"];
   const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, isSent, canOthersAsk, isWhole }), [map, questions, level, open, day, isSent, canOthersAsk, isWhole]);
   const [explanation, picture, toPaper] = [useRef<HTMLPreElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null)];
   const [canCopy, setCanCopy] = useState(takesPictures);
   const [says, setSays] = useState({ words: "", picture: "" }); // only the last one is on the clipboard, so only that one says so
+  const [saved, setSaved] = useState("");
   useEffect(() => {
     if (isBack) keyboardTo(toPaper.current);
   }, []);
@@ -66,6 +69,11 @@ function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: str
     const file = `${level.part}.png`;
     savePicture(await dots, file);
     setSays({ words: "", picture: `Saved as ${file}. Put it into a chat.` });
+  };
+
+  const saveAll = async () => {
+    const its = await saveWholeMap(here);
+    setSaved(its ? its.cannot : "Saved. An AI can read the file as it is.");
   };
 
   return (
@@ -102,7 +110,12 @@ function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: str
         <button ref={toPaper} type="button" className="or" onClick={onPaper}>
           Make a PDF
         </button>
-        <p>The picture, its words, and everything inside it, in one file.</p>
+        <button type="button" className="or" onClick={() => void saveAll()}>
+          Save the whole map
+        </button>
+        <p role="status" className={saved ? "" : "hint"}>
+          {saved || "This picture as a PDF, or all of them as text."}
+        </p>
         <button type="button" className="or" onClick={close}>
           Close
         </button>

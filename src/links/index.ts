@@ -7,5 +7,5 @@ export { markOf, type No } from "./lock.ts";
 export { type Looked, type Mine, type Stands, whatIsMine } from "./mine.ts";
 export { openLink, wasOpened } from "./open.ts";
 export { isKey, newKey, readKey, textOfKey } from "./own-key.ts";
-export type { Kept, Sent } from "./packets.ts";
+export { asSent, type Kept, type Sent } from "./packets.ts";
 export { type AtTheLink, atTheLink, MOST_QUESTIONS, type Piece, type Step } from "./said.ts";

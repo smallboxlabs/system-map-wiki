@@ -26,6 +26,12 @@ export async function copyPicture(picture: Promise<HTMLCanvasElement>): Promise<
 
 export const savePicture = (picture: HTMLCanvasElement, file: string) => Object.assign(document.createElement("a"), { href: picture.toDataURL(PNG), download: file }).click();
 
+export function saveWords(words: string, file: string): void {
+  const address = URL.createObjectURL(new Blob([words], { type: "text/plain" }));
+  Object.assign(document.createElement("a"), { href: address, download: file }).click();
+  setTimeout(() => URL.revokeObjectURL(address), 60_000); // a browser can ask somebody first where it should go
+}
+
 const PNG = "image/png";
 /** It is made at once. The browser's own way, toBlob, waits for a quiet moment, and that can take seconds. */
 const fileOf = (picture: HTMLCanvasElement) => new Blob([Uint8Array.from(atob(picture.toDataURL(PNG).split(",")[1]!), (letter) => letter.charCodeAt(0))], { type: PNG });

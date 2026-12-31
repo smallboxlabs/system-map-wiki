@@ -1,9 +1,9 @@
 // Copy for AI: somebody takes one picture of the map, and what it says, along to an AI of theirs. They see both before they copy them.
 
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { explanationOf, partsIn, read, readQuestions, type Texts } from "../../src/core/index.ts";
+import { explanationOf, fromOneFile, type InOneFile, partsIn, read, readQuestions, type Texts } from "../../src/core/index.ts";
 import { askedIn, newspaper, oldAndNew, ownMap, roomBooking } from "../maps.ts";
 import { expect, inThePicture, look, seesNothingWrong, test, theField } from "./open.ts";
 
@@ -104,6 +104,28 @@ test.describe("in a wide window", () => {
     await expect(page).toHaveURL(`${copy.address}/arrows/this-cant-be-right?inside=pipeline`);
   });
 
+  test("they save the whole map as one file, with all that people have said and without their names [system-map: parts/browser]", async ({ page, copy }) => {
+    await page.goto(copy.address);
+    await theButton(page).click();
+    const [file] = await Promise.all([page.waitForEvent("download"), does(page, "Save the whole map").click()]);
+    expect(file.suggestedFilename()).toMatch(/^an-example-an-old-system-and-a-new-one-\d{4}-\d\d-\d\d\.systemmap\.txt$/);
+    const its = fromOneFile(readFileSync(await file.path(), "utf8")) as InOneFile;
+    const { "instructions.md": _, ...shown } = oldAndNew;
+    expect(its.map).toEqual(shown);
+    const all = readQuestions(askedIn("examples/old-and-new")).questions;
+    expect(readQuestions(its.questions).questions.map((q) => [q.at, q.who, q.words, q.answers.map((a) => [a.who, a.words])])).toEqual(all.map((q) => [q.at, "Somebody", q.words, q.answers.map((a) => ["Somebody", a.words])]));
+    await expect(theWindow(page).getByText("Saved. An AI can read the file as it is.")).toBeInViewport({ ratio: 1 });
+    await seesNothingWrong(page, "the whole map is saved");
+  });
+
+  test("when the wiki doesn't answer, nothing is saved, and it says so [system-map: parts/browser]", async ({ page, copy }) => {
+    await page.goto(copy.address);
+    await theButton(page).click();
+    await page.route("**/api/file", (route) => route.fulfill({ status: 422, json: { cannot: "1 thing on this map is wrong." } }));
+    await does(page, "Save the whole map").click();
+    await expect(theWindow(page).getByText("1 thing on this map is wrong.")).toBeInViewport({ ratio: 1 });
+  });
+
   test("everything in it works from the keyboard, and Escape closes only the window [system-map: parts/browser]", async ({ page, copy }) => {
     await page.goto(`${copy.address}/parts/storage`);
     await theField(page).fill("For how long?");
@@ -111,7 +133,7 @@ test.describe("in a wide window", () => {
     await theButton(page).focus();
     await page.keyboard.press("Enter");
     await expect(theWindow(page).getByRole("heading")).toBeFocused();
-    for (const its of [theWords(page), does(page, "Copy the explanation"), does(page, "Copy the picture"), does(page, "Make a PDF"), does(page, "Close")]) {
+    for (const its of [theWords(page), does(page, "Copy the explanation"), does(page, "Copy the picture"), does(page, "Make a PDF"), does(page, "Save the whole map"), does(page, "Close")]) {
       await page.keyboard.press("Tab");
       await expect(its).toBeFocused();
     }
@@ -132,7 +154,7 @@ test.describe("in a wide window", () => {
     for (const [width, height] of [[1536, 760], [1200, 420], [820, 1100], [761, 420], [700, 900], [620, 600]] as const) {
       await page.setViewportSize({ width, height });
       expect([width, height, await theWindow(page).evaluate((w) => [w.scrollHeight - w.clientHeight, w.scrollWidth - w.clientWidth])]).toEqual([width, height, [0, 0]]);
-      for (const name of ["Copy the explanation", "Copy the picture", "Make a PDF", "Close"]) await expect(does(page, name)).toBeInViewport({ ratio: 1 });
+      for (const name of ["Copy the explanation", "Copy the picture", "Make a PDF", "Save the whole map", "Close"]) await expect(does(page, name)).toBeInViewport({ ratio: 1 });
     }
   });
 
@@ -198,7 +220,7 @@ test.describe("on a phone", () => {
     await does(page, "Copy the picture").tap();
     await says(page, "Copy the picture", COPIED);
     expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
-    for (const name of ["Copy the explanation", "Copy the picture", "Make a PDF", "Close"]) expect((await does(page, name).boundingBox())!.height).toBeGreaterThan(35); // for a finger
+    for (const name of ["Copy the explanation", "Copy the picture", "Make a PDF", "Save the whole map", "Close"]) expect((await does(page, name).boundingBox())!.height).toBeGreaterThan(35); // for a finger
     await does(page, "Close").tap();
     await expect(theWindow(page)).toHaveCount(0);
 

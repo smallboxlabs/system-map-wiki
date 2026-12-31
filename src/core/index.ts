@@ -10,6 +10,7 @@ export {
   around, named, pageAt, partNamed, partsIn, placeOf,
 } from "./map.ts";
 export { findPage } from "./names.ts";
+export { fromOneFile, type InOneFile, inOneFile, nameOfOneFile } from "./one-file.ts";
 export { type Paper, paperOf } from "./paper.ts";
 export { pictureOf } from "./picture.ts";
 export { type Answer, answer, ask, type Deed, fileOf, inShort, nameIn, NEWER, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whatComesOf, whoKnows, whoWrites } from "./questions.ts";

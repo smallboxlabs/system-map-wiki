@@ -83,6 +83,14 @@ describe("what goes out of the house [system-map: arrows/what-does-this-map-mean
     const { questions: all } = readQuestions(asked);
     expect([talkAt(all), talkAt(all.slice(1)), talkAt([])]).toEqual([["who has asked", "what people have answered"], ["who has asked"], []]);
   });
+  test("can be what people have asked and answered, word for word, and never who it was [system-map: parts/browser]", () => {
+    const { map, questions } = forOthers({ map: newspaper, questions: askedIn("examples/newspaper") }, { withAnswers: true, withNames: false });
+    const [all, its] = [askedIn("examples/newspaper"), questions].map((of) => readQuestions(of).questions);
+    const words = (of: typeof all) => of!.map((q) => [q.id, q.at, q.day, q.words, q.answers.map((a) => [a.day, a.words])]);
+    expect(words(its)).toEqual(words(all));
+    expect(its!.flatMap((q) => [q.who, ...q.answers.map((a) => a.who)]).filter((who) => who !== "Somebody")).toEqual([]);
+    expect(names(map, questions).people).toEqual(names(newspaper).people);
+  });
   test("is nothing that nobody would see: remarks among the facts, and what this app doesn't read", () => {
     const asked = { "why-1.json": JSON.stringify({ at: "parts/note", secret: "SECRET", who: "Carla", day: "2026-12-30", words: "Why?", answers: [{ who: "Anna", day: "2026-12-30", words: "So.", secret: "SECRET" }] }) };
     for (const map of [

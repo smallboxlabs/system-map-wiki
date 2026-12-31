@@ -2,11 +2,11 @@
 
 import { realpathSync, type Stats, statSync } from "node:fs";
 import path from "node:path";
-import { type Change, handedOver, keep, keepBeside, pause, textOf } from "./keep.ts";
+import { type Change, handedOver, keep, keepBeside, oneFile, pause, textOf } from "./keep.ts";
 import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
-export { handedOver };
+export { handedOver, oneFile };
 export { type KeyFile, keyFileIn, type LinkFile, linkFileIn, ticketsFileIn } from "./own-key.ts";
 export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
 export type { Texts } from "./texts.ts";

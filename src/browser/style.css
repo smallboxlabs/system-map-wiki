@@ -1189,7 +1189,7 @@ input {
 
 @media (max-width: 760px) {
   .for-ai {
-    --high: clamp(90px, (100dvh - 372px) / 2, 330px);
+    --high: clamp(62px, (100dvh - 430px) / 2, 330px);
     padding: 20px 18px 0;
   }
 
@@ -1239,8 +1239,12 @@ input {
     flex-basis: 100%;
   }
 
-  /* there the button says enough */
   .for-ai .end button + p {
+    order: 1; /* what was done stands under the buttons */
+  }
+
+  /* there the button says enough */
+  .for-ai .end .hint {
     display: none;
   }
 }

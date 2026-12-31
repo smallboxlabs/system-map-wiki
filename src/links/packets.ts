@@ -40,9 +40,13 @@ export function tooLong({ map, questions }: Sent): string {
 }
 
 export function readMap(text: string): Sent | null {
-  const { is, day, map, questions, toTry } = parsed(text);
-  return is === "map" && typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }) } : null;
+  const { is, ...its } = parsed(text);
+  return is === "map" ? asSent(its) : null;
 }
+
+/** Only what somebody can look at. It can also come from elsewhere than the hub, such as a file. */
+export const asSent = ({ day, map, questions, toTry }: Record<string, unknown>): Sent | null =>
+  typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }) } : null;
 
 export function readList(text: string): List | null {
   const { is, maps, ...more } = parsed(text);

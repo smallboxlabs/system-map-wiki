@@ -29,10 +29,10 @@ const LEFT_OUT = "What this answer says was left out when the map was sent.";
 
 /**
  * The files for somebody who isn't in the team. The address of its wiki stays here: nobody else could open it. And so does everything that somebody can
- * have written into a file, and that no page shows. Who has asked something, and what people have answered, goes only "withAnswers", and how the team
- * makes and keeps its map only "withInstructions".
+ * have written into a file, and that no page shows. Who has asked something, and what people have answered, goes only "withAnswers", also without the
+ * names, and how the team makes and keeps its map only "withInstructions".
  */
-export function forOthers({ map: texts, questions }: Files, { withAnswers, withInstructions = false }: { withAnswers: boolean; withInstructions?: boolean }): Files {
+export function forOthers({ map: texts, questions }: Files, { withAnswers, withNames = true, withInstructions = false }: { withAnswers: boolean; withNames?: boolean; withInstructions?: boolean }): Files {
   const { map } = read(texts);
   const { name, opens, responsible, keptBy, places } = map;
   const [settings, itsPlaces, words] = [texts["map.json"], texts["places.json"], texts["words.md"]];
@@ -52,12 +52,13 @@ export function forOthers({ map: texts, questions }: Files, { withAnswers, withI
       ...Object.fromEntries(go.map((page) => [`${page}.md`, itsWords(page)])),
     },
     questions: Object.fromEntries(readQuestions(questions).questions.map((asked) => {
-      const { at, answers, ...q } = withAnswers ? asked : withoutTalk(asked);
+      const { at, answers, ...q } = !withAnswers ? withoutTalk(asked) : withNames ? asked : withoutNames(asked);
       return [fileOf(asked), onlyThis(questions[fileOf(asked)]!, { at, ...said(q), answers: answers.map(said) })];
     })),
   };
 }
 
+const withoutNames = (q: Question): Question => ({ ...q, who: SOMEBODY, answers: q.answers.map((a) => ({ ...a, who: SOMEBODY })) });
 const withoutTalk = (q: Question): Question => ({ ...q, who: SOMEBODY, answers: q.answers.map(({ day }) => ({ who: SOMEBODY, day, words: LEFT_OUT })) });
 const said = ({ who, day, words }: Answer): Answer => ({ who: onlySeen(who), day, words: onlySeen(words) });
 

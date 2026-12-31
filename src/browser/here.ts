@@ -1,7 +1,7 @@
 // What everything on the page has to know: the map, the questions, which of it is open, and what has come since somebody opened it.
 
 import { createContext, use } from "react";
-import { partNamed, type Question, type SystemMap } from "../core/index.ts";
+import { partNamed, type Question, type SystemMap, type Texts } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings } from "./beside.ts";
@@ -24,6 +24,8 @@ export type Here = {
   ways: Ways | null;
   /** All pictures of such a map. They were drawn beside the page already. */
   drawings: Drawings | null;
+  /** The files of such a map, for whoever saves it. */
+  texts: Texts | null;
   /** Could everything in the map's files be read? When not, whoever takes a picture along hears it too. */
   isWhole: boolean;
   /** The page of the map that is open: "arrows/save-this". Nothing is the first page. */

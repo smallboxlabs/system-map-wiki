@@ -50,7 +50,7 @@ export function App() {
 
 type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings, link }, trouble, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings, texts, link }, trouble, askNow, ways }: It) {
   const itsPlace = link?.address ?? map.name; // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -74,11 +74,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
   const isWhole = wrong.length === 0;
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, sent, toTry, link, ways, drawings, isWhole, open, question, part, lit, paper: null,
+      map, questions, shared, you, sent, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, sent, toTry, link, ways, drawings, isWhole, open, question, part, lit, first, mine],
+    [map, questions, shared, you, sent, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 

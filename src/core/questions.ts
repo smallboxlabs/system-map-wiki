@@ -28,7 +28,7 @@ export function ask(map: SystemMap, there: Texts, { at, moment, ...said }: Answe
   if ("cannot" in found) return found;
   const by = signed(said);
   if ("cannot" in by) return by;
-  const name = `${nameFrom(by.words)}-${moment}`;
+  const name = `${nameFrom(by.words) || "question"}-${moment}`;
   let id = name;
   for (let n = 2; fileOf({ id }) in there; n++) id = `${name}${n}`;
   return { id, at: found.page.page, ...by, answers: [] };
@@ -93,12 +93,11 @@ export const clean = (typed: string): string =>
 
 const LETTERS: Record<string, string> = { ß: "ss", æ: "ae", ø: "o", œ: "oe", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
 
-/** The first sentence, as people can read it in the name of a file. */
-function nameFrom(words: string): string {
+/** The first sentence, as people can read it in the name of a file. Empty, when no letter of it can stand there. */
+export function nameFrom(words: string): string {
   const [first = ""] = words.trim().split(/[.!?](?=\s|$)|\n/, 1);
   const name = first.toLowerCase().replace(/[ßæøœłđðþı]/g, (l) => LETTERS[l]!).normalize("NFKD").replace(/[\u0300-\u036f'’‘"“”„]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  const short = name.length <= LONGEST_ID ? name : name.slice(0, LONGEST_ID + 1).replace(/-[^-]*$/, "").slice(0, LONGEST_ID);
-  return short || "question";
+  return name.length <= LONGEST_ID ? name : name.slice(0, LONGEST_ID + 1).replace(/-[^-]*$/, "").slice(0, LONGEST_ID);
 }
 
 /* ---------- the files in which they stand ---------- */

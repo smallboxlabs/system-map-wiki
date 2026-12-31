@@ -1,7 +1,7 @@
 // What comes in through the server's door, and what goes out. The page keeps nothing of it: it asks what stands there now, again and again.
 
 import { useEffect, useRef } from "react";
-import type { Question, Remark, SystemMap } from "../core/index.ts";
+import type { Question, Remark, SystemMap, Texts } from "../core/index.ts";
 import type { Sent as SentMap } from "../links/index.ts";
 import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings } from "./beside.ts";
@@ -13,11 +13,12 @@ import { useThisPage } from "./this-page.ts";
  * The whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is the name that the
  * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, "toTry" says whether
  * they have sent it to try, and not only to look at, and "drawings" are its pictures. With a project's own map, the day is empty and there are none: each
- * is drawn when somebody looks at it. "link" is there only when somebody has opened a link to ask.
+ * is drawn when somebody looks at it. "texts" are the files of such a map, and of a project's own the server has them. "link" is there only when somebody
+ * has opened a link to ask.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; toTry: boolean; drawings: Drawings | null; link: ItsLink | null };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; toTry: boolean; drawings: Drawings | null; texts: Texts | null; link: ItsLink | null };
 /** What the server says. When somebody has opened a link with it, on their own computer, it has only the texts, and the page reads them. */
-type Said = Omit<Everything, "sent" | "toTry" | "drawings" | "link"> | { theirs: SentMap };
+type Said = Omit<Everything, "sent" | "toTry" | "drawings" | "texts" | "link"> | { theirs: SentMap };
 /** What was said last, and why there is nothing newer. */
 export type Now = { all: Everything | null; trouble: string };
 export type Wiki = Now & { /** Asks for it at once, and gives the newest. */ askNow: () => Promise<Everything | null>; ways: Ways };
@@ -64,7 +65,7 @@ function follow(tell: (news: Partial<Now>) => void) {
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "", toTry: false, drawings: null, link: null }, trouble: "" });
+      tell({ all: { ...said, sent: "", toTry: false, drawings: null, texts: null, link: null }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });
@@ -105,6 +106,15 @@ async function send(method: "POST" | "DELETE", address: string, said?: object): 
   try {
     const answer = await fetch(address, said ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(said) } : { method });
     return await saidBy<{ question: Question }>(answer, "question");
+  } catch {
+    return { cannot: "System Map Wiki doesn't answer, so nothing is saved. Try it again when it runs." };
+  }
+}
+
+/** The whole map in one file, as the server makes it, or why there is none. */
+export async function fileFromTheServer(): Promise<{ name: string; text: string } | { cannot: string }> {
+  try {
+    return await saidBy<{ name: string; text: string }>(await fetch("/api/file", { cache: "no-store" }), "text");
   } catch {
     return { cannot: "System Map Wiki doesn't answer, so nothing is saved. Try it again when it runs." };
   }

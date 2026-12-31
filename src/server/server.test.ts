@@ -8,7 +8,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { pretend, type Pretended } from "../../tests/a-project.ts";
 import { askedIn, but, neverEnds, newspaper, roomBooking } from "../../tests/maps.ts";
-import type { Question } from "../core/index.ts";
+import { fromOneFile, type InOneFile, type Question, readQuestions } from "../core/index.ts";
 import { door, type Everything, EVERY_WAY_IN, leadOnce, openDoor } from "./index.ts";
 
 const HOST = "127.0.0.1:4747";
@@ -111,6 +111,30 @@ describe("what has been asked? [system-map: arrows/what-has-been-asked]", () => 
     expect((await curl("POST", `/api/questions/${ID}/answers`, { who: "Claude", words: "I would ask the desk." })).status).toBe(201);
     expect((await curl("DELETE", `/api/questions/${ID}?answers=1`)).status).toBe(200);
     expect(files.questions).toEqual(rooms);
+  });
+});
+
+describe("the whole map in one file [system-map: arrows/save-this, parts/browser]", () => {
+  test("has every page and every question that the page shows, and names nobody who has asked or answered", async () => {
+    const files = pretend(roomBooking, rooms);
+    const answer = await get(files, "/api/file");
+    const { name, text } = (await answer.json()) as { name: string; text: string };
+    expect([answer.status, name]).toEqual([200, "an-example-booking-a-meeting-room-2026-12-27.systemmap.txt"]);
+    const its = fromOneFile(text) as InOneFile;
+    const { "instructions.md": _, ...shown } = roomBooking;
+    expect([its.day, its.map]).toEqual(["2026-12-27", shown]);
+    const [all, theirs] = [rooms, its.questions].map((of) => readQuestions(of).questions);
+    expect(theirs!.map((q) => [q.id, q.words, q.answers.map((a) => a.words)])).toEqual(all!.map((q) => [q.id, q.words, q.answers.map((a) => a.words)]));
+    for (const { who, answers } of all!) for (const name of [who, ...answers.map((a) => a.who)]) expect(text).not.toContain(`"who": "${name}"`);
+  });
+
+  test("a map with a mistake isn't saved, because something would be missing in it, and it says so", async () => {
+    const answer = await get(pretend(but(roomBooking, "parts/desk.md", "inside: bookings", "inside: booking")), "/api/file");
+    expect([answer.status, await said(answer)]).toEqual([422, { cannot: "1 thing on this map is wrong, so it can't be saved as a file. What it is stands on top of this page." }]);
+  });
+
+  test("a strange page gets none", async () => {
+    expect((await get(pretend(roomBooking), "/api/file", { origin: "https://strange.example" })).status).toBe(403);
   });
 });
 

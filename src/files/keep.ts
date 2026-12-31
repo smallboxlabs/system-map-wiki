@@ -61,6 +61,20 @@ export async function handedOver(place: string): Promise<{ text: string; leave: 
   return text === null ? null : { text, leave: (rest) => whileBusy(() => (rest === null ? rmSync(place, { force: true }) : writeFileSync(place, rest))) };
 }
 
+/** One file that somebody has named. There is none where a folder stands, either. "make" writes it only where nothing is yet, and says whether it did. */
+export const oneFile = (place: string) => ({
+  read: () => textOf(place).catch((e: unknown) => (codeOf(e) === "EISDIR" ? null : Promise.reject(e as Error))),
+  make(text: string): boolean {
+    try {
+      writeDown(place, text);
+      return true;
+    } catch (e) {
+      if (codeOf(e) === "EEXIST" || codeOf(e) === "EISDIR") return false;
+      throw e;
+    }
+  },
+});
+
 /** Writes a file where nothing stands yet. "mode" says who may read it, where a computer has such a thing. */
 export function writeDown(file: string, text: string, mode?: number): void {
   const to = openSync(file, "wx", mode);

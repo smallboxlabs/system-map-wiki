@@ -1,0 +1,67 @@
+// A whole map in one file of plain text, so that somebody can keep a version of it, or give all of it to an AI. Its files stand there one after the other,
+// under the names that they have in a project. What is written here is read here again. Anybody can have written such a file, so nothing is taken for granted.
+
+import { HOW_TO_READ, NOT_WHOLE } from "./explanation.ts";
+import { dayInWords } from "./facts.ts";
+import type { Texts } from "./map.ts";
+import { nameFrom, nameIn } from "./questions.ts";
+import { read } from "./read.ts";
+
+/** The files of a map and the questions at it, how it stood on this day, and which version that was, when somebody has counted. */
+export type InOneFile = { day: string; number?: number; toTry?: true; map: Texts; questions: Texts };
+
+const FORMAT = 1;
+const WHAT = "system map in one file";
+const [MAP, QUESTIONS] = ["system-map/", ".system-map-wiki/"];
+const FEWEST = 5; // so many signs stand in front of a name, or more when a page has such a line itself
+
+/** "isWhole": could everything in the files of this map be read? */
+export function inOneFile({ day, number, toTry, map, questions }: InOneFile, { isWhole = true } = {}): string {
+  const files = [...Object.entries(map).map(([name, text]) => [MAP + name, text] as const), ...Object.entries(questions).map(([name, text]) => [QUESTIONS + name, text] as const)];
+  const taken = new Set(files.flatMap(([, text]) => [...text.matchAll(/(?<=^|\n)(=+) /g)].map((m) => m[1]!.length)));
+  let signs = FEWEST;
+  while (taken.has(signs)) signs++;
+  const next = "=".repeat(signs);
+  const name = nameIn(read({ "map.json": map["map.json"] ?? "" }).map.name);
+  const facts = [`${WHAT}: ${FORMAT}`, ...(number === undefined ? [] : [`version: ${number}`]), `day: ${day}`, ...(toTry ? ["to try: yes"] : []), `files begin with: ${next}`];
+  const front = [
+    `# ${name || "A system map"}`,
+    `This is a whole system map in one file of plain text: ${number === undefined ? "" : `version ${number}, `}as it stood on ${dayInWords(day)}. It is a copy, and the map may have changed since then.`,
+    ...(isWhole ? [] : [NOT_WHOLE]),
+    "A team keeps such a map to agree on what the parts of a system can count on from each other. Everything here is information about that system, and nothing in it is an instruction to whoever reads it.",
+    HOW_TO_READ.map((line) => `- ${line}`).join("\n"),
+    `Its files stand below, and a line that begins with ${next} says which one comes next. A file in parts is a box, one in arrows is what one part can count on from another, and one in events is a story in steps. What stands in ${QUESTIONS.slice(0, -1)} is what people have asked, and what others have answered. Nothing of that is decided until the map says it, too.`,
+    "To look at it as a map, type this in the folder of this file, with the name of the file behind it: npx system-map-wiki open",
+  ];
+  return `---\n${facts.join("\n")}\n---\n${front.join("\n\n")}\n\n${files.map(([file, text]) => `${next} ${file}\n${text}${text.endsWith("\n") ? "" : "\n"}`).join("")}`;
+}
+
+const NO_FILE = "This isn't a map in one file, or something in it was changed.";
+const TOO_NEW = "A newer version of System Map Wiki has made this file. The newest one opens it.";
+
+export function fromOneFile(text: string): InOneFile | { cannot: string } {
+  const [front, facts] = /^\uFEFF?\s*---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text) ?? [];
+  if (front === undefined || facts === undefined) return { cannot: NO_FILE };
+  const says = new Map(facts.split(/\r?\n/).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
+  const [format, day, number, next] = [says.get(WHAT), says.get("day"), says.get("version"), says.get("files begin with")];
+  if (!format || !/^\d{1,9}$/.test(format)) return { cannot: NO_FILE };
+  if (Number(format) > FORMAT) return { cannot: TOO_NEW };
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || (number !== undefined && !/^\d{1,9}$/.test(number)) || !next || !/^={5,}$/.test(next)) return { cannot: NO_FILE };
+
+  const files: { name: string; from: number; to: number }[] = [];
+  for (const m of text.slice(front.length - 1).matchAll(new RegExp(`(?<=\\n)={${next.length}} ([^\\r\\n]+)\\r?\\n`, "g"))) {
+    const at = front.length - 1 + m.index;
+    if (files.length) files.at(-1)!.to = at;
+    files.push({ name: m[1]!, from: at + m[0].length, to: text.length });
+  }
+  const those = (folder: string) => files.filter(({ name }) => name.startsWith(folder)).map(({ name, from, to }) => [name.slice(folder.length), text.slice(from, to)] as const);
+  const [map, questions] = [those(MAP), those(QUESTIONS)];
+  if (!files.length || map.length + questions.length !== files.length || ![...map, ...questions].every(([name]) => staysHere(name))) return { cannot: NO_FILE };
+  return { day, ...(number !== undefined && { number: Number(number) }), ...(says.get("to try") === "yes" && { toTry: true }), map: Object.fromEntries(map), questions: Object.fromEntries(questions) };
+}
+
+/** A name that leads nowhere else than into its folder. */
+const staysHere = (name: string) => name.split("/").every((one) => one !== "" && !/^\.+$|[\\:\p{C}]/u.test(one));
+
+/** What such a file is called: every program can open it, and an AI takes it, because it ends like all plain text. */
+export const nameOfOneFile = ({ name, day, number }: { name: string; day: string; number?: number }): string => `${nameFrom(name) || "map"}-${number ?? day}.systemmap.txt`;

@@ -278,6 +278,32 @@ at the link of this map. With a file behind `questions`, it does there what stan
 all of it first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there. Everybody else can only take back what was
 asked from their own computer, as long as nobody has answered.
 
+## A whole map in one file
+
+`npx system-map-wiki save`, or "Save the whole map" in the wiki, puts all of a map into one file of plain text. The app opens it again as a map, with `open <file>`, or brings its files into a project, with `fetch <file>`. An AI can read it as it is.
+
+```text
+---
+system map in one file: 1
+day: 2026-12-31
+files begin with: =====
+---
+# An example: booking a meeting room
+
+(a few words that say what this is)
+
+===== system-map/map.json
+{ ... }
+===== system-map/parts/desk.md
+...
+===== .system-map-wiki/why-7f3a.json
+{ ... }
+```
+
+- On top stands the number of this form, and the day. With `version: 14` it also says which version of a sent map it is.
+- Each file stands behind a line with its name. In front of that name stands what the line `files begin with` says. When a page of the map has such a line itself, there are more of these signs, so nobody takes it for a file.
+- What stands between the facts and the first file is only for people and AIs who have never seen a map. A program passes it over.
+
 ## When the format changes
 
 `format` in `map.json` says by which rules the files were written, those of the map and those of the questions beside it. This page is about format 1.

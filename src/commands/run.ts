@@ -12,6 +12,7 @@ import { init, WHAT_IT_DOES } from "./init.ts";
 import { copyOne, fetchMap, fetchTheirs, link, links, linksForAProgram, open, openOne, showLinkToAsk, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
 import { questions, WHAT_A_FILE_SAYS } from "./questions.ts";
+import { save } from "./save.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
@@ -42,6 +43,12 @@ And around that:
   npx system-map-wiki open                 asks for a link that somebody has sent you, and opens it on this computer
   npx system-map-wiki fetch                asks for one, too, and brings the files of that map into this folder, so you can go on with it
   npx system-map-wiki fetch <short name>   does that with a map that you have sent yourself
+
+The hub keeps only the last version of a map. To keep one yourself, or to give all of it to an AI, there is a file:
+
+  npx system-map-wiki save                 puts the whole map into one file of plain text, and sends nothing. Behind it you can say what the
+                                           file is called, and --with-answers and --without-questions work as with a link
+  npx system-map-wiki open <file>          opens such a file as a map, and "fetch <file>" brings the files of that map into this folder
 
 What people do on the page, an AI or another program can do with a command, on the computer where the questions stand. And "links --json" gives it the
 list of what you have sent, without the links:
@@ -80,7 +87,7 @@ export async function run(args: string[], around: Around): Promise<number> {
     say(typed.word === "help" ? `System Map Wiki ${whichVersion()}. ${HOW}` : whichVersion());
     return FINE;
   }
-  if (typed?.word === "open" && typed.behind.length) {
+  if (typed?.word === "open" && typed.behind.some(isALink)) {
     complain("Don't type a link behind a command. Other programs on this computer can read it there, and it stays in the list of what you have typed. Type only this, and it asks for the link: npx system-map-wiki open");
     return NOT_LIKE_THIS;
   }
@@ -108,12 +115,12 @@ export async function run(args: string[], around: Around): Promise<number> {
     const told = { ...around, say, complain };
     if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
     if (word === "add-on") return addOn(told) ? FINE : WRONG;
-    if (word === "open") return (await open(told)) ? FINE : WRONG;
+    if (word === "open") return (await open(told, behind[0])) ? FINE : WRONG;
     if (word === "links" && options.json) return (await linksForAProgram(told)) ? FINE : WRONG;
     if (word === "links" && options.open) return (await openOne(told, behind[0]!)) ? FINE : WRONG;
     if (word === "links" && options.copy) return (await copyOne(told, behind[0]!, options["to-ask"] ?? false)) ? FINE : WRONG;
     if (word === "links" && options["to-ask"]) return (await showLinkToAsk(told, behind[0]!)) ? FINE : WRONG;
-    if (word === "fetch") return (await (behind[0] === undefined ? fetchTheirs(told) : fetchMap(told, behind[0], isYes))) ? FINE : WRONG;
+    if (word === "fetch") return (await (behind[0] === undefined || isAFile(behind[0]) ? fetchTheirs(told, behind[0]) : fetchMap(told, behind[0], isYes))) ? FINE : WRONG;
     const folder = findProject(around.folder);
     if (word === "links") return (await links(folder === null ? null : openProject(folder), told, behind)) ? FINE : WRONG;
     if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, { isYes, toAsk: options["to-ask"] ?? false })) ? FINE : WRONG;
@@ -128,8 +135,9 @@ export async function run(args: string[], around: Around): Promise<number> {
       return WRONG;
     }
     const files = openProject(folder);
+    const talk = options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions";
+    if (word === "save") return (await save(files, told, { as: behind[0], talk })) ? FINE : WRONG;
     if (word === "link") {
-      const talk = options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions";
       return (await link(files, told, { isYes, yesTo: behind[0], isLook: options.look ?? false, talk, toTry: options["to-try"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
     }
     if (word === "questions") return (await questions(files, told, behind[0])) ? FINE : WRONG;
@@ -184,8 +192,13 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   links: { words: [0, 1000], options: ["open", "copy", "json", "to-ask"] },
   "take-back": { words: [0, 1000], options: ["yes", "to-ask"] },
   fetch: { words: [0, 1], options: ["yes"] },
-  open: {},
+  open: { words: [0, 1] },
+  save: { words: [0, 1], options: ["with-answers", "without-questions"] },
 };
+
+const isALink = (said: string) => /#|%23|:\/\//.test(said);
+/** A short name has only letters and digits in it, and the name of a file ends with a dot and something more. */
+const isAFile = (said: string) => /[./\\]/.test(said) && !isALink(said);
 
 function isKnown({ word, behind, options }: Typed): boolean {
   if (!Object.hasOwn(KNOWN, word)) return false;

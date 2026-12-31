@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 import type { Page } from "@playwright/test";
-import { forOthers } from "../../src/core/index.ts";
+import { forOthers, fromOneFile, type InOneFile, read, readQuestions } from "../../src/core/index.ts";
 import { newKey, whatIsMine } from "../../src/links/index.ts";
 import { openDoor } from "../../src/server/index.ts";
 import type { Hub } from "../a-hub.ts";
@@ -92,6 +92,21 @@ test("where something in a map can't be read, the rest is shown, and the page, t
   await expect(says).toHaveCount(0);
   await page.getByRole("button", { name: "Copy AI" }).click();
   await expect(page.getByRole("region", { name: "The explanation" })).not.toContainText(NOT_WHOLE);
+});
+
+test("whoever has a link saves the whole map as one file, and nothing is asked for it that the page hasn't got [system-map: parts/browser]", async ({ page, send, hub }) => {
+  const hidden = { ...roomBooking, "parts/desk.md": roomBooking["parts/desk.md"]!.replace("---\n", "---\n# SECRET for an AI\n") };
+  await page.goto(await send({ map: hidden }));
+  await page.getByRole("button", { name: "Copy AI" }).click();
+  const before = hub.heard.length;
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save the whole map" }).click()]);
+  expect(file.suggestedFilename()).toBe("an-example-booking-a-meeting-room-2026-12-28.systemmap.txt");
+  const text = readFileSync(await file.path(), "utf8");
+  const its = fromOneFile(text) as InOneFile;
+  expect([its.day, read(its.map)]).toEqual(["2026-12-28", read(roomBooking)]);
+  expect(readQuestions(its.questions).questions.map((q) => [q.who, q.words])).toEqual(readQuestions(rooms).questions.map((q) => ["Somebody", q.words]));
+  expect(text).not.toContain("SECRET");
+  expect(hub.heard.length).toBe(before);
 });
 
 test("a map with thousands of things that can't be read says it as shortly as one with a few [system-map: parts/browser]", async ({ page, send }) => {
