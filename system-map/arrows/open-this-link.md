@@ -17,7 +17,7 @@ On the hub, the same page that shows your wiki opens a link. Whoever doesn't wan
 - What comes is never larger than a map can be, whoever has made it.
 - With a link to ask they can put something there, too: a question at a place on the map, or an answer. It is there for everybody who may ask at this map when they hear yes, and otherwise they hear why not.
 - At each name they hear whether it stands on the list of the map, or belongs to its owner. All others were only typed.
-- With an invitation they get no map. They get what it says: which map it is, who invites them, under which name, and what they could do there. Nobody hears that they have looked.
+- With an invitation they get no map. They get what it says: which map it is, who invites them, under which name, and what they could do there. Nobody hears that they have looked. In a browser they can say yes right there.
 - They hear which version they read, and at each question and answer which one somebody had read by then. When a newer one stands there by now, they hear that, too.
 - In a connected browser they get all of their maps by name, how much is new at each, and a way to open every one of them. When that browser isn't connected any more, they hear that, and it forgets its key.
 - When their link ends while the map is on their screen, they hear that nothing gets there with it any more. What they have got by then is still theirs.

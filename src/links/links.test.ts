@@ -4,8 +4,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { aHub, asBefore, type Hub, sha256 } from "../../tests/a-hub.ts";
-import { atTheLink, type Memory, type Mine, newKey, openLink, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
+import { aHub, answersFor, asBefore, type Hub, sha256 } from "../../tests/a-hub.ts";
+import { atTheLink, type Memory, type Mine, newKey, openLink, readInvitation, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
 import { listName, madeOf, newName, opensCards, ownAt, theirs } from "./keys.ts";
 import { byChance, fromBase64, inBase64, inBytes, KEY, OWN } from "./letters.ts";
 import { HUB, linkTo } from "./link.ts";
@@ -913,6 +913,24 @@ describe("somebody takes a map back", () => {
     await expect(mine.send(at, "Payments", later, { instead: null })).rejects.toThrow("The map that stood here was taken back, so nothing can stand here any more.");
     expect(await opens(link)).toEqual(NOTHING_HERE);
   });
+});
+
+test("a page that stands at another address of its hub asks there. Whatever is made from a key belongs to the hub all the same, so on their computer it is the same place [system-map: parts/links]", async () => {
+  const [address, key] = ["https://maps.example", newKey()];
+  const [onThePage, onTheirComputer] = [whatIsMine(key, { address, door: hub.address }), answersFor(hub, address)];
+  const its = whatIsMine(own, { address }, home);
+  const { at, link } = await sends("Payments", payments, its);
+  expect(link.startsWith(`${address}/`)).toBe(true);
+  const invitation = linkIn((await its.invite(at, { name: "Marta", may: MAY.read | MAY.ask, from: "Anna", called: "Payments", place: null }))!);
+  onTheirComputer(); // from now on nobody answers at that address
+  expect((await readInvitation(invitation, { address, door: hub.address })).name).toBe("Marta");
+  expect((await onThePage.sayYes(invitation)).address).toBe(at);
+  expect(hub.there.get(`maps/${at}`)!.ways.map(({ proof }) => proof)).toContain(sha256((await ownAt(key, address, at)).proof));
+  expect(await onThePage.get(at)).toEqual({ ...payments, number: 1 });
+  expect((await onThePage.linkToOpen(at)).link.startsWith(`${address}/${at}#~`)).toBe(true);
+  const again = answersFor(hub, address);
+  expect((await whatIsMine(key, { address }).all()).map(({ as }) => as)).toEqual(["Marta"]);
+  again();
 });
 
 describe("too much in a short time from one address, such as from an office with many people", () => {

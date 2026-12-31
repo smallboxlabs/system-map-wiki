@@ -136,8 +136,8 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, even
     expect(JSON.parse(says)).toEqual({
       short, name: NAME, me: { is: "owner", name: "", can: ["read", "ask", "change", "links", "invite", "take back", "people"] }, isAll: true, from: "Anna", news: [],
       people: [
-        { id: expect.any(String), name: "", is: "owner", isMe: true, can: expect.any(Array), says: expect.any(String), day: expect.any(String), until: null, questions: 0, takesIt: null },
-        { id: expect.any(String), name: "Marta", is: "invitation", isMe: false, can: ["read", "ask", "change", "links"], says: "can read it, ask and answer, change it and make links to it", day: "2026-12-31", until: "2027-01-07", questions: 0, takesIt: null },
+        { id: expect.any(String), name: "", is: "owner", isMe: true, can: expect.any(Array), says: expect.any(String), day: expect.any(String), until: null, questions: 0, isInABrowser: false, takesIt: null },
+        { id: expect.any(String), name: "Marta", is: "invitation", isMe: false, can: ["read", "ask", "change", "links"], says: "can read it, ask and answer, change it and make links to it", day: "2026-12-31", until: "2027-01-07", questions: 0, isInABrowser: false, takesIt: null },
       ],
     });
     expect([says.includes(link.split("#")[1]!), says.includes("http")]).toEqual([false, false]);

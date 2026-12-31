@@ -15,6 +15,7 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - Only the owner can do everything there: put a map there, replace it, say who gets in, and take it away. That holds also when it is gone again. The first owner is whoever has made the address. They show it with a proof, which fits this one address and no other.
 - Everybody else can do what stands at their place on the list, and nothing else. It is looked at each time, so a change counts from the next request on. And nobody gives more than they have.
 - With one yes an invitation becomes a person on the list. When two come with the same one, only the first gets in, and the second hears that somebody was there.
+- Whoever says yes can take less than the invitation allows, and never more.
 - When the hub says that it has a map, it can be opened from everywhere.
 - Every version has a number. When something newer stands there than somebody has read, they hear that, and nothing is written over.
 - Each link and each person stands on the list alone: what they may do, and until when. One more comes, or one ends, and nothing happens to the others. There is room for two hundred.

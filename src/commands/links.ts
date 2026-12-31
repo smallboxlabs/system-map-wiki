@@ -4,7 +4,7 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, atTheLink, changedKey, type Found, goOn, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine } from "../links/index.ts";
+import { ALL, type Asked, asSent, atTheLink, changedKey, type Found, goOn, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { WRITE_IT_DOWN } from "./me.ts";
@@ -254,8 +254,9 @@ export function newsOf({ heard }: Around, one: Pick<Kept, "address">): string[] 
   const its = heard?.get(one.address) ?? [];
   heard?.delete(one.address);
   return its.map((its) => {
+    if ("came" in its && its.offered) return `${its.came} has said yes in a browser, and is on the list now. There they can ${inARow(whatTheyCan(its.may))}, and no more. When they have System Map Wiki on a computer, give them the rest: npx system-map-wiki people ${short(one)} --change ${asTyped(its.came)} --may "${rightsInWords(its.offered).join(", ")}"`;
     if ("came" in its) return `${its.came} has said yes, and is on the list now.`;
-    if ("moved" in its) return `${its.moved} comes with another key now, and nobody gets in with the old one. That is what somebody does who has lost a computer. When you don't expect it from them, ask them.`;
+    if ("moved" in its) return `${its.moved} comes with another key now, and nobody gets in with the old one. That is what somebody does who has lost a computer, or who has System Map Wiki on one now and had only a browser before. When you don't expect it from them, ask them.`;
     if ("unread" in its) return `Somebody has said yes to the invitation for ${its.unread}, but nobody can read it. So it is gone. Invite ${its.unread} again.`;
     if ("takes" in its) return `${its.takes} takes this map. To give it to them, say it once more: npx system-map-wiki people ${short(one)} --give-to ${asTyped(its.takes)}`;
     return `${its.gone} has gone from the list.${whatTheyKnow(its.knew, one)}`;

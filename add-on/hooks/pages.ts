@@ -122,20 +122,20 @@ function somebody(one: Somebody, isAll: boolean): Page {
   const isOpen = one.is === "invitation";
   const facts = isOpen
     ? [`Invited until ${inWords(one.until!)}, and has said nothing yet. Then they ${one.says}.`]
-    : [`They ${one.says}.`, `On the list since ${inWords(one.day)}.`, ...(one.questions ? [`${some(one.questions, "open question")} came from them.`] : [])];
+    : [`They ${one.says}.`, ...(one.isInABrowser ? ["They have only a browser."] : []), `On the list since ${inWords(one.day)}.`, ...(one.questions ? [`${some(one.questions, "open question")} came from them.`] : [])];
   const off = { key: "take off", says: isOpen ? "End it" : "Take them off the list" };
   return { title: one.name, words: facts.join(" "), lines: isOpen ? [{ key: "copy invitation", says: "Copy the invitation" }, off] : isAll ? [{ key: "rights", says: "Change what they can do" }, off] : [], keys: "choose \u00b7 \u2190 back" };
 }
 
 /** What a click can allow. Everything else is for the command, because it is rare. */
 const LEVELS = [["read", "Read it"], ["ask", "Read it, ask and answer"], ["change", "Read it, ask and answer, and change it"]] as const;
-function theirRights({ name, can }: Somebody): Page {
+function theirRights({ name, can, isInABrowser = false }: Somebody): Page {
   const isNow = (i: number) => can.length === i + 1 && can.at(-1) === LEVELS[i]![0];
   return {
     title: `What can ${name} do there?`,
-    words: "It counts at once, and they need no new invitation.",
+    words: isInABrowser ? "It counts at once. They have only a browser, and there nobody can do more than this." : "It counts at once, and they need no new invitation.",
     isList: true,
-    lines: LEVELS.map(([what, says], i) => (isNow(i) ? { key: "keep", says, beside: "now" } : { key: `may ${what}`, says })),
+    lines: LEVELS.slice(0, isInABrowser ? 2 : LEVELS.length).map(([what, says], i) => (isNow(i) ? { key: "keep", says, beside: "now" } : { key: `may ${what}`, says })),
     keys: "choose \u00b7 \u2190 back",
   };
 }

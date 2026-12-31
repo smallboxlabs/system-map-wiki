@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { aProject, type By, empty, linkIn, type, works } from "../../tests/a-terminal.ts";
-import { aNewBrowser, forgetIts, isStillThere, myMaps, newKey, newSpare, onPaper, openLink, type OwnKey, readKey, readLink, textOfKey, toConnect } from "../links/index.ts";
+import { aNewBrowser, firstKey, forgetIts, isStillThere, type Link, myMaps, newKey, newSpare, onPaper, openLink, type OwnKey, readKey, readLink, sayYesThere, textOfKey, toConnect, whenOver } from "../links/index.ts";
 import type { HowItWent, You } from "../server/index.ts";
 
 const NAME = "An example: booking a meeting room";
@@ -135,7 +135,7 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
 
     await inTheWindow(laptop, async (does) => {
       expect(await does("look")).toEqual({ is: "out", day: "31 December 2026", waits: [] });
-      expect(await does("let-in", { spare })).toEqual({ is: "paper", waits: [], browsers: [] });
+      expect(await does<HowItWent>("let-in", { spare })).toEqual({ you: { is: "paper", waits: [], browsers: [] }, maps: [] });
     });
     expect(await works(nowhere(), ["links"], laptop)).toContain("You have sent 1 map:");
     expect(keyAt(laptop)).toEqual(keyAt(patrick));
@@ -156,7 +156,7 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
       expect(await does("look")).toEqual({ is: "out", day: "31 December 2026", waits: [] });
       for (const deed of ["let-in", "lock-out"]) expect([deed, await does<No>(deed, { spare: before })]).toEqual([deed, { cannot: REPLACED }]);
       expect(keyAt(laptop).spare).toBe(before);
-      expect(await does("let-in", { spare })).toEqual({ is: "paper", waits: [], browsers: [] });
+      expect(await does<HowItWent>("let-in", { spare })).toEqual({ you: { is: "paper", waits: [], browsers: [] }, maps: [] });
     });
     expect([keyAt(laptop).key, keyAt(laptop).spare]).toEqual([keyAt(patrick).key, undefined]);
     expect(await works(nowhere(), ["links"], laptop)).toContain("You have sent 1 map:");
@@ -190,7 +190,7 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     const heard = hub.heard.length;
     await inTheWindow(patrick, async (does) => {
       expect(await does<No>("lock-out", { spare: wrong })).toEqual({ cannot: "One of the letters isn't right. Compare it with your spare key once more." });
-      expect(await does<No>("lock-out", { spare: other })).toEqual({ cannot: "This is a spare key, and not the one that belongs to this computer." });
+      expect(await does<No>("lock-out", { spare: other })).toEqual({ cannot: "This is a spare key, and not the one that belongs here." });
       for (const none of ["", "my spare key", undefined, 7]) expect((await does<No>("lock-out", { spare: none })).cannot).toContain("This is no spare key. It has 28 letters and digits");
     });
     expect([textAt(patrick), hub.heard.slice(heard).filter(({ method }) => method !== "GET")]).toEqual([before, []]);
@@ -222,10 +222,38 @@ describe("a computer that is new [system-map: parts/commands, arrows/where-is-my
       expect(await does<No>("show")).toEqual({ cannot: "It isn't on this computer any more." });
       expect(await does<No>("let-in", { spare: await onPaper(newSpare()) })).toEqual({ cannot: "Nothing was ever sent with this spare key, and nobody has said yes to an invitation with it. So there is nothing to let this computer into." });
       expect(existsSync(fileOf(fresh))).toBe(false);
-      expect(await does("let-in", { spare })).toEqual({ is: "paper", waits: [], browsers: [] });
+      expect(await does<HowItWent>("let-in", { spare })).toEqual({ you: { is: "paper", waits: [], browsers: [] }, maps: [] });
     }, itsOwn());
     expect(keyAt(fresh)).toEqual(keyAt(patrick));
     for (const by of [fresh, patrick]) expect(await works(nowhere(), ["links"], by)).toContain("You have sent 1 map:");
+  });
+
+  test("takes over from a browser, when somebody has had only that until now. A page from the hub had that key, so this computer gets the next one, and the browser is out", async () => {
+    const { short } = await sends(patrick);
+    const at = { address: hub.address };
+    const link = readLink(linkIn(await works(nowhere(), ["people", short, "--invite", "Marta", "--from", "Patrick", "--may", "ask, change"], patrick))) as Link;
+    const inHerBrowser = await firstKey();
+    await sayYesThere(link, inHerBrowser, at, "2026-12-31");
+    const more = ["people", short, "--change", "Marta", "--may", "ask, change", "--yes"];
+    const heard = await works(nowhere(), ["people", short], patrick);
+    expect(heard).toContain(`Marta has said yes in a browser, and is on the list now. There they can read it and ask and answer, and no more. When they have System Map Wiki on a computer, give them the rest: npx system-map-wiki people ${short} --change "Marta" --may "read, ask, change"`);
+    expect(heard).toContain("  Marta: can read it and ask and answer. They have only a browser");
+    expect(await complains(more, patrick)).toContain("Marta has only a browser");
+    const marta: By = { home: empty("Marta's new computer") };
+    const { got } = await inTheWindow(marta, async (does) => {
+      const its = await does<HowItWent>("let-in", { spare: inHerBrowser.spare });
+      return { ...its, spare: await does<{ spare: string }>("show") };
+    }, itsOwn());
+    // she hasn't said that she has it on paper, so it could still lie in that browser, and there is a new one
+    expect(got).toEqual({ you: { is: "here", waits: [], browsers: [] }, maps: [{ name: NAME, short, is: "moved", links: [], people: [], knows: 0 }], tookOver: true, spare: { spare: expect.stringMatching(ON_PAPER), hub: hub.address } });
+    expect(got.spare.spare).not.toBe(inHerBrowser.spare);
+    expect(await whenOver(inHerBrowser, at)).toBe("2026-12-31");
+    expect(await works(nowhere(), ["links"], marta)).toContain('You are "Marta" there');
+    const then = await works(nowhere(), ["people", short], patrick);
+    expect(then).toContain("Marta comes with another key now, and nobody gets in with the old one. That is what somebody does who has lost a computer, or who has System Map Wiki on one now and had only a browser before.");
+    expect(then).toContain("  Marta: can read it and ask and answer\n");
+    expect(await works(nowhere(), more, patrick)).toContain("It is changed");
+    await inTheWindow(marta, async (does) => expect(await does<HowItWent>("let-in", { spare: got.spare.spare })).toEqual({ you: { is: "here", waits: [], browsers: [] }, maps: [] })); // from now on it is a computer like any other
   });
 });
 
@@ -262,7 +290,7 @@ describe("something that needs the spare key once [system-map: parts/commands]",
 
     const args = await withAYes();
     const closed = await inTheWindow(patrick, async (does) => does<No>("only", { spare: await onPaper(newSpare()) }), { args });
-    expect([closed.status, closed.got, closed.says.endsWith("Nothing has changed.")]).toEqual([1, { cannot: "This is a spare key, and not the one that belongs to this computer." }, true]);
+    expect([closed.status, closed.got, closed.says.endsWith("Nothing has changed.")]).toEqual([1, { cannot: "This is a spare key, and not the one that belongs here." }, true]);
 
     const { status, says, got } = await inTheWindow(patrick, async (does) => [await does("look"), await does<No>("lock-out", { spare }), await does<object>("only", { spare })] as const, { args, stays: true });
     expect(got).toEqual([

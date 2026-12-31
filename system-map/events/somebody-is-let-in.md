@@ -14,3 +14,5 @@ Marta looks after logging in, and she works in another company. She should keep 
 7. Half a year later somebody else looks after logging in. You take Marta off the list, and the map [gets a new key](../parts/links.md).
 
 What she has written at the questions stays there, under her name.
+
+Whoever should only read and ask needs no app: they open the invitation in their browser, and say yes there.

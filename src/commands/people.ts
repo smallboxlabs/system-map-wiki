@@ -42,7 +42,8 @@ function about(one: Somebody): string {
   if (one.is === "invitation") return `${one.name}: invited until ${lastDayOf(one)}, and has said nothing yet. Then they ${can(one.may)}`;
   const came = one.questions ? `. ${some(one.questions, "question")} came from them` : "";
   const takes = one.takesIt === "asked" ? ". You have offered them the map, and they haven't taken it yet" : one.takesIt === "yes" ? ". They take the map" : "";
-  return `${one.isMe ? `you, as "${one.name}"` : one.name}: ${can(one.may)}${came}${takes}`;
+  const has = one.isInABrowser ? ". They have only a browser" : "";
+  return `${one.isMe ? `you, as "${one.name}"` : one.name}: ${can(one.may)}${has}${came}${takes}`;
 }
 
 export async function showPeople(around: Around, name: string): Promise<boolean> {
@@ -70,7 +71,7 @@ export async function peopleForAProgram(around: Around, name: string): Promise<b
   const { one, on } = its;
   const from = on.me.may & MAY.invite ? await theirOwn(its) : "";
   const people = on.all.map((p) => ({
-    id: p.way, name: p.name, is: p.is, isMe: p.isMe, can: rightsInWords(p.may), says: can(p.may), day: p.day, until: p.until === null ? null : dayOf(p.until), questions: p.questions, takesIt: p.takesIt ?? null,
+    id: p.way, name: p.name, is: p.is, isMe: p.isMe, can: rightsInWords(p.may), says: can(p.may), day: p.day, until: p.until === null ? null : dayOf(p.until), questions: p.questions, isInABrowser: p.isInABrowser ?? false, takesIt: p.takesIt ?? null,
   }));
   around.say(JSON.stringify({ short: short(one), name: one.name, me: { is: on.me.is, name: one.as ?? "", can: rightsInWords(on.me.may) }, isAll: on.isAll, from, news: newsOf(around, one), people }, null, 2));
   return true;

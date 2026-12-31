@@ -28,7 +28,8 @@ export type You = {
 };
 /** How it has gone at one map, when all of their places got another key. "links" and "people" have come there in their name since this computer has looked last. */
 export type AtOneMap = { name: string; /** Its short name, for a command. */ short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
-export type HowItWent = { you: You; maps: AtOneMap[] };
+/** "tookOver": until now they had only a browser, and that one is out. */
+export type HowItWent = { you: You; maps: AtOneMap[]; tookOver?: true };
 
 /** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. When "isOver" stands in it, nothing is left to do there, and the window ends with that answer. */
 export type Deeds = Record<string, (said: Record<string, unknown>) => Promise<object>>;

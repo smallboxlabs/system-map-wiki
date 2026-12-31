@@ -34,8 +34,11 @@ People who never open the code read the map here, and ask here. So it has to be 
 - The window with your spare key is a page of its own, and no part of a map. As soon as the command that has opened it ends, it shows nothing any more.
 - In a connected browser, all maps of somebody stand on one page, with how much is new at each. A click opens one of them in the usual page. In our hub it has another address than every map.
   - Why: a browser keeps apart what two addresses have stored in it. So nothing that a stranger has put into a map comes near the key of this browser.
+- An invitation opens on that page, too, because the key that says yes lies there. It says what it is, and nothing happens before a click. Whoever has the app on a computer reads what to type there. In the browser that has said yes, the same link opens the map from then on.
+  - Why: people look for the message in which it came.
+- After the first yes in a browser, the spare key stands on that page until somebody has shown that they have it elsewhere. From then on nobody can see it there any more.
 - That key lies there so that the page can use it, and nobody can take it out. Whoever has the phone in their hands can open the maps, as somebody can who sits at your computer.
-- On an iPhone, Safari forgets what a page has stored when nobody has opened it for a week. The page says so, and a new code from your computer brings everything back.
+- On an iPhone, Safari forgets what a page has stored when nobody has opened it for a week. The page says so. A new code from your computer brings everything back, and so does the spare key of whoever has only a browser.
 - A link to another website stands on such a page as words, with its address. Nobody can click it.
   - Why: anybody can send a map, and nobody has looked at it first. So it can't be used to lead people somewhere bad.
 - What somebody copies or drags out of such a page is only words, and on paper no address stands at the edge.

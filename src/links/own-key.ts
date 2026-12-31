@@ -19,7 +19,7 @@ export const textOfKey = (key: string, hub?: string): string => `${JSON.stringif
  * What stands in that file besides the key: which one it is of those that the spare key makes, the half with which a hub checks what that one signs, and the
  * spare key itself, as it stands on paper, until somebody has written it down. "moving" is there while their places go from one key to another one.
  */
-export type More = { nth?: number | undefined; signer?: string | undefined; spare?: string | undefined; moving?: Moving | null | undefined };
+export type More = { nth?: number | undefined; signer?: string | undefined; spare?: string | undefined; moving?: Moving<string> | null | undefined };
 
 /** The same file, with something else in it. Whatever somebody has written beside the key stays. */
 export function changedKey(text: string, { key, ...more }: More & { key?: string }): string {
@@ -36,15 +36,15 @@ export async function textOfNewKey(hub?: string): Promise<string> {
 }
 
 /** The key as it goes along with everything that is asked. */
-export const keysIn = ({ key, nth, signer }: Pick<OwnKey, "key" | "nth" | "signer">): KeysHere => ({ own: key, nth, signer });
+export const keysIn = ({ key, nth, signer }: Pick<OwnKey, "key" | "nth" | "signer">): KeysHere<string> => ({ own: key, nth, signer });
 
-function movingIn(its: unknown): Moving | undefined {
+function movingIn(its: unknown): Moving<string> | undefined {
   const { key, signer, signs } = (typeof its === "object" && its !== null ? its : {}) as Record<string, unknown>;
   const isOne = isKey(key) && typeof signs === "object" && signs !== null && Object.values(signs).every((sign) => typeof sign === "string");
   return isOne ? { from: { own: key, signer: typeof signer === "string" ? signer : undefined }, signs: signs as Record<string, string> } : undefined;
 }
 
-export type OwnKey = { key: string; hub: Hub } & Omit<More, "moving"> & { moving?: Moving | undefined };
+export type OwnKey = { key: string; hub: Hub } & Omit<More, "moving"> & { moving?: Moving<string> | undefined };
 /** The key, and which hub it is for. When that one asks for a pass, somebody writes it beside the key, as "pass". */
 export function readKey(text: string): OwnKey | No {
   let said: unknown;

@@ -1000,6 +1000,9 @@ describe("the people of a map, and one of them", () => {
     world.people.people = [{ ...MARTA, can: ["read", "ask", "links"] }]; // nobody can choose this here, so none of the lines is the one of now
     await rights(MARTA);
     expect((await lines(ui)).join()).not.toContain("now");
+    world.people.people = [{ ...MARTA, isInABrowser: true }];
+    await rights(MARTA);
+    expect((await lines(ui)).slice(0, -2)).toEqual(["What can Marta do there?", "It counts at once. They have only a browser, and there nobody can do more than this.", "", "> 1.  Read it", "  2.  Read it, ask and answer   now"]);
   });
 
   test("before somebody goes, it asks once more. Afterwards the app says which links they still know", async ($, on) => {

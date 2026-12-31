@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
 import { atTheLink, type Memory, type Mine, type News, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
-import { itsOwn, madeOf, ownAt, saysItsMine } from "./keys.ts";
+import { hidden, itsOwn, madeOf, ownAt, saysItsMine } from "./keys.ts";
 import { byChance, fromBase64, inBase64, KEY, OWN } from "./letters.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
 import { type Card, MAY, textOfCard, withAllOfIt } from "./packets.ts";
@@ -82,6 +82,36 @@ describe("an invitation [system-map: parts/links, events/somebody-is-let-in]", (
     expect([await namesOf(maria!.mine), (await people(maria!.mine)).isAll, await maria!.mine.links(at)]).toEqual([["person Maria"], false, []]);
     expect(await somebody(maria!.own).mine.get(at)).toEqual({ ...rooms, number: 1 }); // on every computer with their key
     expect((await maria!.mine.look(await maria!.mine.all())).get(at)).toEqual({ is: "as sent", number: 1, may: ASK, asked: { questions: 0, fresh: 0 } });
+  });
+
+  test("whoever has only a browser takes reading and asking, and nothing lies in their box that could do more. Whoever looks after the list sees that, and can't give them more as long as it is so", async () => {
+    const inHerBrowser = whatIsMine(await hidden(maria!.own), { address: hub.address }, { day: () => "2026-12-31" });
+    await inHerBrowser.sayYes(linkIn(await invites(anna!.mine, "Maria", MANAGES)));
+    const [line, its] = [there().ways.find(({ kind }) => kind === "person")!, await ownAt(maria!.own, hub.address, at)];
+    const box = (await openBox(at, line.way, there().lock, fromBase64(line.box), its.opens))!;
+    expect([line.may, box.map !== "", Object.keys(box.ask), box.list, box.owner]).toEqual([ASK, true, [`${there().lock}`], null, null]);
+    expect(await inHerBrowser.get(at)).toEqual({ ...rooms, number: 1 });
+    await says(inHerBrowser, "Who sits there at night?");
+    expect(await newsOf(anna!)).toEqual([{ came: "Maria", may: ASK, offered: MANAGES }]);
+    const hers = async () => (await people(anna!.mine)).all.at(-1);
+    expect([await hers(), await pieces(anna!.mine)]).toEqual([expect.objectContaining({ name: "Maria", may: ASK, isInABrowser: true }), [["Who sits there at night?", "Maria"]]]);
+    for (const gives of [() => anna!.mine.change(at, line.way, CHANGE), () => anna!.mine.giveTo(at, line.way, "Anna")]) await expect(gives()).rejects.toThrow("Maria has only a browser");
+    expect(await hers()).toMatchObject({ may: ASK, isInABrowser: true });
+    await anna!.mine.change(at, line.way, READ);
+    await anna!.mine.change(at, line.way, ASK);
+    expect(await hers()).toMatchObject({ may: ASK, isInABrowser: true }); // it stays on her card
+
+    const toBen = whatIsMine(await hidden(ben!.own), { address: hub.address }, { day: () => "2026-12-31" });
+    await toBen.sayYes(linkIn(await invites(anna!.mine, "Ben", READ))); // it never brings more than the invitation
+    expect([(await people(toBen)).me.may, await newsOf(anna!)]).toEqual([READ, [{ came: "Ben", may: READ }]]);
+  });
+
+  test("somebody whose own program says that they have only a browser never gets more by what stands on their card, also together with the hub", async () => {
+    await (whatIsMine(await hidden(maria!.own), { address: hub.address }, { day: () => "2026-12-31" })).sayYes(linkIn(await invites(anna!.mine, "Maria", MANAGES)));
+    there().ways.find(({ kind }) => kind === "person")!.may = MANAGES;
+    expect((await people(anna!.mine)).all.at(-1)).toMatchObject({ name: "Maria", may: ASK, isInABrowser: true });
+    there().ways.find(({ kind }) => kind === "person")!.may = MANAGES; // and once more, when it stands on the card
+    expect((await people(anna!.mine)).all.at(-1)).toMatchObject({ name: "Maria", may: ASK, isInABrowser: true });
   });
 
   test("works once. The next one reads that, and whoever has made it hears of it once, and the map gets another key", async () => {

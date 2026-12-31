@@ -10,6 +10,8 @@ export type Hub = {
   address: string;
   /** Some hubs take maps only from people who have a pass. */
   pass?: string | undefined;
+  /** Where somebody asks it, when that is elsewhere. The page with all maps of somebody stands at another address of the same hub, and a page may ask only where it comes from. */
+  door?: string | undefined;
 };
 
 /** A map stands in the hub for two years after somebody has opened it last. The list of what somebody has sent stays longer. What people ask at a map stands at its address, too. */
@@ -63,7 +65,7 @@ async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, ki
   for (let round = 1; ; round++) {
     let ms = 300 * round;
     try {
-      const answer = await fetch(`${hub.address}/api/${kind}/${address}${more}`, { ...init, signal: AbortSignal.timeout(PATIENCE) });
+      const answer = await fetch(`${hub.door ?? hub.address}/api/${kind}/${address}${more}`, { ...init, signal: AbortSignal.timeout(PATIENCE) });
       const waits = isAHiccup(answer.status) ? ms : waitsFor(answer);
       if (waits === null || round === TRIES) return answer;
       ms = waits;
@@ -269,8 +271,8 @@ export async function whatIsOffered(place: Place, proof: string): Promise<{ lock
   return { lock, gets, line };
 }
 
-/** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on. It gives their line, and what they may do. Null: the map has another key by now. */
-export async function sayYes(place: Place, proof: string, yes: { proof: string; box: string; answer: string; lock: number; guard?: string | undefined }): Promise<{ way: string; may: number } | null> {
+/** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on, and in "may" the most that they want to do there. It gives their line, and what they may do. Null: the map has another key by now. */
+export async function sayYes(place: Place, proof: string, yes: { proof: string; box: string; answer: string; lock: number; may: number; guard?: string | undefined }): Promise<{ way: string; may: number } | null> {
   const answer = await ask("POST", place, { proof, body: JSON.stringify(yes) }, "/yes");
   if (!(await isWritten(answer, place))) return null;
   const { way, may } = await jsonIn(answer, 10_000);

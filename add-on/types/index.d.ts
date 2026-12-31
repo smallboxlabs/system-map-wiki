@@ -49,6 +49,8 @@ export type Somebody = {
   until: string | null;
   /** How many open questions have come from them. */
   questions: number;
+  /** They have only a browser. There nobody can do more than read and ask. */
+  isInABrowser?: boolean;
 };
 
 /** Who gets in at a map with a key of their own, as "system-map-wiki people <short name> --json" says it. */

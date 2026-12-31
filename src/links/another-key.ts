@@ -4,7 +4,7 @@
 
 import { type Hub, lookAt, putKey, sideBySide, type Signed, wasTakenBack, whoGetsIn } from "./hub.ts";
 import { forgetIts } from "./its-list.ts";
-import { ownAt } from "./keys.ts";
+import { type Key, ownAt } from "./keys.ts";
 import { fromBase64 } from "./letters.ts";
 import { utf8, versionOf } from "./lock.ts";
 import { type At, copyOf, inOrder, itsPlace, type Keys, linksOf, type Memory } from "./one-map.ts";
@@ -14,7 +14,7 @@ import { ANOTHER_KEY, newSpare, ownFrom, signedWith, signerOf } from "./spare.ts
 import { openBox, openList, saysTheirKey, type WayIn } from "./ways.ts";
 
 /** The keys that somebody goes away from, and what their spare key has signed for each map, by its address. It is good for this one step, and for nothing else. */
-export type Moving = { from: Keys; signs: Record<string, string> };
+export type Moving<Its extends Key = Key> = { from: Keys<Its>; signs: Record<string, string> };
 
 type Where = { hub: Hub; memory: Memory; day: string };
 
@@ -41,15 +41,15 @@ export const replacedOn = async (spare: string, hub: Hub): Promise<string | null
 export const isReplaced = (day: string) => `This spare key opens nothing any more. A newer one has taken its place on ${day}, so look for that one.`;
 
 /** The keys on a computer. "nth" says which of those it is that the spare one makes, and one that is older than any spare key has none. "hasSpare": that one lies there, too. */
-export type KeysHere = Keys & { nth?: number | undefined; hasSpare?: boolean };
-export type Next = { from: Keys | null; to: Required<Omit<KeysHere, "hasSpare">>; /** Another spare key, when the one of now can lie on the lost computer. From now on only this one is any good. */ fresh: string | null };
-const NOT_THIS_ONE = "This is a spare key, and not the one that belongs to this computer.";
+export type KeysHere<Its extends Key = Key> = Keys<Its> & { nth?: number | undefined; hasSpare?: boolean };
+export type Next<Its extends Key = Key> = { from: Keys<Its | string> | null; to: { own: string; signer: string; nth: number }; /** Another spare key, when the one of now can lie on the lost computer. From now on only this one is any good. */ fresh: string | null };
+const NOT_THIS_ONE = "This is a spare key, and not the one that belongs here.";
 
 /**
  * From which keys to which ones somebody goes who locks out a computer. "here" is what lies on the one in front of them. Null: nothing, or they have only the
  * paper. When another computer of theirs has begun already, this one goes to the same key. "from" is null when nothing was ever sent with any of them.
  */
-export async function nextFrom(spare: string, onIt: KeysHere | null, hub: Hub): Promise<Next> {
+export async function nextFrom<Its extends Key>(spare: string, onIt: KeysHere<Its> | null, hub: Hub): Promise<Next<Its>> {
   const signer = await signerOf(spare);
   const isOther = onIt !== null && onIt.signer !== undefined && onIt.signer !== signer;
   if (isOther && !(await dayWhenOver(onIt.own, hub))) throw new Error(NOT_THIS_ONE);
@@ -75,8 +75,8 @@ const hashOf = (proof: string) => versionOf(utf8(proof));
  * Gets everything ready, and changes nothing at any map yet: from now on their list stands at its new place, too, and the spare key has signed for each map.
  * "spare" is the one that belongs to the keys from which they go away.
  */
-export async function getReady(from: Keys, to: Keys, spare: string, { hub, memory }: Omit<Where, "day">): Promise<Moving> {
-  const { over, isOnPaper, ...list } = (await ownList(from.own, hub).whole()) ?? EMPTY;
+export async function getReady<Its extends Key>(from: Keys<Its>, to: Keys, spare: string, { hub, memory }: Omit<Where, "day">): Promise<Moving<Its>> {
+  const { over, isOnPaper, isInABrowser: _, ...list } = (await ownList(from.own, hub).whole()) ?? EMPTY;
   const getsIn = await somewhere(from, { hub, memory });
   if (over && !getsIn) throw new Error(isReplaced(over)); // whoever has found a computer can write there that it is over. So the maps say whether that is true
   await ownList(to.own, hub).takeIn({ ...list, ...(isOnPaper && to.signer === from.signer && { isOnPaper }) });
@@ -123,7 +123,7 @@ export type Since = { links: string[]; people: string[] };
 export type Moved = { address: string; name: string } & ({ is: "moved"; since: Since; knows: string[] } | { is: "no way in" } | { is: "not yet"; but: string });
 
 /** Goes from one map to the next. "left" is what has to be done once more: everything that couldn't be reached. When nothing is, the old list is over. */
-export async function goOn(moving: Moving, to: Keys, { hub, memory, day }: Where): Promise<{ left: Moving | null; maps: Moved[] }> {
+export async function goOn<Its extends Key>(moving: Moving<Its>, to: Keys, { hub, memory, day }: Where): Promise<{ left: Moving<Its> | null; maps: Moved[] }> {
   const maps: Moved[] = [];
   const all = (await allOf(to, { hub, memory })).filter(({ address }) => address in moving.signs);
   await sideBySide(all, async ({ address, name, hub: its }) => {

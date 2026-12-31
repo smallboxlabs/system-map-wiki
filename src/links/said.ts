@@ -3,7 +3,7 @@
 // nobody has answered. What the pieces mean, this part doesn't know.
 
 import { NOTHING_HERE, type Place, removeSaid, say, saySeen, whatWasSaid } from "./hub.ts";
-import { type Shows, shownBy, ticketFor } from "./keys.ts";
+import { type Key, type Shows, shownBy, ticketFor } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
@@ -45,7 +45,7 @@ const TRIES = 4;
 export const atTheLink = (link: Link, ownKey?: OwnKey, canDelete = () => false): AtTheLink =>
   whatIsSaid({ hub: { address: link.hub }, kind: "questions", address: link.address }, shownBy(link), { isOnTheList: link.window !== undefined, ownKey, canDelete });
 
-type OwnKey = () => string | Promise<string>;
+type OwnKey = () => Key | Promise<Key>;
 
 type How = { isOnTheList: boolean; ownKey?: OwnKey | undefined; canDelete?: () => boolean };
 

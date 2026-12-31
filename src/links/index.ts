@@ -3,6 +3,7 @@
 export { getReady, goOn, isReplaced, type KeysHere, type Moved, newestFrom, nextFrom, replacedOn } from "./another-key.ts";
 export { codeToScan } from "./code-to-scan.ts";
 export type { Asked, Hub } from "./hub.ts";
+export { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere, whenOver } from "./in-a-browser.ts";
 export { forgetIts, lookAtEach, myMaps } from "./its-list.ts";
 export { type Hidden, isInvitation, SHORT } from "./keys.ts";
 export { HUB, isAddress, type Link, linkTo, linkToConnect, NO_KEY, readLink, toConnect } from "./link.ts";

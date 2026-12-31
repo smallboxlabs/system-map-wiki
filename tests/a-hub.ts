@@ -321,14 +321,15 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       return who.its!.takes || (Object.assign(who.its!, { takes: true }), is.changes++), yes();
     }
     if (who && who.kind !== "invitation") return cannot(who, "say yes to anything");
-    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string };
+    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string; may?: number };
     if (!who) return used!.proof === its.proof ? yes({ way: used!.way, may: used!.may }) : USED; // the answer got lost on its way, or somebody else was faster
     if (!who.gets) return no(403, "Whoever has sent this invitation can't let anybody in any more.");
     if (its.lock !== is.lock) return OTHER_KEY;
     const there = is.ways.find((w) => w.proof === its.proof);
     if (there?.kind === "owner") return IS_THEIRS;
     if (there && (there.kind !== "person" || (who.place && who.place !== there.way))) return no(409, "You are on the list of this map already, at another place. Take yourself off there first.");
-    const [to, may] = who.place ? [who.place, who.gets] : there ? [there.way, there.may | who.gets] : [who.way, who.gets];
+    const gets = who.gets & (its.may ?? ALL);
+    const [to, may] = who.place ? [who.place, gets] : there ? [there.way, there.may | gets] : [who.way, gets];
     const [line, { way, by, card }] = [is.ways.find((w) => w.way === to)!, is.ways.find((w) => w.way === who.way)!];
     const guard = line.proof === its.proof ? (line.guard ?? its.guard) : its.guard; // whoever comes with the same key can't put another guard there
     Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, moved: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });

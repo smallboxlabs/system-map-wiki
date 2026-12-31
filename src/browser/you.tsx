@@ -19,7 +19,8 @@ type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits:
 /** "isLeaving": it is out, but at some map that couldn't be reached. */
 type OneBrowser = { id: string; name: string; since: string; isLeaving: boolean };
 type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
-type HowItWent = { you: You; maps: AtOneMap[] };
+/** "tookOver": until now they had only a browser, and that one is out. */
+type HowItWent = { you: You; maps: AtOneMap[]; tookOver?: true };
 
 /** Only the browser that was led here has it. It stands behind the #, so it is in nothing that the browser asks for. */
 const ITS_KEY = { Authorization: `Bearer ${location.hash.slice(1)}` };
@@ -92,6 +93,17 @@ function Alone() {
 
 const LOCKED = "Every other computer is locked out, also the one that you have lost.";
 
+const IsIn = ({ its }: { its: HowItWent }) => (
+  <>
+    <p>This computer is in. To see your maps, type this in a terminal: <Line says="links" /></p>
+    {its.tookOver && (
+      <>
+        <Went its={its} done="The browser in which you had your maps until now is out. When you want them there, too, connect it here." />
+      </>
+    )}
+  </>
+);
+
 /** What somebody can do here. After each thing that they have done, all of it stands there as at the beginning, and nothing that they have typed. */
 function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) => void; went: (its: HowItWent, done: string) => void }) {
   return (
@@ -103,7 +115,7 @@ function Parts({ you, now, went }: { you: You; now: (its: You, says: ReactNode) 
           ) : (
             <p>This computer was locked out on {you.day}, with your spare key, and gets in nowhere any more. When it is yours, and you have it back, your spare key lets it in again. If you have got a new one since, take that one.</p>
           )}
-          <WithTheKey does="Let it in" ask={(spare) => asks<You>("let-in", { spare })} then={(its) => now(its, <p>This computer is in. To see your maps, type this in a terminal: <Line says="links" /></p>)} />
+          <WithTheKey does="Let it in" ask={(spare) => asks<HowItWent>("let-in", { spare })} then={(its) => now(its.you, <IsIn its={its} />)} />
         </Part>
       )}
       {you.browsers !== undefined && <Browsers all={you.browsers} now={now} />}

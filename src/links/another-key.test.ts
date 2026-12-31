@@ -17,7 +17,7 @@ const [ASK, CHANGE, MANAGES] = [MAY.read | MAY.ask, withAllOfIt(MAY.change | MAY
 
 let hub: Hub;
 /** One computer: what lies on it, and what it remembers. */
-function computer(keys: KeysHere, files = new Map<string, string>()) {
+function computer(keys: KeysHere<string>, files = new Map<string, string>()) {
   const memory: Memory = { all: async () => [...files.keys()], read: async (at) => files.get(at) ?? null, keep: async (at, text) => void (text === null ? files.delete(at) : files.set(at, text)) };
   const heard: News[] = [];
   return { keys, files, memory, heard, mine: whatIsMine(keys.own, { address: hub.address }, { signer: keys.signer, memory, day: () => DAY, hears: (_, news) => void heard.push(...news) }) };
@@ -256,7 +256,7 @@ describe("with nothing but the paper [system-map: parts/links]", () => {
 
   test("the spare key of somebody else is noticed before anything happens", async () => {
     await aMap(patrick!.first);
-    await expect(nextFrom(anna!.spare, patrick!.first.keys, here())).rejects.toThrow("not the one that belongs to this computer");
+    await expect(nextFrom(anna!.spare, patrick!.first.keys, here())).rejects.toThrow("not the one that belongs here");
   });
 });
 

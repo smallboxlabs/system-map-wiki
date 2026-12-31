@@ -1,7 +1,7 @@
 // The list of what somebody has sent, so that they find it again, also on another computer with the same key. It is one more locked packet in the hub.
 
 import { type Hub, keep, type Place, whatStandsAt } from "./hub.ts";
-import { listName, type Theirs, theirs } from "./keys.ts";
+import { type Key, listName, type Theirs, theirs } from "./keys.ts";
 import { lock, unlock } from "./lock.ts";
 import { type Connected, EMPTY, type Kept, type List, readList, textOfList } from "./packets.ts";
 
@@ -19,6 +19,8 @@ export type OwnList = {
   whole(): Promise<List | null>;
   /** They have written down their spare key, and it lies on no computer of theirs any more. */
   onPaper(): Promise<void>;
+  /** Their key lies in a browser. So a computer that comes with their spare key takes the next one, and nobody gives that browser more than it should have. */
+  inABrowser(): Promise<void>;
   /** Everything that stands on another list of theirs stands here from now on, too, but for their browsers. What stands here already stays as it is. There is a list here then, also an empty one. */
   takeIn(other: List): Promise<void>;
   /** Nothing stands here any more but the day, so a computer that comes with this key later hears what has happened. */
@@ -31,9 +33,9 @@ export const isOver = (day: string) => `This computer was locked out on ${day}, 
 const MOST_TRIES = 12;
 
 /** The day on which this key was over. Null: it isn't. */
-export const dayWhenOver = async (own: string, hub: Hub): Promise<string | null> => (await ownList(own, hub).whole())?.over ?? null;
+export const dayWhenOver = async (own: Key, hub: Hub): Promise<string | null> => (await ownList(own, hub).whole())?.over ?? null;
 
-export function ownList(own: string, hub: Hub): OwnList {
+export function ownList(own: Key, hub: Hub): OwnList {
   const itsPlace = async (): Promise<Theirs & { place: Place }> => {
     const mine = await theirs(own, "lists", await listName(own));
     return { ...mine, place: { hub, kind: "lists", address: mine.address } };
@@ -85,6 +87,7 @@ export function ownList(own: string, hub: Hub): OwnList {
       return version === null ? null : list;
     },
     onPaper: () => write((list) => (list.isOnPaper ? list : { ...list, isOnPaper: true })),
+    inABrowser: () => write((list) => (list.isInABrowser ? list : { ...list, isInABrowser: true }), { isFirst: true }),
     takeIn: ({ maps, me, isOnPaper = false, others, more }) => write((list) => {
       const isNew = maps.filter((m) => !list.maps.some(({ address }) => address === m.address));
       const isMore = Object.keys(more).some((name) => !(name in list.more)) || (me !== "" && !list.me) || (isOnPaper && !list.isOnPaper) || others.some((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)));

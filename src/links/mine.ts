@@ -3,7 +3,7 @@
 
 import { type Browsers, browsersOf } from "./browsers.ts";
 import { type Asked, endWay, type Hub, keep, lookAt, putNext, sayThatTheyTakeIt, sideBySide, takeAway, wasTakenBack } from "./hub.ts";
-import { newName, SHORT, theirs } from "./keys.ts";
+import { type Key, newName, SHORT, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { type Link, linkForThem, linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
@@ -113,7 +113,7 @@ const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * "memory" is what this computer remembers, and "day" the day it is where they are: "2026-12-31". "hears" is told once what is new on the list of a map: whatever
  * they do with it, this can come up on the way. "signer" is the known half of their spare key, when they have one.
  */
-export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = () => new Date().toISOString().slice(0, 10), hears = () => {}, signer }: { signer?: string | undefined; memory?: Memory; day?: () => string; hears?: (address: string, news: readonly News[]) => void } = {}): Mine {
+export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () => new Date().toISOString().slice(0, 10), hears = () => {}, signer }: { signer?: string | undefined; memory?: Memory; day?: () => string; hears?: (address: string, news: readonly News[]) => void } = {}): Mine {
   const list = ownList(own, hub);
   const placeAt = async (address: string, itsHub = hub): Promise<At> => ({ ...(await itsPlace({ own, signer }, itsHub, address)), hears: (news) => hears(address, news) });
   /** A map of somebody else can stand in another hub than their own ones. What this computer remembers says which one, or their list does. The pass is only for their own. */
@@ -405,12 +405,13 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
     },
 
     async sayYes(link) {
-      const [{ address }, { called, ...offered }] = [link, await readInvitation(link)];
-      const its = await placeAt(address, link.hub === hub.address ? hub : { address: link.hub });
+      const theirHub = link.hub === hub.address ? hub : { address: link.hub };
+      const [{ address }, { called, ...offered }] = [link, await readInvitation(link, theirHub)];
+      const its = await placeAt(address, theirHub);
       const isKnown = (await list.read().catch(() => [])).some((m) => m.address === address);
       const onTheirs = (more: Partial<Kept>) => onTheList({ address, name: called, day: day(), as: offered.name, ...more, ...(link.hub !== hub.address && { hub: link.hub }) }).then(() => null, whyIn);
       await onTheirs({}); // first, so they find the map again when the line breaks right after their yes
-      const said = await sayYesTo(link, { own, signer }, day()).catch(async (e: Error) => {
+      const said = await sayYesTo(link, theirHub, { own, signer }, day()).catch(async (e: Error) => {
         const there = await inOrder(its, memory).catch(() => null); // or before anybody heard of it here
         if (there?.me.kind === "person") return { name: there.keys.name ?? offered.name, may: there.me.may };
         if (!isKnown) await list.change((maps) => maps.filter((m) => m.address !== address)).catch(() => {});

@@ -21,7 +21,12 @@ It is the only part that sends something away from your computer. So whoever wan
   - Turned down: give them your own key. Then they would be you, at all of your maps.
 - The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What links and people are called is locked, so only those can read it who may.
 - Whoever has a place on the list opens the map in their browser with a window of their own. It is good for a week, and reads, asks, and takes questions away as far as they may. It stays when the map gets a new key, and is over when they go, when they may do less, or when their own key changes.
-  - Why a window: the page in it comes from the hub. So their own key never gets there.
+  - Why a window: the page in it comes from the hub. So the key on their computer never gets there.
+- Whoever has only a browser says yes to an invitation there, and installs nothing. Their own key is made in that browser then, and a spare key with it. With that one they read and ask, whatever else the invitation allows, and never more.
+  - Why never more: the page comes from the hub. So nobody who gets hold of that page gets a key with which a map can be changed.
+  - Whoever looks after the list of a map sees there who has only a browser. They can give them more as soon as that person has the app, and not before.
+  - With their spare key they are in again in another browser. When they type it into the app, the app takes their place with the next key, and the browser is out.
+  - Turned down: that page takes the spare key of a computer, too. Then people would learn to type it into a page on the internet, and a thief can build one like it. So it takes only one that was made in a browser, and shows everybody else how to connect it.
 - A phone, or any other browser of somebody, can be connected. Then all of their maps stand there on one page, and at each map that browser has a line of its own. It can read and ask there, and never more.
   - Why never more: the page in it comes from the hub, too, and a phone is lost more easily than a computer.
 - For that, their computer makes a link for this one time, as a code to scan. The browser leaves its key where the link says, locked for this computer alone, and shows a number. As soon as somebody has typed that number at the computer, the browser is in.

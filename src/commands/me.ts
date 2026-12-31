@@ -84,7 +84,7 @@ async function keep({ home }: Around, before: string | null, text: string): Prom
 async function read(typed: unknown, its: Pick<OwnKey, "signer"> | null): Promise<string> {
   const spare = await fromPaper(typeof typed === "string" ? typed : "");
   if (typeof spare !== "string") throw new Error(spare.cannot);
-  if (its?.signer && its.signer !== (await signerOf(spare))) throw new Error("This is a spare key, and not the one that belongs to this computer.");
+  if (its?.signer && its.signer !== (await signerOf(spare))) throw new Error("This is a spare key, and not the one that belongs here.");
   return spare;
 }
 
@@ -217,15 +217,19 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
       const { its } = await here(around);
       return move(await typedFor(spare ?? its?.spare, its));
     },
-    /** A computer without a key, or one that was locked out, gets the key of now. Nobody else is locked out by that. */
+    /**
+     * A computer without a key, or one that was locked out, gets the key of now. Nobody else is locked out by that. But when their key lay in a browser until
+     * now, a page from the hub has had it. So this computer takes the next one, and the browser is out.
+     */
     "let-in": async ({ spare: typed }) => {
       const { text, its } = await here(around);
       const [spare, hub] = [await typedFor(typed, its), hubOf(its)];
       const newest = await newestFrom(spare, hub);
       if (!newest) throw await whyNothing(spare, hub);
-      const next: KeysHere = { ...newest, signer: await signerOf(spare) };
+      if ((await ownList(newest.own, hub).whole())?.isInABrowser) return { ...(await move(spare)), tookOver: true } satisfies HowItWent;
+      const next: KeysHere<string> = { ...newest, signer: await signerOf(spare) };
       await keep(around, text, changedKey(text ?? textOfKey(next.own, named(hub)), inTheFile(next, its)));
-      return look();
+      return { you: await look(), maps: [] } satisfies HowItWent;
     },
     "go-on": async () => {
       const { text } = await here(around);
@@ -256,7 +260,7 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
 
 const LAST = 4;
 /** What stands in the file from now on, in the place of what lies there. A spare key goes with the keys that it has made. */
-const inTheFile = ({ own, nth, signer }: KeysHere, before: OwnKey | null) => ({ key: own, nth, signer, ...(signer !== before?.signer && { spare: undefined }) });
+const inTheFile = ({ own, nth, signer }: KeysHere<string>, before: OwnKey | null) => ({ key: own, nth, signer, ...(signer !== before?.signer && { spare: undefined }) });
 
 const atOneMap = (one: Moved): AtOneMap => ({
   name: one.name || one.address.slice(0, SHORT),

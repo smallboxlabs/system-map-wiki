@@ -3,7 +3,7 @@
 // next one goes on.
 
 import { type Hub, type Listed, type OnTheList, type PartOfIt, type Place, putWay, putWhole, type Signed, whatStandsAt, whoGetsIn } from "./hub.ts";
-import { type Own, ownAt, SHORT, theirs } from "./keys.ts";
+import { type Key, type Own, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
 import { ALL, type Box, isNumber, MAY, parsed } from "./packets.ts";
@@ -19,8 +19,8 @@ export const NO_MEMORY: Memory = { all: async () => [], read: async () => null, 
 /** In days since 1970, as the hub counts them. */
 export const today = (): number => Math.floor(Date.now() / 86_400_000);
 
-/** What lies on the computers of somebody: their own key, and the half with which a hub checks what only their spare key can say. Whoever has made their key before there were any has no "signer". */
-export type Keys = { own: string; signer?: string | undefined };
+/** What lies on the computers of somebody, or in their browser: their own key, and the half with which a hub checks what only their spare key can say. Whoever has made their key before there were any has no "signer". */
+export type Keys<Its extends Key = Key> = { own: Its; signer?: string | undefined };
 
 /**
  * An address, and what they show there. "first" is the secret in its first link, when they have sent the map themselves before there was a list of who gets in.
@@ -33,8 +33,8 @@ export async function itsPlace({ own, signer }: Keys, hub: Hub, address: string)
   return { address, place: { hub, kind: "maps", address }, own: its, first: mine.address === address ? mine.key : "" };
 }
 
-/** What has happened on the list since this computer has looked. "moved" comes with another key now. "knew" are the links that somebody knows who has gone, and "unread" is somebody whose yes nobody can open. */
-export type News = { came: string; may: number } | { moved: string } | { gone: string; knew: string[] } | { unread: string } | { takes: string };
+/** What has happened on the list since this computer has looked. "offered" is what the invitation allowed, when whoever has come took less. "moved" comes with another key now. "knew" are the links that somebody knows who has gone, and "unread" is somebody whose yes nobody can open. */
+export type News = { came: string; may: number; offered?: number } | { moved: string } | { gone: string; knew: string[] } | { unread: string } | { takes: string };
 
 /**
  * The map as it stands in the hub, with everything that their own app can open. "locks" are the numbers of the keys that something is still locked with. The hub
@@ -123,10 +123,10 @@ function whatIsNew(now: Opened | null, before: Opened | null, without: string): 
   const [isNoNews, sawAt] = [before === null || (seesAll && !sawAll), (way: string) => before?.ways.find((its) => its.way === way)];
   const hasSaidSo = (way: string) => before === null || before.ways.some((its) => its.way === way && its.takes);
   const came = now.ways.flatMap((its): [string, News][] => {
-    const { way, kind, name, may, proof, isNew, hasMoved, takes } = its;
+    const { way, kind, name, may, proof, isNew, offered, hasMoved, takes } = its;
     if (way === now.me.way || (kind !== "person" && !(kind === "owner" && seesAll))) return [];
     const was = sawAt(way);
-    if (isNew || (!isNoNews && (!was || was.kind === "invitation"))) return [[way, { came: name, may }]];
+    if (isNew || (!isNoNews && (!was || was.kind === "invitation"))) return [[way, { came: name, may, ...(offered && { offered }) }]];
     if (hasMoved || (!isNoNews && was?.proof !== proof)) return [[way, { moved: name }]];
     return takes && !hasSaidSo(way) ? [[way, { takes: name }]] : [];
   });

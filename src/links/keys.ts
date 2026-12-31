@@ -65,8 +65,11 @@ export async function guardAt(own: Key, hub: string, address: string, signer: st
   return { salt, guard: await versionOf(utf8(signer + salt)) };
 }
 
-/** Somebody comes with their own key. "open" is the half that others may know: with it, and with what "opens" says that they know, they lock something for this one. */
-export type Own = { proof: string; opens: { closed: string; knows: string }; open: string; guard?: Guard };
+/**
+ * Somebody comes with their own key. "open" is the half that others may know: with it, and with what "opens" says that they know, they lock something for this
+ * one. A key that nobody can take out lies in a browser, and the page there comes from the hub. So nobody lets that one do more than read and ask.
+ */
+export type Own = { proof: string; opens: { closed: string; knows: string }; open: string; guard?: Guard; isInABrowser?: true };
 /** The half that others may know, in letters. */
 export const openOf = async (closed: string): Promise<string> => inLetters(await openHalfOf(inBytes(closed, OWN)!));
 
@@ -77,7 +80,7 @@ export const openOf = async (closed: string): Promise<string> => inLetters(await
 export async function ownAt(own: Key, hub: string, address: string, signer?: string): Promise<Own> {
   const at = `${new URL(hub).origin}/${address}`;
   const [first, proof, closed, knows] = [await theirs(own, "maps", address.slice(0, SHORT)), await madeFrom(own, `comes in at ${at}`, OWN), await madeFrom(own, `opens my box at ${at}`, OWN), await madeFrom(own, `knows who fills my box at ${at}`, OWN)];
-  return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer) }) };
+  return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer) }), ...(typeof own !== "string" && { isInABrowser: true }) };
 }
 
 /**
@@ -114,7 +117,7 @@ export const saysItsMine = (knows: string): Promise<string> => madeFrom(knows, "
  * The ticket for one question at a link: whoever has asked it takes it back with that. "own" is a key of theirs, wherever they have asked, and "question" the
  * name at which it stands. The hub gets a hash of it, and sees the ticket itself only when somebody uses it.
  */
-export const ticketFor = (own: string, address: string, question: string): Promise<string> => madeFrom(own, `takes back questions/${address}/${question}`, OWN);
+export const ticketFor = (own: Key, address: string, question: string): Promise<string> => madeFrom(own, `takes back questions/${address}/${question}`, OWN);
 
 /** The short name of something that was never sent before. */
 export const newName = (): string => byChance(KEY).slice(-SHORT);

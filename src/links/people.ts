@@ -1,13 +1,13 @@
 // The people on the list of a map: who lets in whom, what each of them may do, who goes, and to whom the map belongs. Whoever looks after the list writes it, and
 // everybody else can only add something and end what is theirs.
 
-import { sayYes, whatIsOffered, whoGetsIn } from "./hub.ts";
+import { type Hub, sayYes, whatIsOffered, whoGetsIn } from "./hub.ts";
 import { madeOf, ownAt } from "./keys.ts";
 import { byChance, fromBase64, OWN } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { NO_MAP } from "./lock.ts";
 import { addWay, type At, changeList, inOrder, type Keys, looksAfterIt, type Memory, type State, today } from "./one-map.ts";
-import { ALL, type Box, MAY, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
+import { ALL, ASKING, type Box, MAY, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
 import { ANOTHER_OWNER, signedWith, signerOf } from "./spare.ts";
 import { anInvitation, openBox, openList, saysTheirYes, type WayIn } from "./ways.ts";
 
@@ -22,6 +22,8 @@ export type Somebody = {
   by: string;
   questions: number;
   isMe: boolean;
+  /** Their key lies in a browser, so they read and ask, and nobody can give them more there. */
+  isInABrowser?: true;
   /** The owner wants to give them the map: "asked", or "yes", when they have said that they take it. */
   takesIt?: "asked" | "yes";
   /** The secret of an invitation that is still open. */
@@ -34,6 +36,7 @@ export const isOnIt = (its: WayIn): its is WayIn & { kind: Somebody["is"] } => i
 export const peopleOf = ({ ways, me }: State): Somebody[] =>
   ways.filter(isOnIt).map((its) => ({
     way: its.way, is: its.kind, name: its.name, may: its.may, until: its.until, day: its.day, by: its.by, questions: its.questions, isMe: its.way === me.way,
+    ...("isInABrowser" in its && { isInABrowser: true as const }),
     ...(its.kind === "person" && its.may & MAY.own && { takesIt: its.takes ? "yes" : "asked" }),
     ...("secret" in its && { secret: its.secret }),
   }));
@@ -64,6 +67,10 @@ const theLine = ({ ways }: State, way: string) => {
   if (its?.kind !== "person") throw new Error("They aren't on the list of this map any more.");
   return its;
 };
+/** The page in their browser comes from the hub, so nobody gives the key there more than that. */
+const notInABrowser = ({ name, ...its }: WayIn, may: number) => {
+  if ("isInABrowser" in its && may & ~ASKING) throw new Error(`${name} has only a browser, and there nobody can do more than read a map and ask. As soon as they have System Map Wiki on a computer, they type this there: npx system-map-wiki me. They let it in with their spare key, and then you can do this.`);
+};
 const notYours = (state: State) => {
   if (!looksAfterIt(state)) throw new Error("Only whoever looks after the list of this map can do that.");
 };
@@ -76,6 +83,7 @@ export const change = (at: At, memory: Memory, way: string, some: number): Promi
     const its = theLine(state, way);
     const why = cannotGive(state, may & ~its.may);
     if (why) throw new Error(why);
+    notInABrowser(its, may);
     return state.ways.map((one) => (one.way === way ? { ...one, may } : one));
   });
 
@@ -93,7 +101,9 @@ export async function giveTo(at: At, memory: Memory, way: string, name: string, 
   await changeList(at, memory, (state) => {
     if (state.me.kind !== "owner") throw new Error("Only whoever the map belongs to can give it to somebody else.");
     if (peopleOf(state).some((one) => same(one.name, name) && !one.isMe)) throw new Error(`There is a ${name} on this list already, and you would stand there with the same name. Take another one for yourself.`);
-    is = theLine(state, way).takes ? "given" : "offered";
+    const to = theLine(state, way);
+    notInABrowser(to, MAY.own);
+    is = to.takes ? "given" : "offered";
     return state.ways.map((one): WayIn => {
       if (is === "offered") return one.kind === "person" ? { ...one, may: one.way === way ? one.may | MAY.own : one.may & ~MAY.own } : one;
       if (one.way === way && one.kind === "person") return { ...one, kind: "owner", may: ALL, until: null };
@@ -121,9 +131,9 @@ const OPENS_NOTHING = "This invitation opens nothing any more. It was good for a
 const CANNOT_LET_IN = "Whoever has sent you this invitation can't let anybody in at this map any more. Ask somebody else there.";
 const MOST_TRIES = 5;
 
-async function offered({ hub, address, secret }: Link): Promise<{ proof: string; lock: number; gets: number; way: string; place: string | null; until: number | null; box: Box }> {
+async function offered({ address, secret }: Link, hub: Hub): Promise<{ proof: string; lock: number; gets: number; way: string; place: string | null; until: number | null; box: Box }> {
   const { proof, opens } = await madeOf(secret);
-  const its = await whatIsOffered({ hub: { address: hub }, kind: "maps", address }, proof);
+  const its = await whatIsOffered({ hub, kind: "maps", address }, proof);
   if (!its) throw new Error(OPENS_NOTHING);
   const { lock, gets, line } = its;
   const box = await openBox(address, line.way, lock, fromBase64(line.box), opens);
@@ -133,22 +143,26 @@ async function offered({ hub, address, secret }: Link): Promise<{ proof: string;
 }
 
 /** Whoever has got an invitation reads what it is before they say anything. Nobody hears of that. */
-export async function readInvitation(link: Link): Promise<Invitation> {
-  const { gets, place, until, box } = await offered(link);
+export async function readInvitation(link: Link, hub: Hub = { address: link.hub }): Promise<Invitation> {
+  const { gets, place, until, box } = await offered(link, hub);
   return { ...box.letter!, name: box.name ?? "", may: gets, until, isTheirPlace: place !== null };
 }
 
-/** Says yes, with their own key. From now on that one opens the map for them, and the invitation nothing. It gives the name under which they stand on the list. */
-export async function sayYesTo(link: Link, { own, signer }: Keys, day: string): Promise<{ called: string; name: string; may: number }> {
-  const { hub, address, secret } = link;
-  const [me, place] = [await ownAt(own, hub, address, signer), { hub: { address: hub }, kind: "maps", address } as const];
+/**
+ * Says yes, with their own key. From now on that one opens the map for them, and the invitation nothing. It gives the name under which they stand on the list.
+ * A key in a browser takes only reading and asking, whatever the invitation allows.
+ */
+export async function sayYesTo(link: Link, hub: Hub, { own, signer }: Keys, day: string): Promise<{ called: string; name: string; may: number }> {
+  const { address, secret } = link;
+  const [me, place] = [await ownAt(own, hub.address, address, signer), { hub, kind: "maps", address } as const];
+  const most = me.isInABrowser ? ASKING : ALL;
   for (let round = 0; round < MOST_TRIES; round++) {
-    const its = await offered(link);
+    const its = await offered(link, hub);
     const there = its.place === null ? await whoGetsIn(place, me.proof) : null; // are they on the list already?
     const mine = there && (await openList(address, there, me));
     const { lock, box } = its;
-    const yes = await saysTheirYes(address, lock, { box, secret }, { to: its.place ?? mine?.me.way ?? its.way, before: mine && there!.lock === lock ? mine.keys : null, own: me, day });
-    const said = await sayYes(place, its.proof, { ...yes, lock });
+    const yes = await saysTheirYes(address, lock, { box, secret }, { to: its.place ?? mine?.me.way ?? its.way, before: mine && there!.lock === lock ? mine.keys : null, own: me, day, may: its.gets & most });
+    const said = await sayYes(place, its.proof, { ...yes, lock, may: most });
     if (said) return { called: box.letter!.called, name: mine?.keys.name ?? box.name ?? "", may: said.may };
   }
   throw new Error("Somebody is changing who gets in at this map right now. Try it again in a moment.");
