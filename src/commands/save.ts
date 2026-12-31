@@ -4,6 +4,7 @@ import path from "node:path";
 import { dayInWords, forOthers, inOneFile, type InOneFile, nameOfOneFile, read } from "../core/index.ts";
 import { type Files, oneFile } from "../files/index.ts";
 import { type Around, some } from "./around.ts";
+import { whatIsInside } from "./inside.ts";
 import { goAlongIn, nameOf, oneThatOpens, whatIsIn, withWhatWasSaid } from "./links.ts";
 
 /** "as" is what they want to call the file. "talk" says what goes in of what people have asked: only the questions, everything, or nothing. */
@@ -19,14 +20,17 @@ export async function save(files: Files, around: Around, wanted: Wanted): Promis
   return write(around, { day: around.today(), map, questions }, wanted, "npx system-map-wiki save <name>");
 }
 
-/** A map of theirs as it stands at its links, with the number of that version, and with what people have asked there. */
-export async function saveWhatIsSent(around: Around, name: string, wanted: Wanted): Promise<boolean> {
-  const its = await oneThatOpens(around, name);
+/** A map as it stands at its links, with the number of that version, and with what people have asked there: one of theirs by its short name, or the one inside a box of this map, by the page of that box. */
+export async function saveWhatIsSent(files: Files | null, around: Around, name: string, wanted: Wanted): Promise<boolean> {
+  const its = files && name.startsWith("parts/") ? await whatIsInside(files, around, name) : await oneOfTheirs(around, name);
   if (!its) return false;
-  const { me, one, canAsk } = its;
-  const sent = await me.get(one.address);
-  const said = canAsk && wanted.talk !== "none" ? await (await me.questionsAt(one.address)).read() : null;
+  const { sent, asked } = its;
+  const said = wanted.talk === "none" ? null : ((await asked?.read()) ?? null);
   return write(around, { ...sent, questions: said ? withWhatWasSaid(sent, said.pieces) : sent.questions }, wanted, `npx system-map-wiki save <name> --of ${name}`);
+}
+async function oneOfTheirs(around: Around, name: string) {
+  const its = await oneThatOpens(around, name);
+  return its && { sent: await its.me.get(its.one.address), asked: its.canAsk ? await its.me.questionsAt(its.one.address) : null };
 }
 
 /** Only what may leave the house goes into the file, because somebody can give it to anybody. "again" is what they type for another name. */

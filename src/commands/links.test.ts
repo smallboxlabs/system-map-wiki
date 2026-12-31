@@ -470,8 +470,8 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const [mine, theirs] = [await sayTo({}, copy(), "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, copy(), "link", "--yes")].map(({ says }) => linkIn(says));
     hub.there.delete(`maps/${mine!.address}`);
     expect(await list()).toEqual({ maps: [
-      { short: theirs!.address.slice(0, 7), name: NAME, day: "2027-01-04", number: 1, wrong: "", asked: { questions: 0, new: 0 }, as: null, can: ["read", "ask", "change", "links", "invite", "take back", "people"], news: [] },
-      { short: mine!.address.slice(0, 7), name: NAME, day: "2026-12-30", number: 1, wrong: expect.stringMatching(/^It isn't there now\. /), asked: null, as: null, can: expect.any(Array), news: [] },
+      { short: theirs!.address.slice(0, 7), address: `${hub.address}/${theirs!.address}`, name: NAME, day: "2027-01-04", number: 1, wrong: "", asked: { questions: 0, new: 0 }, as: null, can: ["read", "ask", "change", "links", "invite", "take back", "people"], news: [] },
+      { short: mine!.address.slice(0, 7), address: `${hub.address}/${mine!.address}`, name: NAME, day: "2026-12-30", number: 1, wrong: expect.stringMatching(/^It isn't there now\. /), asked: null, as: null, can: expect.any(Array), news: [] },
     ], next: null });
   });
 

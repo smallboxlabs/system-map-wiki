@@ -5,6 +5,7 @@ import { dayInWords, inARow, nameIn } from "../core/index.ts";
 import { keyFileIn } from "../files/index.ts";
 import { ALL, ASKING, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
+import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
 import { withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
 import { andNews, asTyped, hostOf, newsOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, short, type Them, whatTheyKnow, whoSends } from "./links.ts";
@@ -131,8 +132,9 @@ async function invites(around: Around, its: There, { called, may, from: typed, i
   const { me, one, how } = its;
   const from = await nameOfWhoSays(around, its, typed);
   if (from === null) return false;
+  const also = alsoInside(await openBoxesAt(its));
   const link = (await me.invite(one.address, { name: called, may, from, called: one.name, place }))!; // there is a list, so it takes one
-  const after = `With a yes they ${can(may)}. ${saysYesIn(may)}${place ? " Their old key opens nothing there from then on." : ""}`;
+  const after = `With a yes they ${can(may)}.${also} ${saysYesIn(may)}${place ? " Their old key opens nothing there from then on." : ""}`;
   const reads = `They read that "${from}" invites them. When that should be another name: --from`;
   if (isCopied) return copied(around, link, `The invitation for ${called} is made and copied. It works once, and for a week, so send it in a way that only they can read. ${after} ${reads}`, one, "people");
   around.say(
@@ -186,7 +188,7 @@ export async function endPerson(around: Around, name: string, which: string, { i
   if (one.isMe) throw new Error(`That is you. To take yourself off the list: ${how} --leave`);
   const n = one.questions;
   const theirs = !n ? "" : withQuestions ? `\n\n${n === 1 ? "The question that came from them goes" : `The ${n} questions that came from them go`}, too, with everything that people have answered there.` : `\n\nWhat they have asked and answered stays, with their name. When that should go, too: --with-questions`;
-  say(`${one.is === "person" ? "They would get in no more, and the map would get a new key" : "This invitation would open nothing any more"}. Everybody else gets in as before:\n\n  ${sentOn(map)}\n  ${about(one)}${theirs}`);
+  say(`${one.is === "person" ? "They would get in no more, and the map would get a new key" : "This invitation would open nothing any more"}. Everybody else gets in as before:\n\n  ${sentOn(map)}\n  ${about(one)}${theirs}${stillInside(await openBoxesAt({ me, one: map }))}`);
   const agreed = await isAgreed(around, isYes, one.is === "person" ? `\nTake ${one.name} off the list?` : "\nEnd it?", { no: "Nothing has changed.", toDoIt: `${how} --end ${one.way}${withQuestions ? " --with-questions" : ""} --yes` });
   if (agreed !== "yes") return agreed === "no";
   const { letIn, knew, but } = await me.takeOff(map.address, one.way, { withQuestions });

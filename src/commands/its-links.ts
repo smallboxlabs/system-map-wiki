@@ -5,13 +5,14 @@ import { dayInWords, nameIn } from "../core/index.ts";
 import type { Found, OneLink } from "../links/index.ts";
 import { leadOnce } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
+import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
 import { hostOf, oneThatOpens, sentOn, short, type Them } from "./links.ts";
 
 /** The two that have no name are called by what people can do with them. So no other one can be called like that. */
 const USUAL = { read: "to read", ask: "to ask" };
 export const LONGEST_NAME = 60;
 
-const calledOf = ({ name, mayAsk }: OneLink) => name || (mayAsk ? USUAL.ask : USUAL.read);
+export const calledOf = ({ name, mayAsk }: OneLink) => name || (mayAsk ? USUAL.ask : USUAL.read);
 const can = (mayAsk: boolean) => (mayAsk ? "to read and ask" : "to read");
 
 /** What stands there about one link, but not the link itself. */
@@ -59,7 +60,7 @@ export async function showLinks(around: Around, names: readonly string[]): Promi
     if (!its) return false;
     const { me, one, but } = its;
     const links = await me.links(one.address);
-    says.push([`${sentOn(one)}.${but}${links.length ? " Whoever has one of these can open it:" : " Nobody has a link to it, because all of them have ended."}`, ...links.map((link) => `  ${about(link)}\n  ${link.link}`), whatElse(one)].join("\n\n"));
+    says.push([`${sentOn(one)}.${but}${links.length ? " Whoever has one of these can open it:" : " Nobody has a link to it, because all of them have ended."}`, ...links.map((link) => `  ${about(link)}\n  ${link.link}`), alsoInside(await openBoxesAt(its)).trim(), whatElse(one)].filter(Boolean).join("\n\n"));
   }
   around.say(says.join("\n\n"));
   return true;
@@ -81,7 +82,8 @@ export async function itsLinksForAProgram(around: Around, name: string): Promise
 export async function showLinkToAsk(around: Around, name: string): Promise<boolean> {
   const its = await oneThatOpens(around, name);
   const link = its && (await itsUsualLink(around, its.me, its.one, true));
-  if (link) around.say(`Whoever has this link can read the map, ask and answer there, and read what others have asked:\n\n  ${sentOn(its.one)}\n  ${link}\n\nWhat has been asked: npx system-map-wiki questions --of ${short(its.one)}\nWhen somebody asks nonsense with it, end it: npx system-map-wiki links ${short(its.one)} --end "${USUAL.ask}"`);
+  const also = link && alsoInside(await openBoxesAt(its)).trim();
+  if (link) around.say(`Whoever has this link can read the map, ask and answer there, and read what others have asked:\n\n  ${sentOn(its.one)}\n  ${link}\n\n${also && `${also}\n\n`}What has been asked: npx system-map-wiki questions --of ${short(its.one)}\nWhen somebody asks nonsense with it, end it: npx system-map-wiki links ${short(its.one)} --end "${USUAL.ask}"`);
   return link !== null;
 }
 
@@ -124,7 +126,8 @@ export async function copyOne(around: Around, name: string, { which, mayAsk }: W
   const link = named?.link ?? (await itsUsualLink(around, me, one, mayAsk));
   if (!link) return false;
   const map = `${called || "the map"}`;
-  return copied(around, link, `The link to ${map}${named?.name ? ` with the name "${named.name}"` : ""} is copied. Whoever has it can read the map${(named?.mayAsk ?? mayAsk) ? ", and ask and answer there" : ""}.${but}`, one);
+  const also = alsoInside(await openBoxesAt(its));
+  return copied(around, link, `The link to ${map}${named?.name ? ` with the name "${named.name}"` : ""} is copied. Whoever has it can read the map${(named?.mayAsk ?? mayAsk) ? ", and ask and answer there" : ""}.${also}${but}`, one);
 }
 
 export async function copied({ say, complain, copy }: Around, link: string, says: string, one: Found, where = "links"): Promise<boolean> {
@@ -158,6 +161,7 @@ export async function addLink(around: Around, name: string, { called: typed, may
     complain(`There is a link called "${called}" already, so nobody could tell them apart. Give this one another name.`);
     return false;
   }
+  const also = alsoInside(await openBoxesAt(its)); // before it is made, because then nothing else can go wrong
   const link = await me.newLink(one.address, { name: called, mayAsk, until });
   if (!link) {
     complain(`The hub at ${hostOf(me.hub.address)} knows only one link to each map, so there can't be another one yet.`);
@@ -165,8 +169,8 @@ export async function addLink(around: Around, name: string, { called: typed, may
   }
   const last = until === null ? "" : ` Its last day is ${dayInWords(dayOf(until))}.`;
   const what = `can read the map${mayAsk ? ", ask and answer there, and read what others have asked" : ""}`;
-  if (isCopied) return copied(around, link, `The link "${called}" is made and copied. Whoever has it ${what}.${last}`, one);
-  say(`Whoever has this link ${what}.${last} Only you see its name:\n\n  ${called}\n  ${link}\n\nWhen it isn't needed any more: npx system-map-wiki links ${short(one)} --end "${called}"`);
+  if (isCopied) return copied(around, link, `The link "${called}" is made and copied. Whoever has it ${what}.${also}${last}`, one);
+  say(`Whoever has this link ${what}.${also}${last} Only you see its name:\n\n  ${called}\n  ${link}\n\nWhen it isn't needed any more: npx system-map-wiki links ${short(one)} --end "${called}"`);
   return true;
 }
 
@@ -183,7 +187,7 @@ export async function endOne(around: Around, name: string, which: string, { isYe
   }
   const [called, n] = [calledOf(link), link.questions];
   const theirs = !n ? "" : withQuestions ? `\n\n${n === 1 ? "The question that came with it goes" : `The ${n} questions that came with it go`}, too, with everything that people have answered there.` : `\n\nWhat was asked with it stays. When that should go, too: --with-questions`;
-  say(`This link would open nothing any more, for nobody. All others stay as they are:\n\n  ${sentOn(one)}\n  ${about(link)}${theirs}`);
+  say(`This link would open nothing any more, for nobody. All others stay as they are:\n\n  ${sentOn(one)}\n  ${about(link)}${theirs}${stillInside(await openBoxesAt(its))}`);
   const agreed = await isAgreed(around, isYes, "\nEnd it?", { no: "Nothing has changed.", toDoIt: `npx system-map-wiki links ${short(one)} --end "${link.name ? link.way : called}"${withQuestions ? " --with-questions" : ""} --yes` });
   if (agreed !== "yes") return agreed === "no";
   const { but } = await me.endLink(one.address, link.way, { withQuestions });

@@ -72,6 +72,8 @@ export type Mine = {
   takeBack(addresses: readonly string[]): Promise<{ gone: string[]; but: string | null }>;
   /** A map of theirs as it stands in the hub. When nothing stands there any more, it is the last version that this computer has seen there. */
   get(address: string): Promise<Sent>;
+  /** The same, but only what stands there now. Null, when nothing does, or when nobody can open it. */
+  asItStands(address: string): Promise<Sent | null>;
 
   /** Who is on the list of a map. Null: this hub has no such map, or it knows no lists. */
   people(address: string): Promise<People | null>;
@@ -374,6 +376,12 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
       const sent = readMap(its.text);
       if (!sent) throw new Error(NO_MAP);
       return withItsNumber(sent, its.number);
+    },
+    async asItStands(address) {
+      const its = await textThere(await at(address));
+      if ("cannot" in its) return null;
+      const sent = readMap(its.text);
+      return sent && withItsNumber(sent, its.number);
     },
 
     /* ---------- the people ---------- */

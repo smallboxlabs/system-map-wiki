@@ -4,13 +4,14 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, atTheLink, changedKey, dayOn, type Found, goOn, hasCome, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
+import { ALL, type Asked, asSent, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
+import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
 import { WRITE_IT_DOWN } from "./me.ts";
 
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
-const LONGEST_NAME = 100;
+export const LONGEST_NAME = 100;
 
 export const short = ({ address }: Pick<Kept, "address">) => address.slice(0, SHORT);
 export const hostOf = (hub: string) => new URL(hub).host;
@@ -18,7 +19,7 @@ export const sentOn = ({ name, day, number, isLost }: Found) => (day ? `${name}$
 export const nameOf = (map: SystemMap) => [...nameIn(map.name)].slice(0, LONGEST_NAME).join("");
 /** What a map says about itself that has come from the hub. Nothing else of it is read here: a stranger can have made it so that this never ends. */
 const settingsOf = ({ map }: Sent) => read({ "map.json": map["map.json"] ?? "" }).map;
-const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
+export const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
 /** Who is responsible for the whole, as the map says it. */
 export const responsibleIn = (sent: Sent): string => nameIn(settingsOf(sent).responsible);
 
@@ -90,6 +91,16 @@ export async function oneOf(me: Mine, all: readonly Kept[], said: string): Promi
 
 /* ---------- sending a map ---------- */
 
+const withIts = (sent: Sent, inside: Inside): Sent => ({ ...sent, ...(Object.keys(inside).length && { inside }) });
+/** What lies in the boxes of a map as it stands there now: the links that go along with the next version, and those that don't. */
+async function whatLies(me: Them, before: Found | null, boxes: readonly Box[]): Promise<{ inside: Inside; leaves: Open[] }> {
+  const last = before && (await me.asItStands(before.address)); // when the hub doesn't answer, this ends here, so nobody loses such a link without a word
+  if (!last?.inside) return { inside: {}, leaves: [] };
+  const hub = before!.hub || me.hub.address;
+  const inside = goAlong(last.inside, leadsOf(boxes), hub);
+  return { inside, leaves: openBoxes(last, hub).filter(({ box }) => !inside[box.page]) };
+}
+
 export type Wanted = {
   isYes: boolean;
   /** What the yes was for: a few letters that this command has said when it showed what would go. Without them it is for whatever goes. */
@@ -115,9 +126,11 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
     return false;
   }
   const sent: Sent = { day: today(), ...forOthers({ map: texts.map, questions: talk === "none" ? {} : texts.questions }, { withAnswers: talk === "all", withInstructions: toTry }), ...(toTry && { toTry }) };
-  const name = nameOf(map);
+  const [name, boxes] = [nameOf(map), boxesOf(map)];
   if (isLook) {
-    say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(sent, around)).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
+    const mine = boxes.length ? await whoSends(around) : null; // only such a box shows something that stands nowhere here
+    const { inside } = mine ? await whatLies(mine, await ofThisProject(files, mine, await mine.all()), boxes) : { inside: {} };
+    say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(withIts(sent, inside), around)).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
     return true;
   }
 
@@ -148,7 +161,9 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
     complain(`Version ${there} stands there by now, and this folder ${after === undefined ? "has" : "knows only"} version ${its}. So nothing was sent, because what is new in version ${there} would be gone. To bring that one here, type this in an empty folder: npx system-map-wiki fetch ${short(before)}\nAs soon as everything of it stands in this map, too: ${again} --after ${there}`);
     return false;
   }
-  say(whatWouldGo(map, sent, { withAnswers: talk === "all", goAlong: goAlongIn(look), hub: me.hub.address }));
+  const { inside, leaves } = await whatLies(me, before, boxes);
+  const goes = withIts(sent, inside);
+  say(whatWouldGo(map, goes, { withAnswers: talk === "all", goAlong: goAlongIn(look), hub: me.hub.address, boxes, leaves }));
   if (before && stands) say(`\n${whatItReplaces(before, stands)}`);
   // whoever copies a project to begin another map has its address there too, and a folder can come from somebody else. A yes behind the command says nothing about that
   const isAnother = before !== null && insteadOf === undefined && before.name !== name;
@@ -156,12 +171,12 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   if (isOlder) say(`\nSomebody has sent it again since this folder has it, from another folder or from another computer with your key. What is new in that version would be gone. To bring that one here first, type this in an empty folder: npx system-map-wiki fetch ${short(before)}`);
   for (const same of before ? [] : all.filter((m) => m.name === name))
     say(`\nYou have sent a map with this name before: ${short(same)}, on ${dayInWords(same.day)}. This one gets a link of its own. To put it in the place of that one: ${again} --instead-of ${short(same)}`);
-  const mark = await markOf(JSON.stringify([me.hub.address, before?.address, stands?.number ?? before?.version, sent.map, sent.questions, toTry]));
+  const mark = await markOf(JSON.stringify([me.hub.address, before?.address, stands?.number ?? before?.version, sent.map, sent.questions, toTry, inside]));
   const isLate = isYes && yesTo !== undefined && yesTo !== mark;
   if (isLate) say("\nThis isn't what the yes was for: something is different since then. So nothing was sent.");
   const toDoIt = `${again}${after === undefined ? "" : ` --after ${after}`}${before && (isAnother || isOlder || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : ""} --yes ${mark}`;
   const isSaid = isYes && !isAnother && !isOlder && !isLate;
-  const page = !isSaid && around.ask ? await openHere(sent, around) : null; // it stands open as long as somebody is asked
+  const page = !isSaid && around.ask ? await openHere(goes, around) : null; // it stands open as long as somebody is asked
   if (!isSaid) say(`\nTo see the page as they will: ${page ? `it stands here until you have answered:\n\n  ${page.address}` : `${again} --look`}`);
   const agreed = await isAgreed(around, isSaid, "\nSend it?", { no: "Nothing was sent.", toDoIt }).finally(() => page?.close());
   if (agreed !== "yes") return agreed === "no";
@@ -169,11 +184,13 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   const from = itsKey === null ? sender(around, file.place, await file.make(key)) : me;
   const address = before?.address ?? (await from.newAddress());
   await files.keepAddress(address, its); // first, so a line that breaks leads to the same address the next time
-  const went = await from.send(address, name, sent, { instead: stands?.number ?? null });
+  const went = await from.send(address, name, goes, { instead: stands?.number ?? null });
   await files.keepAddress(address, went.number === null ? went.version : `${went.number}`);
   say(`\n${itStands(went, address, before && stands, before?.as !== undefined)}`);
+  for (const says of await theyLeave(from, leaves)) say(`\n${says}`);
   if (!before) say(`When the map changes, the same command sends the new version to the same link. To take it away: npx system-map-wiki take-back\nIt goes by itself when nobody has opened it for two years.`);
   if (!before) say(`\nWith this link people can only read. For one with which they can also ask you something there: npx system-map-wiki links ${address.slice(0, SHORT)} --to-ask`);
+  if (!before && boxes.length) say(`To let everybody look inside ${namesOf(boxes)} who has a link to this map: npx system-map-wiki inside`);
   if (itsKey === null) say(`\nThis was the first map from this computer, so you have a key of your own now: ${file.place}\nOnly with it can you change what you have sent, or take it back. ${WRITE_IT_DOWN}`);
   return true;
 }
@@ -201,14 +218,25 @@ function itStands({ link, number }: Went, address: string, before: Looked | null
 
 type How = { withAnswers: boolean; goAlong: string[] };
 
-function whatWouldGo(map: SystemMap, sent: Sent, { hub, ...how }: How & { hub: string }): string {
+/** "boxes" are those that have a map of their own, and "leaves" are the ones whose links don't go along. */
+function whatWouldGo(map: SystemMap, sent: Sent, { hub, boxes, leaves, ...how }: How & { hub: string; boxes: readonly Box[]; leaves: readonly Open[] }): string {
   return [
     "This is what would go. Whoever has the link can read all of it:",
     "",
     ...whatIsIn(map, sent, how),
+    ...whoLooksInside(boxes, sent.inside, leaves),
     "",
     `It would stand at ${hostOf(hub)}. It is locked on this computer before it goes, and the key stands only in the link. So nobody there can read it.`,
   ].join("\n");
+}
+
+function whoLooksInside(boxes: readonly Box[], inside: Inside = {}, leaves: readonly Open[]): string[] {
+  const [open, closed] = [boxes.filter(({ page }) => inside[page]), boxes.filter(({ page }) => !inside[page])];
+  return [
+    ...(open.length ? [`Whoever opens it can also look inside ${namesOf(open)}, because a link lies there.`] : []),
+    ...(closed.length ? [`${namesOf(closed)} ${closed.length === 1 ? "has a map of its" : "have maps of their"} own, and only whoever has a place there can look inside.`] : []),
+    ...leaves.map(({ box }) => `The link in "${box.title}" wouldn't go along, because that box ${boxes.some(({ page }) => page === box.page) ? "leads somewhere else now" : "has no map of its own any more"}.`),
+  ];
 }
 
 /** Where people have written how they know something in the middle of their words, so that it goes along. */
@@ -316,19 +344,19 @@ export async function links(files: Files | null, around: Around): Promise<boolea
   return true;
 }
 
-/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
+/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "address" is what a box says that has this map inside it. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
 export async function linksForAProgram(around: Around): Promise<boolean> {
   const me = await whoSends(around);
   const all = (await me?.all()) ?? [];
   const stands = await me?.look(all);
   const its = (m: Kept) => stands!.get(m.address)!;
   const talk = (asked: Asked | null) => asked && { questions: asked.questions, new: asked.fresh };
-  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
   return true;
 }
 
-/** One of theirs, for whoever wants something of its links. "but" is what they have to know about it, and "canAsk" says whether people can ask there. Null, when there is nothing to open, and then they have read why. */
-export async function oneThatOpens(around: Around, name: string): Promise<{ me: Them; one: Found; called: string; but: string; canAsk: boolean } | null> {
+/** One of theirs, for whoever wants something of its links. "but" is what they have to know about it, "stands" is what stands there, and "canAsk" says whether people can ask there. Null, when there is nothing to open, and then they have read why. */
+export async function oneThatOpens(around: Around, name: string): Promise<{ me: Them; one: Found; called: string; but: string; stands: Looked; canAsk: boolean } | null> {
   const me = await whoSends(around);
   if (!me) {
     around.complain(NOTHING_YET);
@@ -342,7 +370,7 @@ export async function oneThatOpens(around: Around, name: string): Promise<{ me: 
     around.complain(`${called || "The map"} can't be opened. ${wrong}`);
     return null;
   }
-  return { me, one, called, but: wrong && ` ${wrong}`, canAsk: stands.asked !== null };
+  return { me, one, called, but: wrong && ` ${wrong}`, stands, canAsk: stands.asked !== null };
 }
 
 /** Without a name it is the map of this project. */
@@ -363,6 +391,8 @@ export async function takeBack(files: Files | null, around: Around, names: reado
   }
   const isOne = these.length === 1;
   say(`All links to ${isOne ? "this map" : "these maps"} would open nothing any more, for nobody, and what people have asked there would be gone:\n\n${these.map((m) => `  ${short(m)}  ${sentOn(m)}`).join("\n")}\n\nThe next time you send ${isOne ? "it, it gets" : "one of them, it gets"} other links. To end only one link: npx system-map-wiki links ${short(these[0]!)}`);
+  const lie = (await each(these, (one) => openBoxesAt({ me, one }))).flat();
+  if (lie.length) say(`\n${lie.length === 1 ? "A link lies" : "Links lie"} in ${namesOf(lie.map(({ box }) => box))}. ${lie.length === 1 ? "It goes, too, when it was" : "They go, too, when they were"} made for that box.`);
   const here = itsOwn && nameOf(read((await files!.read()).map).map);
   const isAnother = itsOwn !== null && itsOwn.name !== here;
   if (isAnother) say(`\nThe map in this folder is called "${here}". So look whether you mean this one.`);
@@ -374,6 +404,7 @@ export async function takeBack(files: Files | null, around: Around, names: reado
   const left = these.filter((m) => !gone.includes(m.address));
   const are = (some: readonly Kept[]) => `${inARow(some.map(short))} ${some.length === 1 ? "is" : "are"}`;
   if (gone.length) say(`\n${!left.length ? (isOne ? "It is" : "They are") : are(these.filter((m) => !left.includes(m)))} gone. What somebody has seen or copied by now, nobody can take back.`);
+  if (!left.length) for (const says of await theyLeave(me, lie)) say(`\n${says}`);
   if (left.length) complain(`${are(left)} still there. ${but}`);
   else if (but) complain(`Only your list of what you have sent still names ${isOne ? "it" : "them"}. ${but}`);
   return but === null;

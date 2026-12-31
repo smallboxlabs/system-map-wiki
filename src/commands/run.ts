@@ -3,13 +3,14 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
-import { copyOfOurs, findProject, openProject, whichVersion } from "../files/index.ts";
+import { copyOfOurs, type Files, findProject, openProject, whichVersion } from "../files/index.ts";
 import { RIGHTS_IN_WORDS } from "../links/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
 import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { questionsAtTheLink } from "./at-the-link.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
+import { insideForAProgram, putIn, showInside, takeOut, type Which } from "./inside.ts";
 import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
 import { fetchMap, fetchTheirs, leftUnsaid, link, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
@@ -72,6 +73,17 @@ else can use there. "people <short name>" shows who is on it and what each of th
   --give-to "Marta"              offers them the map. They say that they take it with --take, and then you say this once more. You stay on the list
   --leave                        takes yourself off the list of somebody else's map
 
+A box can have a map of its own, which somebody else keeps. Then its page says at which address that one stands, and whoever has a place there opens it from
+their own maps. A link to it can lie in the box, too, and then everybody can look inside who can open your map:
+
+  npx system-map-wiki inside               shows which boxes have a map of their own, which version stands there now, and who can look inside
+  npx system-map-wiki inside <box>         does that for one box, such as parts/payments. Behind it you say what you want:
+
+  --to-read                      puts a new link into the box, with which they can read that map
+  --to-ask                       puts one in with which they can also ask and answer there
+  --with-a-link                  asks for one that somebody has given you, when you have no place at that map
+  --without-a-link               takes it out again, and ends it when it was made for the box
+
 All of this belongs to a key that lies on your computer, and there is no account. So there is a spare key, for paper or for the place where you keep your
 passwords. No terminal shows it, because an AI can read what stands there:
 
@@ -83,7 +95,8 @@ The hub keeps only the last version of a map. To keep one yourself, or to give a
 
   npx system-map-wiki save                 puts the whole map into one file of plain text, and sends nothing. Behind it you can say what the
                                            file is called, and --with-answers and --without-questions work as with a link. With
-                                           --of <short name> it is the version that stands at the links to that map, with its number
+                                           --of <short name> it is the version that stands at the links to that map, with its number, and with
+                                           --of <box> it is the map inside that box
   npx system-map-wiki open <file>          opens such a file as a map, and "fetch <file>" brings the files of that map into this folder
 
 What people do on the page, an AI or another program can do with a command, on the computer where the questions stand. And "links --json" gives it the
@@ -175,7 +188,7 @@ async function does(args: string[], around: Around): Promise<number> {
     const folder = findProject(around.folder);
     if (word === "links") return (await links(folder === null ? null : openProject(folder), told)) ? FINE : WRONG;
     if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, isYes)) ? FINE : WRONG;
-    if (word === "save" && options.of !== undefined) return (await saveWhatIsSent(told, options.of, { as: behind[0], talk: talkIn(options) })) ? FINE : WRONG;
+    if (word === "save" && options.of !== undefined) return (await saveWhatIsSent(folder === null ? null : openProject(folder), told, options.of, { as: behind[0], talk: talkIn(options) })) ? FINE : WRONG;
     if (word === "questions" && isAtALink(options)) return (await questionsAtTheLink(folder === null ? null : openProject(folder), told, behind[0], { of: options.of, isYes, yesTo: behind[1] })) ? FINE : WRONG;
     if (folder === null && word === "") {
       const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today });
@@ -189,6 +202,7 @@ async function does(args: string[], around: Around): Promise<number> {
     const files = openProject(folder);
     const talk = talkIn(options);
     if (word === "save") return (await save(files, told, { as: behind[0], talk })) ? FINE : WRONG;
+    if (word === "inside") return (await aBox(files, told, behind, options)) ? FINE : WRONG;
     if (word === "link") {
       return (await link(files, told, { isYes, yesTo: behind[0], isLook: options.look ?? false, talk, toTry: options["to-try"] ?? false, insteadOf: options["instead-of"], hub: options.hub, after })) ? FINE : WRONG;
     }
@@ -247,6 +261,15 @@ async function oneMap(told: Around, names: readonly string[], options: Options):
   return mayAsk ? showLinkToAsk(told, name) : showLinks(told, names);
 }
 
+const WHICH: readonly Which[] = ["to-read", "to-ask", "with-a-link"];
+/** What somebody wants of a box with a map of its own, or of all of them. */
+async function aBox(files: Files, told: Around, [box, yesTo]: readonly string[], options: Options): Promise<boolean> {
+  const [isYes, which] = [options.yes ?? false, WHICH.find((one) => options[one])];
+  if (which) return putIn(files, told, box!, which, { isYes, yesTo });
+  if (options["without-a-link"]) return takeOut(files, told, box!, isYes);
+  return options.json ? insideForAProgram(files, told, box) : showInside(files, told, box);
+}
+
 /** What somebody wants of the people on the list of one map. */
 async function onAList(told: Around, name: string, options: Options): Promise<boolean> {
   const { may, from, copy: isCopied = false, yes: isYes = false } = options;
@@ -270,6 +293,7 @@ const OPTIONS = {
   "instead-of": { type: "string" }, hub: { type: "string" }, open: { type: "boolean" }, copy: { type: "boolean" }, called: { type: "string" }, json: { type: "boolean" }, "to-ask": { type: "boolean" },
   new: { type: "string" }, until: { type: "string" }, end: { type: "string" }, "with-questions": { type: "boolean" }, "at-the-link": { type: "boolean" }, of: { type: "string" },
   after: { type: "string" }, invite: { type: "string" }, again: { type: "string" }, change: { type: "string" }, may: { type: "string" }, from: { type: "string" }, "give-to": { type: "string" }, take: { type: "boolean" }, leave: { type: "boolean" },
+  "to-read": { type: "boolean" }, "with-a-link": { type: "boolean" }, "without-a-link": { type: "boolean" },
 } as const;
 type Options = { [Name in keyof typeof OPTIONS]?: (typeof OPTIONS)[Name]["type"] extends "string" ? string : boolean };
 type Typed = { word: string; behind: string[]; options: Options };
@@ -286,6 +310,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   links: { words: [0, 1000], options: ["open", "copy", "called", "json", "to-ask", "new", "until", "end", "with-questions", "yes"] },
   me: { options: ["hub", "open"] },
   people: { words: [1, 1], options: ["json", "invite", "again", "change", "may", "from", "copy", "called", "end", "with-questions", "give-to", "take", "leave", "yes"] },
+  inside: { words: [0, 2], options: ["json", "to-read", "to-ask", "with-a-link", "without-a-link", "yes"] },
   "take-back": { words: [0, 1000], options: ["yes"] },
   fetch: { words: [0, 1], options: ["yes"] },
   open: { words: [0, 1], options: ["yes"] },
@@ -295,6 +320,9 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
 const TOGETHER: (keyof Options)[][] = [["json"], ["open"], ["copy", "to-ask"], ["copy", "called"], ["new", "to-ask", "until", "copy"], ["end", "with-questions", "yes"]];
 /** The same behind "people <short name>". */
 const TOGETHER_THERE: (keyof Options)[][] = [["json"], ["invite", "may", "from", "copy"], ["again", "may", "from", "copy"], ["change", "may", "yes"], ["end", "with-questions", "yes"], ["give-to", "from", "yes"], ["take", "yes"], ["leave", "yes"], ["copy", "called"]];
+/** And behind "inside <box>". */
+const TOGETHER_IN: (keyof Options)[][] = [["json"], ["to-read", "yes"], ["to-ask", "yes"], ["with-a-link", "yes"], ["without-a-link", "yes"]];
+const goTogether = (all: readonly (keyof Options)[][], said: readonly (keyof Options)[]) => all.some((these) => said.includes(these[0]!) && said.every((option) => these.includes(option)));
 
 const isALink = (said: string) => /#|%23|:\/\//.test(said);
 /** A short name has only letters and digits in it, and the name of a file ends with a dot and something more. */
@@ -305,7 +333,8 @@ function isKnown({ word, behind, options }: Typed): boolean {
   if (word === "link" && behind.length && !options.yes) return false; // what stands behind it says what a yes was for
   const said = Object.keys(options) as (keyof Options)[];
   if (word === "links" && said.length && (behind.length ? behind.length > 1 || !TOGETHER.some((these) => said.every((option) => these.includes(option)) && (said.includes(these[0]!) || said.join() === "to-ask")) : said.join() !== "json")) return false;
-  if (word === "people" && said.length && !TOGETHER_THERE.some((these) => said.includes(these[0]!) && said.every((option) => these.includes(option)))) return false;
+  if (word === "people" && said.length && !goTogether(TOGETHER_THERE, said)) return false;
+  if (word === "inside" && ((said.length && !goTogether(TOGETHER_IN, said)) || (!behind.length && said.length && !options.json) || (behind.length > 1 && !options.yes))) return false; // what stands behind the box says what a yes was for
   if (word === "open" && behind.length && options.yes) return false; // a file needs none
   if (word === "questions" && (options.yes ? !behind.length || !isAtALink(options) : behind.length > 1)) return false; // only what goes to a link needs a yes, and what stands behind it says what it was for
   const { words: [least, most] = [0, 0], options: its = [] } = KNOWN[word]!;
