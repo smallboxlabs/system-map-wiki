@@ -190,7 +190,7 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 | 403 | with this proof somebody may read the map, but not do this. Or the proof doesn't fit the address, or the ticket doesn't fit the question |
 | 404 | nothing stands there, nobody gets in this way, or the question is gone |
 | 409 | a hundred questions are open at this map, or there is no more room for what people say there, or for one more way in. Also when something else has this name |
-| 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and somebody wants to put something there again |
+| 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and whoever has sent it asks who gets in there, or wants to put something there again |
 | 412 | something newer stands there, or the map has another key by now. Or the question has other answers by now, or one at all, when somebody wants to take it back |
 | 413 | it is too large |
 | 429 | it was too much in a short time, or on this day |
