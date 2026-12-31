@@ -11,22 +11,26 @@ It is the only part that sends something away from your computer. So whoever wan
 
 ## Rules
 
-- The map is locked before it goes. The key stands in the link, behind the #, and a browser never sends that part to a server.
-- There are two links to a map: one to read it, and one to read it and ask. The second one is the first with one more part behind it. Whoever has it sees what others have asked and answered with it. With neither of them can somebody change the map.
-  - Why: a link gets passed on, and whoever has it can do what it allows. A stranger's question does no harm. A map that a stranger has changed does.
+- The map is locked before it goes. What opens it stands in the link, behind the #, and a browser never sends that part to a server.
+- A map can have many links, and each has a secret of its own. With one somebody can only read. With another they can also ask, and see what others have asked and answered. None of them can change the map.
+  - Why many: so one can end, and all others stay as they are.
+  - Why none that changes the map: a link gets passed on, and whoever has it can do what it allows. A stranger's question does no harm. A map that a stranger has changed does.
   - Turned down: a link with which others change the map. Whoever wants to say it differently brings the map home, changes it there, and sends you a link to that one. Then you decide.
-- What people ask at a link is locked in their browser with the key in that link, before it goes. It [stands beside the map](../arrows/keep-this-locked-map.md) and not in it, so a new version of the map never touches a question.
+- The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What the links are called is locked, so only you can read it.
+- When a link ends, the hub lets nobody in with it from that moment on. The map gets a new key then, before anything else goes there. So whoever had that link can't open what comes later, not even when they get hold of what the hub keeps.
+- What people ask at a link is locked in their browser before it goes, with a key that only those get who may ask. It [stands beside the map](../arrows/keep-this-locked-map.md) and not in it, so a new version of the map never touches a question.
 - For each question that somebody asks at a link there is a ticket, as for a coat at a cloakroom. With it they take the question back, as long as nobody has answered. All of their tickets are made from one key, which stays where they have asked: in that browser, or in their home folder.
   - Why: so it is the same person, and nobody has to know who. No ticket looks like another, so none of them tells the hub which questions come from one person.
   - Why only until somebody answers: that answer would go with the question.
-- You can throw away the link to ask and get a new one, and the link to read stays the same. Whoever has the old one can still read the map with it, and nothing more. When they shouldn't do that either, take the map back.
-- Every other key is made from [your own one](../arrows/where-is-my-key.md): the one in a link, and the proof that a map is yours. Your own one goes nowhere.
+- [Your own key](../arrows/where-is-my-key.md) proves that a map is yours, and finds all of its links again. It goes nowhere.
   - Why: so there is one thing to look after, and no account.
   - Turned down: send your own key along with every map. Then the hub would have what changes all of them.
 - An address says itself whose it is. Its first seven letters are by chance, and are the map's short name. The others are made from the proof. So the hub can tell who may change what stands there, and has to remember nobody.
   - Why: a link that somebody has taken back still stands in old documents, with its key. It must never open something of somebody else.
   - Turned down: the hub remembers who came first. When it loses that, or gets an older state back, whoever comes next has the address.
 - The list of what you have sent stands in the hub too, and is locked like a map. So on another computer your key is enough, and you have all of them again. And should the list ever be gone, your key and a short name are still enough to take that map back.
+- Every version of a map has a number, and it only goes up. This computer remembers what it has seen at each of your maps last. When the hub shows something older, the newest goes there again, with everybody who got in, and a link that had ended stays ended.
+  - Why: a hub can lose a day, and then an ended link would open the map again, and nobody would notice.
 - What a newer version of this app has written into the list stays there, also when an older one changes it.
   - Why: somebody can have both, on two computers, or in two projects.
 - What was locked once is opened by every later version of this app.

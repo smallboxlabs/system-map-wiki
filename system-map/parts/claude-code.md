@@ -22,7 +22,7 @@ It works with one person at a time, and remembers nothing of its other conversat
   - Why: some of its commands run without asking. So nothing else may stand behind them than what stood there when somebody installed it, and least of all something that a stranger's project has brought along.
 - What only looks at a map, or writes questions beside it, runs without asking for as long as somebody works with the add-on. For everything else Claude Code asks as always, also when it stands in one line with that.
   - Why: a talk about a map has many rounds, and nobody wants to allow the same thing in each of them. And a map that Claude makes alone shouldn't stand still after two minutes, because nobody is there to say yes.
-- What needs no thinking, the add-on does without Claude: its menu shows the maps that somebody has sent, and where something new was asked. It opens one, copies a link to it, throws away the link to ask, or deletes the map. Nothing of it is there until they type `/maps`, and nothing stays when they have chosen.
+- What needs no thinking, the add-on does without Claude: its menu shows the maps that somebody has sent, and where something new was asked. It opens one, copies a link to it, makes one more or ends one, or deletes the map. Nothing of it is there until they type `/maps`, and nothing stays when they have chosen.
   - Why: whoever only wants to open something shouldn't have to talk about it first.
   - Turned down: a button that is always there. People open a map once in a while, and it would take a line of their screen all day.
 - What makes a small map a good one stands on a page for every AI, `docs/making-a-map.md`. The add-on says only how that goes in Claude Code.

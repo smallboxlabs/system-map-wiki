@@ -29,11 +29,13 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: a talk has names in it, and things that somebody said only to their team.
 - `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.
   - Why: whoever tries a map wants to see how one is made and kept, too.
-- `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows that one link.
+- `links` shows what you have sent, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
-- `links --open` and a short name opens that map in your browser, and `links --copy` puts its link into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links.
+- `links --open` and a short name opens that map in your browser, and `links --copy` puts a link to it into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links.
   - Why: a menu can do all of it with these, and never has a key in its hands.
-- With `--to-ask` behind it, `links` gives or copies the other link, with which people can ask, too. The first time, that makes the place for it. `links --open` always opens your own map with that one, so you can ask there yourself. `take-back --to-ask` throws only this link away, with everything that was asked there.
+- With `--to-ask` behind it, `links` gives or copies the usual link with which people can also ask. With `--new` and a name it makes one more, for one person or one group, and with `--until` that one has a last day. With `--end` and a name one link ends, after a yes. What was asked with it stays, or goes along when you say so.
+  - Why names: only you see them, and they tell you later which one to end.
+- `links --open` opens your own map so that you can also ask, answer and delete there, for one week at the most.
 - `questions --at-the-link` gives what was asked at the link of the map in this folder. With a file behind it, it asks, answers and deletes there. At the link of somebody else it deletes only what was asked from this computer, and only as long as nobody has answered. Everybody who has that link sees it, so it is another line than the one for the questions on this computer.
   - Why: whoever has allowed the one hasn't said yes to the other.
   - Deleting there only works for whoever has sent the map.

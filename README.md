@@ -30,6 +30,8 @@ The first time, `npx` asks whether it may fetch the app. Then open the address t
 
 **Take it along as a PDF.** In the same window you can make one of the picture that you are looking at and everything inside it, for somebody who can't open the wiki. Each picture comes with its words, and you choose which pictures are in it. Your browser saves it.
 
+**Keep the whole map as one file.** That is in the same window too, and `npx system-map-wiki save` does it in a terminal. It is plain text, so a person can read it, and so can an AI. `npx system-map-wiki open` with the name of the file behind it shows it as a map again. So you can keep how it stands today.
+
 The wiki runs on your computer, only this computer can open it, and it sends nothing anywhere by itself. When several people are signed in on it at the same time, the others can open it too. When you want to, you can [share one with your team](#one-wiki-for-your-whole-team), or give somebody [a link to your map](#a-link-to-your-map).
 
 **To see what the files of a map look like,** open the smallest example here. In [`examples/room-booking`](examples/room-booking/system-map), somebody books a meeting room.
@@ -85,7 +87,7 @@ npx system-map-wiki link
 
 It says what would go, who is named in it, and what stays on your computer. With `--look` behind it, it opens the page as others will see it, and sends nothing. After your yes, you get a link. Whoever has it opens the map in a browser, on a phone too, and needs no account. They can look at everything and make a PDF, and change nothing.
 
-**To hear what they think,** give them the other link to the same map. With that one they can also ask and answer there, and everybody who has it sees that:
+**To hear what they think,** give them the link with which people can also ask and answer there. Everybody who has it sees what the others have written:
 
 ```
 npx system-map-wiki links <short name> --to-ask
@@ -93,11 +95,20 @@ npx system-map-wiki links <short name> --to-ask
 
 `npx system-map-wiki links` says the short name, and at which map something new was asked. `npx system-map-wiki questions --at-the-link` brings you and your AI what people have said. When the map answers a question, send the new version, and delete the question. It is a place to ask something and settle it, so a hundred can be open at once.
 
-- **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without the link, not by us either: the map is locked on your computer first, and the key stands only in the link.
-- **Whoever has the link to ask can write there, under any name,** and nobody checks it. What they write is locked in their browser, like the map, so we can't read it. They can take back a question of their own, as long as nobody has answered, and you can delete every question. When somebody asks nonsense with it, `npx system-map-wiki take-back --to-ask` throws only this link away.
+**When different people need the map,** give each group a link of its own. It has a name that only you see, and you can end it alone. All others stay as they are:
+
+```
+npx system-map-wiki links <short name> --new "For the accountant"
+npx system-map-wiki links <short name> --end "For the accountant"
+```
+
+With `--to-ask` behind the first line they can also ask, and with `--until 2027-01-31` that is its last day.
+
+- **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without a link, not by us either: the map is locked on your computer first, and only its links and your own key open it. Nobody can take back what somebody has seen by the time you end one.
+- **Whoever has the link to ask can write there, under any name,** and nobody checks it. What they write is locked in their browser, like the map, so we can't read it. They can take back a question of their own, as long as nobody has answered, and you can delete every question. When somebody asks nonsense with a link, end that one, and say whether everything goes that was asked with it.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
-- **When your map changes,** type the same line again. The link stays the same, and everybody who has it sees the new version.
-- **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser, where you can ask and delete, too. With `--copy` its link goes into your clipboard. To take a map away, type `npx system-map-wiki take-back`. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for all of this. When nobody has opened a map for two years, it goes by itself.
+- **When your map changes,** type the same line again. Its links stay the same, and everybody who has one sees the new version. Each version has a number, and a question says which one somebody had read.
+- **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser, where you can ask and delete, too. With `--copy` a link to it goes into your clipboard. To take a map away, with all of its links, type `npx system-map-wiki take-back`. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for all of this. When nobody has opened a map for two years, it goes by itself.
 - **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`.
 - **Keep a copy of the file `.system-map-wiki-key.json`** in a safe place. It is in your home folder, and shows that these maps are yours, on another computer too. There is no account, so when the file is lost, you can't change your maps any more. To have one taken away then, [write to us](https://systemmapwiki.me/about).
 
@@ -195,7 +206,7 @@ In the folder of an example, such as `examples/old-and-new`, the last line opens
 
 ## Who made it
 
-[Smallbox Labs](https://smallboxlabs.me). It is free and open source, under [Apache 2.0](LICENSE): use it in your organization, change it, and build on it.
+Created by Jack Gonchik, founder of [Smallbox Labs](https://smallboxlabs.me). It is free and open source, under [Apache 2.0](LICENSE): use it in your organization, change it, and build on it.
 
 It is no product of Anthropic. Claude is Anthropic's name.
 
