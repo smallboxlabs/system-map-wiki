@@ -3,12 +3,13 @@
 
 import { type Browser, devices, type Page } from "@playwright/test";
 import { codeToScan } from "../../src/links/index.ts";
-import { type Computer, NAME, news, part, press, test } from "./a-computer.ts";
+import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong, theField } from "./open.ts";
 
 const TITLE = "Your phone, and other browsers";
 const IPHONE = "Safari on an iPhone";
 const GOES_BY = { timeout: 20_000 }; // the page of a phone looks every few seconds
+const FIELD = "An invitation, a link from your computer, or your spare key";
 
 /** A phone of its own, with nothing in it. */
 async function aPhone(browser: Browser, watched: (page: Page) => void): Promise<Page> {
@@ -79,7 +80,7 @@ test("they scan a code, type a number, and all of their maps stand on a phone [s
 
   await expect(theirMaps(phone)).toHaveText([NAME], GOES_BY);
   await seesNothingWrong(phone, "with a map");
-  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); // nothing stands out at the side
+  await fits(phone);
   expect(await phone.locator("main").innerHTML()).not.toContain("#~"); // and what opens a map can't be taken along
   await theirMaps(phone).click();
   await expect(phone).toHaveTitle(new RegExp(NAME));
@@ -159,7 +160,7 @@ test("they disconnect it in their hand or at their computer, and it shows nothin
   await press(phone, "Disconnect it");
   await expect(say(phone)).toHaveText("This browser is disconnected, and has forgotten its key.");
   await phone.reload();
-  await expect(phone.getByLabel("Then scan the code that you see, or paste its link here")).toBeVisible();
+  await expect(phone.getByLabel(FIELD)).toBeVisible();
   await seesNothingWrong(phone, "not connected");
   await page.close();
   await ends;
@@ -186,10 +187,10 @@ test("only the first one gets a number, and a page that is loaded again still ha
   const { ends, link } = await showsACode(page, patrick);
   const [phone, stranger] = [await aPhone(browser, watched), await aPhone(browser, watched)];
   await phone.goto(link.split("#")[0]!);
-  const field = phone.getByLabel("Then scan the code that you see, or paste its link here");
+  const field = phone.getByLabel(FIELD);
   await field.fill("https://systemmapwiki.me/");
   await press(phone, "Go on");
-  await expect(phone.getByRole("alert")).toContainText("That isn't the link which your computer shows.");
+  await expect(phone.getByRole("alert")).toContainText("That is no invitation, no link from your computer, and no spare key.");
   await field.fill(` ${link} `);
   await press(phone, "Go on");
   await press(phone, "Connect this browser");

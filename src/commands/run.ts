@@ -62,8 +62,9 @@ A map can have several links, and each of them can end alone. Behind "links <sho
 A link is for whoever has it. People with whom you work on a map can have a place on its list: each with a key of their own, and with a name that nobody
 else can use there. "people <short name>" shows who is on it and what each of them can do, and behind that you say what you want:
 
-  --invite "Marta"               an invitation for one person. It works once, and for a week. Then they can read the map, ask and answer. With
-                                 --may "ask, change" you say it differently. There are: ${RIGHTS_IN_WORDS.join(", ")}.
+  --invite "Marta"               an invitation for one person. It works once, and for a week. They say yes in their browser, and then they can read
+                                 the map, ask and answer. With --may "ask, change" you say it differently, and for more than asking they need
+                                 System Map Wiki on their computer. There are: ${RIGHTS_IN_WORDS.join(", ")}.
                                  --from "Anna" is your own name, as they read it. With --invite - it asks for theirs, and --copy works as with a link
   --change "Marta"               from now on they can do what stands behind --may, and nothing else
   --end "Marta"                  takes them off the list, or ends their invitation. --with-questions works as with a link

@@ -8,7 +8,7 @@ import { keep, takeAway } from "./hub.ts";
 import { changeIts, forgetIts, itsList, lookAtEach, myMaps } from "./its-list.ts";
 import { hidden, itsOwn, type Key, listName, madeFrom, secretAt, theirs } from "./keys.ts";
 import { byChance, OWN } from "./letters.ts";
-import { linkToConnect, toConnect, yourMapsAt } from "./link.ts";
+import { hubOfPage, linkTo as linkToMap, linkToConnect, linkToSayYes, toConnect, yourMapsAt } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
 import { aMeeting, aNewBrowser, aNumber, comeTo, isStillThere, nobodyWaits, whatItIs, whoHasCome } from "./meeting.ts";
 import { type Its, MAY, withAllOfIt } from "./packets.ts";
@@ -155,6 +155,20 @@ describe("the place where a browser and a computer meet [system-map: parts/links
     for (const pasted of [invitation, open.slice(1), `${open}1`, "https://my.systemmapwiki.me/", ""]) expect(toConnect(pasted)).toBeNull();
     expect(readLink(link)).toEqual({ cannot: expect.stringContaining("This link opens no map. It connects a browser") });
     expect(readLink(invitation)).toMatchObject({ address: open.slice(0, 22), secret: open });
+  });
+
+  test("an invitation opens on the same page, with all of it behind the #. So whoever copies that address has the invitation, too", () => {
+    for (const hub of ["https://systemmapwiki.me", "http://127.0.0.1:8787"]) {
+      const link = { hub, address: byChance(OWN).slice(0, 22), secret: byChance(OWN) };
+      const page = linkToSayYes(link);
+      expect(page).toBe(`${yourMapsAt(hub)}#${linkToMap(link)}`);
+      for (const pasted of [page, page.replace(/#(?=[^#]*$)/, "%23"), new URL(page).hash.slice(1)]) expect([pasted, readLink(pasted), toConnect(pasted)]).toEqual([pasted, link, null]);
+    }
+  });
+
+  test("the page knows from its own address which hub it belongs to, and asks only there", () => {
+    expect(hubOfPage("https://my.systemmapwiki.me")).toEqual({ address: "https://systemmapwiki.me", door: "https://my.systemmapwiki.me" });
+    for (const other of ["https://maps.example.org", "http://127.0.0.1:8787"]) expect(hubOfPage(other)).toEqual({ address: other });
   });
 });
 

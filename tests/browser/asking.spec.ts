@@ -1027,12 +1027,13 @@ test.describe("somebody on the list of a map, who opens it from their own list",
     await page.evaluate(() => window.addEventListener("beforeunload", (e) => e.stopImmediatePropagation(), { capture: true }));
   });
 
-  test("an invitation says in a browser what it is, and shows no map. When somebody has used it, it says that [system-map: arrows/open-this-link]", async ({ page, hub, mine, sendToAsk }) => {
+  test("an invitation opens no map here, and leads to the page on which somebody can say yes [system-map: arrows/open-this-link]", async ({ page, hub, mine, sendToAsk }) => {
     const { address } = await sendToAsk();
     const link = await invites(mine, address, "Marta", MAY.read | MAY.ask | MAY.link);
     await page.goto(link);
-    await expect(page.getByRole("main")).toContainText(`Anna invites you to the map "${NAME}", as "Marta". Then you can read it, ask and answer and make links to it, and nobody else there can use that name. To say yes, type npx system-map-wiki open on your computer, and paste this link there. It works once, so give it to nobody else.`);
-    await seesNothingWrong(page, "an invitation", NO_SKIPPING);
+    await expect(page.getByRole("main")).toContainText(`Anna invites you to the map "${NAME}", as "Marta". Then you can read it and ask and answer, and nobody else there can use that name.`);
+    await expect(page.getByRole("main")).toContainText("It would also let you make links to it. In a browser nobody can do that.");
+    expect(page.url()).toBe(`${hub.address}/my#${link}`);
     await whatIsMine(newKey(), { address: hub.address }).sayYes(readLink(link) as Link);
     await page.reload();
     await expect(page.getByRole("main")).toContainText("Somebody has said yes to this invitation already, so it opens nothing any more.");

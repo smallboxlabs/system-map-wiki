@@ -3,7 +3,7 @@
 
 import { dayInWords, inARow, nameIn } from "../core/index.ts";
 import { keyFileIn } from "../files/index.ts";
-import { ALL, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
+import { ALL, ASKING, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
 import { withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
@@ -34,6 +34,8 @@ async function toChange(around: Around, name: string): Promise<There | null> {
 /* ---------- who is on it ---------- */
 
 const can = (may: number) => `can ${inARow(whatTheyCan(may))}`;
+/** What somebody needs to say yes. With only a browser they read and ask. */
+const saysYesIn = (may: number) => (may & ~ASKING ? "In their browser they only get to read and ask. For the rest they say yes on their computer: npx system-map-wiki open." : "They say it in their browser, and need nothing else.");
 const lastDayOf = ({ until }: Pick<Somebody, "until">) => (until === null ? "" : dayInWords(dayOf(until)));
 
 /** One line for each of them. */
@@ -130,7 +132,7 @@ async function invites(around: Around, its: There, { called, may, from: typed, i
   const from = await nameOfWhoSays(around, its, typed);
   if (from === null) return false;
   const link = (await me.invite(one.address, { name: called, may, from, called: one.name, place }))!; // there is a list, so it takes one
-  const after = `With a yes they ${can(may)}.${place ? " Their old key opens nothing there from then on." : ""}`;
+  const after = `With a yes they ${can(may)}. ${saysYesIn(may)}${place ? " Their old key opens nothing there from then on." : ""}`;
   const reads = `They read that "${from}" invites them. When that should be another name: --from`;
   if (isCopied) return copied(around, link, `The invitation for ${called} is made and copied. It works once, and for a week, so send it in a way that only they can read. ${after} ${reads}`, one, "people");
   around.say(

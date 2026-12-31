@@ -52,7 +52,7 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, even
     const says = await works(nowhere(), ["people", short, "--invite", "Marta", "--from", "Anna"], anna!);
     const link = linkIn(says);
     expect(says).toBe(
-      `This invitation is for Marta alone. Whoever opens it first gets the place on the list, so send it in a way that only they can read:\n\n  ${link}\n\nIt works once, and for a week. With a yes they can read it and ask and answer. They read that "Anna" invites them. When that should be another name: --from\nTo see who has said yes: npx system-map-wiki people ${short}\nWhen it isn't needed any more: npx system-map-wiki people ${short} --end "Marta"`,
+      `This invitation is for Marta alone. Whoever opens it first gets the place on the list, so send it in a way that only they can read:\n\n  ${link}\n\nIt works once, and for a week. With a yes they can read it and ask and answer. They say it in their browser, and need nothing else. They read that "Anna" invites them. When that should be another name: --from\nTo see who has said yes: npx system-map-wiki people ${short}\nWhen it isn't needed any more: npx system-map-wiki people ${short} --end "Marta"`,
     );
     expect(await works(nowhere(), ["people", short], anna!)).toContain(`  you: the map is yours\n  Marta: invited until 7 January 2027, and has said nothing yet. Then they can read it and ask and answer\n    ${link}\n`);
 
@@ -104,8 +104,8 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, even
     const { short } = await sent();
     const copied: string[] = [];
     const by = { ...anna!, copy: async (text: string) => void copied.push(text) };
-    const says = [await works(nowhere(), ["people", short, "--invite", "Marta", "--from", "Anna", "--copy"], by), await works(nowhere(), ["people", short, "--copy", "--called", "marta"], by)];
-    expect(says[0]).toContain("The invitation for Marta is made and copied. It works once, and for a week, so send it in a way that only they can read.");
+    const says = [await works(nowhere(), ["people", short, "--invite", "Marta", "--from", "Anna", "--may", "ask, change", "--copy"], by), await works(nowhere(), ["people", short, "--copy", "--called", "marta"], by)];
+    expect(says[0]).toContain("The invitation for Marta is made and copied. It works once, and for a week, so send it in a way that only they can read. With a yes they can read it, ask and answer and change it. In their browser they only get to read and ask. For the rest they say yes on their computer: npx system-map-wiki open.");
     expect(says[1]).toBe("The invitation for Marta is copied. It works once, and until 7 January 2027, so send it in a way that only they can read.");
     expect([copied[0], says.some((text) => text.includes("http"))]).toEqual([copied[1], false]);
     await saysYes(copied[0]!, marta!);

@@ -101,7 +101,7 @@ npx system-map-wiki links <short name> --to-ask
 npx system-map-wiki people <short name> --invite "Marta" --may "change"
 ```
 
-Send Marta the invitation in a way that only Marta can read. It works once, and for a week. On the other side `npx system-map-wiki open` says what it is for, and asks for a yes. Without `--may` they can read, ask and answer. `npx system-map-wiki people <short name>` shows who is on the list, and how you change what somebody can do, take them off, or give them the map. When two of you have changed the map, nothing is written over: the second one hears it, and puts the two together first.
+Send Marta the invitation in a way that only Marta can read. It works once, and for a week. To read, ask and answer, Marta opens it in a browser, says yes there, and needs nothing else. To change the map, Marta needs System Map Wiki on a computer: there `npx system-map-wiki open` says what the invitation is for, and asks for a yes. Without `--may` they can read, ask and answer. `npx system-map-wiki people <short name>` shows who is on the list, and how you change what somebody can do, take them off, or give them the map. When two of you have changed the map, nothing is written over: the second one hears it, and puts the two together first.
 
 **When different people need the map,** give each group a link of its own. It has a name that only you see, and you can end it alone. All others stay as they are:
 

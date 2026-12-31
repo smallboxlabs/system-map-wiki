@@ -17,13 +17,17 @@ export type Link = {
   window?: string;
 };
 
-/** The page with all maps of somebody, for a browser that they have connected. Ours stands at an address of its own: a browser keeps apart what two addresses have stored in it, and its key lies there. */
+/** The page with all maps of somebody, for a browser that has a key. Ours stands at an address of its own: a browser keeps apart what two addresses have stored in it, and that key lies there. */
 export const yourMapsAt = (hub: string): string => (hub === HUB ? "https://my.systemmapwiki.me/" : `${hub}/my`);
+/** The hub to which such a page belongs, by where it stands. A page may ask only there, so that is its door. */
+export const hubOfPage = (origin: string): { address: string; door?: string } => (`${origin}/` === yourMapsAt(HUB) ? { address: HUB, door: origin } : { address: origin });
 /** With this link somebody connects a browser, once. Behind the # stands the open half of a pair that their computer has made for that. */
 export const linkToConnect = (hub: string, open: string): string => `${yourMapsAt(hub)}#${open}`;
 
 /** The one to give away. What only whoever has sent the map can do never stands in it. */
 export const linkTo = ({ hub, address, secret }: Link): string => `${hub}/${address}#${secret}`;
+/** An invitation opens on the page with all maps of whoever has got it, because the key that says yes lies there. All of it goes along, so whoever copies that address has it, too. */
+export const linkToSayYes = (link: Link): string => `${yourMapsAt(link.hub)}#${linkTo(link)}`;
 /** The one with which somebody opens their own map. It goes to nobody else, and the page takes the last part out of its address at once. */
 export const linkForThem = (link: Link & { window: string }): string => `${linkTo(link)}~${link.window}`;
 

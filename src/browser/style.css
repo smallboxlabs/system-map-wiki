@@ -940,6 +940,7 @@ form label + textarea {
 
 /* the field says it by itself then, and whoever can't see it still hears it */
 h1.unseen,
+code.unseen,
 form label.unseen {
   position: absolute;
   width: 1px;
@@ -1313,6 +1314,15 @@ input {
   padding-left: 19px;
 }
 
+/* what somebody can do, one after the other */
+.alone > ul:not(.maps) {
+  margin-top: 22px;
+}
+
+.alone > ul:not(.maps) > li + li {
+  margin-top: 8px;
+}
+
 .alone .line {
   white-space: nowrap;
 }
@@ -1376,7 +1386,7 @@ input {
 }
 
 /* the whole line is one place for a finger */
-.alone .maps :is(button, li:not(:has(button))) {
+.alone .maps :is(.map, li:not(:has(.map))) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1386,7 +1396,7 @@ input {
   padding: 15px 0;
 }
 
-.alone .maps button {
+.alone .maps .map {
   border: 0;
   background: none;
   color: inherit;
@@ -1395,7 +1405,7 @@ input {
   cursor: pointer;
 }
 
-.alone .maps button:hover b {
+.alone .maps .map:hover b {
   text-decoration: underline var(--now) 1.3px;
   text-underline-offset: 3px;
 }

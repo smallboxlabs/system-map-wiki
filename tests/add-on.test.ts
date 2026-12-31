@@ -65,13 +65,13 @@ test("every command in it is one that this version knows, with this number [syst
   const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?(--prefix "\$\{CLAUDE_PLUGIN_ROOT\}" )?system-map-wiki(@[\d.]+)?((?: (?:[\w<>=-]+|"[^"\n]*"))*)/g)].map((m) => ({ file, isClaudes: Boolean(m[1]), number: m[2], behind: (m[3] ?? "").trim() })));
   expect(told.length).toBeGreaterThan(12);
   expect(told.filter((t) => t.number !== `@${version}` || t.behind.startsWith("add-on"))).toEqual([]);
-  expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "open", "fetch"]); // these two ask for a link, so somebody types them in a terminal of their own. Claude types all others
+  expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "me", "open", "fetch"]); // these ask for a link or show a key, so somebody types them in a terminal of their own. Claude types all others
   for (const { file, behind } of told) {
     const said: string[] = [];
     const say = (text: string) => void said.push(text);
     const words = [...behind.replace(/<[^>]*>/g, "7fa8bc1").matchAll(/"([^"]*)"|\S+/g)].map(([word, inQuotes]) => inQuotes ?? word);
     // in a folder without a map, and with a home where nobody has sent anything, so nothing opens and nothing goes anywhere
-    if (words.length) await run(words[0] === "open" ? ["help"] : words, { folder: path.parse(root).root, home: path.join(root, "tests/nobody"), today: () => "2026-12-30", say, complain: say, paste: async () => "" });
+    if (words.length) await run(["open", "me"].includes(words[0]!) ? ["help"] : words, { folder: path.parse(root).root, home: path.join(root, "tests/nobody"), today: () => "2026-12-30", say, complain: say, paste: async () => "" });
     expect(said.join("\n"), `${file}: ${behind}`).not.toContain("isn't anything it knows");
   }
 });

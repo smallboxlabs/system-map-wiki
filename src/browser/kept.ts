@@ -1,11 +1,14 @@
 // What this browser keeps, so that all maps of whoever it belongs to stand here: its key. It is one that no page can read, only use, so it stays in the
 // browser's own database: whoever could read it would open the same maps somewhere else.
 
-import type { Hidden } from "../links/index.ts";
+import type { Hidden, InABrowser } from "../links/index.ts";
 
 /** "waits" is there from the moment at which somebody has clicked until their computer has let this browser in: where the two meet, the number that it shows, and until when that is good. */
 export type Waiting = { open: string; number: string; until: number };
-export type Kept = { key: Hidden; waits?: Waiting };
+/** The key of this browser, when a computer of theirs has let it in. */
+export type Connected = { key: Hidden; waits?: Waiting };
+/** Or their own key, when they have only a browser. */
+export type Kept = Connected | { mine: InABrowser };
 
 const [DATABASE, STORE, IT] = ["system-map-wiki", "this browser", "its key"];
 

@@ -4,7 +4,7 @@
 
 import { type Hub, keep, lookAt, type Place, type Seen, sideBySide, takeAway, whatStandsAt } from "./hub.ts";
 import { itsOwn, type Key, listName, theirs } from "./keys.ts";
-import { readLink, yourMapsAt } from "./link.ts";
+import { readLink } from "./link.ts";
 import { lock, unlock } from "./lock.ts";
 import { today } from "./one-map.ts";
 import { type Its, readIts, textOfIts } from "./packets.ts";
@@ -52,13 +52,13 @@ export async function myMaps(browser: Key, hub: Hub): Promise<Its | null> {
 /**
  * Then it looks at each of these maps, and so it stays on their lists for another month. "hears" gets what it finds there, one after the other: which version
  * stands there by now, and what people ask. Null: this browser doesn't get in there any more. It says so on its own list, and the next look of a computer lets
- * it in once more, or takes the map away here. "hub" is where the page stands that looks, and it can't ask any other one.
+ * it in once more, or takes the map away here. A page can ask no other hub than its own.
  */
 export async function lookAtEach(browser: Key, hub: Hub, { maps }: Its, hears: (address: string, its: Pick<Seen, "number" | "asked"> | null) => void): Promise<void> {
   const out: string[] = [];
   await sideBySide(maps, async ({ address, link }) => {
     const its = readLink(link ?? "");
-    if ("cannot" in its || !its.window || new URL(yourMapsAt(its.hub)).origin !== hub.address) return;
+    if ("cannot" in its || !its.window || its.hub !== hub.address) return;
     const there = await lookAt({ hub, kind: "maps", address }, (await itsOwn(its.window)).proof).catch(() => null);
     if (!there) return; // it doesn't answer, and that says nothing about this map
     if (there.version === null) out.push(address);

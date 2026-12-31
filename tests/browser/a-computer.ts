@@ -4,7 +4,7 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type Page, test as plain } from "@playwright/test";
+import { expect, type Page, test as plain } from "@playwright/test";
 import { run } from "../../src/commands/run.ts";
 import { copyOf } from "../a-copy.ts";
 import { aHub, type Hub } from "../a-hub.ts";
@@ -63,4 +63,6 @@ export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Compute
 export const part = (page: Page, title: string) => page.locator("details", { has: page.getByRole("heading", { name: title }) });
 /** What has just happened. */
 export const news = (page: Page) => page.locator("main > [role=status]");
+/** Nothing stands out at the side. On a phone the window itself grows with what does, so it is measured against the page. */
+export const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();

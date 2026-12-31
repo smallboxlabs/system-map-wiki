@@ -410,7 +410,8 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
       const its = await placeAt(address, theirHub);
       const isKnown = (await list.read().catch(() => [])).some((m) => m.address === address);
       const onTheirs = (more: Partial<Kept>) => onTheList({ address, name: called, day: day(), as: offered.name, ...more, ...(link.hub !== hub.address && { hub: link.hub }) }).then(() => null, whyIn);
-      await onTheirs({}); // first, so they find the map again when the line breaks right after their yes
+      const why = await onTheirs({}); // first, so they find the map again when the line breaks right after their yes
+      if (why !== null && memory === NO_MEMORY) throw new Error(why); // then nothing else would know it
       const said = await sayYesTo(link, theirHub, { own, signer }, day()).catch(async (e: Error) => {
         const there = await inOrder(its, memory).catch(() => null); // or before anybody heard of it here
         if (there?.me.kind === "person") return { name: there.keys.name ?? offered.name, may: there.me.may };

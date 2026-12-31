@@ -2,8 +2,7 @@
 // browser. The secret stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { nameIn } from "../core/index.ts";
-import { invitationInWords, isAddress, isInvitation, type Link, NO_KEY, readInvitation, readLink, type Sent } from "../links/index.ts";
+import { isAddress, isInvitation, type Link, linkToSayYes, NO_KEY, readLink, type Sent } from "../links/index.ts";
 import { atThisLink } from "./at-this-link.ts";
 import type { Beside } from "./beside.ts";
 import { whileInSight } from "./in-sight.ts";
@@ -17,6 +16,10 @@ if (window.location.pathname.includes("%23")) window.location.replace(window.loc
 const inTheAddress = whatStandsThere();
 const link = "cannot" in inTheAddress ? null : inThisWindow(inTheAddress);
 const noLink = "cannot" in inTheAddress ? inTheAddress.cannot : "";
+
+// An invitation opens no map yet. Whoever says yes gets a key of their own, and that one never lies where maps open that strangers have made
+const isAnInvitation = link !== null && isInvitation(link.secret);
+if (isAnInvitation) window.location.replace(linkToSayYes(link));
 
 /** Does this page stand on the hub, and has somebody sent this map? Then nobody can change it. */
 export const IS_SENT: boolean = link !== null || noLink === NO_KEY;
@@ -53,9 +56,8 @@ if (IS_SENT) {
 
 export function useSent(): Wiki {
   const { now, newest, tell, ways } = useThisPage();
-  const [there] = useState(() => (link && !isInvitation(link.secret) ? atThisLink(link, readBeside, tell) : null));
+  const [there] = useState(() => (link && !isAnInvitation ? atThisLink(link, readBeside, tell) : null));
   useEffect(() => {
-    if (link && !there) return void whatItOffers(link).then((trouble) => tell({ trouble }));
     if (!there) return tell({ trouble: noLink });
     return whileInSight(there.look);
   }, []);
@@ -67,18 +69,6 @@ export function useSent(): Wiki {
     if (its?.is === "open") return whenSeen(() => there!.saw(its.last));
   }, [its?.is, its?.last]);
   return { ...now, askNow: async () => (await there?.look(), newest()), ways: there && its ? there.ways : ways };
-}
-
-const TO_SAY_YES = "To say yes, type npx system-map-wiki open on your computer, and paste this link there. It works once, so give it to nobody else.";
-
-/** An invitation shows no map yet, but whoever has got it reads what it is before they get themselves anything. */
-async function whatItOffers(link: Link): Promise<string> {
-  try {
-    const its = await readInvitation(link);
-    return `${invitationInWords({ ...its, called: nameIn(its.called), from: nameIn(its.from), name: nameIn(its.name) })} ${TO_SAY_YES}`;
-  } catch (e) {
-    return e instanceof Error ? e.message : String(e);
-  }
 }
 
 const PATIENCE = 30_000; // a large map takes four seconds on a computer, and a phone can be six times slower

@@ -5,7 +5,7 @@ import { atALink, type Deed, NEWER, type Question, stepsFor } from "../core/inde
 import { atTheLink, type Link, openLink, type Piece, type Sent as SentMap, wasOpened } from "../links/index.ts";
 import { keepSeen, ownKeyHere, rememberNothing, seenHere } from "./remembered.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
-import { today } from "./this-page.ts";
+import { today } from "./today.ts";
 
 /** What the page knows of a link with which somebody can ask. */
 export type ItsLink = {

@@ -11,6 +11,7 @@ import { codeToScan } from "../links/index.ts";
 import { Does, Line, type No, Part, Typed } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
 import { keyboardTo } from "./sight.ts";
+import { TheSpareKey, WithTheKey } from "./spare-key.tsx";
 
 /* ---------- what the app says ---------- */
 
@@ -261,45 +262,17 @@ function Scan({ link }: { link: string }) {
 
 /* ---------- the spare key ---------- */
 
-const LAST = 4;
-
-/** As long as it lies here, somebody can look at it. It goes when they show that they have it elsewhere. */
-function OnThisComputer({ then }: { then: (you: You) => void }) {
-  const [its, setIts] = useState<{ spare: string; hub?: string } | null>(null);
-  const [says, setSays] = useState("");
-  const place = useRef<HTMLElement>(null);
-  useEffect(() => keyboardTo(place.current), [its]); // the button that had it has gone
-  return (
-    <Part title="Your spare key" isOpen>
-      <p>With it you lock out a computer that you have lost, and you get in again when you have none left. It still lies on this computer, where a thief would find it, too. Write it on paper, or put it where you keep your passwords.</p>
-      {its ? (
-        <>
-          <p className="key">
-            <code ref={place} tabIndex={-1}>
-              {its.spare}
-            </code>
-          </p>
-          <div className="does">
-            <button className="or" onClick={() => void copyWords(its.spare, place.current!).then((is) => setSays(is ? "Copied. Paste it where you keep your passwords." : "It is marked, so you can copy it yourself."))}>
-              Copy
-            </button>
-            <p role="status">{says}</p>
-          </div>
-          {its.hub && (
-            <p>
-              Your maps stand in a hub of your own. Write that down, too: <b>{its.hub}</b>
-            </p>
-          )}
-          <Typed label={`When you have it, look there, and type its last ${LAST} letters`} most={LAST} capitals does="I have it" ask={(last) => asks<You>("written", { last })} then={then} />
-        </>
-      ) : (
-        <Does does="Show it" ask={() => asks<{ spare: string; hub?: string }>("show")} then={setIts} />
-      )}
-    </Part>
-  );
+/** The app has it, and hands it over when they want to see it. */
+async function theirSpare() {
+  const its = await asks<{ spare: string; hub?: string }>("show");
+  if ("cannot" in its) return its;
+  return { spare: its.spare, ...(its.hub && { more: <>Your maps stand in a hub of your own. Write that down, too: <b>{its.hub}</b></> }) };
 }
-
-const WithTheKey = <Its extends object>(how: { does: string; ask: (spare: string) => Promise<Its | No>; then: (its: Its) => void }) => <Typed label="Your spare key" capitals {...how} />;
+const OnThisComputer = ({ then }: { then: (you: You) => void }) => (
+  <TheSpareKey show={theirSpare} written={(last) => asks<You>("written", { last })} then={then}>
+    With it you lock out a computer that you have lost, and you get in again when you have none left. It still lies on this computer, where a thief would find it, too. Write it on paper, or put it where you keep your passwords.
+  </TheSpareKey>
+);
 
 /* ---------- how it has gone ---------- */
 

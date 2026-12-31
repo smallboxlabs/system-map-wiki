@@ -1,78 +1,46 @@
-// All maps of somebody, in a browser that they have connected, such as the one on their phone. It stands on the hub, at an address where no map ever opens,
-// because the key of this browser lies here. The hub knows neither whose maps these are nor what they are called.
+// All maps of somebody, in a browser: one that a computer of theirs has let in, such as the one on their phone, or the only one that they have. It stands on the
+// hub, at an address where no map ever opens, because a key lies here. The hub knows neither whose maps these are nor what they are called.
 
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource-variable/newsreader/wght.css";
 import "./style.css";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { dayInWords, nameIn } from "../core/index.ts";
-import { aNewBrowser, type Asked, forgetIts, type Hidden, isStillThere, type Its, type ItsMap, lookAtEach, myMaps, nobodyWaits, toConnect, whatItIs } from "../links/index.ts";
-import { Does, Line, type No, Part, Typed } from "./asking.tsx";
+import { aNewBrowser, type Asked, forgetIts, type Hidden, isStillThere, type Its, lookAtEach, myMaps, type No, nobodyWaits } from "../links/index.ts";
+import { Does, Part } from "./asking.tsx";
 import { whileInSight } from "./in-sight.ts";
-import { forgetHere, keepHere, type Kept, keptHere, type Waiting } from "./kept.ts";
+import { forgetHere, keepHere, type Waiting } from "./kept.ts";
+import { Invited, IsIt, Out, Theirs } from "./my-own.tsx";
 import { keyboardTo } from "./sight.ts";
-
-const HERE = { address: window.location.origin };
-const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** What stands here: nothing yet, how to connect this browser, the button for that, or everything that its key opens. "isAgain": it is connected already, and somebody has opened one more code. */
-type Now = { is: "nothing yet" } | { is: "out"; says?: string } | { is: "asked"; open: string } | { is: "in"; its: Kept; isAgain?: boolean };
-type Goes = (now: Now) => void;
+import { clearAddress, ClosedMap, type Goes, HERE, ITS_NAME, type Now, OnAnIPhone, OneMap, whatStandsHere, whyIn } from "./this-browser.tsx";
 
 function Mine() {
   const [now, setNow] = useState<Now>({ is: "nothing yet" });
   const place = useRef<HTMLHeadingElement>(null);
   const goes: Goes = (next) => (setNow(next), keyboardTo(place.current)); // what was clicked is gone
   useEffect(() => {
-    const begins = async () => {
-      const [its, open] = [await keptHere(), toConnect(window.location.hash)];
-      const isAnother = open !== null && its?.waits !== undefined && its.waits.open !== open; // they have made a new code, and this browser still waits with the old one
-      if (its && !isAnother) return setNow({ is: "in", its, isAgain: open !== null && !its.waits });
-      if (isAnother) await forgetHere();
-      setNow(open ? { is: "asked", open } : { is: "out" });
-    };
+    const begins = async () => setNow(await whatStandsHere());
     void begins();
-    window.addEventListener("hashchange", begins); // the link was opened in a window in which this page stood already
+    window.addEventListener("hashchange", begins); // a link was opened in a window in which this page stood already
     return () => window.removeEventListener("hashchange", begins);
   }, []);
   return (
     <>
       <h1 ref={place} tabIndex={-1}>
-        Your maps
+        {now.is === "invited" ? "An invitation" : "Your maps"}
       </h1>
       {now.is === "out" && <Out says={now.says} goes={goes} />}
       {now.is === "asked" && <Connect open={now.open} goes={goes} />}
+      {now.is === "invited" && <Invited link={now.link} its={now.its} says={now.says} goes={goes} />}
+      {now.is === "back" && <IsIt its={now.its} typed={now.typed} goes={goes} />}
+      {now.is === "mine" && <Theirs its={now.its} says={now.says} goes={goes} />}
       {now.is === "in" && (now.its.waits ? <Waits own={now.its.key} its={now.its.waits} goes={goes} /> : <Maps own={now.its.key} isAgain={now.isAgain === true} goes={goes} />)}
     </>
   );
 }
 
-/* ---------- this browser isn't connected ---------- */
-
-const WHAT = "all of your maps stand here: the ones that you have sent, and those at which others have let you in.";
-
-function Out({ says, goes }: { says: string | undefined; goes: Goes }) {
-  const look = async (pasted: string): Promise<{ open: string } | No> => {
-    const open = toConnect(pasted);
-    return open ? { open } : { cannot: "That isn't the link which your computer shows. All of it is needed, also what stands behind the #." };
-  };
-  return (
-    <>
-      <div role="status">{says && <p>{says}</p>}</div>
-      <p>When you connect this browser, {WHAT}</p>
-      <p>
-        Type this in a terminal on your computer, and open "Your phone, and other browsers" there: <Line says="me" />
-      </p>
-      <Typed label="Then scan the code that you see, or paste its link here" does="Go on" ask={look} then={({ open }) => goes({ is: "asked", open })} />
-    </>
-  );
-}
-
-/** As Apple says it: Safari forgets what a page has kept when nobody has opened it for seven days, and a page on the home screen keeps it. */
-const isAnIPhone = / on an iP/.test(whatItIs(navigator.userAgent, navigator.maxTouchPoints > 1));
-const isOnTheHomeScreen = matchMedia("(display-mode: standalone)").matches;
-const OnAnIPhone = ({ children }: { children: ReactNode }) => (isAnIPhone && !isOnTheHomeScreen ? <p className="quiet">{children}</p> : null);
+/* ---------- a computer of theirs lets this browser in ---------- */
 
 const GOOD_FOR = 10 * 60_000;
 const NOT_KEPT = "This browser keeps no key, so it can't be connected. In a private window that is so. Open the link in an ordinary one.";
@@ -81,11 +49,11 @@ const USED = "Somebody has used this code already, and it is good only once. Whe
 function Connect({ open, goes }: { open: string; goes: Goes }) {
   const connects = async (): Promise<{ next: Now } | No> => {
     try {
-      const { key, number, comes } = await aNewBrowser(HERE, open, whatItIs(navigator.userAgent, navigator.maxTouchPoints > 1));
+      const { key, number, comes } = await aNewBrowser(HERE, open, ITS_NAME);
       const its = { key, waits: { open, number, until: Date.now() + GOOD_FOR } };
       if (!(await keepHere(its).then(() => true, () => false))) return { cannot: NOT_KEPT }; // so nobody is connected who forgets it again at once
       const isIn = await comes().catch(async (e: unknown) => (await forgetHere(), Promise.reject(e as Error)));
-      window.history.replaceState(null, "", window.location.pathname); // from now on it is good for nothing
+      clearAddress(); // from now on it is good for nothing
       if (isIn) return { next: { is: "in", its } };
       await forgetHere();
       return { next: { is: "out", says: USED } };
@@ -95,7 +63,7 @@ function Connect({ open, goes }: { open: string; goes: Goes }) {
   };
   return (
     <>
-      <p>Connect this browser, and {WHAT} You can read and ask here, and nothing else.</p>
+      <p>Connect this browser, and all of your maps stand here: the ones that you have sent, and those at which others have let you in. You can read and ask here, and nothing else.</p>
       <p>Do that only with a code from your own computer, and only in a browser that nobody else uses.</p>
       <OnAnIPhone>An iPhone forgets this page when you haven't opened it for seven days, and then you connect it again. On your home screen it stays. For that, tap Share and "Add to Home Screen" now, and connect it there.</OnAnIPhone>
       <Does does="Connect this browser" ask={connects} then={({ next }) => goes(next)} />
@@ -203,7 +171,7 @@ function Maps({ own, isAgain, goes }: { own: Hidden; isAgain: boolean; goes: Goe
   return (
     <>
       <p role="status">{trouble || (isAgain && "This browser is connected already. For another code, disconnect it first.")}</p>
-      {its && (its.maps.length ? <ul className="maps">{its.maps.map((one) => <OneMap key={one.address} its={one} there={there.get(one.address)} />)}</ul> : <p>There is no map yet. What you send from your computer stands here at once, and so does every map at which somebody lets you in.</p>)}
+      {its && (its.maps.length ? <ul className="maps">{its.maps.map(({ address, name, link }) => <ItsMap key={address} name={name} link={link} there={there.get(address)} />)}</ul> : <p>There is no map yet. What you send from your computer stands here at once, and so does every map at which somebody lets you in.</p>)}
       {its && (
         <Part title="This browser">
           <p>
@@ -217,24 +185,12 @@ function Maps({ own, isAgain, goes }: { own: Hidden; isAgain: boolean; goes: Goe
   );
 }
 
-const talk = ({ questions, fresh }: Asked) => [questions && `${questions} ${questions === 1 ? "question" : "questions"}`, fresh && `${fresh} new`].filter(Boolean).join(", ");
-
-/** The whole line is a button, and no link: whoever keeps a finger on a link gives it away with everything that is in it. */
-function OneMap({ its: { name, link }, there }: { its: ItsMap; there: AtAMap | undefined }) {
-  if (!link || there === null)
-    return (
-      <li>
-        <b>{nameIn(name)}</b>
-        <span>It doesn't open here right now. When you look at your maps on your computer, it does again.</span>
-      </li>
-    );
+function ItsMap({ name, link, there }: { name: string; link: string | null; there: AtAMap | undefined }) {
+  if (link && there !== null) return <OneMap name={name} asked={there?.asked} opens={async () => link} />;
   return (
-    <li>
-      <button onClick={() => window.location.assign(link)}>
-        <b>{nameIn(name)}</b>
-        {there?.asked && <span className={there.asked.fresh ? "new" : ""}>{talk(there.asked)}</span>}
-      </button>
-    </li>
+    <ClosedMap name={name}>
+      <span>It doesn't open here right now. When you look at your maps on your computer, it does again.</span>
+    </ClosedMap>
   );
 }
 

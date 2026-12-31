@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { answer, ask, fileOf, type Question } from "../core/index.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
+import { today } from "./today.ts";
 
 export function useThisPage() {
   const [now, setNow] = useState<Now>({ all: null, trouble: "" });
@@ -17,9 +18,6 @@ export function useThisPage() {
   });
   return { now, ...its };
 }
-
-/** The day it is for whoever sits here, as it stands in the file of a question: "2026-12-29". */
-export const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
 function onlyHere(now: () => Everything, become: (questions: Question[]) => void): Ways {
   const put = (made: Question | { cannot: string }, how: (questions: Question[], made: Question) => Question[]): Sent => {

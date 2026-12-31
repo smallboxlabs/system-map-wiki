@@ -157,6 +157,17 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
     await expect(lockOthersOut(paperOf(ben), marta, here())).rejects.toThrow("not the one that belongs here");
   });
 
+  test("when their list can't be written, nobody says yes: nothing else would know the map", async () => {
+    const [link, marta] = [await invites("Marta"), await firstKey()];
+    let writes = 0; // the first one says where the key lies
+    const heal = hub.break("before", Infinity, (method, path) => method === "PUT" && path.startsWith("/api/lists/") && ++writes > 1);
+    await expect(saysYesAt(link, marta)).rejects.toThrow("The hub doesn't answer.");
+    expect(hub.heard.some(({ path }) => path.endsWith("/yes"))).toBe(false);
+    heal();
+    await saysYesAt(link, marta);
+    expect(await mapsOf(marta)).toEqual([[at, "Marta", "as sent"]]);
+  });
+
   test("an invitation that opens nothing any more leaves nothing on their list", async () => {
     const link = await invites("Marta");
     await saysYesAt(link, await firstKey());
