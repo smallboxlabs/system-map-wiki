@@ -769,6 +769,15 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await press(other, BACK);
     await press(other, "Take it back");
     await expect(says(other)).toHaveText(TAKEN_BACK);
+
+    // and whoever puts that link into the window that can delete wants to see what others see
+    await whoever(toAsk).asks(BOOK, "Marta", WEEK);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Delete this question" })).toHaveCount(1);
+    await page.goto("about:blank");
+    await page.goto(`${toAsk}/${BOOK}`);
+    await expect(theQuestion(page, WEEK).getByLabel("An answer")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Delete this question" })).toHaveCount(0);
   });
 
   test("sees the new version, when they have sent it and delete the question then", async ({ page, hub, mine, sendToAsk }) => {
@@ -909,6 +918,13 @@ test.describe("somebody on the list of a map, who opens it from their own list",
     await expect(theQuestion(page, DAY).getByRole("button", { name: BACK })).toHaveCount(1);
     await expect(theQuestion(page, WEEK).getByLabel("An answer")).toHaveCount(1); // it stood there alone, so it is open
     await expect(page.getByRole("button", { name: "Delete this question" })).toHaveCount(0);
+    await their.answers((await their.all()).find((q) => q.words === WEEK)!, "Ben", "For a week they need Maria.");
+    await page.reload();
+    await theQuestion(page, WEEK).getByRole("button", { name: WEEK }).click();
+    await expect(theQuestion(page, WEEK).getByText(WHO_DELETES)).toBeVisible();
+    await page.goto(`${toAsk.split("#")[0]}#/questions`);
+    await expect(allQuestions(page)).toContainText(WEEK);
+    await expect(allQuestions(page)).not.toContainText("Then delete the question.");
 
     const other = await elsewhere();
     await other.goto((await zoe.linkToOpen(address)).link);
