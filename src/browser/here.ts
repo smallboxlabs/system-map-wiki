@@ -34,6 +34,8 @@ export type Here = {
   part: string | null;
   /** Has somebody asked it, or answered it, since this page was opened? */
   isNew: (question: Question) => boolean;
+  /** Was it asked in this browser? */
+  isMine: (question: Question) => boolean;
   /** What a step leads to that somebody points at right now. The picture lights it up. */
   lit: readonly string[];
   /** On paper, on whose picture every page of the map is said in full. On the screen there is no such thing. */

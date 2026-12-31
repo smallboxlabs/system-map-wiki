@@ -87,6 +87,14 @@ Everybody who has a link to ask makes two more from the key for asking, in the s
 
 The hub knows only the SHA-256 of the proof to ask, and of the one to delete, each of its 44 letters. It gets them from whoever has sent the map.
 
+**A ticket** takes one question back, as at a cloakroom. Whoever asks something has a key for that, 32 bytes by chance, which goes nowhere. In a browser it stays in that browser. In a terminal it stands in the home folder, in the file `.system-map-wiki-links/tickets`. It has nothing to do with somebody's own key, so whoever only asks needs none of those. The ticket is made from it in the same way as the keys above:
+
+| Info | Bytes | What it is |
+|---|---|---|
+| `system-map-wiki: takes back questions/6Tn4GkBybTYQUi2Vr2ZREa/WmTqL8dZcY3vNfJr5XeKpB` | 32 | the ticket for the question that stands at `WmTqL8dZcY3vNfJr5XeKpB`, at the map with this address |
+
+With the question the hub gets only the SHA-256 of these 44 letters. Every question has another ticket, so none of them says which questions come from the same person. A ticket is good for nothing without the link to ask.
+
 **An address** is the short name, and behind it the last 15 letters of a SHA-256: the one of the short name and the proof in letters, one written after the other. So the hub can tell from the address alone whether a proof fits it. It has to remember nobody, and when a map is gone, nothing of it has to stay there. Whoever wants to change a map of somebody else would have to find a proof that fits its address. No quicker way is known than to try about 2^88 of them, and each try counts for that one address only.
 
 A proof is good for one address. It says nothing about the key that it was made from, or about another map of the same person.
@@ -99,7 +107,7 @@ A proof is good for one address. It says nothing about the key that it was made 
 
 At a map there is also `"thrownAway": 1`, when somebody has thrown away that many links to ask at it. `version` is the SHA-256 of the locked map that was sent last, in hexadecimal digits. So a program can tell when something else stands there, and when a folder has an older version than the one that was sent last. For that, the file `.system-map-wiki/.link` in a project has two lines: the address, and the version that this folder has. What a program doesn't know in the list, or at one of its maps, it writes back as it was: a newer one may need it.
 
-**To try a program of your own:** from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the short name `6Tn4GkB` come the key `4hA3gDjHv5HPTZp6xE1aLT`, the proof `5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y` and the address `6Tn4GkBybTYQUi2Vr2ZREa`. The list of this key stands at `aPitTR4rY1dn6hpcfUibEg`. The key for asking at this map is `PhNBmk2vAVNU3AbWKavfGF`. From it come the key for the questions, `5QSgdDAhURi5RqonpkLMJG`, and the proof `2HM4vtcvJFg4V34wPjwD2XTaVz7jPJpHBwhvVwMKBiCG`. The proof to delete is `GZQ4TcnfgEUE7iwUsc1iCaQhLG83tAPahK27DEau4jcW`.
+**To try a program of your own:** from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the short name `6Tn4GkB` come the key `4hA3gDjHv5HPTZp6xE1aLT`, the proof `5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y` and the address `6Tn4GkBybTYQUi2Vr2ZREa`. The list of this key stands at `aPitTR4rY1dn6hpcfUibEg`. The key for asking at this map is `PhNBmk2vAVNU3AbWKavfGF`. From it come the key for the questions, `5QSgdDAhURi5RqonpkLMJG`, and the proof `2HM4vtcvJFg4V34wPjwD2XTaVz7jPJpHBwhvVwMKBiCG`. The proof to delete is `GZQ4TcnfgEUE7iwUsc1iCaQhLG83tAPahK27DEau4jcW`. When somebody asks with the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, the ticket for the question `WmTqL8dZcY3vNfJr5XeKpB` at that address is `3x1NaBpbxshfTmhWPfxD2BBYnpfhHv4dTqM5hQbif4Zp`.
 
 ## What the hub is asked
 
@@ -124,8 +132,9 @@ What people ask at a map stands at `/api/questions/<address>`, with the address 
 | `PUT` | lets people ask here. `Hub-Asks` and `Hub-Deletes` have the SHA-256 of the two proofs, in hexadecimal digits. When people could ask here with another link before, that one is thrown away, with everything that was asked | that the map is theirs |
 | `DELETE` | throws away the link to ask, with everything that was asked. The map stays | that the map is theirs |
 | `GET` | gives all of it, in the order in which it came: `{ "said": [{ "nth": 1, "at": "<question>", "locked": "…" }, { "nth": 2, "at": "<question>/<answer>", "locked": "…" }] }`, locked in base64. With the proof to delete, `"seen": 1` says up to which number whoever has sent the map has seen it | to ask, or to delete |
-| `PUT …/<question>` and `PUT …/<question>/<answer>` | puts one piece there, and gives its number: `{ "nth": 2 }`. Sent twice, it stands there once. Nothing takes the place of another piece. What comes with the proof to delete is from whoever has sent the map, so it isn't new to them | to ask, or to delete |
+| `PUT …/<question>` and `PUT …/<question>/<answer>` | puts one piece there, and gives its number: `{ "nth": 2 }`. Sent twice, it stands there once. Nothing takes the place of another piece. What comes with the proof to delete is from whoever has sent the map, so it isn't new to them. With a question, `Hub-Takes-Back` can have the SHA-256 of the ticket for it, in hexadecimal digits. An answer has none | to ask, or to delete |
 | `DELETE …/<question>` | deletes a question and its answers. With `If-Match: "2"` only as long as it has two answers | to delete |
+| `DELETE …/<question>` with a ticket | takes a question back, as long as it has no answer. `Hub-Ticket` has the 44 letters | to ask |
 | `POST …/seen/2` | says that whoever has sent the map has seen everything up to this number. A number is never given twice | to delete |
 
 `PUT` without a name also needs the pass, when the hub has one. To ask, nobody needs it.
@@ -137,11 +146,11 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 | Number | When |
 |---|---|
 | 401 | there is no proof, or not the pass that this hub wants |
-| 403 | the proof doesn't fit this address |
+| 403 | the proof doesn't fit this address, or the ticket doesn't fit this question |
 | 404 | nothing stands there. Nobody can ask at this map, or the question is gone |
 | 409 | a hundred questions are open at this map, or there is no more room for what people say there. Also when something else has the name of this piece |
 | 410 | we have taken it away, because somebody has reported it |
-| 412 | something newer stands there, or something at all, where nothing should. Or the question has other answers by now |
+| 412 | something newer stands there, or something at all, where nothing should. Or the question has other answers by now, or one at all, when somebody wants to take it back |
 | 413 | it is too large |
 | 429 | it was too much in a short time, or on this day |
 | 503 | the hub takes nothing now |
@@ -150,11 +159,11 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 ## What somebody could see
 
 - **Whoever has the whole link** can open the map. That is what a link is for. It also means that whatever carries the link could: a mail, a chat, an AI that has got the link for you, or the list that some computers keep of what you have copied. Some of them open links by themselves, to look for bad ones. The link also stays in the list of pages that a browser has opened.
-- **Whoever can read the file with your own key** can open all of your maps, change them, and take them back. Nobody can find that key by trying. But the file is plain text, so every program that you start can read it, as it can read your other files. On a Mac and on Linux no other person on that computer can. On Windows it has the same rights as all files in your home folder. The links to ask that others have sent you stand beside it, and it is the same with them.
-- **Whoever has a link to ask** can also see everything that was asked and answered with it, and write under any name. They can't change or delete anything. When one of them wants to fill the place with nonsense, they can, until you throw that link away. Then everything that was asked there is gone, too.
-- **Whoever uses the same browser later** finds the link in its list of pages. With a link to ask, the page also keeps in that browser the name that somebody has typed, what they have asked at this map, and how far they have read, so it can say what is new. When somebody opens a map of their own from their list, the proof to delete stays there until that window is closed. With a link to read, the page keeps nothing.
+- **Whoever can read the file with your own key** can open all of your maps, change them, and take them back. Nobody can find that key by trying. But the file is plain text, so every program that you start can read it, as it can read your other files. On a Mac and on Linux no other person on that computer can. On Windows it has the same rights as all files in your home folder. The links to ask that others have sent you stand beside it, with the key for your tickets, and it is the same with them.
+- **Whoever has a link to ask** can also see everything that was asked and answered with it, and write under any name. They can take back a question that they have asked themselves, as long as nobody has answered. Anything else they can't change or delete. When one of them wants to fill the place with nonsense, they can, until you throw that link away. Then everything that was asked there is gone, too.
+- **Whoever uses the same browser later** finds the link in its list of pages. With a link to ask, the page also keeps in that browser the name that somebody has typed, what they have asked at this map, and how far they have read, so it can say what is new. The key for their tickets stays there, too, so whoever uses that browser later can take back what was asked in it. When somebody opens a map of their own from their list, the proof to delete stays there until that window is closed. With a link to read, the page keeps nothing.
 - **Whoever has only the front of a link** can't read the map. They can see whether one stands there, how large it is, and when it changes. They can't see whether somebody has asked something.
-- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and nobody tells it what the map is called, or whose it is. But when you send a map, take one back, or look at what you have sent, your computer asks for your list and for your maps right after each other. So whoever watches the hub in that moment could work out which maps belong together. It could give out an older version of a map, or none. A changed one can only come from somebody who also has the whole link. Of what people ask, it sees how many questions there are, how long each piece is, when it came, and which answers belong to which question. It could leave a piece out, or show them in another order. It can't change one, or put an answer under another question.
+- **The hub** sees how large a locked map is, and when it was sent and opened. Like every website, it sees from which address on the internet somebody comes. It doesn't get the key, and nobody tells it what the map is called, or whose it is. But when you send a map, take one back, or look at what you have sent, your computer asks for your list and for your maps right after each other. So whoever watches the hub in that moment could work out which maps belong together. It could give out an older version of a map, or none. A changed one can only come from somebody who also has the whole link. Of what people ask, it sees how many questions there are, how long each piece is, when it came, and which answers belong to which question. No ticket says that two questions are from the same person, but the address on the internet from which they come can. It could leave a piece out, or show them in another order. It can't change one, or put an answer under another question.
 - **The company whose computers a hub runs on** may keep its own notes. For our hub that is Cloudflare. It keeps a part of all requests for at least a month: when something was asked for, at which address, and from where.
 - **A program that writes the # of a link as `%23`** makes the browser send the key along, as a part of the address. The hub's page puts the # back at once, and the map opens. But then the key has been where it should never be: in the hub's hands for that moment, and perhaps in those notes.
 - **Whoever can change the hub's page** could make it read the key, because the page opens the map in the browser of whoever has the link. If you don't want to believe that page, `npx system-map-wiki open` opens a link on your computer without it.

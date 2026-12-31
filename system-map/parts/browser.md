@@ -23,10 +23,10 @@ People who never open the code read the map here, and ask here. So it has to be 
 - What somebody typed is never lost. If it can't be saved, it stays where they typed it.
 - Whoever sends a map can say that it is there to try, as our own example online is. Then everybody who opens it can ask, answer and delete. All of that stays on their own page until they load it again. Nobody else sees it, and the page says so.
   - Why: strangers can try everything there, and none of them changes what the next one sees.
-- With a link to ask, people ask and answer as in a wiki, and everybody who has that link sees it. Whoever has sent the map can also delete there, when they open it from their own list.
-  - Why only they: nobody knows who has the link by now, and what others have written shouldn't go because one of them wants it.
+- With a link to ask, people ask and answer as in a wiki, and everybody who has that link sees it. Whoever has sent the map can also delete there, when they open it from their own list. Everybody else can only take back a question of their own, in the browser in which they asked it, and as long as nobody has answered.
+  - Why no more: nobody knows who has the link by now, and what others have written shouldn't go because one of them wants it.
 - It remembers the name that somebody has typed, so they type it once.
-- The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing of what was sent. It remembers nothing, but with a link to ask: there it knows the next time what they have asked, and says it when that was resolved.
+- The page that opens a [link](links.md) is this same one. What gets better here gets better there, too. Who has the link can look at everything, copy it for an AI and make a PDF, and change nothing of what was sent. It remembers nothing, but with a link to ask: there it knows the next time what they have asked, and says it when that was resolved. And it keeps a key of its own, from which the tickets for their questions are made.
 - A link to another website stands on such a page as words, with its address. Nobody can click it.
   - Why: anybody can send a map, and nobody has looked at it first. So it can't be used to lead people somewhere bad.
 - What somebody copies or drags out of such a page is only words, and on paper no address stands at the edge.

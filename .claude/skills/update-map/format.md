@@ -275,7 +275,8 @@ changes something in that very moment, what wasn't done still stands in it.
 
 **At a [link to ask](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md#what-people-ask-at-a-link) it goes the same way.** `npx system-map-wiki questions --at-the-link` gives what people have asked
 at the link of this map. With a file behind `questions`, it does there what stands in it. Everybody who has that link can read what goes there. So it shows
-all of it first, and nothing goes before somebody has said yes. Only whoever has sent the map can delete there.
+all of it first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there. Everybody else can only take back what was
+asked from their own computer, as long as nobody has answered.
 
 ## When the format changes
 

@@ -3,7 +3,7 @@
 import { createHash, hkdfSync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { fits } from "../../tests/a-hub.ts";
-import { asksAt, listName, madeOf, newName, theirs } from "./keys.ts";
+import { asksAt, listName, madeOf, newName, theirs, ticketFor } from "./keys.ts";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 
 const OURS = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
@@ -54,6 +54,14 @@ describe("the keys that come from somebody's own one [system-map: parts/links]",
         "proof": "2HM4vtcvJFg4V34wPjwD2XTaVz7jPJpHBwhvVwMKBiCG",
       }
     `);
+  });
+
+  test("each question at a link has a ticket of its own, the same one in every version, and as docs/links.md says it", async () => {
+    const [address, question, another] = ["6Tn4GkBybTYQUi2Vr2ZREa", "WmTqL8dZcY3vNfJr5XeKpB", "WmTqL8dZcY3vNfJr5XeKpC"];
+    expect(await ticketFor(OURS, address, question)).toBe(inLetters(new Uint8Array(hkdfSync("sha256", inBytes(OURS, OWN)!, new Uint8Array(), `system-map-wiki: takes back questions/${address}/${question}`, 32))));
+    expect(await ticketFor(OURS, address, question)).toMatchInlineSnapshot(`"3x1NaBpbxshfTmhWPfxD2BBYnpfhHv4dTqM5hQbif4Zp"`);
+    const others = await Promise.all([ticketFor(OURS, address, another), ticketFor(OURS, address.replace("6", "7"), question), ticketFor(byChance(OWN), address, question)]);
+    expect(new Set([await ticketFor(OURS, address, question), ...others]).size).toBe(4);
   });
 
   test("are different for every map, for maps and lists, and for everybody", async () => {

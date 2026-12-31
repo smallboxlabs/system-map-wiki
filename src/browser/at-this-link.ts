@@ -3,7 +3,7 @@
 
 import { atALink, type Deed, NEWER, type Question, stepsFor } from "../core/index.ts";
 import { atTheLink, type Link, type Piece } from "../links/index.ts";
-import { keepSeen, seenHere } from "./remembered.ts";
+import { keepSeen, ownKeyHere, seenHere } from "./remembered.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
 import { today } from "./this-page.ts";
 
@@ -11,7 +11,7 @@ import { today } from "./this-page.ts";
 export type ItsLink = {
   /** Where the map stands in the hub. What this browser remembers about it stands under that. */
   address: string;
-  /** Have they sent the map themselves? Then they can delete what was asked. */
+  /** Have they sent the map themselves? Then they can delete whatever was asked. Everybody else can only take back what they have asked in this browser. */
   isTheirs: boolean;
   /** "silent": the hub hasn't said yet what stands there. "shut": whoever has sent the map has thrown away this link to ask. */
   is: "open" | "shut" | "silent";
@@ -48,7 +48,7 @@ const questionsIn = (pieces: readonly Piece[]) => pieces.map(({ at }) => at).fil
 
 /** "getMap" gets the map as it stands in the hub now. */
 export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: Partial<Now>) => void): AtThisLink {
-  const there = atTheLink(link);
+  const there = atTheLink(link, ownKeyHere);
   const isTheirs = link.deletes !== undefined;
   const inTurn = oneAfterTheOther();
   let sent: Everything | null = null; // the map, with the questions that came along
@@ -59,6 +59,8 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
   let before: ItsLink["before"] = null;
   let lost: { deed: string; made: Question } | null = null; // somebody has said this, and the line broke. So nobody knows whether it got there
   const now = () => atALink(sent!.questions, pieces);
+  /** Did it get there? A question that was to go is gone then. */
+  const isDone = (deed: Deed, { id, answers }: Question) => ("delete" in deed ? !now().questions.some((q) => q.id === id) : stands({ id, answers }, now().questions));
 
   const show = (trouble: string) => {
     const { questions, along, unread } = now();
@@ -110,7 +112,7 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
       const why = lost ? await look() : "";
       if (why) return { cannot: why };
       const same = JSON.stringify(deed);
-      if (lost?.deed === same && stands(lost.made, now().questions)) return found();
+      if (lost?.deed === same && isDone(deed, lost.made)) return found();
       const made = stepsFor(sent!.map, now(), deed, { day: today(), moment: Date.now().toString(36) });
       if ("cannot" in made) return { cannot: made.cannot };
       const question = made.question!; // on this page nobody can do anything with one that can't be read
@@ -121,12 +123,12 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
           return { cannot: NEWER };
         }
         [pieces, lost] = [its, null];
-        if ("delete" in deed) await getAnew();
+        if ("delete" in deed && isTheirs) await getAnew();
         show("");
         return { question };
       } catch (e) {
         lost = { deed: same, made: question };
-        if (!(await look()) && stands(question, now().questions)) return found();
+        if (!(await look()) && isDone(deed, question)) return found();
         return { cannot: is === "shut" ? whyShut({ isTheirs }) : whyIn(e) };
       }
     });
@@ -151,7 +153,7 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
 }
 
 /** Does this question stand there, or its last answer, when it has one? Somebody can have said the same before, so only what came after that counts. */
-function stands({ id, answers }: Question, there: readonly Question[]): boolean {
+function stands({ id, answers }: Pick<Question, "id" | "answers">, there: readonly Question[]): boolean {
   const its = there.find((q) => q.id === id);
   const mine = answers.at(-1);
   return its !== undefined && (!mine || its.answers.slice(answers.length - 1).some((a) => a.who === mine.who && a.words === mine.words));

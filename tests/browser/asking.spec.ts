@@ -1,7 +1,7 @@
 // What people ask at a link, and answer there: on the page of whoever has a link to ask, and of whoever has sent the map.
 
 import type { BrowserContext, Page } from "@playwright/test";
-import { atALink, type Deed, type Question, readSent, stepsFor } from "../../src/core/index.ts";
+import { atALink, type Deed, fileOf, type Question, readSent, stepsFor, textOf } from "../../src/core/index.ts";
 import { atTheLink, type Link, openLink, readLink } from "../../src/links/index.ts";
 import { moments } from "../../src/server/index.ts";
 import { askedIn, but, oldAndNew, roomBooking } from "../maps.ts";
@@ -68,6 +68,7 @@ const [BOOK, FREE, DESK] = ["arrows/can-they-have-this-room", "arrows/which-room
 const [DAY, WEEK, WHO] = ["And for a whole day?", "And for a week?", "Who sits there?"];
 const SAVED = "Saved, and everybody with this link can read it. Nobody gets a message about it, so tell whoever has sent you the map.";
 const HOW_FAR = "Everybody who has this link can read it. Nobody checks the name.";
+const [BACK, TAKEN_BACK] = ["Take this question back", "You have taken your question back."];
 const SHUT = "Nobody can ask here any more with this link. Whoever has sent it can give you a new one.";
 const FULL = "A hundred questions are open here, and there is no room for more. This is a place to ask something and settle it, and no list that only grows. As soon as one is resolved, it goes, and there is room for the next. Until then you can answer the ones that are there.";
 
@@ -111,7 +112,7 @@ test.describe("with a link to ask", () => {
     await asks(page, "Marta", DAY);
     await expect(theQuestion(page, DAY)).toBeFocused();
     await expect(theQuestion(page, DAY)).toContainText("Marta, 31 December 2026");
-    await expect(page.getByRole("button", { name: "Delete this question" })).toHaveCount(0); // only whoever has sent the map can
+    await expect(page.getByRole("button", { name: "Delete this question" })).toHaveCount(0); // only whoever has sent the map deletes what others have asked
 
     const ben = await elsewhere();
     await ben.goto(`${toAsk}/${BOOK}`);
@@ -178,6 +179,87 @@ test.describe("with a link to ask", () => {
     await later.goto(toRead); // the other link to the same map remembers nothing
     await expect(later.getByRole("article")).toContainText("nobody can change it here");
     await expect(note).toHaveCount(0);
+  });
+
+  test("whoever has asked something can take it back in the same browser, and nobody else sees a way to do that [system-map: arrows/here-is-my-question, arrows/keep-this-locked-map, parts/browser, parts/links]", async ({ page, elsewhere, hub, sendToAsk }) => {
+    const { toAsk } = await sendToAsk();
+    await page.goto(`${toAsk}/${BOOK}`);
+    await asks(page, "Marta", DAY);
+    const other = whoever(toAsk);
+    await other.asks(BOOK, "Marta", WEEK); // anybody can write her name
+    const unfolds = async (its: Page) => {
+      for (const words of [DAY, WEEK]) await theQuestion(its, words).getByRole("button", { name: words }).click();
+      for (const words of [DAY, WEEK]) await expect(theQuestion(its, words).getByLabel("An answer")).toBeVisible();
+    };
+    const ben = await elsewhere();
+    await ben.goto(`${toAsk}/${BOOK}`);
+    await unfolds(ben);
+    await expect(ben.getByRole("button", { name: BACK })).toHaveCount(0);
+
+    const { answers: _, ...hers } = (await other.all()).find((q) => q.words === DAY)!;
+    await page.reload(); // this browser still knows
+    await unfolds(page);
+    await expect(page.getByRole("button", { name: BACK })).toHaveCount(1);
+    await theQuestion(page, DAY).getByRole("button", { name: BACK }).click();
+    await expect(theQuestion(page, DAY)).toContainText("You asked this in this browser, and nobody has answered yet. Somebody may have read it already.");
+    await seesNothingWrong(page, "somebody is about to take a question back", NO_SKIPPING);
+    await press(page, "Keep it");
+    await expect(page.getByRole("button", { name: BACK })).toBeFocused();
+    await press(page, BACK);
+    const got = () => hub.heard.filter((h) => h.method === "GET" && h.path.startsWith("/api/maps/")).length;
+    const before = got();
+    await press(page, "Take it back");
+    await expect(says(page)).toHaveText(TAKEN_BACK);
+    await expect(theQuestion(page, DAY)).toHaveCount(0);
+    expect(got()).toBe(before); // the map has no answer because of that, so nobody needs a new one
+    expect((await other.all()).filter((q) => q.who === "Marta").map((q) => q.words)).toEqual([WEEK]);
+
+    // somebody writes something else under the same name, and that isn't hers
+    await atTheLink(readLink(toAsk) as Link).do([{ question: JSON.stringify({ ...hers, words: WHO }) }], []);
+    await page.reload();
+    await theQuestion(page, WHO).getByRole("button", { name: WHO }).click();
+    await expect(theQuestion(page, WHO).getByLabel("An answer")).toBeVisible();
+    await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
+
+    const key = await page.evaluate(() => JSON.parse(localStorage.getItem("system-map-wiki: own key")!) as string);
+    expect(key).toMatch(/^[1-9A-HJ-NP-Za-km-z]{44}$/);
+    expect(everythingHeard(hub).filter((all) => all.includes(key))).toEqual([]);
+    await page.goto("about:blank");
+    await page.goto(toAsk);
+    await expect(page).toHaveTitle(NAME);
+    await expect(page.getByRole("article").locator(".note")).toHaveCount(0); // they know that it is gone
+  });
+
+  test("once somebody has answered, a question stays. When that happens in the very moment, the page says so [system-map: arrows/here-is-my-question, arrows/keep-this-locked-map]", async ({ page, hub, sendToAsk }) => {
+    const { toAsk } = await sendToAsk();
+    await page.goto(`${toAsk}/${BOOK}`);
+    await asks(page, "Marta", DAY);
+    const ben = whoever(toAsk);
+    const asked = (await ben.all()).find((q) => q.words === DAY)!;
+    await press(page, BACK);
+    hub.before = async (method) => {
+      if (method !== "DELETE") return;
+      hub.before = null;
+      await ben.answers(asked, "Ben", "Hour by hour.");
+    };
+    await press(page, "Take it back");
+    await expect(theQuestion(page, DAY).getByRole("alert")).toHaveText("Somebody has added something in the meantime, so the question stays. Read it again.");
+    await expect(theQuestion(page, DAY)).toContainText("Hour by hour.");
+    await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
+    await page.reload();
+    await expect(theQuestion(page, DAY)).toContainText("Hour by hour.");
+    await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
+  });
+
+  test("nobody takes back what has come into the map in the meantime [system-map: arrows/here-is-my-question]", async ({ page, mine, sendToAsk }) => {
+    const { address, toAsk } = await sendToAsk();
+    await page.goto(`${toAsk}/${BOOK}`);
+    await asks(page, "Marta", DAY);
+    const asked = (await whoever(toAsk).all()).find((q) => q.words === DAY)!;
+    await mine.send(address, NAME, { day: "2027-01-04", map: roomBooking, questions: { ...rooms, [fileOf(asked)]: textOf(asked) } }, { isNew: false });
+    await page.reload();
+    await expect(theQuestion(page, DAY).getByLabel("An answer")).toBeVisible();
+    await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
   });
 
   test("whoever comes back sees what is new since they were there last, and with another link that begins anew [system-map: parts/browser]", async ({ page, mine, sendToAsk }) => {
@@ -450,7 +532,7 @@ test.describe("with a link to ask", () => {
     await expect(page).toHaveTitle(NAME);
     await seesNothingWrong(page, "the first page of a map at which people can ask", NO_SKIPPING);
     await press(page, "How to read this map");
-    await expect(page.getByRole("article")).toContainText("Somebody has sent this map, as it was on 28 December 2026. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI, make a PDF, ask and answer. Everybody who has this link can do the same, under any name, and nobody checks it. When the map has the answer, whoever has sent it deletes the question.");
+    await expect(page.getByRole("article")).toContainText("Somebody has sent this map, as it was on 28 December 2026. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI, make a PDF, ask and answer. Everybody who has this link can do the same, under any name, and nobody checks it. As long as nobody has answered, you can take a question of your own back, in this browser. When the map has the answer, whoever has sent it deletes the question.");
     await expect(page.getByRole("article")).toContainText("The map was locked before it was sent here, and so is everything that people write here. Only the link opens it.");
     await seesNothingWrong(page, "how to read a map at which people can ask", NO_SKIPPING);
     await page.goto(`${toAsk}/${BOOK}`);
@@ -481,12 +563,22 @@ test.describe("with a link to ask", () => {
 
   test("in a browser that remembers nothing it all works, until the page is loaded again", async ({ page, sendToAsk }) => {
     for (const memory of ["localStorage", "sessionStorage"] as const) await page.addInitScript((its) => Object.defineProperty(window, its, { get: () => { throw new Error("not here"); } }), memory);
-    const { toOpen } = await sendToAsk();
+    const { toAsk, toOpen } = await sendToAsk();
     await page.goto(`${toOpen}/${BOOK}`);
     await asks(page, "Anna", DAY, "Saved, and everybody with your link to ask can read it. Nobody gets a message about it, so tell somebody who would know.");
     await press(page, "Delete this question");
     await press(page, "Delete it");
     await expect(says(page)).toHaveText("Deleted.");
+    await page.goto("about:blank");
+    await page.goto(`${toAsk}/${BOOK}`);
+    await asks(page, "Marta", DAY);
+    await press(page, BACK);
+    await press(page, "Take it back");
+    await expect(says(page)).toHaveText(TAKEN_BACK);
+    await asks(page, "Marta", WEEK);
+    await page.reload();
+    await expect(theQuestion(page, WEEK).getByLabel("An answer")).toBeVisible();
+    await expect(page.getByRole("button", { name: BACK })).toHaveCount(0);
   });
 
   test.describe("on a phone", () => {
@@ -521,7 +613,7 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await asSomebody(page);
     await page.goto(toOpen);
     await expect(page).toHaveURL(toAsk);
-    await expect(article).toContainText("This is your map, as you sent it on 28 December 2026. Whoever has your link to ask can ask and answer here, and only you can delete.");
+    await expect(article).toContainText("This is your map, as you sent it on 28 December 2026. Whoever has your link to ask can ask and answer here, and you can also delete.");
     await expect(says(page)).toContainText(`New: Marta asks. ${DAY}`);
     await expect(inPicture(page, BOOK).locator(".mark.new")).toBeVisible();
     await expect(inPicture(page, FREE).locator(".mark:not(.new)")).toBeVisible(); // it came along, so they know it
@@ -580,6 +672,40 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await expect(theQuestion(page, DAY)).toContainText("Hour by hour.");
   });
 
+  test("reads that something is deleted when it is, also when the line breaks [system-map: arrows/keep-this-locked-map]", async ({ page, hub, sendToAsk }) => {
+    page.removeAllListeners("console"); // the browser says there that a line broke
+    const { toAsk, toOpen } = await sendToAsk();
+    await whoever(toAsk).asks(BOOK, "Marta", DAY);
+    let breaks = "before";
+    for (const how of ["before", "after"] as const) hub.break(how, Infinity, (method) => method === "DELETE" && breaks === how);
+    await page.goto(`${toOpen}/${BOOK}`);
+    const deletes = async () => {
+      await press(page, "Delete this question");
+      await press(page, "Delete it");
+    };
+    for (const _ of ["once", "and once more"]) {
+      await deletes();
+      await expect(theQuestion(page, DAY).getByRole("alert")).toHaveText("The hub doesn't answer. Look whether you are online, and try it again in a moment.");
+    }
+    breaks = "after"; // now it gets there, and nobody hears that
+    await deletes();
+    await expect(says(page)).toHaveText("Deleted.");
+    await expect(theQuestion(page, DAY)).toHaveCount(0);
+    expect((await whoever(toAsk).all()).map((q) => q.words)).toEqual(expect.not.arrayContaining([DAY]));
+  });
+
+  test("can take back what they have asked there also with the link that everybody has, in the same browser", async ({ page, context, watched, sendToAsk }) => {
+    const { toAsk, toOpen } = await sendToAsk();
+    await page.goto(`${toOpen}/${BOOK}`);
+    await asks(page, "Anna", DAY, "Saved, and everybody with your link to ask can read it. Nobody gets a message about it, so tell somebody who would know.");
+    const other = await context.newPage(); // it doesn't know that the map is theirs
+    watched(other);
+    await other.goto(`${toAsk}/${BOOK}`);
+    await press(other, BACK);
+    await press(other, "Take it back");
+    await expect(says(other)).toHaveText(TAKEN_BACK);
+  });
+
   test("sees the new version, when they have sent it and delete the question then", async ({ page, hub, mine, sendToAsk }) => {
     page.removeAllListeners("console"); // the browser says there that the hub says no
     const { address, toAsk, toOpen } = await sendToAsk();
@@ -634,6 +760,6 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await press(page, "How to read this map");
     await expect(page.getByRole("article")).toContainText(`the same link shows it. ${HOW}`);
     await page.goto((await mine.linkToOpen(address)).link);
-    await expect(page.getByRole("article")).toContainText("only you can delete");
+    await expect(page.getByRole("article")).toContainText("you can also delete");
   });
 });

@@ -35,6 +35,7 @@ const askedAt = ({ isTheirs }: ItsLink) =>
     ? "Saved, and everybody with your link to ask can read it. Nobody gets a message about it, so tell somebody who would know."
     : "Saved, and everybody with this link can read it. Nobody gets a message about it, so tell whoever has sent you the map.";
 const ANSWERED = "Saved.";
+const TAKEN_BACK = "You have taken your question back.";
 
 export function App() {
   const { all, trouble, askNow, ways } = useWiki();
@@ -72,8 +73,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
   const first = useMemo(() => new Map(lookedLast.map((q) => [q.id, q.answers.length])), [lookedLast]);
   const isWhole = wrong.length === 0;
   const here = useMemo<Here>(
-    () => ({ map, questions, shared, you, sent, toTry, link, ways, drawings, isWhole, open, question, part, isNew: (q) => q.answers.length > (first.get(q.id) ?? -1), lit, paper: null }),
-    [map, questions, shared, you, sent, toTry, link, ways, drawings, isWhole, open, question, part, first, lit],
+    () => ({
+      map, questions, shared, you, sent, toTry, link, ways, drawings, isWhole, open, question, part, lit, paper: null,
+      isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
+      isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
+    }),
+    [map, questions, shared, you, sent, toTry, link, ways, drawings, isWhole, open, question, part, lit, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -180,7 +185,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
       wasSeen(q.id);
       const now = await askNow();
       leave(page ? its : "/questions", TITLE, ".page");
-      heardOnly(q, now, "Deleted.");
+      heardOnly(q, now, link && !link.isTheirs ? TAKEN_BACK : "Deleted.");
     },
   };
   const hasWords = Object.values(words).some(Boolean);

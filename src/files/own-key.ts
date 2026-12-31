@@ -1,5 +1,6 @@
 // Somebody's own key: one file in their home folder, for everything that they send from this computer. And the links to ask that others have sent them,
-// because a key stands in each of those too. None of it stands in a project, so it can't get into git with one. What the texts mean, this part doesn't know.
+// because a key stands in each of those too, with the key for the tickets of what they have asked there. None of it stands in a project, so it can't get
+// into git with one. What the texts mean, this part doesn't know.
 
 import path from "node:path";
 import { codeOf, keepBeside, pause, textOf, writeDown } from "./keep.ts";
@@ -13,9 +14,13 @@ export type KeyFile = {
 };
 
 const ONLY_FOR_ME = 0o600;
+const linksIn = (home: string) => path.join(home, ".system-map-wiki-links");
 
-export function keyFileIn(home: string): KeyFile {
-  const place = path.join(home, ".system-map-wiki-key.json");
+export const keyFileIn = (home: string): KeyFile => keyFile(path.join(home, ".system-map-wiki-key.json"));
+/** The key from which the tickets for their questions are made, for what they ask at the links of others. It stands beside those links, and has nothing to do with their own one. */
+export const ticketsFileIn = (home: string): KeyFile => keyFile(path.join(linksIn(home), "tickets"));
+
+function keyFile(place: string): KeyFile {
   const read = () => textOf(place);
   const make = async (text: string) => {
     try {
@@ -33,6 +38,6 @@ export function keyFileIn(home: string): KeyFile {
 export type LinkFile = { read(): Promise<string | null>; keep(link: string): Promise<void> };
 
 export function linkFileIn(home: string, address: string): LinkFile {
-  const folder = path.join(home, ".system-map-wiki-links");
+  const folder = linksIn(home);
   return { read: () => textOf(path.join(folder, address)), keep: (link) => keepBeside(folder, address, link, ONLY_FOR_ME) };
 }

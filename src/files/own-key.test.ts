@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
-import { bringMap, keyFileIn, linkFileIn, openProject } from "./index.ts";
+import { bringMap, keyFileIn, linkFileIn, openProject, ticketsFileIn } from "./index.ts";
 
 const made: string[] = [];
 afterAll(() => made.forEach((f) => rmSync(f, { recursive: true, force: true, maxRetries: 5 })));
@@ -69,6 +69,14 @@ describe("a link to ask that somebody else has sent [system-map: arrows/where-is
     const home = empty();
     await linkFileIn(home, "6Tn4GkBybTYQUi2Vr2ZREa").keep("mine");
     expect(statSync(path.join(home, ".system-map-wiki-links/6Tn4GkBybTYQUi2Vr2ZREa")).mode & 0o777).toBe(0o600);
+  });
+  test("beside these links stands the key for the tickets, and it has nothing to do with somebody's own one", async () => {
+    const home = empty();
+    await linkFileIn(home, "6Tn4GkBybTYQUi2Vr2ZREa").keep("a link");
+    const file = ticketsFileIn(home);
+    expect(await file.read()).toBe(null);
+    expect([await file.make("the first"), await file.make("another"), await ticketsFileIn(home).read()]).toEqual(["the first", "the first", "the first"]);
+    expect([await keyFileIn(home).read(), path.dirname(file.place)]).toEqual([null, path.join(home, ".system-map-wiki-links")]);
   });
   test("the project knows only which map it is, beside the questions and never as one of them", async () => {
     const folder = empty();

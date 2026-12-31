@@ -7,7 +7,7 @@ import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
 export { handedOver };
-export { type KeyFile, keyFileIn, type LinkFile, linkFileIn } from "./own-key.ts";
+export { type KeyFile, keyFileIn, type LinkFile, linkFileIn, ticketsFileIn } from "./own-key.ts";
 export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
 export type { Texts } from "./texts.ts";
 

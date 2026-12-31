@@ -1,4 +1,4 @@
-// The questions at one place: what somebody asked, what people have said to it, a field to answer in, and a way to take the question away.
+// The questions at one place: what somebody asked, what people have said to it, a field to answer in, and a way to take the question away, for whoever may.
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -39,7 +39,8 @@ const inARow = (names: string[]) => [names.slice(0, -1).join(", "), names.at(-1)
 
 function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing }) {
   const here = useHere();
-  const { map, questions, ways, link } = here;
+  const { map, questions, ways, link, isMine } = here;
+  const isAlong = link?.along.has(q.id) === true;
   const first = inShort(q.words);
   const more = q.words.startsWith(first) ? q.words.slice(first.length).trim() : q.words; // what stands above already isn't said twice, when the words begin with it
   const isThere = questions.some((x) => x.id === q.id);
@@ -65,7 +66,8 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
               {ways && (canAsk(here) || doing.typed.words(q.id)) && <Reply q={q} ways={ways} doing={doing} />}
-              {ways && (!link || link.isTheirs) && (link?.along.has(q.id) ? <p className="quiet">{CAME_ALONG}</p> : <Delete q={q} ways={ways} doing={doing} />)}
+              {ways && (!link || link.isTheirs) && (isAlong ? <p className="quiet">{CAME_ALONG}</p> : <Away q={q} says={deleting(q)} ways={ways} doing={doing} />)}
+              {ways && link && !link.isTheirs && !isAlong && isMine(q) && <Away q={q} says={q.answers.length ? null : TAKING_BACK} ways={ways} doing={doing} />}
             </>
           )}
         </>
@@ -112,13 +114,23 @@ const TooLate = ({ isShut, words, onTaken }: { isShut: boolean; words: string; o
   </div>
 );
 
-/** It takes a second click, and that one says what goes with it. When somebody adds something in between, it begins again. */
-function Delete({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) {
+/** What the first click says, what somebody reads then, and the second click. */
+type Says = { first: string; then: string; second: string };
+
+const deleting = ({ who, answers: { length: n } }: Question): Says => ({
+  first: "Delete this question",
+  then: `${who} asked this${n ? `, and ${n === 1 ? "its answer goes" : `its ${n} answers go`} with it. What isn't on the map yet is lost.` : ". Nobody has answered yet."}`,
+  second: "Delete it",
+});
+const TAKING_BACK: Says = { first: "Take this question back", then: "You asked this in this browser, and nobody has answered yet. Somebody may have read it already.", second: "Take it back" };
+
+/** A question goes with a second click, and before that one stands what goes with it. When somebody adds something in between, it begins again. Without "says" it can't go any more. */
+function Away({ q, says, ways, doing }: { q: Question; says: Says | null; ways: Ways; doing: Doing }) {
   const answers = q.answers.length;
   const [read, setRead] = useState<number | null>(null); // how many answers stood there at the first click
   const [cannot, setCannot] = useState("");
   const [all, button, sentence] = [useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null), useRef<HTMLParagraphElement>(null)];
-  const isAsking = read === answers;
+  const isAsking = says !== null && read === answers;
   useEffect(() => {
     if (!isAsking) return;
     keyboardTo(sentence.current); // on the sentence and not on the button, so nobody deletes by pressing twice
@@ -136,6 +148,7 @@ function Delete({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) {
     setRead(null);
   };
 
+  if (!says && !cannot) return null;
   return (
     <div
       ref={all}
@@ -149,11 +162,11 @@ function Delete({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) {
       {isAsking ? (
         <>
           <p ref={sentence} tabIndex={-1}>
-            {q.who} asked this{answers ? `, and ${answers === 1 ? "its answer goes" : `its ${answers} answers go`} with it. What isn't on the map yet is lost.` : ". Nobody has answered yet."}
+            {says.then}
           </p>
           <p className="two">
             <button type="button" className="do" onClick={() => void remove()}>
-              Delete it
+              {says.second}
             </button>
             <button type="button" className="or" onClick={keep}>
               Keep it
@@ -161,17 +174,19 @@ function Delete({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) {
           </p>
         </>
       ) : (
-        <button
-          ref={button}
-          type="button"
-          className="plain"
-          onClick={() => {
-            setCannot("");
-            setRead(answers);
-          }}
-        >
-          Delete this question
-        </button>
+        says && (
+          <button
+            ref={button}
+            type="button"
+            className="plain"
+            onClick={() => {
+              setCannot("");
+              setRead(answers);
+            }}
+          >
+            {says.first}
+          </button>
+        )
       )}
       <Cannot says={cannot} />
     </div>

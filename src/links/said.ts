@@ -1,8 +1,9 @@
 // What people ask at a link, and answer there. Each piece is locked by itself, before it goes, and the hub keeps it beside the map. Whoever has the link to
-// ask can read all of it and add something. Only whoever has sent the map can delete. What the pieces mean, this part doesn't know.
+// ask can read all of it and add something. Whoever has sent the map can delete, and whoever has asked a question can take it back with the ticket for it, as
+// long as nobody has answered. What the pieces mean, this part doesn't know.
 
 import { removeSaid, say, saySeen, type Place, whatWasSaid } from "./hub.ts";
-import { madeOf } from "./keys.ts";
+import { madeOf, ticketFor } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
@@ -14,6 +15,9 @@ export const MOST_QUESTIONS = 100;
 /** One after the other. An answer that doesn't say where it goes is for the question that has just gone there. */
 export type Step = { question: string } | { answer: string; to?: string } | { remove: string; answers: number };
 
+/** A step before it goes. Only a question has a ticket. */
+type Ready = { ticket: string | undefined } & ({ at: string; text: string; locked: Uint8Array<ArrayBuffer> } | { remove: string; answers: number });
+
 export type AtTheLink = {
   /** Everything that was said there. "seen" is only for whoever has sent the map: up to this number they have seen it. Null: nobody can ask with this link any more. */
   read(): Promise<{ pieces: Piece[]; seen?: number } | null>;
@@ -23,12 +27,14 @@ export type AtTheLink = {
   saw(nth: number): Promise<void>;
 };
 
-export function atTheLink({ hub, address, asks, deletes }: Link): AtTheLink {
+/** "ownKey" gives a key of whoever asks here, and the tickets for their questions are made from it. Nobody is asked for it before it is needed. Without one there are no tickets. */
+export function atTheLink({ hub, address, asks, deletes }: Link, ownKey?: () => string | Promise<string>): AtTheLink {
   if (!asks) throw new Error("With this link nobody can ask.");
   const place: Place = { hub: { address: hub }, kind: "questions", address };
   const made = madeOf(asks);
   /** Whoever has sent the map comes as that, so their own words aren't new to them. */
   const proof = async () => deletes ?? (await made).proof;
+  const ticket = async (question: string) => ownKey && ticketFor(await ownKey(), address, question);
 
   return {
     async read() {
@@ -45,16 +51,16 @@ export function atTheLink({ hub, address, asks, deletes }: Link): AtTheLink {
       const { opens } = await made;
       let question = "";
       // locked before the first one goes, so nothing goes when one of them is too long
-      const ready = await Promise.all(steps.map((step) => {
-        if ("remove" in step) return step;
+      const ready = await Promise.all(steps.map(async (step): Promise<Ready> => {
+        if ("remove" in step) return { ...step, ticket: deletes ? undefined : await ticket(step.remove) };
         const name = byChance(KEY);
         const [at, text] = "question" in step ? [(question = name), step.question] : [`${step.to ?? question}/${name}`, step.answer];
-        return lock(text, opens, at, A_PIECE).then((locked) => ({ at, text, locked }));
+        return { at, text, locked: await lock(text, opens, at, A_PIECE), ticket: "question" in step ? await ticket(name) : undefined };
       }));
       let now = [...pieces];
       for (const step of ready) {
-        if ("locked" in step) now.push({ nth: await say(place, await proof(), step.at, step.locked), at: step.at, text: step.text });
-        else if (await removeSaid(place, await proof(), step.remove, step.answers)) now = now.filter(({ at }) => at.split("/")[0] !== step.remove);
+        if ("locked" in step) now.push({ nth: await say(place, await proof(), step.at, step.locked, step.ticket), at: step.at, text: step.text });
+        else if (await removeSaid(place, await proof(), step.remove, step.answers, step.ticket)) now = now.filter(({ at }) => at.split("/")[0] !== step.remove);
         else return null;
       }
       return now;

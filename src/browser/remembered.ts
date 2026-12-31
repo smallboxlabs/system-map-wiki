@@ -2,13 +2,14 @@
 // about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
 
 import type { Question } from "../core/index.ts";
-import type { Link } from "../links/index.ts";
+import { isKey, type Link, newKey } from "../links/index.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
 export type Mine = Pick<Question, "id" | "at" | "words"> & { seen?: boolean };
 
 const MOST = 100;
 const NAME = "system-map-wiki: name";
+const OWN = "system-map-wiki: own key";
 const asked = (where: string) => `system-map-wiki: asked at ${where}`;
 
 let isOff = false;
@@ -65,6 +66,15 @@ export function seenHere(link: Link): number | null {
   return typeof nth === "number" ? nth : null;
 }
 export const keepSeen = (link: Link, nth: number): void => keep(at("seen", link), nth);
+
+let own = "";
+/** The key of whoever asks in this browser. The tickets for their questions are made from it, and it goes nowhere. Where a browser remembers nothing, it is there as long as the page is. */
+export function ownKeyHere(): string {
+  const kept = get(OWN);
+  own = isKey(kept) ? kept : own || newKey();
+  keep(OWN, own);
+  return own;
+}
 
 /** The proof to delete, for whoever has sent the map. It is there only for this window. */
 export function proofHere(link: Link): string | undefined {

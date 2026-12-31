@@ -15,7 +15,7 @@ const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-sr
 /** "why" stands there when somebody has reported it, and it was taken away. */
 type There = { locked: Buffer; opened: number; why?: string };
 /** What people ask at a map: who may ask and who may delete (the hashes of their proofs), and every piece in the order in which it came. */
-type Asking = { asks: string; deletes: string; last: number; seen: number; said: { nth: number; at: string; locked: Buffer }[] };
+type Asking = { asks: string; deletes: string; last: number; seen: number; said: { nth: number; at: string; locked: Buffer; /** The hash of the ticket with which whoever has asked it takes it back. */ ticket?: string }[] };
 /** Something that goes wrong on the way: before the hub has heard anything, or after it has done it and before anybody hears that. */
 export type Breaks = "before" | "after";
 
@@ -105,14 +105,17 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const [hash, gone] = [sha256(proof), { cannot: "This question isn't there any more." }];
     if (!its || ![its.asks, its.deletes].includes(hash)) return [404, { cannot: "Nobody can ask at this map with this link." }];
     const isSender = hash === its.deletes;
-    if (method === "GET") return [200, { said: its.said.map((s) => ({ ...s, locked: s.locked.toString("base64") })), ...(isSender && { seen: its.seen }) }];
-    if (method !== "PUT" && !isSender) return [403, { cannot: "Only whoever has sent this map can do that." }];
+    if (method === "GET") return [200, { said: its.said.map(({ nth, at, locked }) => ({ nth, at, locked: locked.toString("base64") })), ...(isSender && { seen: its.seen }) }];
+    if (seen && !isSender) return [403, { cannot: "Only whoever has sent this map can do that." }];
     if (seen) return (its.seen = Math.max(its.seen, Math.min(Number(seen), its.last))), [200, {}];
     const [question, answer] = name!.split("/");
     const answers = its.said.filter((s) => s.at.startsWith(`${question}/`)).length;
     const isThere = its.said.some((s) => s.at === question);
     if (method === "DELETE") {
       if (!isThere) return [404, gone];
+      const ticket = its.said.find((s) => s.at === question)!.ticket;
+      if (!isSender && (!ticket || ticket !== sha256(String(headers["hub-ticket"])))) return [403, { cannot: "Only whoever has sent this map, or has asked this question, can take it away." }];
+      if (!isSender && answers) return [412, { cannot: "Somebody has answered, so this question stays." }];
       if (headers["if-match"] && headers["if-match"] !== `"${answers}"`) return [412, { cannot: "Something was said there since you have read it." }];
       its.said = its.said.filter((s) => s.at.split("/")[0] !== question);
       return [200, {}];
@@ -123,7 +126,8 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (body.length > 16 * 1024) return [413, { cannot: "This is too long for a question or an answer." }];
     if (!answer && its.said.filter((s) => !s.at.includes("/")).length >= 100) return [409, { cannot: "A hundred questions are open at this map. As soon as one of them is resolved, there is room for the next." }];
     if (isSender && its.seen === its.last) its.seen++;
-    its.said.push({ nth: ++its.last, at: name!, locked: body });
+    const ticket = answer ? undefined : headers["hub-takes-back"];
+    its.said.push({ nth: ++its.last, at: name!, locked: body, ...(typeof ticket === "string" && { ticket }) });
     return [200, { nth: its.last }];
   }
 

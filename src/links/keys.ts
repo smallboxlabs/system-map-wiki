@@ -44,6 +44,12 @@ export const asksAt = async (own: string, name: string, nth: number): Promise<{ 
 /** What everybody makes who has a link to ask: the key for what people say there, and the proof that they have this link. */
 export const madeOf = async (asks: string): Promise<{ opens: string; proof: string }> => ({ opens: await madeFrom(asks, "opens questions", KEY, KEY), proof: await madeFrom(asks, "asks", OWN, KEY) });
 
+/**
+ * The ticket for one question at a link: whoever has asked it takes it back with that. "own" is a key of theirs, wherever they have asked, and "question" the
+ * name at which it stands. The hub gets a hash of it, and sees the ticket itself only when somebody uses it.
+ */
+export const ticketFor = (own: string, address: string, question: string): Promise<string> => madeFrom(own, `takes back questions/${address}/${question}`, OWN);
+
 /** The short name of something that was never sent before. */
 export const newName = (): string => byChance(KEY).slice(-SHORT);
 /** The short name of the list of what somebody has sent. */

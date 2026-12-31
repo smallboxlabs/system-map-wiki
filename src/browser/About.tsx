@@ -33,7 +33,7 @@ function whereItComesFrom({ sent, toTry, link }: Here): string {
   const its = `Somebody has sent this map, as it was on ${day}. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI`;
   if (toTry) return `${its}, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does.`;
   if (link?.is === "shut") return `${its}, and make a PDF. ${whyShut(link)}`;
-  if (link) return `${its}, make a PDF, ask and answer. Everybody who has this link can do the same, under any name, and nobody checks it. When the map has the answer, whoever has sent it deletes the question.`;
+  if (link) return `${its}, make a PDF, ask and answer. Everybody who has this link can do the same, under any name, and nobody checks it. As long as nobody has answered, you can take a question of your own back, in this browser. When the map has the answer, whoever has sent it deletes the question.`;
   return `${its}, and make a PDF. Nobody can change anything here.${IS_SENT ? " To ask something, you need a link to ask from whoever has sent it." : ""}`;
 }
 

@@ -19,7 +19,9 @@ What the hub keeps is a locked map, and beside it what people have asked at its 
   - Why no more: a limit can be raised on any day. When it goes down, some maps can't be changed any more.
 - Each question and each answer is a piece of its own, and is locked by itself. Only those with the link to ask can put one there, or see what stands there. They show it with a proof that is made from that link. And there is no such link before whoever has sent the map has allowed that.
 - Nobody can change or replace what somebody has asked or answered, also not whoever has sent the map.
-- Only whoever has sent the map can take a question away. Its answers go with it. When somebody has answered since they read it, it stays, and they hear that.
+- Whoever has sent the map can take a question away. Its answers go with it. When somebody has answered since they read it, it stays, and they hear that.
+- Whoever has asked a question can take it back, as long as nobody has answered. They show a ticket for it, and nobody has to know who they are. The hub only knows which ticket fits which question. Each has another one, so none of them says which questions come from the same person.
+- Nobody else can take one away.
 - A new version of the map changes nothing about its questions. When the map is taken back, or its time is over, they go with it.
 - A hundred questions can be open at one map. As soon as one is resolved, there is room for the next. All of them together, with their answers, can have 256 kB.
   - Why there is an end: it is a place where questions are resolved, and no collection of them.

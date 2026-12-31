@@ -2,7 +2,7 @@
 
 import type { Kind } from "./keys.ts";
 import { LETTERS } from "./letters.ts";
-import { LARGER, MOST_BYTES, versionOf } from "./lock.ts";
+import { LARGER, MOST_BYTES, utf8, versionOf } from "./lock.ts";
 
 export type Hub = {
   /** "https://systemmapwiki.me" */
@@ -156,17 +156,17 @@ function aPiece(x: unknown): Said[] {
   }
 }
 
-/** Puts one piece there, under a name that nothing else has, and gives its number. */
-export async function say(place: Place, proof: string, at: string, locked: Uint8Array<ArrayBuffer>): Promise<number> {
-  const answer = await ask("PUT", place, { proof, locked }, `/${at}`);
+/** Puts one piece there, under a name that nothing else has, and gives its number. With "ticket" somebody can take this question back later. The hub gets only a hash of it. */
+export async function say(place: Place, proof: string, at: string, locked: Uint8Array<ArrayBuffer>, ticket?: string): Promise<number> {
+  const answer = await ask("PUT", place, { proof, locked, ...(ticket && { headers: { "Hub-Takes-Back": await versionOf(utf8(ticket)) } }) }, `/${at}`);
   if (!answer.ok) throw await whyNot(answer, place);
   const { nth } = (await answer.json().catch(() => ({}))) as { nth?: unknown };
   return typeof nth === "number" ? nth : Infinity; // it is the last one, whatever its number is
 }
 
-/** Deletes a question with its answers, as long as it has so many. Says whether it is gone: not when somebody has answered since. */
-export async function removeSaid(place: Place, proof: string, question: string, answers: number): Promise<boolean> {
-  const answer = await ask("DELETE", place, { proof, headers: { "If-Match": `"${answers}"` } }, `/${question}`);
+/** Deletes a question with its answers, as long as it has so many. Says whether it is gone: not when somebody has answered since. Whoever hasn't sent the map needs the ticket for it. */
+export async function removeSaid(place: Place, proof: string, question: string, answers: number, ticket?: string): Promise<boolean> {
+  const answer = await ask("DELETE", place, { proof, headers: { "If-Match": `"${answers}"`, ...(ticket && { "Hub-Ticket": ticket }) } }, `/${question}`);
   if (answer.status === 412) return false;
   if (!answer.ok && answer.status !== 404) throw await whyNot(answer, place);
   return true;

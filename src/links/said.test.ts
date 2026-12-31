@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { atTheLink, type Link, type Mine, newKey, openLink, readLink, type Sent, whatIsMine } from "./index.ts";
-import { asksAt, listName, madeOf, theirs } from "./keys.ts";
+import { asksAt, listName, madeOf, theirs, ticketFor } from "./keys.ts";
 import { byChance, inBytes, KEY, OWN } from "./letters.ts";
 import { linkTo } from "./link.ts";
 import { lock, unlock } from "./lock.ts";
@@ -238,7 +238,7 @@ describe("whoever has sent the map [system-map: arrows/this-is-on-the-map-now]",
     const { asks, sender } = await sends();
     const question = await says(asks, QUESTION);
     await says(asks, ANSWER, question);
-    await expect(deletes(asks, question, 1)).rejects.toThrow("Only whoever has sent this map can do that.");
+    await expect(deletes(asks, question, 1)).rejects.toThrow("Only whoever has sent this map, or has asked this question, can take it away.");
     expect(await deletes(sender, question, 0)).toBe(false); // somebody has answered since
     expect(await textsOf(asks)).toEqual([QUESTION, ANSWER]);
     expect(await deletes(sender, question, 1)).toBe(true);
@@ -273,10 +273,67 @@ describe("whoever has sent the map [system-map: arrows/this-is-on-the-map-now]",
   });
 });
 
+describe("whoever has asked something [system-map: arrows/here-is-my-question, arrows/keep-this-locked-map, parts/links]", () => {
+  const ONLY_THEY = "Only whoever has sent this map, or has asked this question, can take it away.";
+  /** Two people with the same link, each with a key of their own. */
+  async function twoPeople() {
+    const { at, toAsk, asks, sender } = await sends();
+    const [martas, bens] = [newKey(), newKey()];
+    const comes = (key: string) => atTheLink(linkIn(toAsk), () => key);
+    return { at, asks, sender, martas, marta: comes(martas), ben: comes(bens), again: () => comes(martas) };
+  }
+
+  test("can take it back, also when they come again, and nobody else can", async () => {
+    const { asks, marta, ben, again } = await twoPeople();
+    const [question, other] = [await says(marta, QUESTION), await says(ben, ANOTHER)];
+    for (const [who, its] of [[ben, question], [asks, question], [marta, other]] as const) await expect(deletes(who, its, 0)).rejects.toThrow(ONLY_THEY);
+    expect(await textsOf(asks)).toEqual([QUESTION, ANOTHER]);
+    expect(await deletes(again(), question, 0)).toBe(true);
+    expect(await textsOf(asks)).toEqual([ANOTHER]);
+    expect(await deletes(again(), question, 0)).toBe(true); // it is gone, also when it was gone before
+  });
+
+  test("can't any more when somebody has answered, because that would go with it. Whoever has sent the map still can", async () => {
+    const { asks, sender, marta, ben } = await twoPeople();
+    const question = await says(marta, QUESTION);
+    await says(ben, ANSWER, question);
+    for (const answers of [0, 1]) expect([answers, await deletes(marta, question, answers)]).toEqual([answers, false]);
+    expect(await textsOf(asks)).toEqual([QUESTION, ANSWER]);
+    expect(await deletes(sender, question, 1)).toBe(true);
+  });
+
+  test("tells the hub nothing about who they are, and not that two questions are from the same person", async () => {
+    const { at, marta, martas } = await twoPeople();
+    const [one, two] = [await says(marta, QUESTION), await says(marta, ANOTHER)];
+    await says(marta, ANSWER, two);
+    const puts = hub.heard.filter((h) => h.method === "PUT" && h.path.startsWith(`/api/questions/${at}/`)).map((h) => h.headers["hub-takes-back"]);
+    expect(puts).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/), expect.stringMatching(/^[0-9a-f]{64}$/), undefined]); // an answer has none
+    expect(puts[0]).not.toBe(puts[1]);
+    const tickets = await Promise.all([one, two].map((question) => ticketFor(martas, at, question)));
+    const all = () => JSON.stringify(hub.heard.map(({ url, headers, body }) => [url, headers, body.toString("latin1")]));
+    for (const secret of [martas, ...tickets]) expect(all()).not.toContain(secret);
+    await deletes(marta, one, 0);
+    expect([martas, ...tickets].map((secret) => all().includes(secret))).toEqual([false, true, false]); // only the one that they have shown
+  });
+
+  test("needs no key to answer, and whoever has sent the map none to delete. Without one there is no ticket", async () => {
+    const { at, toAsk, asks } = await sends();
+    const never = () => Promise.reject(new Error("nobody needs a key for this"));
+    const [sender, reader] = [(await mine.linkToOpen(at)).link, toAsk].map((link) => atTheLink(linkIn(link), never));
+    const question = await says(asks, QUESTION);
+    expect(hub.heard.at(-1)!.headers).not.toHaveProperty("hub-takes-back");
+    await says(reader!, ANSWER, question);
+    expect(await textsOf(reader!)).toEqual([QUESTION, ANSWER]);
+    expect(await deletes(sender!, question, 1)).toBe(true);
+    for (const who of [sender!, reader!]) await expect(says(who, QUESTION)).rejects.toThrow("nobody needs a key for this");
+    expect(await textsOf(asks)).toEqual([]);
+  });
+});
+
 describe("the line breaks", () => {
   test("wherever it does, what somebody says stands there once, and what goes is gone", async () => {
     for (const how of ["before", "after"] as const) {
-      const { at, asks, sender } = await sends();
+      const { at, toAsk, asks, sender } = await sends();
       const once = () => hub.break(how, 1, isAbout);
       once();
       const question = await says(asks, QUESTION);
@@ -286,7 +343,12 @@ describe("the line breaks", () => {
       expect([how, await textsOf(asks)]).toEqual([how, [QUESTION, ANSWER]]);
       once();
       expect([how, await deletes(sender, question, 1)]).toEqual([how, true]);
-      expect([how, await textsOf(asks), hub.asking.get(`maps/${at}`)!.last]).toEqual([how, [], 2]);
+      const marta = atTheLink(linkIn(toAsk), () => own);
+      once();
+      const hers = await says(marta, ANOTHER);
+      once();
+      expect([how, await deletes(marta, hers, 0)]).toEqual([how, true]);
+      expect([how, await textsOf(asks), hub.asking.get(`maps/${at}`)!.last]).toEqual([how, [], 3]);
     }
   });
 
