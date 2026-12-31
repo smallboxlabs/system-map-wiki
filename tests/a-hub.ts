@@ -6,20 +6,22 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
+import { ALL, EVERYBODY, holds, isAList, type Line, MAY, NAME, type OnTheList, type Who, whoShows, whyNotAdded } from "./who-gets-in.ts";
 
 const MOST = 128 * 1024;
 const KINDS: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain" };
 /** The page may ask its own hub, and nobody else. */
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-/** One way in to a map, as it was sent. */
-export type Line = { way: string; kind: string; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string };
+export type { Line } from "./who-gets-in.ts";
 /** One question, or one answer: by which way it came, and with which key it is locked. "ticket" is the hash of the one with which whoever has asked it takes it back. */
 type Said = { nth: number; at: string; way: string; lock: number; locked: Buffer; ticket?: string };
 /** What stands at an address. "why" stands there when somebody has reported it, and it was taken away. A map without any "changes" was sent before there were lists. */
 export type There = {
   locked: Buffer; opened: number; why?: string; number: number; lock: number; changes: number; isDue: boolean; last: number;
-  ways: (Line & { lock: number; came: number; seen: number })[]; said: Said[];
+  ways: OnTheList[]; said: Said[];
+  /** The names of people on the list. One stays as long as something stands there that they have said. */
+  names: { way: string; lock: number; name: string }[];
 };
 /** Something that goes wrong on the way: before the hub has heard anything, or after it has done it and before anybody hears that. */
 export type Breaks = "before" | "after";
@@ -28,8 +30,8 @@ export type Hub = {
   address: string;
   /** Everything that stands there now: "maps/7Fq..." */
   there: Map<string, There>;
-  /** The maps that were taken back. Nothing can stand at their addresses any more. */
-  gone: Set<string>;
+  /** The maps that were taken back, and what their last owner has shown. Nothing can stand at their addresses any more. */
+  gone: Map<string, string>;
   /** Every request, in the order in which it came. */
   heard: { method: string; path: string; /** As it came, with everything behind the path. */ url: string; headers: IncomingMessage["headers"]; body: Buffer }[];
   /** The next requests that "which" is true for break off like this. What comes back ends it before that. */
@@ -48,7 +50,7 @@ export const sha256 = (what: string | Buffer) => createHash("sha256").update(wha
 export const etagOf = (locked: Buffer) => `"${sha256(locked)}"`;
 const today = () => Math.floor(Date.now() / 86_400_000);
 /** Something that stands there as it did before there were lists of who gets in. */
-export const asBefore = (locked: Buffer): There => ({ locked, opened: 0, number: 1, lock: 0, changes: 0, isDue: false, last: 0, ways: [], said: [] });
+export const asBefore = (locked: Buffer): There => ({ locked, opened: 0, number: 1, lock: 0, changes: 0, isDue: false, last: 0, ways: [], said: [], names: [] });
 
 /** What a hub had on some day, as it is kept in tests/sent. Without "whoGetsIn" it is from before there were lists. */
 export type KeptThere = { address: string; standsAt: Record<string, string>; whoGetsIn?: Omit<There, "locked" | "opened" | "said"> & { said: (Omit<There["said"][number], "locked"> & { locked: string })[] } };
@@ -56,6 +58,13 @@ export type KeptThere = { address: string; standsAt: Record<string, string>; who
 export function standsAgain(hub: Hub, { address, standsAt, whoGetsIn }: KeptThere): void {
   for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, asBefore(Buffer.from(locked, "base64")));
   if (whoGetsIn) Object.assign(hub.there.get(`maps/${address}`)!, structuredClone(whoGetsIn), { said: whoGetsIn.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })) });
+}
+
+/** From now on this hub answers in the place of another one, so that something can be made or opened under that name. What comes back ends it. */
+export function answersFor(hub: Hub, address: string): () => void {
+  const before = globalThis.fetch;
+  globalThis.fetch = (where, init) => before(String(where).replace(address, hub.address), init);
+  return () => void (globalThis.fetch = before);
 }
 
 /** An address says itself whose it is: docs/links.md, "The keys". It is worked out here once more, so a mistake in the app doesn't fit itself. */
@@ -67,10 +76,6 @@ export function fits(address: string, proof: string): boolean {
   }
   return address.length === 22;
 }
-
-/** What somebody may do at a map: docs/links.md, "Who gets in". */
-const MAY = { read: 1, ask: 2, change: 4, delete: 32, manage: 64, clear: 256 };
-const ALL = 511;
 
 type Headers = IncomingMessage["headers"];
 type Says = [status: number, what: object | Buffer, headers?: Record<string, string>];
@@ -87,7 +92,12 @@ const OTHER_KEY = no(412, "The map has another key by now. Read it again.");
 const NO_LIST = no(400, "This is no list that the hub could keep.");
 const GONE = no(404, "This question isn't there any more.");
 const NOBODY_HERE = no(405, "Nobody can do that here.");
-const NAME = `[${LETTERS}]{22}`;
+const NO_WAY_IN = no(400, "This is no way in that the hub could keep.");
+const SAME_NAME = no(409, "Something else has this name already.");
+const USED = no(410, "Somebody has said yes to this invitation already, so it opens nothing any more.");
+const IS_THEIRS = no(409, "This map belongs to you already.");
+const cannot = ({ kind }: Pick<Who, "kind">, what: string) =>
+  no(403, kind === "invitation" ? "This is an invitation. It opens the map as soon as somebody has said yes to it." : kind === "person" ? `You can't ${what}. Whoever looks after the list of this map can allow it.` : `With this link nobody can ${what}.`);
 const PLACE = new RegExp(`^/api/(maps|lists|questions)/(${NAME})((?:/[^/]+)*)$`);
 const proofIn = (headers: Headers) => new RegExp(`^Bearer ([${LETTERS}]{44})$`).exec(headers.authorization ?? "")?.[1];
 
@@ -123,17 +133,9 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
   }
 
   /** Nobody comes in any more by a way whose last day is over. */
-  const thatHold = ({ ways }: There) => ways.filter(({ until }) => until === null || until >= today());
-
-  /** Who comes to a map, and what they may do there: docs/links.md, "What the hub is asked". Whoever isn't let in hears the same as where nothing stands. */
-  type Who = { way: string; belongs: string; kind: string; may: number; box: string; its: There["ways"][number] | null };
-  function whoComes(is: There, proof: string | undefined): Who | null {
-    if (!is.changes) return { way: "", belongs: "", kind: "link", may: MAY.read, box: "", its: null };
-    const holds = thatHold(is);
-    const way = holds.find((w) => w.proof === sha256(proof ?? ""));
-    const whose = holds.find((w) => w.way === way?.belongs);
-    return way && whose ? { way: way.way, belongs: way.belongs, kind: way.kind, may: way.may & whose.may, box: way.box, its: whose } : null;
-  }
+  const thatHold = ({ ways }: There) => ways.filter((w) => holds(w, today()));
+  /** Who comes to a map, and what they may do there. Whoever isn't let in hears the same as where nothing stands. */
+  const whoComes = (is: There, proof: string | undefined) => (is.changes ? whoShows(is.ways, sha256(proof ?? ""), today()) : EVERYBODY);
 
   function act(method: string, where: string, headers: Headers, body: Buffer): Says {
     const [, kind, address, more = ""] = PLACE.exec(where) ?? [];
@@ -143,7 +145,10 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (kind === "lists" || (older && !more)) return atAPacket(method, at, { proof, isTheirs, headers, body });
     if (is?.why) return no(410, is.why);
     const who = is ? whoComes(is, proof) : null;
-    const its = { is, who, proof, isTheirs, headers, body, address, at };
+    const its = { is, who, proof, isTheirs, headers, body, at };
+    if (more === "/yes") return saysYes(method, its);
+    if (!who && is?.ways.some((w) => w.was === sha256(proof ?? ""))) return USED;
+    if (who?.kind === "invitation" && more !== "/ways") return cannot(who, "");
     if (kind === "questions") return askAt(method, more, its);
     if (more === "/opened") return is && who ? (is.opened++, yes()) : NOTHING;
     if (more === "/ways") return atTheList(method, its);
@@ -168,8 +173,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     return yes({ room: 99 }, { ETag: etagOf(body) });
   }
 
-  type Comes = { is: There | undefined; who: Who | null; proof: string | undefined; isTheirs: boolean; headers: Headers; body: Buffer; address: string; at: string };
-  const cannot = (what: string) => no(403, `With this link nobody can ${what}.`);
+  type Comes = { is: There | undefined; who: Who | null; proof: string | undefined; isTheirs: boolean; headers: Headers; body: Buffer; at: string };
   const hasNoPass = (headers: Headers) => pass !== "" && headers["hub-pass"] !== pass;
 
   function atAMap(method: string, { is, who, proof, isTheirs, headers, body, at }: Comes): Says {
@@ -185,12 +189,11 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (isLook) return [200, is.locked, its];
     if (method === "DELETE") {
       if (!is.changes && !isTheirs) return NOT_THEIRS;
-      if (is.changes && !(who.may & MAY.delete)) return cannot("take the map back");
-      return hub.there.delete(at), hub.gone.add(at), yes();
+      if (is.changes && !(who.may & MAY.delete)) return cannot(who, "take the map back");
+      return hub.there.delete(at), hub.gone.set(at, is.ways.find((w) => w.kind === "owner")?.proof ?? sha256(proof!)), yes();
     }
     if (method !== "PUT") return NOBODY_HERE;
-    if (!(who.may & MAY.change)) return cannot("change the map");
-    if (hasNoPass(headers)) return NO_PASS;
+    if (!(who.may & MAY.change)) return cannot(who, "change the map");
     if (body.length > MOST) return TOO_LARGE;
     const [instead, number] = [headers["if-match"], Number(headers["hub-number"])];
     if (!instead || !number) return no(400, "This has to say which number it has, and which version it takes the place of.");
@@ -200,21 +203,33 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     return Object.assign(is, { locked: body, number, changes: is.changes + 1 }), yes({ room: 99 });
   }
 
-  /** Who gets in: all of it at once, with the map. */
+  /** The lines of a list, as somebody reads them. */
+  const linesOf = (is: There, whose: string | null) =>
+    thatHold(is).filter((w) => whose === null || w.way === whose || w.by === whose).map(({ seen: _, was: __, ...w }) => {
+      const name = is.names.find((n) => n.way === w.way);
+      const questions = is.said.filter((s) => s.way === w.way && !s.at.includes("/")).length;
+      return { ...w, place: w.place ?? null, answer: w.answer ?? null, used: w.used ?? null, takes: w.takes ? 1 : 0, name: name?.name ?? null, nameLock: name?.lock ?? null, questions };
+    });
+  const called = (is: There, { way, name }: Line, lock: number) => void (name && (is.names = [...is.names.filter((n) => n.way !== way), { way, lock, name }]));
+
+  /** Who gets in: all of it at once, with the map. Whoever doesn't look after the list gets their own line, and the ones that they have made. */
   function atTheList(method: string, { is, who, proof, isTheirs, headers, body, at }: Comes): Says {
     if (method === "GET") {
-      if (!is && isTheirs && hub.gone.has(at)) return TAKEN_BACK;
+      if (!is && proof && hub.gone.get(at) === sha256(proof)) return TAKEN_BACK;
       if (!is || !who) return NOTHING;
       if (!is.changes && !isTheirs) return proof ? NOT_THEIRS : NO_PROOF;
-      if (is.changes && !(who.may & MAY.manage)) return cannot("see who gets in");
-      const ways = thatHold(is).map(({ seen: _, ...way }) => ({ ...way, questions: is.said.filter((s) => s.way === way.way && !s.at.includes("/")).length }));
-      return yes({ version: sha256(is.locked), number: is.number, lock: is.lock, isDue: is.isDue, ways, locks: [...new Set(is.said.map((s) => s.lock))].sort((a, b) => a - b) }, { ETag: `"${is.changes}"` });
+      const [isAll, it] = [!is.changes || (who.may & MAY.manage) !== 0, { version: sha256(is.locked), number: is.number, lock: is.lock }];
+      if (who.kind === "invitation") return yes({ lock: is.lock, gets: who.gets, ways: linesOf(is, who.way) });
+      if (!isAll && who.kind !== "person") return cannot(who, "see who gets in");
+      if (!isAll) return yes({ ...it, way: who.way, may: who.may, ways: linesOf(is, who.way) });
+      const locks = [...new Set([...is.said, ...is.names].map((s) => s.lock))].sort((a, b) => a - b);
+      return yes({ ...it, ...(is.changes && { way: who.way, may: who.may }), isDue: is.isDue, ways: linesOf(is, null), locks }, { ETag: `"${is.changes}"` });
     }
     if (method !== "PUT") return NOBODY_HERE;
     if (!proof) return NO_PROOF;
     if (is?.changes ? !who : !isTheirs) return is?.changes ? NOTHING : NOT_THEIRS;
-    if (is?.changes && !(who!.may & MAY.manage)) return cannot("change who gets in");
-    if (hasNoPass(headers)) return NO_PASS;
+    if (is?.changes && !(who!.may & MAY.manage)) return cannot(who!, "change who gets in");
+    if (!is && hasNoPass(headers)) return NO_PASS; // it is for new maps. Whoever is on a list was let in by somebody who had it
     const { number, lock, locked, ways } = JSON.parse(body.toString()) as { number: number; lock: number; locked: string; ways: Line[] };
     const [bytes, instead] = [Buffer.from(locked, "base64"), headers["if-none-match"] === "*" ? null : headers["if-match"]];
     if (bytes.length > MOST) return TOO_LARGE;
@@ -223,26 +238,19 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (is?.locked.equals(bytes) && is.lock === lock && is.changes === changes) return yes(); // the answer got lost on its way
     if (instead === null ? is : is?.changes !== changes - 1) return NEWER;
     if (!is && hub.gone.has(at)) return TAKEN_BACK;
-    if ((is && (number < is.number || lock <= is.lock)) || !isAList(ways, is?.ways ?? [], sha256(proof))) return NO_LIST;
+    const comes = is?.changes ? who! : { kind: "owner", may: ALL, way: "" };
+    if ((is && (number < is.number || lock <= is.lock)) || !isAList(ways, is?.ways ?? [], comes, sha256(proof), today())) return NO_LIST;
     const before = new Map(is?.ways.map((w) => [w.way, w]));
-    hub.there.set(at, {
+    const next: There = {
       ...(is ?? asBefore(bytes)), locked: bytes, number, lock, changes, isDue: false,
-      ways: ways.map((w) => ({ ...w, lock, came: before.get(w.way)?.came ?? changes, seen: before.get(w.way)?.seen ?? 0 })),
-    });
+      ways: ways.map(({ name: _, ...w }) => {
+        const { came = changes, seen = 0, was, takes = false } = before.get(w.way) ?? {};
+        return { ...w, lock, came, seen, ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
+      }),
+    };
+    for (const w of ways) called(next, w, lock);
+    hub.there.set(at, next);
     return yes({ room: 99 });
-  }
-
-  /** What a way in is never changes. One that has sent the map is there, and no window: those end with a new key. */
-  function isAList(next: Line[], now: Line[], proof: string): boolean {
-    const [owner, ...others] = next.filter((w) => w.kind === "owner");
-    const isWhole = (w: Line) => [w.way, w.belongs, w.by].every((name) => new RegExp(`^${NAME}$`).test(name)) && /^[0-9a-f]{64}$/.test(w.proof) && w.box !== "" && w.box.length <= 4000 && w.card !== "" && w.card.length <= 2000;
-    if (!owner || others.length || next.length > 200 || new Set(next.map((w) => w.way)).size < next.length || !next.every(isWhole)) return false;
-    if (now.length ? now.find((w) => w.kind === "owner")!.way !== owner.way : owner.proof !== proof) return false;
-    return next.every((w) => {
-      const before = now.find((b) => b.way === w.way);
-      const isTheSame = !before || (["kind", "belongs", "by", "proof"] as const).every((what) => before[what] === w[what]);
-      return isTheSame && w.belongs === w.way && (w.kind === "owner" ? w.may === ALL && w.until === null : w.kind === "link" && [1, 3].includes(w.may) && w.by === owner.way);
-    });
   }
 
   /** One way in more, or one less. */
@@ -250,27 +258,62 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (method !== "PUT" && method !== "DELETE") return NOBODY_HERE;
     if (!proof) return NO_PROOF;
     if (!is || !who) return NOTHING;
-    if (!(who.may & MAY.manage)) return cannot("change who gets in");
+    const isOne = who.kind === "owner" || who.kind === "person";
+    if (!isOne) return cannot(who, "change who gets in");
     const same = is.ways.find((w) => w.way === way);
+    const manages = (who.may & MAY.manage) !== 0;
     if (method === "DELETE") {
-      if (same?.kind === "owner") return no(403, "Whoever has sent the map always gets in. To take the map away, take it back.");
+      if (headers["hub-with-questions"] === "yes" && !(who.may & MAY.clear)) return cannot(who, "take away what others have asked");
       if (!same) return no(404, "There is no such way in any more.");
+      if (same.kind === "owner") return no(403, "The owner of a map always gets in. To take the map away, take it back.");
+      if (!manages && way !== who.way && (same.by !== who.way || same.kind === "person")) return no(403, "Only whoever looks after the list of this map can do that, or whoever has made this link or this invitation.");
       const theirs = is.said.filter((s) => s.way === way).map((s) => s.at);
       if (headers["hub-with-questions"] === "yes") is.said = is.said.filter((s) => !theirs.includes(s.at) && !theirs.includes(s.at.split("/")[0]!));
-      return Object.assign(is, { ways: is.ways.filter((w) => w.way !== way), changes: is.changes + 1, isDue: is.isDue || same.kind !== "window" }), yes();
+      is.ways = is.ways.filter((w) => w.way !== way && w.belongs !== way && w.place !== way); // what belongs to it goes with it: windows, invitations that nobody has used, and the one to its place
+      return Object.assign(is, { changes: is.changes + 1, isDue: is.isDue || same.kind !== "window" }), yes();
     }
-    if (hasNoPass(headers)) return NO_PASS;
     const { lock, ...line } = JSON.parse(body.toString()) as Line & { lock: number };
-    const isALink = line.kind === "link" && line.belongs === way && [1, 3].includes(line.may);
-    const isAWindow = line.kind === "window" && line.belongs === who.way && (line.may & ~259) === 0 && line.until !== null && line.until <= today() + 8;
-    if (line.way !== way || line.by !== who.way || !(isALink || isAWindow) || !(line.may & MAY.read)) return no(400, "This is no way in that the hub could keep.");
+    const why = line.way === way ? whyNotAdded(line, who, today()) : "no way in";
+    if (why) return why === "no right" ? cannot(who, line.kind === "link" ? "make a link to it" : "invite anybody to it") : NO_WAY_IN;
     if (lock !== is.lock) return OTHER_KEY;
-    if (same) return same.proof === line.proof && same.box === line.box ? yes() : no(409, "Something else has this name already.");
+    const other = same ?? is.ways.find((w) => w.proof === line.proof);
+    if (other) return other.way === way && other.proof === line.proof && other.box === line.box ? yes() : SAME_NAME;
+    if (line.place && is.ways.find((w) => w.way === line.place)?.kind !== "person") return no(404, "Whoever this invitation is for isn't on the list any more.");
     if (is.ways.length >= 200) return no(409, "There are two hundred ways in to this map. End one that nobody needs any more, and there is room again.");
-    is.ways.push({ ...line, lock, came: ++is.changes, seen: 0 });
+    const letIn = is.ways.filter((w) => w.by === who.way && w.way !== who.way && w.kind !== "window").length;
+    if (line.kind !== "window" && !manages && letIn >= 20) return no(409, "You have let in twenty already, with links and invitations. Whoever looks after the list of this map can let in more.");
+    const { name: _, ...its } = line;
+    is.ways.push({ ...its, lock, came: ++is.changes, seen: 0 });
+    called(is, line, lock);
     const windows = is.ways.filter((w) => w.kind === "window" && w.belongs === line.belongs);
     is.ways = is.ways.filter((w) => !windows.slice(0, -10).includes(w));
     return yes();
+  }
+
+  /** Somebody says yes to an invitation, or that they take the map that its owner wants to give to them. */
+  function saysYes(method: string, { is, who, proof, body }: Comes): Says {
+    if (method !== "POST") return NOBODY_HERE;
+    if (!proof) return NO_PROOF;
+    const used = is?.ways.find((w) => w.was === sha256(proof));
+    if (!is || (!who && !used)) return NOTHING;
+    if (who?.kind === "owner") return IS_THEIRS;
+    if (who?.kind === "person") {
+      if (!(who.may & MAY.own)) return no(403, "Nobody wants to give this map to you.");
+      return who.its!.takes || (Object.assign(who.its!, { takes: true }), is.changes++), yes();
+    }
+    if (who && who.kind !== "invitation") return cannot(who, "say yes to anything");
+    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number };
+    if (!who) return used!.proof === its.proof ? yes({ way: used!.way, may: used!.may }) : USED; // the answer got lost on its way, or somebody else was faster
+    if (!who.gets) return no(403, "Whoever has sent this invitation can't let anybody in any more.");
+    if (its.lock !== is.lock) return OTHER_KEY;
+    const there = is.ways.find((w) => w.proof === its.proof);
+    if (there?.kind === "owner") return IS_THEIRS;
+    if (there && (there.kind !== "person" || (who.place && who.place !== there.way))) return no(409, "You are on the list of this map already, at another place. Take yourself off there first.");
+    const [to, may] = who.place ? [who.place, who.gets] : there ? [there.way, there.may | who.gets] : [who.way, who.gets];
+    const [line, { way, by, card }] = [is.ways.find((w) => w.way === to)!, is.ways.find((w) => w.way === who.way)!];
+    Object.assign(line, { kind: "person", belongs: to, place: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
+    Object.assign(is, { ways: is.ways.filter((w) => w === line || w.way !== way), changes: is.changes + 1, isDue: true });
+    return yes({ way: to, may });
   }
 
   /** What people ask at a map, and what others answer. */
@@ -279,11 +322,13 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (!proof && (method === "PUT" || method === "DELETE")) return NO_PROOF;
     if (!is || !who) return NOTHING;
     if (method === "GET" && !more) {
-      if (!(who.may & MAY.ask)) return cannot("see what was asked at this map");
-      const said = is.said.map(({ nth, at, lock, locked, way }) => ({ nth, at, lock, locked: locked.toString("base64"), ...(who.may & MAY.manage && { way }) }));
-      return yes({ said, number: is.number, lock: is.lock, way: who.way, box: who.box, ...(who.kind !== "link" && { seen: who.its!.seen }) });
+      if (!(who.may & MAY.ask)) return cannot(who, "see what was asked at this map");
+      const isOnTheList = (way: string) => is.names.some((n) => n.way === way) || is.ways.some((w) => w.way === way && (w.kind === "owner" || w.kind === "person"));
+      const said = is.said.map(({ nth, at, lock, locked, way }) => ({ nth, at, lock, locked: locked.toString("base64"), way: who.may & MAY.manage || isOnTheList(way) ? way : null }));
+      const names = is.names.filter((n) => n.way === who.belongs || is.said.some((s) => s.way === n.way));
+      return yes({ said, names, owner: is.ways.find((w) => w.kind === "owner")?.way ?? null, number: is.number, lock: is.lock, way: who.way, box: who.box, ...(who.kind !== "link" && { seen: who.its!.seen }) });
     }
-    if (!(who.may & MAY.ask)) return cannot("ask at this map");
+    if (!(who.may & MAY.ask)) return cannot(who, "ask at this map");
     if (seen && method === "POST") {
       if (who.kind === "link") return no(403, "A link belongs to many, so nobody can say that it has seen something.");
       return (who.its!.seen = Math.max(who.its!.seen, Math.min(Number(seen), is.last))), yes();
@@ -314,11 +359,11 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
   }
 
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
-  const copyOf = (its: There): There => ({ ...its, ways: its.ways.map((w) => ({ ...w })), said: its.said.map((s) => ({ ...s })) });
+  const copyOf = (its: There): There => ({ ...its, ways: its.ways.map((w) => ({ ...w })), said: its.said.map((s) => ({ ...s })), names: [...its.names] });
   const hub: Hub = {
     address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     there: new Map(),
-    gone: new Set(),
+    gone: new Map(),
     heard: [],
     break(how, times, which = () => true) {
       const its = { how, left: times, which };
@@ -332,7 +377,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       return () => {
         hub.there.clear();
         for (const [at, its] of there) hub.there.set(at, copyOf(its));
-        hub.gone = new Set(gone);
+        hub.gone = new Map(gone);
       };
     },
     close: () => new Promise((closed) => (server.close(() => closed()), server.closeAllConnections())),

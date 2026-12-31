@@ -7,10 +7,14 @@ import { madeOf, type Shows, ticketFor } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
-import { openBox } from "./ways.ts";
+import { openBox, openName } from "./ways.ts";
 
-/** A question stands at a name of its own, and an answer at "<question>/<answer>". Without a text it can't be opened, or it isn't in its place. "nth" is its number: they come in this order. */
-export type Piece = { nth: number; at: string; text: string | null };
+/**
+ * A question stands at a name of its own, and an answer at "<question>/<answer>". Without a text it can't be opened, or it isn't in its place. "nth" is its
+ * number: they come in this order. "by" says who it was, when the hub knows it: the owner, or somebody on the list, with the name that stands there. Everybody
+ * else has come with a link, and nobody has looked at the name that they have typed.
+ */
+export type Piece = { nth: number; at: string; text: string | null; by?: "owner" | { name: string } };
 /** So many questions can be open at one map. The hub says no to one more. */
 export const MOST_QUESTIONS = 100;
 /** One after the other. An answer that doesn't say where it goes is for the question that has just gone there. */
@@ -33,14 +37,17 @@ export type AtTheLink = {
 
 const TRIES = 4;
 
-/** "ownKey" gives a key of whoever asks here, and the tickets for their questions are made from it. Nobody is asked for it before it is needed. Without one there are no tickets. */
-export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: OwnKey): AtTheLink =>
-  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), { ownKey, isTheirs: window !== undefined });
+/**
+ * "ownKey" gives a key of whoever asks here, and the tickets for their questions are made from it. Nobody is asked for it before it is needed. Without one there
+ * are no tickets. "canDelete": whether they may take away every question there, because then they need none for that.
+ */
+export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: OwnKey, canDelete = () => false): AtTheLink =>
+  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), ownKey, canDelete);
 
 type OwnKey = () => string | Promise<string>;
 
-/** The same for whoever comes with this. "place" is where the questions of a map stand. "isTheirs": they have sent the map, so they delete without a ticket. */
-export function whatIsSaid(place: Place, shows: Promise<Shows>, { ownKey, isTheirs }: { ownKey?: OwnKey | undefined; isTheirs: boolean }): AtTheLink {
+/** The same for whoever comes with this. "place" is where the questions of a map stand. */
+export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: OwnKey, canDelete = () => false): AtTheLink {
   const { address } = place;
   /** The key for asking by now, and its number. Null, as long as nobody has looked, and when the map has got another one. */
   let now: { nth: number; key: string } | null = null;
@@ -53,9 +60,10 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, { ownKey, isThei
     const { ask = {} } = (await openBox(address, its.way, its.lock, its.box, opens)) ?? {};
     const key = ask[its.lock];
     now = key ? { nth: its.lock, key } : null;
-    const pieces = await Promise.all(its.said.map(async ({ nth, at, lock: which, locked }): Promise<Piece> => {
-      const opened = await unlock(locked, ask[which] ?? "", at, A_PIECE);
-      return { nth, at, text: "text" in opened ? opened.text : null };
+    const names = new Map(await Promise.all(its.names.map(async ({ way, lock: which, name }) => [way, await openName({ way, name, key: ask[which] })] as const)));
+    const pieces = await Promise.all(its.said.map(async ({ nth, at, lock: which, locked, way }): Promise<Piece> => {
+      const [opened, name] = [await unlock(locked, ask[which] ?? "", at, A_PIECE), way && names.get(way)];
+      return { nth, at, text: "text" in opened ? opened.text : null, ...(way && way === its.owner ? { by: "owner" } : name ? { by: { name } } : {}) };
     }));
     return { pieces, number: its.number, ...(its.seen !== undefined && { seen: its.seen }) };
   }
@@ -84,7 +92,7 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, { ownKey, isThei
       const { proof } = await shows;
       let question = "";
       const ready = await Promise.all(steps.map(async (step): Promise<Ready> => {
-        if ("remove" in step) return { ...step, ticket: isTheirs ? undefined : await ticket(step.remove) };
+        if ("remove" in step) return { ...step, ticket: canDelete() ? undefined : await ticket(step.remove) };
         const name = byChance(KEY);
         const [at, text] = "question" in step ? [(question = name), step.question] : [`${step.to ?? question}/${name}`, step.answer];
         await lock(text, name, at, A_PIECE); // only to see that it isn't too long. So nothing goes when one of them is

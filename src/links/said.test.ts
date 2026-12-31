@@ -139,13 +139,14 @@ describe("what people say at a link is locked [system-map: parts/links, parts/hu
     await sender.read();
     await counts(at);
     const secrets = [linkIn(link).secret, linkIn(toAsk).secret, linkIn((await mine.linkToOpen(at)).link).window!];
-    const all16 = [...secrets, await keyFor(at, toAsk), (await ownAt(own, at.slice(0, 7))).opens, (await madeOf(secrets[1]!)).opens];
+    const [all16, itsOwn] = [[...secrets, await keyFor(at, toAsk), (await madeOf(secrets[1]!)).opens], await ownAt(own, hub.address, at)];
+    const all32 = [own, itsOwn.opens.closed, itsOwn.opens.knows];
     for (const { method, path, url, headers, body } of hub.heard) {
       const all = `${method} ${path} ${url} ${JSON.stringify(headers)} ${body.toString("latin1")}`;
-      for (const secret of [own, ...all16, "last word", "Marta"]) expect(all).not.toContain(secret);
-      for (const bytes of [inBytes(own, OWN)!, ...all16.map((secret) => inBytes(secret, KEY)!)]) expect(body.includes(Buffer.from(bytes))).toBe(false);
+      for (const secret of [...all32, ...all16, "last word", "Marta"]) expect(all).not.toContain(secret);
+      for (const bytes of [...all32.map((secret) => inBytes(secret, OWN)!), ...all16.map((secret) => inBytes(secret, KEY)!)]) expect(body.includes(Buffer.from(bytes))).toBe(false);
     }
-    const proofs = [(await madeOf(secrets[0]!)).proof, (await madeOf(secrets[1]!)).proof, (await ownAt(own, at.slice(0, 7))).proof];
+    const proofs = [(await madeOf(secrets[0]!)).proof, (await madeOf(secrets[1]!)).proof, itsOwn.proof];
     expect(there(at).ways.map((way) => way.proof)).toEqual(expect.arrayContaining(proofs.map(sha256))); // it keeps only a hash of what they show
     expect(JSON.stringify(there(at).ways)).not.toContain(proofs[0]);
   });
@@ -343,7 +344,7 @@ describe("whoever has asked something [system-map: arrows/here-is-my-question, a
   test("needs no key to answer, and whoever has sent the map none to delete. Without one there is no ticket", async () => {
     const { at, toAsk, asks } = await sends();
     const never = () => Promise.reject(new Error("nobody needs a key for this"));
-    const [sender, reader] = [(await mine.linkToOpen(at)).link, toAsk].map((link) => atTheLink(linkIn(link), never));
+    const [sender, reader] = [(await mine.linkToOpen(at)).link, toAsk].map((link, i) => atTheLink(linkIn(link), never, () => i === 0));
     const question = await says(asks, QUESTION);
     expect(hub.heard.at(-1)!.headers).not.toHaveProperty("hub-takes-back");
     await says(reader!, ANSWER, question);

@@ -5,10 +5,15 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
+import { openHalfOf } from "./hpke.ts";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 import { LARGER, lock, NO_MAP, unlock, versionOf } from "./lock.ts";
 
 const EASY = "1111111111111111111112"; // a key to try with: the number 1
+
+const closed = byChance(OWN);
+const knows = byChance(OWN);
+const TWO = { closed: { closed, knows }, open: { open: inLetters(await openHalfOf(inBytes(closed, OWN)!)), knows } }; // the two halves of somebody's own key
 
 const locked = async (text: string, key = EASY) => lock(text, key);
 const changed = (bytes: Uint8Array<ArrayBuffer>, at: number, to = (b: number) => b ^ 1) => bytes.map((b, i) => (i === at ? to(b) : b));
@@ -77,8 +82,18 @@ describe("locking and opening [system-map: arrows/open-this-link]", () => {
     for (const shorter of [its.length - 1, 30, 14, 13]) expect(await unlock(its.slice(0, shorter), EASY)).toHaveProperty("cannot");
   });
   test("what a newer version has locked says that, and what was never locked is no map", async () => {
-    expect(await unlock(changed(await locked("x"), 0, () => 2), EASY)).toEqual({ cannot: "This map was locked by a newer version of System Map Wiki than this one. The newest one opens it." });
+    for (const key of [EASY, TWO.closed]) expect(await unlock(changed(await locked("x"), 0, () => 3), key)).toEqual({ cannot: "This map was locked by a newer version of System Map Wiki than this one. The newest one opens it." });
     for (const none of [[], [0], [1], Array.from("<!doctype html><p>Please sign in</p>", (l) => l.charCodeAt(0) & 1)]) expect(await unlock(Uint8Array.from(none), EASY)).toHaveProperty("cannot");
+  });
+  test("for somebody else it is locked with the open half of their key, and with a secret that only those know who may do that [system-map: parts/links]", async () => {
+    const its = await lock("Come in", TWO.open, "a place");
+    expect(its[0]).toBe(2);
+    expect(await unlock(its, TWO.closed, "a place")).toEqual({ text: "Come in" });
+    const wrong = [{ ...TWO.closed, knows: byChance(OWN) }, { ...TWO.closed, closed: byChance(OWN) }];
+    for (const key of wrong) expect(await unlock(its, key, "a place")).toEqual({ cannot: expect.stringContaining("This key doesn't open the map") });
+    expect(await unlock(its, TWO.closed, "another place")).toHaveProperty("cannot");
+    for (const at of [1, 33, its.length - 1]) expect(await unlock(changed(its, at), TWO.closed, "a place")).toHaveProperty("cannot");
+    expect([await unlock(its, EASY, "a place"), await unlock(await locked("x"), TWO.closed)]).toEqual([{ cannot: NO_MAP }, { cannot: NO_MAP }]); // each of them has its own way
   });
   test("a browser that is too old to unpack it says that, and nothing about the map", async () => {
     const its = await locked("x");

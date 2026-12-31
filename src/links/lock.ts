@@ -1,11 +1,17 @@
 // Locks a map, and opens it again. It is locked on one computer and opened on another, in Node or in a browser, and both use these lines. They take
 // only what both bring along. docs/links.md says how a locked map is written, so that somebody else can open one too.
 
-import { inBytes, inLetters, KEY } from "./letters.ts";
+import { type Both, seal, unseal } from "./hpke.ts";
+import { inBytes, inLetters, KEY, OWN } from "./letters.ts";
 
 export type No = { cannot: string };
 
-const FORMAT = 1; // the first byte of everything that is locked. Whatever changes below gets a new number, and the old one stays readable. No address and no key changes with it
+/** What opens something: one key that both sides know. Or the closed half of somebody's own two, and with it a secret that those know who may lock something for them. */
+export type Opens = string | { closed: string; knows: string };
+/** And what locks it. */
+export type Locks = string | { open: string; knows: string };
+
+const [ONE_KEY, TWO_HALVES] = [1, 2]; // the first byte of everything that is locked. Whatever changes below gets a new number, and the old ones stay readable. No address and no key changes with it
 const IV = 12;
 /** Our largest map has about 50,000 letters, and 17 kB when it is packed. The hub takes no more than these bytes. They can go up on any day, and never down. */
 export const MOST_BYTES = 128 * 1024;
@@ -25,20 +31,33 @@ export const versionOf = async (locked: Uint8Array<ArrayBuffer>): Promise<string
 /** A few letters that stand for these words, and for no others. So somebody can say yes to exactly them. */
 export const markOf = async (words: string): Promise<string> => inLetters(await sha256(utf8(words))).slice(0, 8);
 
-const aes = (key: Uint8Array<ArrayBuffer>, may: "encrypt" | "decrypt") => crypto.subtle.importKey("raw", key, "AES-GCM", false, [may]);
-const head = Uint8Array.of(FORMAT);
+type Bytes = Uint8Array<ArrayBuffer>;
+const aes = (key: Bytes, may: "encrypt" | "decrypt") => crypto.subtle.importKey("raw", key, "AES-GCM", false, [may]);
 /** It isn't locked, but nobody can change it without being noticed: the format, and for something that has a place among others, that place. */
-const known = (where: string) => new Uint8Array([...head, ...utf8(where)]);
+const known = (format: number, where: string) => new Uint8Array([format, ...utf8(where)]);
+
+/** Twelve bytes by chance, and what is locked behind them (AES-GCM). */
+async function withOneKey(packed: Bytes, key: string, where: string): Promise<Bytes> {
+  const iv = crypto.getRandomValues(new Uint8Array(IV));
+  const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: known(ONE_KEY, where) }, await aes(inBytes(key, KEY)!, "encrypt"), packed);
+  return new Uint8Array(await new Blob([iv, locked]).arrayBuffer());
+}
+const openedWithOneKey = async (its: Bytes, key: string, where: string): Promise<Bytes> =>
+  new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: its.subarray(0, IV), additionalData: known(ONE_KEY, where) }, await aes(inBytes(key, KEY)!, "decrypt"), its.subarray(IV)));
+
+const OURS = utf8("system-map-wiki");
+/** What both sides know of something that is locked with two halves (HPKE). */
+const both = (knows: string, where: string): Both => ({ info: OURS, pskId: OURS, psk: inBytes(knows, OWN)!, aad: known(TWO_HALVES, where) });
 
 /**
- * The format, twelve bytes by chance, and behind them the text, packed (gzip) and locked (AES-GCM). It locks nothing that couldn't be opened again. What is
- * locked for one place "where" doesn't open at another one.
+ * The format, and behind it the text, packed (gzip) and locked with what this one opens. It locks nothing that couldn't be opened again. What is locked for
+ * one place "where" doesn't open at another one.
  */
-export async function lock(text: string, key: string, where = "", most = A_MAP): Promise<Uint8Array<ArrayBuffer>> {
-  const iv = crypto.getRandomValues(new Uint8Array(IV));
-  const packed = await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
-  const locked = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: known(where) }, await aes(inBytes(key, KEY)!, "encrypt"), packed);
-  const all = new Uint8Array(await new Blob([head, iv, locked]).arrayBuffer());
+export async function lock(text: string, key: Locks, where = "", most = A_MAP): Promise<Bytes> {
+  const packed = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  const isOne = typeof key === "string";
+  const locked = isOne ? await withOneKey(packed, key, where) : await seal(packed, inBytes(key.open, OWN)!, both(key.knows, where));
+  const all = new Uint8Array(await new Blob([Uint8Array.of(isOne ? ONE_KEY : TWO_HALVES), locked]).arrayBuffer());
   if (text.length > most.letters || all.length > most.bytes) throw new Error(most === A_MAP ? TOO_LARGE : TOO_LONG);
   return all;
 }
@@ -50,14 +69,13 @@ export const NO_MAP = "What stands here isn't a map that this version of System 
 export const LARGER = "This map is larger than this version of System Map Wiki can open. Perhaps the newest one can.";
 const TOO_OLD = "This browser is too old to open the map. A newer one can.";
 
-export async function unlock(locked: Uint8Array<ArrayBuffer>, key: string, where = "", most = A_MAP): Promise<{ text: string } | No> {
+export async function unlock(locked: Bytes, key: Opens, where = "", most = A_MAP): Promise<{ text: string } | No> {
   if (typeof DecompressionStream === "undefined") return { cannot: TOO_OLD };
-  if (locked[0] !== FORMAT) return { cannot: locked.length > IV && locked[0]! > FORMAT ? TOO_NEW : NO_MAP };
-  const its = inBytes(key, KEY);
-  if (!its) return { cannot: DOESNT_FIT };
-  let packed: ArrayBuffer;
+  const isOne = typeof key === "string";
+  if (locked[0] !== (isOne ? ONE_KEY : TWO_HALVES)) return { cannot: locked.length > IV && locked[0]! > TWO_HALVES ? TOO_NEW : NO_MAP };
+  let packed: Bytes;
   try {
-    packed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: locked.subarray(1, 1 + IV), additionalData: known(where) }, await aes(its, "decrypt"), locked.subarray(1 + IV));
+    packed = isOne ? await openedWithOneKey(locked.subarray(1), key, where) : await unseal(locked.subarray(1), inBytes(key.closed, OWN)!, both(key.knows, where));
   } catch {
     return { cannot: DOESNT_FIT };
   }
@@ -70,7 +88,7 @@ export async function unlock(locked: Uint8Array<ArrayBuffer>, key: string, where
 }
 
 /** Something small can unpack to something huge, and whoever has sent it may have wanted that. So it stops in time, and gives back null. */
-async function unpacked(packed: ArrayBuffer, most: number): Promise<string | null> {
+async function unpacked(packed: Bytes, most: number): Promise<string | null> {
   const parts = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
   const letters = new TextDecoder("utf-8", { fatal: true });
   let text = "";

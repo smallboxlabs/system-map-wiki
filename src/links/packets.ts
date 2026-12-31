@@ -1,6 +1,6 @@
 // What stands in the packets, before they are locked and after they are opened. Anybody can send one, so nothing is taken for granted.
 
-import { inBytes, KEY } from "./letters.ts";
+import { inBytes, KEY, OWN } from "./letters.ts";
 
 /** The files of a folder, by their names: "arrows/save-this.md". */
 export type Texts = Record<string, string>;
@@ -12,17 +12,18 @@ export type Texts = Record<string, string>;
 export type Sent = { day: string; map: Texts; questions: Texts; toTry?: true; number?: number };
 
 /**
- * What somebody knows of a map that they have sent: where it stands, what it is called, the day on which it last went, which version that was, and the number
- * of the key that it was locked with. "version" stands only at one that was sent before there were numbers: the SHA-256 of what was locked.
+ * What somebody knows of a map of theirs: where it stands, what it is called, the day on which they have last sent it, which version that was, and the number
+ * of the key that it was locked with. "version" stands only at one that was sent before there were numbers: the SHA-256 of what was locked. A map to which
+ * somebody else has let them in has "as", their name there, and "hub", when it stands in another one than their own.
  */
-export type Kept = { address: string; name: string; day: string; number?: number; lock?: number; version?: string };
+export type Kept = { address: string; name: string; day: string; number?: number; lock?: number; version?: string; as?: string; hub?: string };
 
-/** The list, and everything that a newer version of this app has written into it. That one needs it again, so whoever changes the list keeps all of it. */
-export type List = { maps: Kept[]; others: unknown[]; more: Record<string, unknown> };
-export const EMPTY: List = { maps: [], others: [], more: {} };
+/** "me" is the name under which they invite others. And everything that a newer version of this app has written into the list: that one needs it again, so whoever changes the list keeps all of it. */
+export type List = { maps: Kept[]; me: string; others: unknown[]; more: Record<string, unknown> };
+export const EMPTY: List = { maps: [], me: "", others: [], more: {} };
 
 export const textOfMap = (sent: Sent): string => JSON.stringify({ is: "map", ...sent });
-export const textOfList = ({ maps, others, more }: List): string => JSON.stringify({ ...more, is: "list", maps: [...others, ...maps] });
+export const textOfList = ({ maps, me, others, more }: List): string => JSON.stringify({ ...more, is: "list", ...(me && { me }), maps: [...others, ...maps] });
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOST_FILES = 500; // with many more, a browser would stand still for whoever opens it
@@ -32,7 +33,7 @@ const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "obj
 const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string" && text.length <= LONGEST);
 export const isNumber = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 1;
 const isKept = (x: unknown): x is Kept =>
-  isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && ["string", "undefined"].includes(typeof x.version) && [x.number, x.lock].every((n) => n === undefined || isNumber(n));
+  isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && [x.version, x.as, x.hub].every((its) => ["string", "undefined"].includes(typeof its)) && [x.number, x.lock].every((n) => n === undefined || isNumber(n));
 
 export function parsed(text: string): Record<string, unknown> {
   try {
@@ -62,35 +63,85 @@ export const asSent = ({ day, map, questions, toTry, number }: Record<string, un
   typeof day === "string" && DAY.test(day) && areTexts(map) && areTexts(questions) ? { day, map, questions, ...(toTry === true && { toTry }), ...(isNumber(number) && { number }) } : null;
 
 export function readList(text: string): List | null {
-  const { is, maps, ...more } = parsed(text);
-  return is === "list" && Array.isArray(maps) ? { maps: maps.filter(isKept), others: maps.filter((one) => !isKept(one)), more } : null;
+  const { is, maps, me, ...more } = parsed(text);
+  return is === "list" && Array.isArray(maps) ? { maps: maps.filter(isKept), me: typeof me === "string" ? me : "", others: maps.filter((one) => !isKept(one)), more } : null;
 }
 
 /* ---------- who gets in at a map ---------- */
 
 /** What somebody may do at a map. All of it together is one number, the sum. The hub checks it, and docs/links.md says all of them. */
-export const MAY = { read: 1, ask: 2, manage: 64, clear: 256 } as const;
+export const MAY = { read: 1, ask: 2, change: 4, link: 8, invite: 16, takeBack: 32, manage: 64, own: 128, clear: 256 } as const;
 export const ALL = 511;
+/** Only the owner gives these to somebody. */
+export const STRONG = MAY.invite | MAY.takeBack | MAY.manage;
+const ASKING = MAY.read | MAY.ask;
+const CHANGING = ASKING | MAY.change | MAY.clear;
+const LOOKING_AFTER = CHANGING | MAY.link | MAY.invite | MAY.manage;
 
-/** The keys of a map. "ask" has the ones for what people ask, by the number of the key that they came with: something can still be locked with an older one. */
-export type Keys = { map: string; ask: Record<string, string>; list: string };
-/** So much of it lies in the box of somebody: the keys for asking only when they may ask, and the one of the list only when they look after it. */
-export type Box = { map: string; ask: Record<string, string>; list: string | null };
+/**
+ * What goes with it: whoever may change the map also takes away the questions that it answers now, and whoever looks after the list has everything that they
+ * can take from others.
+ */
+export const withAllOfIt = (may: number): number => MAY.read | may | (may & (MAY.change | MAY.clear) && CHANGING) | (may & MAY.manage && LOOKING_AFTER);
 
-/** What a way in is, as whoever has made it wrote it down. The usual links have no name. "until" is the last day, in days since 1970. The secret of a window stands nowhere. */
-export type Card = { kind: "owner" | "link" | "window"; may: number; until: number | null; name: string; day: string; secret: string };
+/** What an invitation says to whoever has got it: what the map is called, and who lets them in. */
+export type Letter = { called: string; from: string };
+/**
+ * What lies in the box of somebody, so much of it as they need. "map" is the key of the map, and "ask" has the ones for what people ask, by the number of the
+ * key that they came with: something can still be locked with an older one. "list" opens the whole list, and "owner" says whose line is the one of the owner.
+ * "cards" opens the lines that somebody has made who doesn't look after the list. "half" is the one with which an answer to an invitation is locked. "name" is
+ * the one under which somebody stands on the list.
+ */
+export type Box = { map: string; ask: Record<string, string>; list: string | null; owner: string | null; cards: string | null; half: string | null; name: string | null; letter: Letter | null };
 
-const isKey = (x: unknown): x is string => typeof x === "string" && inBytes(x, KEY) !== null;
+type OnEach = { may: number; /** The last day, in days since 1970. */ until: number | null; /** The usual links have none. */ name: string; day: string };
+/**
+ * What a way in is, as whoever has made it wrote it down. The secret of a window stands nowhere. With "open" and "knows" somebody locks the box of a person,
+ * and "place" is the line of somebody who is on the list already, when an invitation gives their place a new key.
+ */
+export type Card = OnEach &
+  ({ kind: "owner" | "person"; open: string; knows: string } | { kind: "link"; secret: string } | { kind: "window" } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
 
-export const textOfBox = ({ map, ask, list }: Keys, may: number): string => JSON.stringify({ map, ...(may & MAY.ask && { ask }), ...(may & MAY.manage && { list }) });
+const are = (size: number) => (x: unknown): x is string => typeof x === "string" && inBytes(x, size) !== null;
+const [isKey, isOwn] = [are(KEY), are(OWN)];
+const isText = (x: unknown): x is string => typeof x === "string";
+
+export const textOfBox = (its: Box): string => JSON.stringify(its, (_, value: unknown) => value ?? undefined); // what isn't there doesn't stand there
 export function readBox(text: string): Box | null {
-  const { map, ask, list } = parsed(text);
-  return isKey(map) ? { map, ask: Object.fromEntries(Object.entries(isObject(ask) ? ask : {}).filter((one): one is [string, string] => isKey(one[1]))), list: isKey(list) ? list : null } : null;
+  const { map, ask, list, owner, cards, half, name, letter } = parsed(text);
+  if (!isKey(map)) return null;
+  const { called, from } = isObject(letter) ? letter : {};
+  return {
+    map,
+    ask: Object.fromEntries(Object.entries(isObject(ask) ? ask : {}).filter((one): one is [string, string] => isKey(one[1]))),
+    list: isKey(list) ? list : null,
+    owner: isKey(owner) ? owner : null,
+    cards: isKey(cards) ? cards : null,
+    half: isOwn(half) ? half : null,
+    name: isText(name) ? name : null,
+    letter: isText(called) && isText(from) ? { called, from } : null,
+  };
 }
 
-export const textOfCard = ({ kind, may, until, name, day, secret }: Card): string => JSON.stringify({ kind, may, until, ...(name && { name }), day, ...(secret && { secret }) });
+export const textOfCard = (its: Card): string => {
+  const { kind, may, until, name, day } = its;
+  const more = "open" in its ? { open: its.open, knows: its.knows } : kind === "link" ? { secret: its.secret } : kind === "invitation" ? { secret: its.secret, from: its.from, called: its.called, ...(its.place && { place: its.place }) } : {};
+  return JSON.stringify({ kind, may, until, ...(name && { name }), day, ...more });
+};
+/** A link never does more than ask, whatever stands on its card, and a window of somebody never more than ask and take questions away. */
 export function readCard(text: string): Card | null {
-  const { kind, may, until, name = "", day, secret = "" } = parsed(text);
-  const isOne = ["owner", "link", "window"].includes(kind as string) && isNumber(may) && (until === null || isNumber(until)) && typeof name === "string" && typeof day === "string" && (secret === "" || isKey(secret));
-  return isOne ? ({ kind, may, until, name, day, secret } as Card) : null;
+  const { kind, may, until, name = "", day, secret, open, knows, from, called, place = null } = parsed(text);
+  if (!isNumber(may) || (until !== null && !isNumber(until)) || !isText(name) || !isText(day)) return null;
+  const each = { may, until, name, day };
+  if (kind === "owner" || kind === "person") return isOwn(open) && isOwn(knows) ? { ...each, kind, open, knows } : null;
+  if (kind === "link") return isKey(secret) && (may & ~ASKING) === 0 ? { ...each, kind, secret } : null;
+  if (kind === "window") return (may & ~(ASKING | MAY.clear)) === 0 ? { ...each, kind } : null;
+  return kind === "invitation" && isOwn(secret) && isText(from) && isText(called) && (place === null || isKey(place)) ? { ...each, kind, secret, from, called, place } : null;
+}
+
+/** What somebody leaves at their line when they say yes, for whoever looks after the list: the hash of what they show there from now on, and with what others lock their box. */
+export type Answer = { proof: string; open: string; knows: string; day: string };
+export function readAnswer(text: string): Answer | null {
+  const { proof, open, knows, day } = parsed(text);
+  return isText(proof) && isOwn(open) && isOwn(knows) && isText(day) ? { proof, open, knows, day } : null;
 }

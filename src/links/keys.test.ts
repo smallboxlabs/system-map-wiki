@@ -1,13 +1,20 @@
 // Whose is it? A link that was sent once has to lead to the same place for ever, so what comes out of a key is written down here, letter by letter.
 
-import { createHash, hkdfSync } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, hkdfSync } from "node:crypto";
 import { describe, expect, test } from "vitest";
 import { fits } from "../../tests/a-hub.ts";
-import { listName, madeOf, newName, opensCards, ownAt, theirs, ticketFor } from "./keys.ts";
+import { forAnswers, isInvitation, listName, madeOf, newName, opensCards, opensTheirCards, ownAt, saysYes, theirs, ticketFor } from "./keys.ts";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 
 const OURS = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu"; // no key of anybody
 const NAME = "6Tn4GkB";
+const [ADDRESS, HUB] = ["6Tn4GkBybTYQUi2Vr2ZREa", "https://systemmapwiki.me"];
+const made = (from: string, what: string, size: number, itsSize = OWN) => inLetters(new Uint8Array(hkdfSync("sha256", inBytes(from, itsSize)!, new Uint8Array(), `system-map-wiki: ${what}`, size)));
+/** The open half of an X25519 key, as Node makes it. */
+const openOf = (closed: string) => {
+  const its = createPrivateKey({ key: Buffer.concat([Buffer.from("302e020100300506032b656e04220420", "hex"), inBytes(closed, OWN)!]), format: "der", type: "pkcs8" });
+  return inLetters(new Uint8Array(createPublicKey(its).export({ format: "der", type: "spki" }).subarray(-32)));
+};
 
 describe("the keys that come from somebody's own one [system-map: parts/links]", () => {
   test("are the same ones in every version", async () => {
@@ -28,41 +35,75 @@ describe("the keys that come from somebody's own one [system-map: parts/links]",
   });
 
   test("are what HKDF and SHA-256 make of it, as docs/links.md says it for others", async () => {
-    const made = (what: string, size: number) => inLetters(new Uint8Array(hkdfSync("sha256", inBytes(OURS, OWN)!, new Uint8Array(), `system-map-wiki: ${what}`, size)));
-    const list = made("the list", 16).slice(-7);
+    const list = made(OURS, "the list", 16).slice(-7);
     expect(await listName(OURS)).toBe(list);
     for (const [kind, name] of [["maps", NAME], ["lists", list]] as const) {
-      const [key, proof] = [made(`opens ${kind}/${name}`, 16), made(`changes ${kind}/${name}`, 32)];
+      const [key, proof] = [made(OURS, `opens ${kind}/${name}`, 16), made(OURS, `changes ${kind}/${name}`, 32)];
       const behind = inLetters(new Uint8Array(createHash("sha256").update(name + proof).digest())).slice(-15);
       expect(await theirs(OURS, kind, name)).toEqual({ address: name + behind, key, proof });
     }
   });
 
-  test("from the secret in a link come two more, and for whoever has sent the map two of their own. The same ones in every version, and as docs/links.md says it", async () => {
-    const made = (from: Uint8Array, what: string, size: number) => inLetters(new Uint8Array(hkdfSync("sha256", from, new Uint8Array(), `system-map-wiki: ${what}`, size)));
-    const [ours, secret, list, way] = [inBytes(OURS, OWN)!, "PhNBmk2vAVNU3AbWKavfGF", "5QSgdDAhURi5RqonpkLMJG", "WmTqL8dZcY3vNfJr5XeKpB"];
-    expect(await madeOf(secret)).toEqual({ proof: made(inBytes(secret, KEY)!, "comes in", 32), opens: made(inBytes(secret, KEY)!, "opens the box", 16) });
-    expect(await ownAt(OURS, NAME)).toEqual({ proof: made(ours, `changes maps/${NAME}`, 32), opens: made(ours, `opens my box at maps/${NAME}`, 16) });
-    expect(await opensCards(list, way)).toBe(made(inBytes(list, KEY)!, `opens the cards of ${way}`, 16));
-    expect({ link: await madeOf(secret), own: await ownAt(OURS, NAME), cards: await opensCards(list, way) }).toMatchInlineSnapshot(`
+  test("from the secret in a link come two more, and the cards have keys of their own. The same ones in every version, and as docs/links.md says it", async () => {
+    const [secret, list, way] = ["PhNBmk2vAVNU3AbWKavfGF", "5QSgdDAhURi5RqonpkLMJG", "WmTqL8dZcY3vNfJr5XeKpB"];
+    expect(await madeOf(secret)).toEqual({ proof: made(secret, "comes in", 32, KEY), opens: made(secret, "opens the box", 16, KEY) });
+    expect(await opensCards(list, way)).toBe(made(list, `opens the cards of ${way}`, 16, KEY));
+    expect(await opensTheirCards(list)).toBe(made(list, "opens the cards of people", 16, KEY));
+    const closed = made(list, "opens the answers", 32, KEY);
+    expect(await forAnswers(list)).toEqual({ closed, open: openOf(closed) });
+    expect({ link: await madeOf(secret), cards: await opensCards(list, way), people: await opensTheirCards(list), answers: await forAnswers(list) }).toMatchInlineSnapshot(`
       {
+        "answers": {
+          "closed": "C48JJqMyzWXETqKWE5PJWLECzpSGqEFEs2Y4woKTcBbJ",
+          "open": "A8rb6z8BmEK2ZjbH1aDfDfCwXcjQR8GixBmSYGYYp6ao",
+        },
         "cards": "UmzRjoLswL9fkMmKSPzcWk",
         "link": {
           "opens": "En5Km6fp2jyumPh8Lp15rN",
           "proof": "8yPyrqeHuSH1xnKCU2S3tGu6opfn7tvrn5ryz3epRAR4",
         },
-        "own": {
-          "opens": "FbsrL6tnA51EErWFcTkY53",
-          "proof": "5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y",
-        },
+        "people": "7R8BC65GWjBgjmvJnM159m",
       }
     `);
   });
 
-  test("whoever has the first link to a map doesn't know the key of the box of whoever has sent it", async () => {
+  test("somebody comes to a map with their own key. Whoever sent it first shows what its address was made from, and everybody else something for this one place", async () => {
+    const at = `${HUB}/${ADDRESS}`;
+    const closed = made(OURS, `opens my box at ${at}`, 32);
+    const opens = { closed, knows: made(OURS, `knows who fills my box at ${at}`, 32) };
+    expect(await ownAt(OURS, HUB, ADDRESS)).toEqual({ proof: made(OURS, `changes maps/${NAME}`, 32), opens, open: openOf(closed) });
+    const another = byChance(OWN);
+    expect((await ownAt(another, HUB, ADDRESS)).proof).toBe(made(another, `comes in at ${at}`, 32));
+    expect(await ownAt(OURS, HUB, ADDRESS)).toMatchInlineSnapshot(`
+      {
+        "open": "HVLfr4vSYubBJVVwoCBLqf48Eu2YJeajgLVTLaGK5VQ1",
+        "opens": {
+          "closed": "Ft8b4UGaHckFhLEgJNhcP4MwXshbRLHL1h4srknXsyp5",
+          "knows": "5TL2mRXEPnhx3XKa9yAN4cgGKayd7apxTqZTBVvqdJ73",
+        },
+        "proof": "5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y",
+      }
+    `);
+  });
+
+  test("what somebody shows and knows is another one at every map and at every hub. Nobody can carry it on, and the way in which a hub is written changes nothing", async () => {
+    const own = byChance(OWN);
+    const all = await Promise.all([ownAt(own, HUB, ADDRESS), ownAt(own, HUB, byChance(KEY)), ownAt(own, "https://hub.example", ADDRESS), ownAt(byChance(OWN), HUB, ADDRESS)]);
+    expect(new Set(all.flatMap(({ proof, open, opens }) => [proof, open, opens.closed, opens.knows])).size).toBe(16);
+    expect(await ownAt(own, "https://SystemMapWiki.me/", ADDRESS)).toEqual(all[0]);
+  });
+
+  test("an invitation has a longer secret than a link, so everybody sees what it is. What both know for a yes comes from it", async () => {
+    const [invitation, link] = [byChance(OWN), byChance(KEY)];
+    expect([invitation, link, "", "no secret"].map(isInvitation)).toEqual([true, false, false, false]);
+    expect(await madeOf(invitation)).toEqual({ proof: made(invitation, "comes in", 32), opens: made(invitation, "opens the box", 16) });
+    expect(await saysYes(invitation)).toBe(made(invitation, "says yes", 32));
+  });
+
+  test("whoever has the first link to a map knows nothing of what whoever has sent it comes with", async () => {
     const { key } = await theirs(OURS, "maps", NAME);
-    const all = [key, ...Object.values(await madeOf(key)), ...Object.values(await ownAt(OURS, NAME))];
-    expect(new Set(all).size).toBe(5);
+    const { proof, open, opens } = await ownAt(OURS, HUB, ADDRESS);
+    expect(new Set([key, ...Object.values(await madeOf(key)), proof, open, opens.closed, opens.knows]).size).toBe(7);
   });
 
   test("each question at a link has a ticket of its own, the same one in every version, and as docs/links.md says it", async () => {

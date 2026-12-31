@@ -1,12 +1,13 @@
-// One map that somebody has sent, and everybody who gets in there. Their app looks after it: when a link has ended, the map gets a new key, and when the hub
-// shows an older state than this computer has seen, the newest one goes there again. All of it can break off in the middle, and the next one goes on.
+// One map, and everybody who gets in there. The app of whoever looks after its list keeps it in order: when somebody has gone, or has said yes, the map gets a
+// new key, and when the hub shows an older state than this computer has seen, the newest one goes there again. All of it can break off in the middle, and the
+// next one goes on.
 
-import { type Hub, type Listed, type OnTheList, type Place, putWhole, whatStandsAt, whoGetsIn } from "./hub.ts";
-import { ownAt, SHORT, type Shows, theirs } from "./keys.ts";
+import { type Hub, type Listed, type OnTheList, type PartOfIt, type Place, putWay, putWhole, whatStandsAt, whoGetsIn } from "./hub.ts";
+import { type Own, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
-import { isNumber, type Keys, parsed } from "./packets.ts";
-import { firstWays, linesOf, newKeys, openBox, openList, stillHolds, type WayIn } from "./ways.ts";
+import { ALL, type Box, isNumber, MAY, parsed } from "./packets.ts";
+import { firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, stillHolds, type WayIn } from "./ways.ts";
 
 /**
  * What this computer remembers of every map of theirs, by its address: what stood in the hub when it has looked last. It is locked there as in the hub, and only
@@ -18,31 +19,40 @@ export const NO_MEMORY: Memory = { all: async () => [], read: async () => null, 
 /** In days since 1970, as the hub counts them. */
 export const today = (): number => Math.floor(Date.now() / 86_400_000);
 
-/** An address of theirs. "first" is the secret in its first link, when the map was sent before there was a list of who gets in. */
-export type At = { address: string; place: Place; own: Shows; first: string };
+/**
+ * An address, and what they show there. "first" is the secret in its first link, when they have sent the map themselves before there was a list of who gets in.
+ * At a map that somebody else has sent it is empty. "hears" is told what is new on the list, once.
+ */
+export type At = { address: string; place: Place; own: Own; first: string; hears?: (news: News[]) => void };
 
-/** An address belongs to whoever has the key that it was made with. Of one that isn't theirs, their key can say nothing. */
 export async function itsPlace(own: string, hub: Hub, address: string): Promise<At> {
-  const mine = await theirs(own, "maps", address.slice(0, SHORT));
-  if (mine.address !== address) throw new Error(`${address} isn't an address of yours.`);
-  return { address, place: { hub, kind: "maps", address }, own: await ownAt(own, address.slice(0, SHORT)), first: mine.key };
+  const [its, mine] = [await ownAt(own, hub.address, address), await theirs(own, "maps", address.slice(0, SHORT))];
+  return { address, place: { hub, kind: "maps", address }, own: its, first: mine.address === address ? mine.key : "" };
 }
 
-/** The map as it stands in the hub, with everything that its own app can open. */
-export type State = { number: number; lock: number; changes: number; version: string; keys: Keys; ways: WayIn[]; lines: Listed[] };
+/** What has happened on the list since this computer has looked. "knew" are the links that somebody knows who has gone, and "unread" is somebody whose yes nobody can open. */
+export type News = { came: string; may: number } | { gone: string; knew: string[] } | { unread: string } | { takes: string };
+
+/**
+ * The map as it stands in the hub, with everything that their own app can open. "locks" are the numbers of the keys that something is still locked with. The hub
+ * doesn't tell them to somebody who doesn't look after the list, and "changes" is 0 then.
+ */
+export type State = Opened & { number: number; lock: number; changes: number; version: string; lines: Listed[]; locks: number[] };
+export const looksAfterIt = ({ keys }: Pick<State, "keys">): boolean => keys.list !== null;
 
 /* ---------- what this computer remembers ---------- */
 
-/** The numbers only go up. So whoever has seen them once knows when somebody shows them something older. */
-export type Copy = { number: number; lock: number; changes: number; version: string; locked: Uint8Array<ArrayBuffer>; ways: Listed[] };
+/** The numbers only go up. So whoever has seen them once knows when somebody shows them something older. "hub" is the one where the map stands. */
+export type Copy = { hub: string; number: number; lock: number; changes: number; version: string; locked: Uint8Array<ArrayBuffer>; ways: Listed[] };
 
-const WHAT = "This is what you have sent to a hub last, for one of your maps, and who gets in there. It is locked, and only your own key opens it. System Map Wiki needs it when the hub has lost something.";
+const WHAT = "This is one of your maps as you have seen it in a hub last, and who gets in there. It is locked, and only your own key opens it. System Map Wiki needs it when the hub has lost something.";
 const isAName = (x: unknown) => typeof x === "string" && x.length === 22 && [...x].every((letter) => LETTERS.includes(letter));
 
 export async function copyOf(memory: Memory, address: string): Promise<Copy | null> {
-  const { number, lock: nth, changes, version, locked, ways } = parsed((await memory.read(address).catch(() => null)) ?? "");
-  if (![number, nth, changes].every(isNumber) || typeof version !== "string" || typeof locked !== "string" || !Array.isArray(ways) || !ways.every((w: Partial<Listed> | null) => isAName(w?.way) && typeof w?.box === "string")) return null;
-  return { number: number as number, lock: nth as number, changes: changes as number, version, locked: fromBase64(locked), ways: ways as Listed[] };
+  const { hub = "", number, lock: nth, changes, version, locked, ways } = parsed((await memory.read(address).catch(() => null)) ?? "");
+  const areNumbers = [number, nth].every(isNumber) && (changes === 0 || isNumber(changes));
+  if (!areNumbers || typeof hub !== "string" || typeof version !== "string" || typeof locked !== "string" || !Array.isArray(ways) || !ways.every((w: Partial<Listed> | null) => isAName(w?.way) && typeof w?.box === "string")) return null;
+  return { hub, number: number as number, lock: nth as number, changes: changes as number, version, locked: fromBase64(locked), ways: ways as Listed[] };
 }
 
 export const remember = (memory: Memory, address: string, { locked, ways, ...its }: Copy): Promise<void> =>
@@ -57,67 +67,136 @@ export const isBehind = (there: Numbers, seen: Numbers): boolean => there.number
 
 const MOST_TRIES = 8;
 const NOT_READABLE = "What stands there can't be opened with your key. Take the map back, and send it again.";
+const ONLY_THE_OWNER = "The hub shows an older state of this map than this computer has seen. Only the owner can bring the newer one back, so tell them. Until then nothing changes there from here.";
+export const NO_WAY_IN = "You don't get in at this map any more. Somebody has taken you off its list, or it isn't there any more.";
+const NOT_FOR_YOU = "What stands there can't be opened with your key. Whoever looks after the list of this map can invite you to your place once more.";
+const AGAIN = "This map has changed again and again on another computer. Try it once more.";
 
 /**
  * How the map stands in the hub, after everything is done that is due: its first list, a new key, or what this computer remembers, when the hub shows something
- * older. "without" is a way in that has ended right now. Null: nothing stands there, or this hub knows no lists.
+ * older. "without" is a way in that has ended right now. Whoever doesn't look after the list can do nothing of that, and sees their part of it. Null: nothing
+ * stands there, or this hub knows no lists.
  */
 export async function inOrder(at: At, memory: Memory, without = ""): Promise<State | null> {
   const { address, place, own } = at;
+  const news = new Map<string, News>();
   for (let round = 0; round < MOST_TRIES; round++) {
     const [there, copy] = [await whoGetsIn(place, own.proof), await copyOf(memory, address)];
     if (!there) return null;
-    const theirs = there.changes ? await openList(address, there, own) : null;
-    const isOlder = copy !== null && (isBehind(there, copy) || (there.changes > 0 && !theirs));
+    const hasList = !("changes" in there) || there.changes > 0;
+    const theirs = hasList ? await openList(address, there, own) : null;
+    if (!("changes" in there)) {
+      if (!theirs) throw new Error(NOT_FOR_YOU);
+      await seen(at, memory, { ...there, changes: 0 }, copy);
+      return { ...there, ...theirs, changes: 0, lines: there.ways, locks: [] };
+    }
+    const isOlder = copy !== null && (isBehind(there, copy) || (hasList && !theirs));
     const ours = isOlder ? await openList(address, copy, own) : null;
-    if (there.changes && !theirs && !ours) throw new Error(NOT_READABLE);
+    if (hasList && !theirs && !ours) throw new Error(NOT_READABLE);
+    if (ours && ours.me.kind !== "owner") throw new Error(ONLY_THE_OWNER);
+    for (const [way, its] of whatIsNew(theirs, copy && !isOlder && copy.changes < there.changes ? await openList(address, copy, own) : null, without)) news.set(way, its);
     if (theirs && !ours && !there.isDue && !theirs.ways.some(({ way }) => way === without)) {
       await seen(at, memory, there, copy);
+      if (news.size) at.hears?.([...news.values()]);
       return { ...there, ...theirs, lines: there.ways };
     }
     await anew(at, memory, there, { theirs, ours: ours && { ...ours, copy: copy! }, without }); // when somebody else was faster, this has written nothing, and it begins again with what stands there now
   }
-  throw new Error("This map has changed again and again on another computer. Try it once more.");
+  throw new Error(AGAIN);
+}
+
+/** The links that somebody knows whom this list has: those that they have made, and when they look after the list, all of them. */
+export const linksOf = ({ way, may }: Pick<WayIn, "way" | "may">, ways: readonly WayIn[]): WayIn[] => ways.filter(({ kind, by }) => kind === "link" && (by === way || (may & MAY.manage) !== 0));
+
+/** "before" is the list as this computer has seen it last. Whoever has just been taken off by this command is no news. */
+function whatIsNew(now: Opened | null, before: Opened | null, without: string): [string, News][] {
+  if (!now) return [];
+  const came = now.ways.flatMap(({ way, name, may, isNew, takes }): [string, News][] => (isNew ? [[way, { came: name, may }]] : takes ? [[way, { takes: name }]] : []));
+  const left = before?.ways.filter(({ kind, way }) => kind === "person" && way !== without && !now.ways.some((its) => its.way === way)) ?? [];
+  const knew = (its: WayIn) => linksOf(its, before!.ways).filter(({ way }) => now.ways.some((one) => one.way === way)).map(({ name }) => name);
+  return [...came, ...left.map((its): [string, News] => [its.way, { gone: its.name, knew: knew(its) }]), ...now.unread.map((name): [string, News] => [`unread ${name}`, { unread: name }])];
 }
 
 /** The same, only to look at, for a moment in which the hub takes nothing. */
 export async function asItIs({ address, place, own, first }: At): Promise<State | null> {
   const there = await whoGetsIn(place, own.proof).catch(() => null);
-  const its = there && (there.changes ? await openList(address, there, own) : { keys: { map: first, ask: {}, list: "" }, ways: firstWays("", first) });
-  return there && its && { ...there, ...its, lines: there.ways };
+  if (!there) return null;
+  const changes = "changes" in there ? there.changes : 0;
+  if (changes || !("changes" in there)) {
+    const its = await openList(address, there, own);
+    return its && { ...there, ...its, changes, lines: there.ways, locks: [] };
+  }
+  const ways = await firstWays("", first, own);
+  const keys: Box = { map: first, ask: {}, list: "", owner: ways[0]!.way, cards: null, half: null, name: null, letter: null };
+  return { ...there, keys, ways, me: { way: ways[0]!.way, kind: "owner", may: ALL }, unread: [], changes, lines: there.ways, locks: [] };
 }
 
-type Opened = { keys: Keys; ways: WayIn[] };
-
 /** Locks the map with a new key, and writes the whole list for it. Everybody on it keeps their way in, but for the windows. */
-async function anew({ address, place, own, first }: At, memory: Memory, there: OnTheList, { theirs, ours, without }: { theirs: Opened | null; ours: (Opened & { copy: Copy }) | null; without: string }): Promise<void> {
+async function anew(at: At, memory: Memory, there: OnTheList, { theirs, ours, without }: { theirs: Opened | null; ours: (Opened & { copy: Copy }) | null; without: string }): Promise<void> {
   // The newer map and the newer list, each by itself: another computer can have sent a version, or ended a link, since this one has looked
   const isOursTheMap = ours !== null && (ours.copy.number > there.number || (there.changes > 0 && !theirs));
   const isOursTheList = ours !== null && (!theirs || hasOlderList(there, ours.copy));
-  const its = isOursTheMap ? await unlock(ours.copy.locked, ours.keys.map) : await textThere({ address, place, own, first });
+  const its = isOursTheMap ? await unlock(ours.copy.locked, ours.keys.map) : await textThere(at);
   if ("cannot" in its) throw new Error(its.cannot);
   const [number, nth] = [Math.max(there.number, ours?.copy.number ?? 0), Math.max(there.lock, ours?.copy.lock ?? 0) + 1];
-  const ways = isOursTheList ? ours.ways.filter((way) => stillHolds(way, today())) : (theirs?.ways ?? firstWays(dayIn(its.text), first));
-  const older = Object.entries({ ...theirs?.keys.ask, ...ours?.keys.ask }).filter(([lock]) => [...there.locks, there.lock].includes(Number(lock))); // somebody can be asking something in this moment
-  await put({ address, place, own }, memory, { number, lock: nth, text: its.text, keys: newKeys(nth, Object.fromEntries(older)), ways: ways.filter((way) => way.kind !== "window" && way.way !== without) }, there.changes);
+  const ways = isOursTheList ? ours.ways.filter((way) => stillHolds(way, today())) : (theirs?.ways ?? (await firstWays(dayIn(its.text), at.first, at.own)));
+  const older = stillNeeded({ ...theirs?.keys.ask, ...ours?.keys.ask }, there);
+  await putAnew(at, memory, { number, lock: nth, text: its.text, older, ways: ways.filter(({ way }) => way !== without) }, there.changes);
+}
+/** The keys for asking that something is still locked with. The one of now stays, too, because somebody can be asking something in this moment. */
+const stillNeeded = (ask: Record<string, string>, { lock: nth, locks }: Pick<OnTheList, "lock" | "locks">) => Object.fromEntries(Object.entries(ask).filter(([lock]) => [...locks, nth].includes(Number(lock))));
+
+/** Writes the list once more, as "make" says it, and with a new key. When somebody else was faster, it is made again from what stands there then. Null: this hub has no such map, or it knows no lists. */
+export async function changeList(at: At, memory: Memory, make: (state: State) => readonly WayIn[]): Promise<State | null> {
+  for (let round = 0; round < MOST_TRIES; round++) {
+    const state = await inOrder(at, memory);
+    if (!state) return null;
+    const ways = make(state);
+    const its = await textThere(at);
+    if ("cannot" in its) throw new Error(its.cannot);
+    if ((await putAnew(at, memory, { number: state.number, lock: state.lock + 1, text: its.text, older: stillNeeded(state.keys.ask, state), ways }, state.changes)) === "written") return state;
+  }
+  throw new Error(AGAIN);
 }
 
 /** On the day on which the map was sent its first link was made. */
 const dayIn = (text: string) => String(parsed(text).day ?? "");
 
-/** Sends a map with its whole list. "instead" is the state that it takes the place of, and null when nothing stands there. */
-export async function put({ address, place, own }: Pick<At, "address" | "place" | "own">, memory: Memory, { number, lock: nth, text, keys, ways }: { number: number; lock: number; text: string; keys: Keys; ways: WayIn[] }, instead: number | null): Promise<Awaited<ReturnType<typeof putWhole>>> {
-  const [locked, lines] = await Promise.all([lock(text, keys.map), linesOf(address, ways, own, keys, nth)]);
+/** What can still stand on a list: no windows, because these end with every new key. And no invitation of somebody who has gone, or to a place that is gone. */
+const thatFit = (ways: readonly WayIn[]) =>
+  ways.filter((its) => its.kind !== "window" && (its.kind !== "invitation" || (ways.some(({ way }) => way === its.by) && (its.place === null || ways.some(({ way }) => way === its.place)))));
+
+/** Sends a map with its whole list and a new key. "older" are the keys for asking that something is still locked with, and "instead" is the state that it takes the place of. It is null when nothing stands there. */
+export async function putAnew({ address, place, own }: At, memory: Memory, { number, lock: nth, text, older, ways }: { number: number; lock: number; text: string; older: Record<string, string>; ways: readonly WayIn[] }, instead: number | null): Promise<Awaited<ReturnType<typeof putWhole>>> {
+  const all = thatFit(ways);
+  const keys = await newKeys(nth, older, all.find(({ kind }) => kind === "owner")!.way);
+  const [locked, lines] = await Promise.all([lock(text, keys.map), linesOf(address, all, keys, nth)]);
   const is = await putWhole(place, own.proof, { number, lock: nth, locked, ways: lines }, instead);
-  if (is === "written") await remember(memory, address, { number, lock: nth, changes: (instead ?? 0) + 1, version: await versionOf(locked), locked, ways: lines.map((line) => ({ ...line, questions: 0 })) });
+  if (is === "written") await remember(memory, address, { hub: place.hub.address, number, lock: nth, changes: (instead ?? 0) + 1, version: await versionOf(locked), locked, ways: lines.map(asListed(nth)) });
   return is;
+}
+const asListed = (nth: number) => (line: Awaited<ReturnType<typeof lineOf>>): Listed => ({ ...line, questions: 0, nameLock: line.name === undefined ? null : nth, answer: null, used: null, takes: false });
+
+/** Puts one more line on the list. Whoever comes that way has this secret. When the map gets another key in this moment, the line is made once more. */
+export async function addWay(at: At, memory: Memory, first: State, its: WayIn, secret: string): Promise<void> {
+  let state: State | null = first;
+  for (let round = 0; round < MOST_TRIES && state; round++) {
+    const line = await lineOf(at.address, its, state.keys, state.lock, secret);
+    if (await putWay(at.place, at.own.proof, line, state.lock)) {
+      const copy = await copyOf(memory, at.address);
+      if (copy) await remember(memory, at.address, { ...copy, changes: copy.changes && copy.changes + 1, ways: [...copy.ways, asListed(state.lock)(line)] });
+      return;
+    }
+    state = await inOrder(at, memory);
+  }
+  throw new Error(AGAIN);
 }
 
 /** What this computer remembers follows what stands in the hub. The map itself is only got when another computer has sent it. */
-async function seen({ address, place, own }: At, memory: Memory, there: OnTheList, copy: Copy | null): Promise<void> {
-  if (memory === NO_MEMORY || copy?.changes === there.changes) return;
+async function seen({ address, place, own }: At, memory: Memory, there: PartOfIt & { changes: number }, copy: Copy | null): Promise<void> {
+  if (memory === NO_MEMORY || (copy && copy.changes === there.changes && copy.lock === there.lock && copy.version === there.version)) return;
   const locked = copy?.version === there.version ? copy.locked : (await whatStandsAt(place, own.proof).catch(() => null))?.locked;
-  if (locked && (await versionOf(locked)) === there.version) await remember(memory, address, { ...there, locked });
+  if (locked && (await versionOf(locked)) === there.version) await remember(memory, address, { hub: place.hub.address, number: there.number, lock: there.lock, changes: there.changes, version: there.version, ways: there.ways, locked });
 }
 
 /** What the map says, as this computer has seen it in the hub last. Null, when it remembers nothing that their key opens. */
@@ -129,12 +208,12 @@ export async function textSeen({ address, own }: At, memory: Memory): Promise<{ 
 }
 
 /** What the map says, as it stands in the hub now. */
-export async function textThere({ address, place, own, first }: At): Promise<{ text: string; number: number | null } | { cannot: string; isGone?: true }> {
+export async function textThere({ address, place, own, first }: Pick<At, "address" | "place" | "own" | "first">): Promise<{ text: string; number: number | null } | { cannot: string; isGone?: true }> {
   const there = await whatStandsAt(place, own.proof);
-  if (!there) return { cannot: "This map isn't in the hub any more.", isGone: true };
+  if (!there) return { cannot: first ? "This map isn't in the hub any more." : NO_WAY_IN, isGone: true };
   const { way, lock: nth, number } = there.door;
   const key = way ? (await openBox(address, way.name, nth, way.box, own.opens))?.map : first;
-  if (!key) return { cannot: NOT_READABLE };
+  if (!key) return { cannot: first ? NOT_READABLE : NOT_FOR_YOU };
   const its = await unlock(there.locked, key);
   return "cannot" in its ? { cannot: way ? NO_MAP : its.cannot } : { text: its.text, number };
 }

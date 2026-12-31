@@ -1,8 +1,8 @@
 # What stands behind a link
 
-`npx system-map-wiki link` locks a map on your computer, sends it to a hub, and gives you a link. Whoever has the link can open the map. You can make more links to the same map, each with a name: one only to read, another also to ask and answer. And each of them can end alone. This page says how that is done: for whoever wants to check it, open a map with a program of their own, or run a hub of their own. The code is in [`src/links`](../src/links), and tests hold it to these lines.
+`npx system-map-wiki link` locks a map on your computer, sends it to a hub, and gives you a link. Whoever has the link can open the map. You can make more links to the same map, each with a name: one only to read, another also to ask and answer. And each of them can end alone. You can also invite people. Each of them gets a place on the list of that map, with a key of their own and a name that nobody else can use there. This page says how that is done: for whoever wants to check it, open a map with a program of their own, or run a hub of their own. The code is in [`src/links`](../src/links), and tests hold it to these lines.
 
-One sentence says how the work is divided: **the locks keep the hub out, and the hub keeps the people apart.** Everything is locked before it leaves your computer, so the hub can't read it. Who of those with a link may only read, and who may also ask, the hub looks after.
+One sentence says how the work is divided: **the locks keep the hub out, and the hub keeps the people apart.** Everything is locked before it leaves your computer, so the hub can't read it. Which of those who get in may only read, and who may also ask or change the map, the hub looks after.
 
 ## A link
 
@@ -13,7 +13,8 @@ https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#PhNBmk2vAVNU3AbWKavfGF
 - **In front of the #** stands the hub, and an address there: 22 letters. The first 7 are by chance, and they are the short name of this map. The other 15 are made from the proof that the address is somebody's, so an address says itself whose it is. All links to one map have the same address.
 - **Behind it** stands the secret of this one link: 16 bytes by chance, or 22 letters. A browser never sends to a server what stands behind a #. A link looks the same whether somebody can only read with it or also ask.
 - Behind the secret there can be a place on the map, as in the wiki's own addresses: `…#PhNBmk2vAVNU3AbWKavfGF/arrows/save-this`.
-- **When somebody opens a map of their own,** one more secret stands behind that, after a `~`: 22 letters. It is good for one week, for deleting what was asked. It is in no link that they give away, and the page takes it out of its address at once.
+- **An invitation** has a longer secret: 32 bytes, or 44 letters. So everybody can tell what it is. It works once, and for a week.
+- **When somebody opens a map from their own list,** one more secret stands behind that, after a `~`: 22 letters. It is good for one week, and in that window they ask and answer as the one that they are on the list. It is in no link that they give away, and the page takes it out of its address at once. Whoever doesn't know all links to the map has only this secret, so nothing stands between the # and the `~`.
 - Mails and chats put things into a link on its way, such as a slash or `?from=chat` in front of the #, or a full stop behind the secret. All of that is passed over.
 
 Bytes are written in the letters `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`, which others call base 58: as one large number, and always with as many letters, so there can be a `1` or more in front. 16 bytes are 22 letters, and 32 bytes are 44.
@@ -44,33 +45,86 @@ Whoever finds something here that they don't know passes over it. When it is in 
 
 A map can have 500,000 letters and 500 files, and no file more than 40,000 letters. Locked, it can have 128 kB. Something small that unpacks to more than that isn't unpacked any further. These limits can go up one day, so whoever opens a link then reads that the map is larger than their version can open, and not that it is none.
 
+## Locked for one person
+
+A map, and what lies in the box of a link, is locked with a key that both sides know. What is only for one person is locked with one half of a key of theirs. Everybody who may lock something for them knows that half, and only their other half opens it. It is done as [RFC 9180](https://www.rfc-editor.org/rfc/rfc9180) describes it (HPKE), with X25519, HKDF-SHA-256 and AES-128-GCM, in the mode with a shared secret (`mode_psk`). `info` and `psk_id` are both `system-map-wiki`.
+
+| Bytes | What they are |
+|---|---|
+| the first one | `2`: the format of this section |
+| the next 32 | `enc`, the half that belongs to this one time |
+| all others | what is locked, packed as a map is. The additional data is the first byte, and behind it the place where it belongs |
+
+The shared secret is 32 bytes. The hub has never seen it, so it can't put something of its own there that would open.
+
 ## Who gets in
 
-Beside each map the hub keeps a list of everybody who gets in there. Whoever has sent the map has the first line, and every link has one of its own. A line is a way in, and its name is 22 letters by chance.
+Beside each map the hub keeps a list of everybody who gets in there. The owner has the first line: that is whoever has sent the map, until they give it to somebody else. Every link has a line of its own, and so has every person whom somebody has let in. A line is a way in, and its name is 22 letters by chance.
 
-**Each new key of a map is three keys by chance,** 16 bytes each: one for the map, one for what people ask, and one for the list. They have one number together, the `lock`. The first ones have the number 1. When a link ends, the map gets the next ones, so whoever had that link can't read anything new, not even when they get hold of what the hub keeps.
+**Each new key of a map is three keys by chance,** 16 bytes each: one for the map, one for what people ask, and one for the list. They have one number together, the `lock`. The first ones have the number 1. When a link ends, or somebody goes, the map gets the next ones. So they can't read anything new, not even when they get hold of what the hub keeps.
 
-**In the box of a line** lie the keys for whoever comes that way:
+**In the box of a line** lie the keys for whoever comes that way, and only those that they need:
 
 ```json
-{ "map": "…", "ask": { "1": "…", "2": "…" }, "list": "…" }
+{ "map": "…", "ask": { "1": "…", "2": "…" }, "list": "…", "owner": "…", "cards": "…", "half": "…", "name": "Marta", "letter": { "called": "…", "from": "Anna" } }
 ```
 
-`ask` stands there only when they may ask. It also has the older keys, by their numbers, as long as something is still locked with them. `list` stands only in the box of whoever has sent the map. The box is locked in the same way as a map. Its key is made from what somebody comes with, and behind the first byte the additional data has `<address>/<way>/<lock>`. So an older box never passes for a newer one.
+- `map` is the key of the map, and it is always there.
+- `ask` is there for whoever may ask. It also has the older keys, by their numbers, as long as something is still locked with them.
+- `list` is there for whoever looks after the list, and with it `owner`, the line of the owner. A card that says it is the owner's counts only there.
+- `cards` is there for every other person: with it they open the cards of the links and invitations that they have made.
+- `half` is there for whoever may invite, and in an invitation: the open half with which the answer is locked.
+- `name` is the one under which this person stands on the list, and `letter` is there only in an invitation.
 
-**On the card of a line** stands what it is, for whoever has sent the map:
+The box of a link, a window or an invitation is locked in the same way as a map, and its key is made from the secret in the link. The box of a person is locked [for them](#locked-for-one-person). Behind the first byte the additional data has `<address>/<way>/<lock>`, so an older box never passes for a newer one.
+
+**On the card of a line** stands what it is, for whoever looks after the list:
 
 ```json
 { "kind": "link", "may": 3, "until": 20850, "name": "For the accountant", "day": "2026-12-30", "secret": "…" }
 ```
 
-`kind` is `owner`, `link` or `window`, and a window is what stands behind the `~`. `until` is the last day, in days since 1 January 1970, and `null` when there is none. `secret` is the one in the link, so whoever has sent the map finds all links again, on every computer with their key. The usual links have no `name`, and only a link has a `secret`. The card is locked in the same way, and its additional data has `<address>/<way>` behind the first byte.
+`kind` is `owner`, `person`, `link`, `invitation` or `window`, and a window is what stands behind the `~`. `until` is the last day, in days since 1 January 1970, and `null` when there is none. A link has its `secret`, so whoever has made it finds it again. An owner and a person have `open` and `knows` instead: the open half of their key, and the shared secret with which something is locked for them. An invitation has its `secret`, `from` and `called`, and `place` when it leads to the line of somebody who is on the list already. The usual links have no `name`. The card is locked in the same way as a map, and its additional data has `<address>/<way>` behind the first byte. The cards of people have one key, which only whoever looks after the list has. So nobody writes a card for themselves.
 
-**What a line may do** is one number, made of these: read 1, ask 2, change the map 4, make links 8, invite others 16, take the map back 32, change who gets in 64, everything that only whoever has sent it can do 128, and delete what others have asked 256. A link has 1, or 3. A window has 259. Whoever has sent the map has all of it, 511. A few of these numbers wait for something that isn't built yet.
+**What a line may do** is one number, made of these:
 
-The hub gets `may` and `until` as well, because it has to say no to somebody. But a program that writes the list anew takes both from the cards, and never from the hub. A line whose card it can't open gets no key. So the hub can't let in anybody who wasn't let in by whoever has sent the map.
+| | |
+|---|---|
+| 1 | read |
+| 2 | ask and answer |
+| 4 | change the map |
+| 8 | make links |
+| 16 | invite others |
+| 32 | take the map back |
+| 64 | look after the list: let people in, change what they may do, and end every line but the owner's |
+| 128 | the map is theirs. For somebody else it means that the owner wants to give it to them |
+| 256 | delete what others have asked |
+
+A link has 1, or 3. The owner has all of it, 511. Whoever may change the map can also delete a question, because the map can have its answer by then. Whoever looks after the list has everything that they can take from others: 1, 2, 4, 8, 16, 64 and 256. Nobody can give more than they have, and 16, 32 and 64 only the owner gives.
+
+The hub gets `may` and `until` as well, because it has to say no to somebody. But what counts for a program is what both say, the hub and the card. So the hub gives nobody a right by itself. A line whose card a program can't open gets no key with the next list. So the hub can't let in anybody whom nobody has let in.
+
+**The name of a person** stands in the hub, too, locked with the key for asking. Its additional data has `names/<way>` behind the first byte. Everybody who may ask reads it at what this person has said. It stays as long as something of theirs stands there, also when they have gone.
 
 **The first links had the key of the map in them,** because there were no lists yet. They open their maps as before: such a map has the `lock` 0, and the hub gives it to everybody who asks for its address. As soon as whoever has sent it does something with it, it gets a list. In it stands a line whose secret is that old key, so the old link stays good.
+
+### Saying yes to an invitation
+
+Whoever opens an invitation gets its line and its box from the hub, and no map. So they read who invites them, to what, under which name and with which rights, before they say anything. An invitation can never do more than whoever has made it can at this moment, and it ends when that one goes.
+
+With their yes, their program sends three things: the SHA-256 of the proof that they show from now on, a box that it has made for them from what lay in the one of the invitation, and an answer. In one step the line of the invitation becomes theirs, and the secret in the invitation opens nothing any more. The hub keeps the SHA-256 of its proof. So whoever comes with it later reads that somebody has used it, and knows that they should ask.
+
+The answer is for whoever looks after the list:
+
+```json
+{ "proof": "…", "open": "…", "knows": "…", "day": "2026-12-31" }
+```
+
+It is locked with the open half of the list, and with a shared secret that is made from the one in the invitation. The additional data has `<address>/<way>/<lock>/answer` behind the first byte. The next program that looks after the list opens it, writes a card for this person, and gives the map a new key. The `proof` in it has to be the one that the hub shows. When an answer doesn't open, the line goes, and whoever looks after the list reads whom they have to invite again.
+
+**An invitation to a place that is there** gives somebody a new key who has lost theirs. They keep their name and what they have said, and may do what the invitation says. From then on their old key opens nothing. Only whoever looks after the list can make one, and there is none to the place of the owner. **Whoever is on the list already** and says yes with the same key keeps their line, and may do both.
+
+**The map gets another owner** in three steps. The owner gives a person the 128. That person says yes, with their own proof. Then the owner writes a list on which that line is the owner's, and their own is a person's. The hub takes such a list only when both have said so.
 
 ## What people ask at a link
 
@@ -96,23 +150,33 @@ Somebody has one key of their own, 32 bytes by chance, in the file `.system-map-
 
 | Info | Bytes | What it is |
 |---|---|---|
-| `system-map-wiki: changes maps/6Tn4GkB` | 32 | the proof that this map is theirs |
-| `system-map-wiki: opens my box at maps/6Tn4GkB` | 16 | the key of their box there |
+| `system-map-wiki: changes maps/6Tn4GkB` | 32 | the proof of whoever sends a map for the first time. Its address is made from it |
 | `system-map-wiki: opens maps/6Tn4GkB` | 16 | the key of a map from before there were lists, and the secret in its first link |
-| `system-map-wiki: the list` | 16 | its last 7 letters are the short name of the list of what they have sent |
+| `system-map-wiki: the list` | 16 | its last 7 letters are the short name of their own list |
 
-Everybody who has a link makes two from the secret in it, in the same way:
+What somebody comes with to a map is made for this one hub and this one address:
+
+| Info | Bytes | What it is |
+|---|---|---|
+| `system-map-wiki: comes in at https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa` | 32 | their proof there. Only whoever has sent the map first shows the one above |
+| `system-map-wiki: opens my box at https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa` | 32 | the closed half of their key there |
+| `system-map-wiki: knows who fills my box at https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa` | 32 | the shared secret for what is locked for them there |
+
+Everybody who has a link makes two from the secret in it, in the same way, and whoever has an invitation makes three:
 
 | Info | Bytes | What it is |
 |---|---|---|
 | `system-map-wiki: comes in` | 32 | the proof with which they come in |
-| `system-map-wiki: opens the box` | 16 | the key of their box |
+| `system-map-wiki: opens the box` | 16 | the key of the box |
+| `system-map-wiki: says yes` | 32 | the shared secret for the answer to an invitation |
 
-And from the key of a list comes the key for the cards. `WmTqL8dZcY3vNfJr5XeKpB` is the way in of whoever has written them:
+And from the key of a list come the keys for the cards, and the closed half for the answers. `WmTqL8dZcY3vNfJr5XeKpB` is the way in of whoever has made a link or an invitation:
 
 | Info | Bytes | What it is |
 |---|---|---|
-| `system-map-wiki: opens the cards of WmTqL8dZcY3vNfJr5XeKpB` | 16 | the key of every card that they have written |
+| `system-map-wiki: opens the cards of WmTqL8dZcY3vNfJr5XeKpB` | 16 | the key of the cards of all links and invitations that they have made |
+| `system-map-wiki: opens the cards of people` | 16 | the key of the cards of the owner and of all persons |
+| `system-map-wiki: opens the answers` | 32 | the closed half for the answers |
 
 Of a proof the hub keeps only the SHA-256 of its 44 letters. A proof is good for one address. It says nothing about the key that it was made from, or about another map of the same person.
 
@@ -126,58 +190,62 @@ With the question the hub gets only the SHA-256 of these 44 letters. Every quest
 
 **An address** is the short name, and behind it the last 15 letters of a SHA-256: the one of the short name and the proof that the map is theirs, in letters, one written after the other. So the hub can tell from the address alone whether somebody may send the first map to it. Whoever wants to take the address of somebody else would have to find a proof that fits it. No quicker way is known than to try about 2^88 of them, and each try counts for that one address only.
 
-**The list of what somebody has sent** is locked in the same way as a map. Its address, its key and its proof are made like those of an old map, with `lists/` in place of `maps/`. This stands in it:
+**Somebody's own list** has the maps that they have sent, and those to which others have let them in. It is locked in the same way as a map. Its address, its key and its proof are made like those of an old map, with `lists/` in place of `maps/`. This stands in it:
 
 ```json
-{ "is": "list", "maps": [{ "address": "6Tn4GkBybTYQUi2Vr2ZREa", "name": "…", "day": "2026-12-30", "number": 3, "lock": 1 }] }
+{ "is": "list", "me": "Anna", "maps": [{ "address": "6Tn4GkBybTYQUi2Vr2ZREa", "name": "…", "day": "2026-12-30", "number": 3, "lock": 1 }] }
 ```
 
-A map that was sent before there were numbers has `"version"` in their place: the SHA-256 of the locked map, in hexadecimal digits. What a program doesn't know in the list, or at one of its maps, it writes back as it was: a newer one may need it.
+`me` is the name under which they invite others. A map of somebody else also has `as`, their own name on the list there, and `hub` when it stands at another hub than theirs. A map that was sent before there were numbers has `"version"` in their place: the SHA-256 of the locked map, in hexadecimal digits. What a program doesn't know in the list, or at one of its maps, it writes back as it was: a newer one may need it.
 
 In a project, the file `.system-map-wiki/.link` has two lines: the address, and the number of the version that this folder has. So a program can tell when a folder has an older version than the one that was sent last.
 
 **What a computer remembers:** in the home folder, in `.system-map-wiki-sent/<address>.json`, stands for each map what the hub had when somebody has looked there last: the map and its list, locked as they are in the hub, and the numbers. Numbers only go up. So when a hub shows something older, because it has lost something or because it wants to, this computer notices. Then it puts the newest version there again, with everybody who got in. All links stay good, and those that had ended stay ended. When a hub has lost a map, and the list of what was sent with it, this computer still knows both. The list shows it as lost, and when it is sent again, all its links open it. Nothing of it can be read without somebody's own key, and it goes when the map is taken back.
 
-**To try a program of your own:** from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the short name `6Tn4GkB` come the proof `5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y`, the address `6Tn4GkBybTYQUi2Vr2ZREa` and the key of the box `FbsrL6tnA51EErWFcTkY53`. The secret in the first link would be `4hA3gDjHv5HPTZp6xE1aLT`. The list of what this key has sent stands at `aPitTR4rY1dn6hpcfUibEg`. From the secret `PhNBmk2vAVNU3AbWKavfGF` of a link come the proof `8yPyrqeHuSH1xnKCU2S3tGu6opfn7tvrn5ryz3epRAR4` and the key of its box `En5Km6fp2jyumPh8Lp15rN`. From the key `5QSgdDAhURi5RqonpkLMJG` of a list comes the key `UmzRjoLswL9fkMmKSPzcWk` for the cards of `WmTqL8dZcY3vNfJr5XeKpB`. When somebody asks with the first key, the ticket for the question `WmTqL8dZcY3vNfJr5XeKpB` at that address is `3x1NaBpbxshfTmhWPfxD2BBYnpfhHv4dTqM5hQbif4Zp`.
+**To try a program of your own:** from the key `HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu`, which belongs to nobody, and the short name `6Tn4GkB` come the proof `5Hac6rsqzVmk3BJf64QC5rCgCaW5bayUHgJWfXL7Zi4y`, and the address `6Tn4GkBybTYQUi2Vr2ZREa`. The secret in the first link would be `4hA3gDjHv5HPTZp6xE1aLT`. The closed half for the box there, at `https://systemmapwiki.me`, is `Ft8b4UGaHckFhLEgJNhcP4MwXshbRLHL1h4srknXsyp5`, the open one `HVLfr4vSYubBJVVwoCBLqf48Eu2YJeajgLVTLaGK5VQ1`, and the shared secret `5TL2mRXEPnhx3XKa9yAN4cgGKayd7apxTqZTBVvqdJ73`. If somebody else had sent this map, the proof would be `198No1tRGKyYtrszCQwEde2dNU2HShUFbfQuhTWCTsdk`. The list of this key stands at `aPitTR4rY1dn6hpcfUibEg`. From the secret `PhNBmk2vAVNU3AbWKavfGF` of a link come the proof `8yPyrqeHuSH1xnKCU2S3tGu6opfn7tvrn5ryz3epRAR4` and the key of its box `En5Km6fp2jyumPh8Lp15rN`. From the key `5QSgdDAhURi5RqonpkLMJG` of a list come the key `UmzRjoLswL9fkMmKSPzcWk` for the cards of `WmTqL8dZcY3vNfJr5XeKpB`, and `7R8BC65GWjBgjmvJnM159m` for those of people. When somebody asks with the first key, the ticket for the question `WmTqL8dZcY3vNfJr5XeKpB` at that address is `3x1NaBpbxshfTmhWPfxD2BBYnpfhHv4dTqM5hQbif4Zp`.
 
 ## What the hub is asked
 
-Whoever comes shows their proof as `Authorization: Bearer <proof>`. Whoever isn't let in hears the same as where nothing stands: 404. So nobody learns from the hub whether a link has ended, was never one, or the map is gone. Only whoever has sent a map, and has taken it back, hears 410 when they ask for its list: then another computer of theirs knows that nothing was lost. Some hubs also want a pass, as `Hub-Pass`, from whoever sends a map or changes who gets in.
+Whoever comes shows their proof as `Authorization: Bearer <proof>`. Whoever isn't let in hears the same as where nothing stands: 404. So nobody learns from the hub whether a link has ended, was never one, or the map is gone. Two hear more, 410: whoever comes with an invitation that somebody has said yes to already, and the last owner of a map that was taken back, when they ask for its list. Then another computer of theirs knows that nothing was lost. Some hubs also want a pass, as `Hub-Pass`, from whoever sends a new map or keeps a list of their own. Whoever was let in at a map needs none there.
 
 **A map** stands at `/api/maps/<address>`.
 
 | Request | What it does |
 |---|---|
 | `GET` | gives the locked map, as `application/octet-stream`. The `ETag` is its SHA-256, in hexadecimal digits. `Hub-Number` says which version it is, `Hub-Lock` with which key it is locked, and `Hub-May` what whoever comes may do here. `Hub-Way` is their way in, and `Hub-Box` their box, in base64. Whoever may change who gets in also reads in `Hub-Changes` how often the map or its list has changed, and in `Hub-Due` a `1` when a new key is due |
-| `HEAD` | gives the same without the map. Whoever may ask reads in `Hub-Questions` how many questions are open. Whoever has sent the map also reads in `Hub-New` how much has come since they have looked last. Neither of these two counts as a visit |
+| `HEAD` | gives the same without the map. Whoever may ask reads in `Hub-Questions` how many questions are open. The owner and every person also read in `Hub-New` how much has come since they have looked last. Neither of these two counts as a visit |
 | `PUT` | puts the next version there, locked with the key of now. It needs `If-Match` with the `ETag` of the version whose place it takes, and in `Hub-Number` its own number, which is higher |
 | `DELETE` | takes the map back, with everything that belongs to it. Nothing can stand at this address after that |
 | `POST /api/maps/<address>/opened` | says that somebody has the map on their screen, so it stays for two more years |
 
-**Who gets in** stands at `/api/maps/<address>/ways`, for whoever may change it.
+**Who gets in** stands at `/api/maps/<address>/ways`.
 
 | Request | What it does |
 |---|---|
-| `GET` | gives the whole list: `{ "version": "…", "number": 3, "lock": 1, "isDue": false, "ways": [{ "way": "…", "kind": "link", "belongs": "…", "by": "…", "proof": "…", "may": 3, "until": null, "box": "…", "card": "…", "lock": 1, "came": 2, "questions": 0 }], "locks": [1] }`. `version` is the SHA-256 of the locked map. `proof` is the SHA-256 of the proof, `belongs` the line without which this one is good for nothing: a window belongs to whoever has sent the map, and every other line to itself. `by` is the one that has made it. `came` says with which change, and `questions` how many have come this way and are still there. `locks` are the numbers of the keys with which something is locked that people have asked. The `ETag` is the number of changes. A map from before there were lists has an empty one, and `"0"` |
-| `PUT` | puts the map and its whole list there, all of it or nothing: `{ "number": 3, "lock": 2, "locked": "…", "ways": [ … ] }`, the locked map in base64, and each line as above up to `card`. One of them is that of whoever has sent the map, with the proof that fits the address. It is how the first version comes, with `If-None-Match: *`, and how a map gets a new key, with `If-Match` and the `ETag` of the list. The `lock` has to be higher then. No window can be on it, so all of them end with a new key |
-| `PUT …/ways/<way>` | puts one more line there, a link or a window: as above, and with `"lock"`, the number of the key in its box. A window ends after eight days at the latest, and the ten newest ones stay |
-| `DELETE …/ways/<way>` | ends one, at once, and then a new key is due. With `Hub-With-Questions: yes` everything goes that was asked and answered this way |
+| `GET` | for whoever looks after the list, gives all of it: `{ "version": "…", "number": 3, "lock": 1, "way": "…", "may": 511, "isDue": false, "ways": [ … ], "locks": [1] }`. `version` is the SHA-256 of the locked map, and `way` and `may` are of whoever comes. `locks` are the numbers of the keys with which something is locked that people have asked, or a name. The `ETag` is the number of changes. A map from before there were lists has an empty one, and `"0"`. Every other person gets their own line and those that they have made, without `isDue`, `locks` and `ETag`. Whoever comes with an invitation gets its line, and in `"gets"` what they would be able to do: `{ "lock": 1, "gets": 3, "ways": [ … ] }` |
+| `PUT` | puts the map and its whole list there, all of it or nothing: `{ "number": 3, "lock": 2, "locked": "…", "ways": [ … ] }`, the locked map in base64, and of each line everything that somebody writes. One of them is the owner's. It is how the first version comes, with `If-None-Match: *`, and how a map gets a new key, with `If-Match` and the `ETag` of the list. The `lock` has to be higher then. No window can be on it, so all of them end with a new key |
+| `PUT …/ways/<way>` | puts one more line there, a link, an invitation or a window, with `"lock"`, the number of the key in its box. The last day of a window or an invitation is in eight days at the latest, and the ten newest windows of each person stay |
+| `DELETE …/ways/<way>` | ends one, at once, with the windows and the invitations that belong to it. Then a new key is due. Whoever looks after the list can end everybody but the owner, and everybody else only themselves, and the links and invitations that they have made. With `Hub-With-Questions: yes` everything goes that was asked and answered this way, for whoever may delete that |
 
-A list can have 200 lines. A box can have 4,000 letters, and a card 2,000.
+This is what somebody writes into a line: `{ "way": "…", "kind": "link", "belongs": "…", "by": "…", "proof": "…", "may": 3, "until": null, "box": "…", "card": "…" }`. An invitation can also have `"place"`, and an invitation or a person `"name"`. `proof` is the SHA-256 of the proof. `by` is the line that has made this one, and `belongs` the one without which it is good for nothing: a window and an invitation belong to whoever has made them, and every other line to itself. The hub adds `lock`, `came` (with which change), `questions` (how many have come this way and are still there), `nameLock`, `takes` (`1` when this person takes the map), and `answer` and `used` from a yes until the next list is written.
+
+A list can have 200 lines. Somebody who doesn't look after it can let in twenty. A box can have 4,000 letters, a card or an answer 2,000, and a name 400.
+
+**A yes** goes to `/api/maps/<address>/yes`, as a `POST` with the proof of the invitation: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1 }`. It gives `{ "way": "…", "may": 3 }`. Whoever the owner wants to give the map to sends one with their own proof, and with nothing in it.
 
 **What people ask** stands at `/api/questions/<address>`, for whoever may ask. When the map goes, all of this goes with it, and a new version of the map changes nothing about it.
 
 | Request | What it does |
 |---|---|
-| `GET` | gives all of it, in the order in which it came: `{ "said": [{ "nth": 1, "at": "<question>", "lock": 1, "locked": "…" }, { "nth": 2, "at": "<question>/<answer>", "lock": 1, "locked": "…" }], "number": 3, "lock": 1, "way": "…", "box": "…" }`. `number` and `lock` are those of the map by now, and `way` and `box` are of whoever comes. So an open page notices a newer version, and a new key. Whoever has sent the map also gets the `way` of each piece, and in `"seen": 1` up to which number they have seen it |
-| `PUT …/<question>` and `PUT …/<question>/<answer>` | puts one piece there, and gives its number: `{ "nth": 2 }`. `Hub-Lock` says with which key it is locked, and that has to be the one of now. Sent twice, it stands there once. Nothing takes the place of another piece. What comes from whoever has sent the map isn't new to them. With a question, `Hub-Takes-Back` can have the SHA-256 of the ticket for it, in hexadecimal digits. An answer has none |
-| `DELETE …/<question>` | for whoever has sent the map: deletes a question and its answers. With `If-Match: "2"` only as long as it has two answers |
+| `GET` | gives all of it, in the order in which it came: `{ "said": [{ "nth": 1, "at": "<question>", "lock": 1, "locked": "…" }, { "nth": 2, "at": "<question>/<answer>", "lock": 1, "locked": "…" }], "names": [{ "way": "…", "lock": 1, "name": "…" }], "owner": "…", "number": 3, "lock": 1, "way": "…", "box": "…" }`. `number` and `lock` are those of the map by now, and `way` and `box` are of whoever comes. So an open page notices a newer version, and a new key. When the owner or a person has said something, it also has their `way`, and `names` says who that is, for everybody but the owner. A piece without a `way` came with a link. Whoever looks after the list gets the `way` of each piece. The owner and every person get in `"seen": 1` up to which number they have seen it |
+| `PUT …/<question>` and `PUT …/<question>/<answer>` | puts one piece there, and gives its number: `{ "nth": 2 }`. `Hub-Lock` says with which key it is locked, and that has to be the one of now. Sent twice, it stands there once. Nothing takes the place of another piece. What comes from a person isn't new to them. With a question, `Hub-Takes-Back` can have the SHA-256 of the ticket for it, in hexadecimal digits. An answer has none |
+| `DELETE …/<question>` | for whoever may delete what others have asked: deletes a question and its answers. With `If-Match: "2"` only as long as it has two answers |
 | `DELETE …/<question>` with a ticket | takes a question back, as long as it has no answer. `Hub-Ticket` has the 44 letters |
-| `POST …/seen/2` | says that whoever has sent the map has seen everything up to this number. A number is never given twice |
+| `POST …/seen/2` | says that the owner or a person has seen everything up to this number. A number is never given twice |
 
 A map can have 100 open questions and 500 pieces, with 256 kB together.
 
-**The list of what somebody has sent** stands at `/api/lists/<address>`. `GET` gives it to whoever knows its address. `PUT` and `DELETE` need the proof that fits the address. With `If-Match` a `PUT` only does something when nothing newer has come, and with `If-None-Match: *` only when nothing is there.
+**Somebody's own list** stands at `/api/lists/<address>`. `GET` gives it to whoever knows its address. `PUT` and `DELETE` need the proof that fits the address. With `If-Match` a `PUT` only does something when nothing newer has come, and with `If-None-Match: *` only when nothing is there.
 
 What is sent twice does the same as once, so a line that breaks can be tried again. After a `PUT` of a map or of a list, `{ "room": 97 }` says how many percent of the hub are still free. A map stays for two years after somebody has opened it last, or sent it anew. A list stays for five years after it was used last.
 
@@ -187,10 +255,10 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 |---|---|
 | 400 | something is missing, such as the number of a version, or it is no list that a hub could keep |
 | 401 | there is no proof, or not the pass that this hub wants |
-| 403 | with this proof somebody may read the map, but not do this. Or the proof doesn't fit the address, or the ticket doesn't fit the question |
+| 403 | with this proof somebody gets in, but may not do this. It is the same with an invitation before a yes, and when whoever has made it can't let anybody in any more. Or the proof doesn't fit the address, or the ticket doesn't fit the question |
 | 404 | nothing stands there, nobody gets in this way, or the question is gone |
-| 409 | a hundred questions are open at this map, or there is no more room for what people say there, or for one more way in. Also when something else has this name |
-| 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and whoever has sent it asks who gets in there, or wants to put something there again |
+| 409 | a hundred questions are open at this map, or there is no more room for what people say there, or for one more way in. Also when something else has this name, or when somebody says yes who is on the list already, at another place |
+| 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and its last owner asks who gets in there, or wants to put something there again. Or somebody has said yes to this invitation already |
 | 412 | something newer stands there, or the map has another key by now. Or the question has other answers by now, or one at all, when somebody wants to take it back |
 | 413 | it is too large |
 | 429 | it was too much in a short time, or on this day |
@@ -201,11 +269,14 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 
 - **Whoever has the whole link** can open the map. That is what a link is for. It also means that whatever carries the link could: a mail, a chat, an AI that has got the link for you, or the list that some computers keep of what you have copied. Some of them open links by themselves, to look for bad ones. The link also stays in the list of pages that a browser has opened.
 - **Whoever had a link that has ended** has seen what was there until then, and perhaps kept a copy. From the hub they get nothing any more. The map and everything that comes after it has another key, and that one never was in their box.
-- **Whoever can read the file with your own key** can open all of your maps, change them, and take them back. Nobody can find that key by trying. But the file is plain text, so every program that you start can read it, as it can read your other files. On a Mac and on Linux no other person on that computer can. On Windows it has the same rights as all files in your home folder. The links to ask that others have sent you stand beside it, with the key for your tickets, and it is the same with them.
-- **Whoever has a link to ask** can also see everything that was asked and answered at this map, with whichever link, and write under any name. They can take back a question that they have asked themselves, as long as nobody has answered. Anything else they can't change or delete. When one of them wants to fill the place with nonsense, they can, until you end that link. You can let everything go with it that was asked with it.
+- **Whoever finds an invitation before you do** can say yes to it, and stands on the list under your name. You notice it, because it works once: you read that somebody has used it. Then whoever has sent it takes that one off the list and invites you again. When the answer is yours, nobody else can use that invitation, also when they find it in an old mail.
+- **Whoever was on the list and has gone** knows what stood there until then: the map, the questions, and the links that they have made. Whoever has looked after the list knows every link. These links go on, so that nobody else is locked out, and whoever takes somebody off the list reads which ones they are. A new version opens for none of those who have gone, also not when they get hold of what the hub keeps.
+- **Whoever looks after the list of a map** can read everything there, let in others, and end everybody but the owner. So give that only to somebody whom you would give the map to.
+- **Whoever can read the file with your own key** can open all of your maps, change them, and take them back. They also get in wherever others have let you in, under your name. Nobody can find that key by trying. But the file is plain text, so every program that you start can read it, as it can read your other files. On a Mac and on Linux no other person on that computer can. On Windows it has the same rights as all files in your home folder. The links to ask that others have sent you stand beside it, with the key for your tickets, and it is the same with them.
+- **Whoever has a link to ask** can also see everything that was asked and answered at this map, with whichever link, and write under any name. But the page shows it when a name comes from the list, and one that somebody has typed looks different. They can take back a question that they have asked themselves, as long as nobody has answered. Anything else they can't change or delete. When one of them wants to fill the place with nonsense, they can, until you end that link. You can let everything go with it that was asked with it.
 - **Whoever uses the same browser later** finds the link in its list of pages. With a link to ask, the page also keeps in that browser the name that somebody has typed, what they have asked at this map, and how far they have read, so it can say what is new. The key for their tickets stays there, too, so whoever uses that browser later can take back what was asked in it. When somebody opens a map of their own from their list, that window can delete what was asked until it is closed, and for one week at the most. With a link to read, the page keeps nothing.
 - **Whoever has only the front of a link** learns nothing from the hub, not even whether a map stands there. Only a map from before there were lists is given to them, locked.
-- **The hub** sees how large a locked map is, and when it was sent and opened. It sees how many ways in there are, what each of them may do and until when, and which of them somebody has come by. It doesn't see their names. Like every website, it sees from which address on the internet somebody comes. It doesn't get a key, and nobody tells it what the map is called, or whose it is. But when you send a map, take one back, or look at what you have sent, your computer asks for your list and for your maps right after each other. So whoever watches the hub in that moment could work out which maps belong together. It could give out an older version of a map, or none. Your own computer notices that when you look at your maps, and somebody with a link can only tell by the number and the day. A changed map can only come from somebody who has its key. Of what people ask, it sees how many questions there are, how long each piece is, when and by which link it came, and which answers belong to which question. No ticket says that two questions are from the same person, but the address on the internet from which they come can. It could leave a piece out, or show them in another order. It can't change one, or put an answer under another question.
+- **The hub** sees how large a locked map is, and when it was sent and opened. It sees how many ways in there are, what each of them may do and until when, and which of them somebody has come by. It sees which of them are people, who has let in whom, and what each of them has said and when, but not what it was. It doesn't see their names. What somebody shows at one map is good for that one alone, so nothing that they show says that the same person is on two lists. Like every website, it sees from which address on the internet somebody comes. It doesn't get a key, and nobody tells it what the map is called, or whose it is. But when you send a map, take one back, or look at what you have sent, your computer asks for your list and for your maps right after each other. So whoever watches the hub in that moment could work out which maps belong together. It could give out an older version of a map, or none. Your own computer notices that when you look at your maps, and somebody with a link can only tell by the number and the day. A changed map can only come from somebody who has its key. Of what people ask, it sees how many questions there are, how long each piece is, when and by which link it came, and which answers belong to which question. No ticket says that two questions are from the same person, but the address on the internet from which they come can. It could leave a piece out, or show them in another order. It can't change one, or put an answer under another question. Who has said something it could say wrongly: that a piece is Marta's and not Ben's, or that it came with a link. For who is on the list and for what stands in a piece nobody needs its word, and for this they do.
 - **A hub that is on somebody's side** could let them in with a link that has ended. Then they read what they could read before. They could also read what was asked until then, and nothing that came after it.
 - **The company whose computers a hub runs on** may keep its own notes. For our hub that is Cloudflare. It keeps a part of all requests for at least a month: when something was asked for, at which address, and from where.
 - **A program that writes the # of a link as `%23`** makes the browser send the secret along, as a part of the address. The hub's page puts the # back at once, and the map opens. But then the secret has been where it should never be: in the hub's hands for that moment, and perhaps in those notes.
@@ -217,7 +288,8 @@ Nobody who looks for holes in such things for a living has looked at this one ye
 
 - **A link:** end that one, with `npx system-map-wiki links 6Tn4GkB --end "For the accountant"`. It opens nothing from then on, and all others stay as they are. What somebody has already read, nobody can take back.
 - **The usual link,** which has no name: `--end "to read"` or `--end "to ask"`. The next time you ask for it you get another one.
-- **Your own key:** take back everything that you have sent, delete the file with the key, and send your maps again. You get a new key with the first one, and new addresses. Nothing can stand at the old ones any more, so tell everybody who has one of the old links.
+- **Your own key:** take back everything that you have sent, delete the file with the key, and send your maps again. You get a new key with the first one, and new addresses. Nothing can stand at the old ones any more, so tell everybody who has one of the old links. At the maps of others, ask whoever looks after the list to give your place a new key: `npx system-map-wiki people 6Tn4GkB --again "Marta"`. The old one opens nothing there from then on.
+- **An invitation that somebody else has used:** take them off the list, and invite whoever you meant once more.
 
 ## When any of this changes
 

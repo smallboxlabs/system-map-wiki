@@ -125,15 +125,15 @@ export async function whatStandsAt(place: Place, proof?: string): Promise<There 
 
 /** How many questions are open at a map, and how much has come since whoever has sent it has looked. */
 export type Asked = { questions: number; fresh: number };
-/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, and "changes" goes up with every change of the map or of its list. */
-export type Seen = { version: string; number: number | null; lock: number; changes: number | null; asked: Asked | null };
+/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, "changes" goes up with every change of the map or of its list, and "may" is what they may do there. "isDue": the map needs a new key. */
+export type Seen = { version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null };
 
 /** Null, when nothing stands there, or when we have taken it away. Asking for this doesn't count as a visit. */
 export async function lookAt(place: Place, proof: string): Promise<Seen | { version: null; isTaken: boolean }> {
   const answer = await ask("HEAD", place, { proof });
   const { headers } = answer;
   const [questions, fresh] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new")];
-  if (answer.ok) return { version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), asked: questions === null ? null : { questions, fresh: fresh ?? 0 } };
+  if (answer.ok) return { version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 } };
   if (answer.status === 404 || answer.status === 410) return { version: null, isTaken: answer.status === 410 };
   throw new Error(answer.status === 429 ? TOO_MUCH : SILENT);
 }
@@ -161,11 +161,20 @@ export async function takeAway(place: Place, proof: string): Promise<void> {
 
 /* ---------- who gets in at a map ---------- */
 
-/** One way in, as the hub keeps it. It can't open the box or the card, and knows only the hash of what somebody shows there. "until" is the last day, in days since 1970. */
-export type Line = { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string };
-export type Listed = Line & { /** So many questions came by this way, and are still there. */ questions: number };
-/** The whole list. "changes" is null for a map that has none yet. "locks" are the numbers of the keys that something is still locked with. */
-export type OnTheList = { version: string; number: number; lock: number; changes: number; isDue: boolean; ways: Listed[]; locks: number[] };
+/**
+ * One way in, as the hub keeps it. It can't open the box, the card or the name, and knows only the hash of what somebody shows there. "until" is the last day,
+ * in days since 1970, and "place" the line of somebody else, when an invitation gives that one a new key.
+ */
+export type Line = { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string; name?: string };
+/**
+ * "questions": so many came by this way, and are still there. "nameLock" is the number of the key that the name is locked with. "answer" is what somebody has
+ * left who has said yes, and "used" the invitation with which they came, when it led to a line that was there already. "takes": they want to be the owner.
+ */
+export type Listed = Line & { questions: number; nameLock: number | null; answer: string | null; used: { way: string; by: string; card: string } | null; takes: boolean };
+/** What somebody gets of the list who doesn't look after it: their own line, and what they have made. */
+export type PartOfIt = { version: string; number: number; lock: number; ways: Listed[] };
+/** The whole list. "changes" is 0 for a map that has none yet. "locks" are the numbers of the keys that something is still locked with. */
+export type OnTheList = PartOfIt & { changes: number; isDue: boolean; locks: number[] };
 
 const MOST_ON_A_LIST = 2_000_000;
 
@@ -173,20 +182,32 @@ const MOST_ON_A_LIST = 2_000_000;
 export const wasTakenBack = async (place: Place, proof: string): Promise<boolean> => (await ask("GET", place, { proof }, "/ways")).status === 410;
 
 /** Null: this hub has no such map, or it knows no lists. */
-export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList | null> {
+export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList | PartOfIt | null> {
   const answer = await ask("GET", place, { proof }, "/ways");
   if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
-  const changes = Number(/^(?:W\/)?"(\d{1,9})"$/.exec(answer.headers.get("etag") ?? "")?.[1] ?? NaN);
+  const changes = /^(?:W\/)?"(\d{1,9})"$/.exec(answer.headers.get("etag") ?? "")?.[1];
   const { version, number, lock, isDue, ways, locks } = await jsonIn(answer, MOST_ON_A_LIST);
-  if (Number.isNaN(changes) || typeof version !== "string" || typeof number !== "number" || typeof lock !== "number" || !Array.isArray(ways) || !Array.isArray(locks)) throw new Error(SOMETHING_ELSE(answer.status));
-  return { version, number, lock, changes, isDue: isDue === true, ways: (ways as unknown[]).flatMap(aLine), locks: locks.filter((n): n is number => typeof n === "number") };
+  if (typeof version !== "string" || typeof number !== "number" || typeof lock !== "number" || !Array.isArray(ways) || (changes !== undefined) !== Array.isArray(locks)) throw new Error(SOMETHING_ELSE(answer.status));
+  const its: PartOfIt = { version, number, lock, ways: (ways as unknown[]).flatMap(aLine) };
+  return changes === undefined ? its : { ...its, changes: Number(changes), isDue: isDue === true, locks: (locks as unknown[]).filter((n): n is number => typeof n === "number") };
 }
 
 function aLine(x: unknown): Listed[] {
-  const { way, kind, belongs, by, proof, may, until, box, card, questions } = (x ?? {}) as Record<string, unknown>;
+  const { way, kind, belongs, by, proof, may, until, box, card, place, name, nameLock, answer, used, takes, questions } = (x ?? {}) as Record<string, unknown>;
   const isOne = [way, belongs, by].every(isName) && [kind, proof, box, card].every((its) => typeof its === "string") && typeof may === "number" && (until === null || typeof until === "number");
-  return isOne ? [{ way, kind, belongs, by, proof, may, until, box, card, questions: typeof questions === "number" ? questions : 0 } as Listed] : [];
+  if (!isOne) return [];
+  const came = (used ?? {}) as Record<string, unknown>;
+  return [{
+    ...({ way, kind, belongs, by, proof, may, until, box, card } as Line),
+    ...(isName(place) && { place }),
+    ...(typeof name === "string" && { name }),
+    nameLock: typeof nameLock === "number" ? nameLock : null,
+    answer: typeof answer === "string" ? answer : null,
+    used: isName(came.way) && isName(came.by) && typeof came.card === "string" ? { way: came.way, by: came.by, card: came.card } : null,
+    takes: takes === 1,
+    questions: typeof questions === "number" ? questions : 0,
+  }];
 }
 
 /** A map with everybody who gets in, and the key that it is locked with from now on. */
@@ -207,12 +228,43 @@ export async function endWay(place: Place, proof: string, way: string, withQuest
   if (!answer.ok && answer.status !== 404) throw await whyNot(answer, place);
 }
 
+/* ---------- saying yes ---------- */
+
+/** What an invitation offers: its line, and what somebody would be able to do with it right now. Null: it opens nothing any more. When somebody has said yes to it already, it says so. */
+export async function whatIsOffered(place: Place, proof: string): Promise<{ lock: number; gets: number; line: Listed } | null> {
+  const answer = await ask("GET", place, { proof }, "/ways");
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw await whyNot(answer, place);
+  const { lock, gets, ways } = await jsonIn(answer, MOST_ON_A_LIST);
+  const [line] = Array.isArray(ways) ? (ways as unknown[]).flatMap(aLine) : [];
+  if (typeof lock !== "number" || typeof gets !== "number" || !line) throw new Error(SOMETHING_ELSE(answer.status));
+  return { lock, gets, line };
+}
+
+/** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on. It gives their line, and what they may do. Null: the map has another key by now. */
+export async function sayYes(place: Place, proof: string, yes: { proof: string; box: string; answer: string; lock: number }): Promise<{ way: string; may: number } | null> {
+  const answer = await ask("POST", place, { proof, body: JSON.stringify(yes) }, "/yes");
+  if (!(await isWritten(answer, place))) return null;
+  const { way, may } = await jsonIn(answer, 10_000);
+  if (!isName(way) || typeof may !== "number") throw new Error(SOMETHING_ELSE(answer.status));
+  return { way, may };
+}
+
+/** Whoever the owner wants to give the map to says that they take it. */
+export async function sayThatTheyTakeIt(place: Place, proof: string): Promise<void> {
+  const answer = await ask("POST", place, { proof }, "/yes");
+  if (!answer.ok) throw await whyNot(answer, place);
+}
+
 /* ---------- what people ask at a map ---------- */
 
-/** One piece of what was said there, as it is locked, and with which key. An answer stands at "<question>/<answer>". */
-export type Said = { nth: number; at: string; lock: number; locked: Uint8Array<ArrayBuffer> };
-/** All of it, in the order in which it came, and what the map is like by now. "seen" is there only for whoever has a way of their own: up to this number they have seen it. */
-export type AllSaid = { said: Said[]; number: number; lock: number; way: string; box: Uint8Array<ArrayBuffer>; seen?: number };
+/** One piece of what was said there, as it is locked, and with which key. An answer stands at "<question>/<answer>". "way" says by which way it came, when that is the one of a person on the list. */
+export type Said = { nth: number; at: string; lock: number; locked: Uint8Array<ArrayBuffer>; way?: string };
+/**
+ * All of it, in the order in which it came, and what the map is like by now. "names" are the locked names of people who have said something, and "owner" is the
+ * way of whoever the map belongs to. "seen" is there only for whoever has a way of their own: up to this number they have seen it.
+ */
+export type AllSaid = { said: Said[]; names: { way: string; lock: number; name: string }[]; owner: string | null; number: number; lock: number; way: string; box: Uint8Array<ArrayBuffer>; seen?: number };
 
 const AT = new RegExp(`^${NAME}(?:/${NAME})?$`);
 const MOST_SAID = 1_000_000;
@@ -222,9 +274,13 @@ export async function whatWasSaid(place: Place, proof: string): Promise<AllSaid 
   const answer = await ask("GET", place, { proof });
   if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
-  const { said, number, lock, way, box, seen } = await jsonIn(answer, MOST_SAID);
+  const { said, names, owner, number, lock, way, box, seen } = await jsonIn(answer, MOST_SAID);
   if (!Array.isArray(said) || typeof number !== "number" || typeof lock !== "number" || !isName(way) || typeof box !== "string") throw new Error(SOMETHING_ELSE(answer.status));
-  return { said: (said as unknown[]).flatMap(aPiece), number, lock, way, box: fromBase64(box), ...(typeof seen === "number" && { seen }) };
+  return { said: (said as unknown[]).flatMap(aPiece), names: Array.isArray(names) ? (names as unknown[]).flatMap(aName) : [], owner: isName(owner) ? owner : null, number, lock, way, box: fromBase64(box), ...(typeof seen === "number" && { seen }) };
+}
+function aName(x: unknown): AllSaid["names"] {
+  const { way, lock, name } = (x ?? {}) as Record<string, unknown>;
+  return isName(way) && typeof lock === "number" && typeof name === "string" ? [{ way, lock, name }] : [];
 }
 
 /** The hub says the same when a question is gone and when nobody comes in with this any more. So whoever hears it looks which of them it is. */
@@ -234,8 +290,8 @@ async function areStillIn(place: Place, proof: string): Promise<void> {
 
 /** The hub can be one of a stranger, so nothing is taken for granted. What has no name of a piece is none. */
 function aPiece(x: unknown): Said[] {
-  const { nth, at, lock, locked } = (x ?? {}) as Record<string, unknown>;
-  return typeof nth === "number" && typeof at === "string" && AT.test(at) && typeof lock === "number" && typeof locked === "string" ? [{ nth, at, lock, locked: fromBase64(locked) }] : [];
+  const { nth, at, lock, locked, way } = (x ?? {}) as Record<string, unknown>;
+  return typeof nth === "number" && typeof at === "string" && AT.test(at) && typeof lock === "number" && typeof locked === "string" ? [{ nth, at, lock, locked: fromBase64(locked), ...(isName(way) && { way }) }] : [];
 }
 
 /** Puts one piece there, under a name that nothing else has, and gives its number. With "ticket" somebody can take this question back later. The hub gets only a hash of it. Null: the map has another key by now. */

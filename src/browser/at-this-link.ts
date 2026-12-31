@@ -53,7 +53,8 @@ const questionsIn = (pieces: readonly Piece[]) => pieces.map(({ at }) => at).fil
 /** "readBeside" reads a map as it was sent, beside the page. */
 export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<Now>, tell: (news: Partial<Now>) => void): AtThisLink {
   const { address } = link;
-  const there = atTheLink(link, ownKeyHere);
+  let mayDelete = false; // every question there, and not only what was asked in this browser
+  const there = atTheLink(link, ownKeyHere, () => mayDelete);
   const inTurn = oneAfterTheOther();
   let opens = link; // what gets the map
   let sent: Everything | null = null; // the map, with the questions that came along
@@ -90,6 +91,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       [opens, is] = [usual, "shut"];
     }
     canAsk = opened.canAsk || is === "shut";
+    mayDelete = opened.canDelete;
     isTheirs ||= opened.canDelete || opened.isOver === true;
     if (!canAsk) rememberNothing();
     const [its] = await Promise.all([readBeside(opened.sent), is !== "shut" && canAsk && meanwhile()]);

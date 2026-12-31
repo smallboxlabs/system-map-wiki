@@ -217,6 +217,7 @@ const SAYS = (number: number | null) => ({
   "something else": number === null ? "What stands there isn't what you have sent last. Perhaps your last version didn't arrive, so send it again." : "What stands there is older than what you have sent last, so the hub has lost something. Send the map again, and look at its links then: one that you have ended can be good again.",
   nothing: `It isn't there now. ${NEVER_CAME} Send it again, or take it back, and it goes from this list.`,
   "taken away": "The hub has taken it away, because somebody has reported it. Take it back, and it goes from this list.",
+  "no way in": "You don't get in there any more. Somebody has taken you off its list, or the map was taken back.",
 });
 /** What is wrong with a map as it stands there, or nothing. */
 export const whatIsWrong = ({ is, number, isBack }: Looked): string => (isBack ? CAME_BACK : SAYS(number)[is]);
@@ -262,7 +263,7 @@ export async function oneThatOpens(around: Around, name: string): Promise<{ me: 
   const stands = (await me.look([one])).get(one.address)!;
   const called = one.name ? `"${one.name}"` : "";
   const wrong = whatIsWrong(stands);
-  if (stands.is === "nothing" || stands.is === "taken away") {
+  if (stands.is === "nothing" || stands.is === "taken away" || stands.is === "no way in") {
     around.complain(`${called || "The map"} can't be opened. ${wrong}`);
     return null;
   }

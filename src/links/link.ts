@@ -1,6 +1,7 @@
 // A link to a map: where the hub is, the address there, and behind the # the secret of this one link. Each link to a map has another secret, and only the
 // list at the map says what somebody may do there with it.
 
+import { isInvitation } from "./keys.ts";
 import { inBytes, KEY, LETTERS } from "./letters.ts";
 import type { No } from "./lock.ts";
 
@@ -10,6 +11,7 @@ export const HUB = "https://systemmapwiki.me";
 export type Link = {
   hub: string;
   address: string;
+  /** With the longer one of an invitation somebody gets a place on the list, and no map yet. It is empty when somebody opens a map in a window of their own, and knows no link to it. */
   secret: string;
   /** Only when somebody opens a map that they have sent themselves: the secret of a way in that is theirs alone, and that ends after a week. */
   window?: string;
@@ -21,6 +23,7 @@ export const linkTo = ({ hub, address, secret }: Link): string => `${hub}/${addr
 export const linkForThem = (link: Link & { window: string }): string => `${linkTo(link)}~${link.window}`;
 
 const ONE = `[${LETTERS}]{22}(?![0-9A-Za-z])`; // an address, or a secret
+const LONGER = `[${LETTERS}]{44}(?![0-9A-Za-z])`; // the secret of an invitation
 const ADDRESS = new RegExp(`^${ONE}$`);
 export const isAddress = (letters: string): boolean => ADDRESS.test(letters);
 
@@ -34,11 +37,12 @@ const IS_SAFE = /^(?:https:\/\/[^/]+|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)
  * A link, wherever it stands in what somebody has pasted. Mails and chats change one on its way: they put a slash or "?from=chat" in front of the #, or
  * write %23 in its place, and a full stop or a bracket behind the secret. Behind that there can also be a place on the map.
  */
-const LINK = new RegExp(`(https?://[^/\\s<>"]+)/(${ONE})(?:/?(?:\\?[^#\\s]*?)?(?:#|%23)(${ONE})(?:~(${ONE}))?)?`);
+const LINK = new RegExp(`(https?://[^/\\s<>"]+)/(${ONE})(?:/?(?:\\?[^#\\s]*?)?(?:#|%23)(${ONE}|${LONGER}|(?=~))(?:~(${ONE}))?)?`);
 
 export function readLink(pasted: string): Link | No {
-  const [, hub, address, secret, window] = LINK.exec(pasted) ?? [];
+  const [, hub, address, secret = "", window = ""] = LINK.exec(pasted) ?? [];
   if (!hub || !address || !IS_SAFE.test(hub)) return { cannot: NO_LINK };
-  if (!secret || !inBytes(secret, KEY)) return { cannot: NO_KEY };
-  return { hub, address, secret, ...(window && inBytes(window, KEY) && { window }) };
+  const isWindow = inBytes(window, KEY) !== null;
+  if (!inBytes(secret, KEY) && !isInvitation(secret) && !(secret === "" && isWindow)) return { cannot: NO_KEY };
+  return { hub, address, secret, ...(isWindow && { window }) };
 }
