@@ -315,6 +315,7 @@ describe("somebody goes", () => {
     await anna!.mine.send(at, "Room booking", later, { instead: 1 });
     expect(await ben!.mine.get(at)).toEqual({ ...later, number: 2 });
     expect((await maria!.mine.look(await maria!.mine.all())).get(at)!.is).toBe("no way in");
+    await expect(maria!.mine.get(at)).rejects.toThrow("You don't get in at this map any more."); // the hub has lost nothing
     // Maria has the tables of the hub, too, and everything that she knew: her own key, the key of the older list, and what stood on every card
     const { locked, ways, lock } = there();
     const itsOwn = await ownAt(maria!.own, hub.address, at);
@@ -327,8 +328,7 @@ describe("somebody goes", () => {
 
   test("everybody can take themselves off, but for the owner. The next one who looks after the list hears of it, with the links that they know", async () => {
     await letIn(maria!, "Maria", LINKS);
-    await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
-    await anna!.mine.people(at);
+    await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null }); // nobody else has looked since
     await maria!.mine.leave(at);
     expect([await maria!.mine.all(), maria!.files.size]).toEqual([[], 0]);
     expect(await newsOf(anna!)).toEqual([{ gone: "Maria", knew: ["For the guests"] }]);

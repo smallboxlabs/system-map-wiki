@@ -125,7 +125,7 @@ function whatIsNew(now: Opened | null, before: Opened | null, without: string): 
     return isNew || !wasThere(its) ? [[way, { came: name, may }]] : takes && !hasSaidSo(way) ? [[way, { takes: name }]] : [];
   });
   const left = before && (seesAll || !sawAll) ? before.ways.filter(({ kind, way }) => kind === "person" && way !== without && !now.ways.some((its) => its.way === way)) : [];
-  const knew = (its: WayIn) => linksOf(its, before!.ways).filter(({ way }) => now.ways.some((one) => one.way === way)).map(({ name }) => name);
+  const knew = (its: WayIn) => linksOf(its, now.ways).map(({ name }) => name); // also what they have made since. One more than they know is better than one less
   return [...came, ...left.map((its): [string, News] => [its.way, { gone: its.name, knew: knew(its) }]), ...now.unread.map((name): [string, News] => [`unread ${name}`, { unread: name }])];
 }
 
@@ -212,12 +212,12 @@ async function seen({ address, place, own }: At, memory: Memory, there: PartOfIt
   if (locked && (await versionOf(locked)) === there.version) await remember(memory, address, { hub: place.hub.address, number: there.number, lock: there.lock, changes: there.changes, version: there.version, ways: there.ways, locked });
 }
 
-/** What the map says, as this computer has seen it in the hub last. Null, when it remembers nothing that their key opens. */
+/** What their own map says, as this computer has seen it in the hub last. Null, when it remembers nothing that their key opens. The map of somebody else isn't lost when they don't get in any more. */
 export async function textSeen({ address, own }: At, memory: Memory): Promise<{ text: string; number: number } | null> {
   const copy = await copyOf(memory, address);
   const its = copy && (await openList(address, copy, own));
-  const map = its && (await unlock(copy.locked, its.keys.map));
-  return map && "text" in map ? { text: map.text, number: copy.number } : null;
+  const map = its?.me.kind === "owner" && (await unlock(copy!.locked, its.keys.map));
+  return map && "text" in map ? { text: map.text, number: copy!.number } : null;
 }
 
 /** What the map says, as it stands in the hub now. */
