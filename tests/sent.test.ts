@@ -151,6 +151,11 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
     const all = (BigInt(`0x${bytes("PhNBmk2vAVNU3AbWKavfGF", 16).toString("hex")}`) << 10n) | (BigInt(`0x${createHash("sha256").update(bytes("PhNBmk2vAVNU3AbWKavfGF", 16)).digest("hex").slice(0, 4)}`) >> 6n);
     const typed = Array.from({ length: 28 }, (_, i) => paper[Number((all >> BigInt(5 * (27 - i))) & 31n)]).join("");
     expect(page).toContain(`\`${typed.match(/.{4}/g)!.join("-")}\``);
+    // a connected browser has a secret for each map, and the letters of its link lead to a place where it meets a computer
+    expect(page).toContain(`\`${inLetters(made(bytes(own, 32), `system-map-wiki: a window at ${HERE}`, 16))}\``);
+    const letters = /my\.systemmapwiki\.me\/#([1-9A-Za-z]{44})/.exec(page)![1]!;
+    expect(page).toContain(`\`${inLetters(made(bytes(letters, 32), "system-map-wiki: connects a browser", 32))}\``);
+    expect(page).toContain(`\`${(await theirs(letters, "lists", await listName(letters))).address}\``);
     for (const what of ["another key", "a way in of mine"]) expect(page).toContain(`\`system-map-wiki: ${what}\``);
     for (const what of ["opens the cards of WmTqL8dZcY3vNfJr5XeKpB", "opens the cards of people"]) expect(page).toContain(`\`${inLetters(made(bytes("5QSgdDAhURi5RqonpkLMJG", 16), `system-map-wiki: ${what}`, 16))}\``);
   });
