@@ -39,6 +39,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `me` opens a window for you alone in your browser. It shows your spare key until you have written it down, and makes another one when somebody has seen it, or when you can't find it. There you connect a phone, or another browser, and see which ones are connected. And there you lock out a computer that you have lost, and let in a new one, or one that you have back. When giving away a map needs your spare key, the same window asks for it.
   - When their key was made in a browser until then, this computer takes over with the next one, and that browser is out. It can be connected from here.
   - Why a window: whatever a command says or asks for, an AI can read.
+  - With `--open` behind it the command is over at once, and the window stays until you close it. So the menu in Claude Code can open it, too.
   - When another spare key of yours waits for its day, `links` and the menu say so each time, also when you have asked for it yourself.
   - Why each time: somebody else can have asked for it, and only you know that it wasn't you.
   - Turned down: show it in the terminal once. That once is enough.

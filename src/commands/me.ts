@@ -9,6 +9,7 @@ import { type AtOneMap, type Deeds, type HowItWent, leadOnce, openForOne, type Y
 import type { Around } from "./around.ts";
 
 const AT_THE_SAME_TIME = "Another command has changed your key on this computer in the same moment. Try it once more.";
+const NO_BROWSER_HERE = "This needs a browser on this computer, and none came. A terminal is no place for a spare key.";
 const NOTHING_WITH_IT = "Nothing was ever sent with this spare key, and nobody has said yes to an invitation with it. So there is nothing to let this computer into.";
 
 /** What somebody reads when they have just got a key of their own. */
@@ -25,6 +26,14 @@ export async function me(around: Around, typed?: string): Promise<boolean> {
   } finally {
     await code.end();
   }
+}
+
+/** The same window, and this command is over as soon as it stands there. */
+export async function openMine({ beside, say, complain }: Around, typed?: string): Promise<boolean> {
+  const its = await beside?.(["me", ...(typed === undefined ? [] : ["--hub", typed])]);
+  if (its && "says" in its) say("A window for you alone is open in your browser.");
+  else complain(its?.complains ?? NO_BROWSER_HERE);
+  return its !== undefined && "says" in its;
 }
 
 /**
@@ -55,7 +64,7 @@ async function inAWindow({ browse, say, complain, window: waits }: Around, deeds
   await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
   if (!(await came)) {
     window.close();
-    complain("This needs a browser on this computer, and none came. A terminal is no place for a spare key.");
+    complain(NO_BROWSER_HERE);
     return false;
   }
   say(`A window for you alone is open in your browser. ${what} Close it when you are done, and this command ends.`);

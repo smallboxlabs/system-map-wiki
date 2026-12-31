@@ -1,6 +1,7 @@
 // What every command is told, and what several of them say or ask.
 
 import type { News } from "../links/index.ts";
+import type { Said } from "./beside.ts";
 
 /** Where a command is run: it is told everything that isn't in the project. */
 export type Around = {
@@ -16,6 +17,8 @@ export type Around = {
   paste: (question: string) => Promise<string>;
   /** Starts their browser with an address of this computer. Other programs can read that address, so no key may stand in it. */
   browse?: (address: string) => Promise<void>;
+  /** Starts the app once more, with these words behind it, and hears the first thing that the other one says. That one goes on when this command is over. */
+  beside?: (args: readonly string[]) => Promise<Said>;
   /** How long a window for them alone waits for its page, and after that has gone, in thousandths of a second. */
   window?: { patience?: number; grace?: number };
   /** Puts something into their clipboard. */

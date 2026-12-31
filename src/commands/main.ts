@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { homedir } from "node:os";
 import { createInterface } from "node:readline";
+import { startBeside, toTheFirst } from "./beside.ts";
 import { inTheirBrowser } from "./browser.ts";
 import { toTheClipboard } from "./clipboard.ts";
 import { run } from "./run.ts";
@@ -40,7 +41,9 @@ const paste = (question: string) =>
     });
   });
 
+const tellsTheFirst = toTheFirst();
+
 process.exitCode = await run(process.argv.slice(2), {
-  folder: process.cwd(), home: homedir(), today, paste, browse: inTheirBrowser, copy: toTheClipboard,
-  say: (text) => console.log(text), complain: (text) => console.error(text), ...(isSomebodyThere && { ask }),
+  folder: process.cwd(), home: homedir(), today, paste, browse: inTheirBrowser, beside: startBeside, copy: toTheClipboard,
+  say: (says) => (tellsTheFirst ? tellsTheFirst({ says }) : console.log(says)), complain: (complains) => (tellsTheFirst ? tellsTheFirst({ complains }) : console.error(complains)), ...(isSomebodyThere && { ask }),
 });

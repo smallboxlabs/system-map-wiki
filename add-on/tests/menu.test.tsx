@@ -37,6 +37,8 @@ const ZED = somebody("Zed", { is: "invitation", until: "2027-01-07" });
 function computer(on: On) {
   const world = {
     maps: [PAYMENTS, BAKERY] as object[],
+    /** Another spare key of theirs, when one waits. */
+    next: null as object | null,
     /** The links to each of them. */
     links: [READ, ASK, PLUMBERS, ACCOUNTANT] as object[],
     /** Who is on the list of each of them. */
@@ -71,7 +73,7 @@ function computer(on: On) {
     world.ran.push({ argv: e.argv, cwd: e.init?.cwd, stdin: e.init?.stdin });
     if (world.isSlow) await new Promise<void>((go) => world.waits.push(go));
     if (world.refuses) return { deny: world.refuses };
-    const its = e.argv.at(-2) === "links" ? { maps: world.maps } : e.argv.at(-3) === "people" ? { short: e.argv.at(-2), ...world.people } : { short: e.argv.at(-2), links: world.links };
+    const its = e.argv.at(-2) === "links" ? { maps: world.maps, next: world.next } : e.argv.at(-3) === "people" ? { short: e.argv.at(-2), ...world.people } : { short: e.argv.at(-2), links: world.links };
     const stdout = e.argv.includes("--json") ? JSON.stringify(its) : world.answers;
     return { value: { exitCode: world.breaks ? 1 : 0, stdout: world.breaks ? "" : stdout, stderr: world.breaks, isStdoutTruncated: false, isStderrTruncated: false } };
   });
@@ -96,7 +98,9 @@ async function lines(ui: Drawn): Promise<string[]> {
     return ((arrow ? wordsIn(arrow) : " ") + row.children.filter((part) => !isArrow(part)).map(wordsIn).join("")).trimEnd();
   });
 }
-const mapsIn = (all: string[]) => all.filter((line) => /^[> ] \d\. /.test(line));
+const YOU = "Your phone, computers and spare key";
+/** Not the last line, which is about nobody but them. In a narrow window that one is cut. */
+const mapsIn = (all: string[]) => all.filter((line) => /^[> ] \d\. /.test(line) && !line.includes("Your phone"));
 /** The sign at the end of each map says that something is behind it. */
 const withoutIt = (line: string) => line.replace(/ +\u25b8$/, "");
 
@@ -152,6 +156,7 @@ describe("the menu", () => {
       "",
       "> 1.  How a payment arrives   4 January 2027     \u25b8",
       "  2.  The bakery              30 December 2026   \u25b8",
+      `  3.  ${YOU}`,
       "",
       "\u2191/\u2193 to navigate \u00b7 enter or click to open \u00b7 \u2192 to share or delete \u00b7 esc to cancel",
     ]);
@@ -190,6 +195,42 @@ describe("the menu", () => {
     expect(world.closed).toBe(0);
     await world.goOn();
     await until(() => world.closed === 1);
+  });
+
+  test("the last line opens the window for them alone, with their phone, their computers and their spare key. Whoever has sent nothing has it, too", async ($, on) => {
+    const world = computer(on);
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await typeAndWait($, ui);
+    await ui.press({ key: "me" });
+    await until(() => world.closed === 1);
+    expect([world.ran.at(-1)!.argv.slice(-2), world.noted]).toEqual([["me", "--open"], []]);
+    world.maps = [];
+    await typeAndWait($, ui);
+    await until(async () => (await lines(ui)).some((line) => line.endsWith(`1.  ${YOU}`)));
+    world.breaks = "This needs a browser on this computer, and none came. A terminal is no place for a spare key.";
+    await ui.press({ key: "me" });
+    await says(ui, "This needs a browser on this computer, and none came.");
+    expect(world.closed).toBe(1);
+  });
+
+  test("another spare key of theirs waits. It says so each time, because somebody else can have asked for it", async ($, on) => {
+    const world = computer(on);
+    world.next = { from: "2027-01-30", counts: false };
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await typeAndWait($, ui);
+    const waits = "Another spare key of yours counts from 30 January 2027. If you haven't asked for it, somebody else has your key. Then open the last line now.";
+    expect((await lines(ui)).at(-1)).toBe(waits);
+    await ui.press({ key: "behind 7KpXw2R" });
+    await says(ui, "Delete this map");
+    expect((await lines(ui)).join("\n")).not.toContain("spare key");
+    world.next = { from: "2027-01-30", counts: true };
+    await type($);
+    await says(ui, "Another spare key of yours counts since 30 January 2027. Open the last line, and type it there once. If you haven't asked for it, somebody else has your key.");
+    world.next = null;
+    await type($);
+    await until(async () => !(await lines(ui)).join("\n").includes("Another spare key"));
   });
 
   test("the maps of the last time stand there at once, and a new one comes a little later", async ($, on) => {
@@ -286,7 +327,7 @@ describe("the menu", () => {
     expect((await lines(ui)).at(-1)).toBe("\u2191/\u2193 to navigate \u00b7 enter to open \u00b7 \u2192 to share or delete \u00b7 esc to cancel");
     await moveTo($, "7KpXw2R");
     await ui.redraw({ ...SEAT, isFocused: false });
-    expect((await lines(ui)).slice(-3)).toEqual(["  2.  The bakery              30 December 2026   \u25b8", "", "/maps to choose one \u00b7 esc to cancel"]);
+    expect((await lines(ui)).slice(-3)).toEqual([`  3.  ${YOU}`, "", "/maps to choose one \u00b7 esc to cancel"]);
   });
 
   for (const surface of ["desktop", "vscode", "mobile"] as const) {
@@ -352,7 +393,7 @@ describe("whoever has sent many", () => {
     expect((await lines(ui)).map((line) => line.trim().replace(/ {3}30.*/, ""))).toEqual(["Your maps", "1.  Map 1", "2.  Map 2", "3.  Map 3", "\u25b8   More maps", expect.stringContaining("to navigate")]);
     world.maps = many(2);
     await typeAndWait($, ui);
-    expect((await lines(ui)).map((line) => line.trim().replace(/ {3}30.*/, ""))).toEqual(["Your maps", "1.  Map 1", "2.  Map 2", expect.stringContaining("to navigate")]);
+    expect((await lines(ui)).map((line) => line.trim().replace(/ {3}30.*/, ""))).toEqual(["Your maps", "1.  Map 1", "2.  Map 2", `3.  ${YOU}`, expect.stringContaining("to navigate")]);
   });
 
   test("it always fits into the room that it gets, or the arrows would move the page and not the arrow", async ($, on) => {
@@ -566,9 +607,9 @@ describe("behind a map, where the right arrow leads, and a click on the sign at 
     expect(await at()).toBe(1);
     await moveTo($, "behind 3wPaNDY"); // down from the first one: the sign comes next in the row, and the arrow goes on to the second map
     expect(await at()).toBe(2);
-    await moveTo($, "behind 7KpXw2R"); // down from the last one
-    expect(await at()).toBe(1);
-    await moveTo($, "behind 7KpXw2R"); // up from the first one
+    await moveTo($, "behind 7KpXw2R"); // down from the last one, to the line that has no sign
+    expect([await at(), (await lines(ui)).includes(`> 3.  ${YOU}`)]).toEqual([0, true]);
+    await moveTo($, "behind 7KpXw2R"); // and up again
     expect(await at()).toBe(2);
     await moveTo($, "behind 3wPaNDY"); // and up again
     expect(await at()).toBe(1);
@@ -1147,7 +1188,7 @@ describe("when something is wrong", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
     await typeAndWait($, ui);
-    expect(await lines(ui)).toEqual(["Your maps", "You haven't sent a map yet. /system-map:link sends one.", "", "esc to cancel"]);
+    expect((await lines(ui)).map((line) => line.slice(0, 60))).toEqual(["Your maps", "You haven't sent a map yet. /system-map:link sends one.", "", `  1.  ${YOU}`, "", expect.stringContaining("to navigate")]);
   });
 
   test("a map that is gone says so in place of its day", async ($, on) => {

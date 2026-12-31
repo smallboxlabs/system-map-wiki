@@ -1,6 +1,6 @@
 // What stands on each page of the menu /maps, and what the app is told when somebody chooses something there. Only words: menu.tsx draws them, and hears the keys.
 
-import type { ItsLink, Menu, OnItsList, SentMap, Somebody } from "../types/index.d.ts"; // the tests of the app read this page, too, and they want the whole name of a file
+import type { AnotherSpareKey, ItsLink, Menu, OnItsList, SentMap, Somebody } from "../types/index.d.ts"; // the tests of the app read this page, too, and they want the whole name of a file
 
 const MONTHS = "January February March April May June July August September October November December".split(" ");
 const NONE_YET = "You haven't sent a map yet. /system-map:link sends one.";
@@ -8,7 +8,7 @@ const NONE_YET = "You haven't sent a map yet. /system-map:link sends one.";
 export const FIELD = "name";
 
 /** One line that can be chosen. "beside" stands behind it in a list, and is as bright as its name when there is something new. */
-export type Line = { key: string; says: string; beside?: string; isNew?: boolean };
+export type Line = { key: string; says: string; beside?: string; isNew?: boolean; /** It is no map, so nothing stands behind it. */ isAlone?: true };
 export type Page = {
   title: string;
   words: string;
@@ -57,13 +57,23 @@ function besideMap(map: SentMap): string {
   if (wrong) return wrong.split(". ")[0]!;
   return `${newAt(map) ? `${newAt(map)} new` : asked?.questions ? some(asked.questions, "question") : inWords(day)}${as ? ", invited" : ""}`;
 }
-const theMaps = (maps: readonly SentMap[]): Page => ({
+/** What belongs to somebody, and to no map. */
+export const ME = "me";
+const theMaps = ({ maps, hasLooked }: Menu): Page => ({
   title: "Your maps",
   words: maps.length ? "Choose one, and it opens in your browser." : NONE_YET,
   isList: true,
-  lines: maps.map((map) => ({ key: map.short, says: map.name, beside: besideMap(map), isNew: !map.wrong && newAt(map) > 0 })),
+  lines: [
+    ...maps.map((map) => ({ key: map.short, says: map.name, beside: besideMap(map), isNew: !map.wrong && newAt(map) > 0 })),
+    ...(maps.length || hasLooked ? [{ key: ME, says: "Your phone, computers and spare key", isAlone: true as const }] : []),
+  ],
   keys: "open \u00b7 \u2192 to share or delete",
 });
+/** It stands there each time, also when they have asked for it themselves: only they can know that nobody else has. */
+export const aboutTheNext = ({ from, counts }: AnotherSpareKey): string =>
+  counts
+    ? `Another spare key of yours counts since ${inWords(from)}. Open the last line, and type it there once. If you haven't asked for it, somebody else has your key.`
+    : `Another spare key of yours counts from ${inWords(from)}. If you haven't asked for it, somebody else has your key. Then open the last line now.`;
 
 /** A usual one has no name, so it is called by what people can do with it. */
 const called = ({ name, isUsual, mayAsk }: ItsLink) => (isUsual ? `The usual one to ${mayAsk ? "ask" : "read"}` : name);
@@ -176,9 +186,10 @@ function theMap(map: SentMap): Page {
 }
 
 /** What stands there now. */
-export function pageOf({ maps, its, page, links, link, on, person }: Menu): Page {
+export function pageOf(now: Menu): Page {
+  const { maps, its, page, links, link, on, person } = now;
   const map = maps.find(({ short }) => short === its);
-  if (!map) return theMaps(maps);
+  if (!map) return theMaps(now);
   const one = links?.find(({ id }) => id === link);
   if ((page === "link" || page === "end") && one) return page === "link" ? oneLink(one) : shouldItEnd(one);
   if (page === "new" || page === "new to ask")
@@ -200,6 +211,9 @@ export function pageOf({ maps, its, page, links, link, on, person }: Menu): Page
 
 /** What the app is told, what stands there meanwhile, and the quiet line above the prompt when it is done. Claude doesn't get that line. */
 export type Deed = { command: readonly string[]; typed?: string; meanwhile: string; done: string | null };
+
+/** The window for them alone. It stays when the menu has gone. */
+export const OPEN_MINE: Deed = { command: ["me", "--open"], meanwhile: "Opening it in your browser ...", done: "" };
 
 /** What happens when somebody chooses this. "typed" is a name for a new link, or of somebody whom they invite. It goes to the app as a line that it reads, and never into a command. Where "done" is null, the app itself says how it ended. */
 export function deedOf(key: string, { short, name }: SentMap, { link, one, typed = "" }: { link?: ItsLink | undefined; one?: Somebody | undefined; typed?: string } = {}): Deed | null {

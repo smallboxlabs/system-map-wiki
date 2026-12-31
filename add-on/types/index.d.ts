@@ -17,6 +17,14 @@ export type SentMap = {
   news: readonly string[];
 };
 
+/** Another spare key of theirs, that waits for its day, as "system-map-wiki links --json" says it beside their maps. */
+export type AnotherSpareKey = {
+  /** The first day on which it counts, such as 2027-01-30. */
+  from: string;
+  /** That day has come, and nobody has typed it yet. */
+  counts: boolean;
+};
+
 /** What stands about one link to such a map, as "system-map-wiki links <short name> --json" says it. The link itself isn't in it. */
 export type ItsLink = {
   /** With it the app knows which one is meant. It opens nothing. */
@@ -67,6 +75,8 @@ export type OnItsList = {
 export type Menu = {
   /** As they were when somebody looked last. */
   maps: readonly SentMap[];
+  /** Somebody has looked, so when no map stands there, there is none. */
+  hasLooked: boolean;
   /** The first one that is on the screen. It moves when there are more than fit. */
   from: number;
   /** The map that it is about, by its short name. All of them stand there when this is empty. */

@@ -1,13 +1,13 @@
 // The menu in Claude Code's terminal. /maps shows the maps that somebody has sent, and the ones at which others have let them in. The one that they choose opens in
 // their browser. The right arrow leads to what else can be done with it: copy a link to it, make one more or end one, invite somebody, say what they can do, or
-// delete the map. Claude has no part in any of that.
+// delete the map. The last line opens the window for what belongs to them alone. Claude has no part in any of that.
 // It looks like the one behind /model, and is gone when they have chosen. The words on its pages are in pages.ts.
 // The app does all of it, and tells this menu no link and no invitation. So there is never a key in here.
 
 import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register } from "claude-code";
-import type { ItsLink, Menu, OnItsList, SentMap } from "../types";
-import { BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, pageOf } from "./pages.ts";
+import type { AnotherSpareKey, ItsLink, Menu, OnItsList, SentMap } from "../types";
+import { aboutTheNext, BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, ME, OPEN_MINE, pageOf } from "./pages.ts";
 
 const APP = ["npx", "-y", "--prefix", ".", "system-map-wiki@0.2.0"];
 const WINDOW = { component: "Pane", requestId: "maps" } as const;
@@ -20,7 +20,7 @@ const [SHORT, ID] = [/^[1-9A-HJ-NP-Za-km-z]{7}$/, /^[1-9A-HJ-NP-Za-km-z]{22}$/];
 /** Signs that a terminal draws twice as wide as a letter. */
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
 
-const EMPTY: Menu = { maps: [], from: 0, its: "", page: "", links: null, link: "", on: null, person: "", behindFrom: 0, name: "", at: "", says: "" };
+const EMPTY: Menu = { maps: [], hasLooked: false, from: 0, its: "", page: "", links: null, link: "", on: null, person: "", behindFrom: 0, name: "", at: "", says: "" };
 const menu = atom({ plugin: "system-map", key: "menu" } as const, EMPTY);
 /** What this session remembers can be from an older version of this menu. */
 const now = async ($: EngineInterface): Promise<Menu> => ({ ...EMPTY, ...(await read($, menu)) });
@@ -55,7 +55,10 @@ function why(error: unknown): string {
   return said.split(/\r?\n/).find((line) => line.trim() && !/^npm (?:notice|warn)/i.test(line)) ?? "That didn't work, and nobody said why.";
 }
 
-const mapsIn = (says: string) => (JSON.parse(says) as { maps: SentMap[] }).maps.filter(({ short }) => SHORT.test(short));
+function mapsIn(says: string): Partial<Menu> {
+  const { maps, next } = JSON.parse(says) as { maps: SentMap[]; next?: AnotherSpareKey | null };
+  return { maps: maps.filter(({ short }) => SHORT.test(short)), hasLooked: true, says: next ? aboutTheNext(next) : "" };
+}
 const linksIn = (says: string): Partial<Menu> => ({ links: (JSON.parse(says) as { links: ItsLink[] }).links.filter(({ id }) => ID.test(id)) });
 function peopleIn(says: string): Partial<Menu> {
   const on = JSON.parse(says) as OnItsList;
@@ -66,7 +69,7 @@ function peopleIn(says: string): Partial<Menu> {
 async function look($: EngineInterface): Promise<void> {
   const [mine, then] = [(looks += 1), turn];
   const before = [...gone];
-  const found: Partial<Menu> = await app($, ["links", "--json"]).then(mapsIn).then((maps) => ({ maps, says: "" }), (error) => ({ says: why(error) }));
+  const found: Partial<Menu> = await app($, ["links", "--json"]).then(mapsIn).catch((error) => ({ says: why(error) }));
   if (mine !== looks) return;
   if (found.maps) before.forEach((short) => gone.delete(short)); // these went before it looked, so when one stands there now, it is back
   await change($, (now) => ({ ...found, ...(found.maps && { maps: found.maps.filter(({ short }) => !gone.has(short)) }), from: now.from < (found.maps?.length ?? Infinity) ? now.from : 0, ...(then !== turn && { says: now.says }) }));
@@ -122,6 +125,7 @@ async function goBack($: EngineInterface): Promise<void> {
 async function choose($: EngineInterface, key: string): Promise<void> {
   const { maps, its, page, links, link, on, person } = await now($);
   if (key === "more") return void (await change($, nextOnes));
+  if (key === ME) return run($, OPEN_MINE, key, "");
   if (key === "keep") return goBack($);
   if (key.startsWith(BEHIND)) return goTo($, { its: key.slice(BEHIND.length), page: "", links: null, on: null });
   if (key === "links" || key === "people") {
@@ -200,7 +204,7 @@ export const register: Register = (on) => {
 
   on("command.run", { command: "maps" }, async ($) => {
     turn += 1;
-    await change($, ({ maps }) => ({ ...EMPTY, maps, says: maps.length ? "" : "Looking for your maps ..." }));
+    await change($, ({ maps, hasLooked }) => ({ ...EMPTY, maps, hasLooked, says: maps.length || hasLooked ? "" : "Looking for your maps ..." }));
     await $.ui.open({ id: WINDOW.requestId, title: "Your maps", focus: true, closeOnEscape: true, rows: 17, columns: 64 });
     void look($);
     return {};
@@ -309,7 +313,7 @@ export const register: Register = (on) => {
     const isMore = page.lines.length > fit;
     lines = [...shown.map(({ key }) => key), ...(isMore ? ["more"] : [])];
     const more = from + fit >= page.lines.length ? "The first ones again" : !its.its ? "More maps" : its.page === "links" ? "More links" : "More";
-    const widest = (words: (line: Line) => string) => Math.max(...shown.map((line) => widthOf(words(line))));
+    const widest = (words: (line: Line) => string) => Math.max(0, ...shown.map((line) => (line.isAlone ? 0 : widthOf(words(line)))));
     const wideness = bodyColumns - 11; // the number stands in front of the name, and the sign at the end
     const [names, besides] = [widest((line) => line.says), widest(({ beside = "" }) => beside)];
     const days = besides && wideness - besides - 3 >= Math.min(names, 30) ? besides + 3 : 0; // in a narrow window they stand only behind the line
@@ -319,19 +323,19 @@ export const register: Register = (on) => {
         <Text bold wrap="truncate">{page.title}</Text>
         {isAiry && <Text dimColor wrap="truncate">{page.words}</Text>}
         {isAiry && <Text> </Text>}
-        {shown.map(({ key, says: line, beside = "", isNew }, i) => (
+        {shown.map(({ key, says: line, beside = "", isNew, isAlone }, i) => (
           <Box key={`at ${key}`}>
             <Button key={key} plain label={line} {...(i === 0 && { autoFocus: true })} onPress={() => void choose($, key)}>
               <Box>
                 <Text dimColor>{` ${i + 1}.  `}</Text>
-                <Box width={wide}>
+                <Box width={isAlone ? wideness : wide}>
                   <Text {...color(key)} wrap="truncate">{line}</Text>
                 </Box>
-                {days > 0 && <Box width={days}><Text dimColor={!isNew}>{`   ${beside}`}</Text></Box>}
+                {days > 0 && !isAlone && <Box width={days}><Text dimColor={!isNew}>{`   ${beside}`}</Text></Box>}
               </Box>
             </Button>
-            {!its.its && <Text>{"  "}</Text>}
-            {!its.its && <Button key={BEHIND + key} plain dimColor label={` ${LEADS_ON} `} onPress={() => void choose($, BEHIND + key)} />}
+            {!its.its && !isAlone && <Text>{"  "}</Text>}
+            {!its.its && !isAlone && <Button key={BEHIND + key} plain dimColor label={` ${LEADS_ON} `} onPress={() => void choose($, BEHIND + key)} />}
             {arrow(key)}
           </Box>
         ))}

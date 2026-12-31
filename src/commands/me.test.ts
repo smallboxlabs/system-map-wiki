@@ -96,6 +96,16 @@ describe("the window with somebody's spare key [system-map: parts/commands, arro
     expect([broken.status, broken.complains.includes(spare)]).toEqual([1, false]);
   });
 
+  test("with --open the command is over at once, and the window stays", async () => {
+    const started: (readonly string[])[] = [];
+    const says = { says: "A window for you alone is open in your browser. There you connect your phone, and more." };
+    const beside = async (args: readonly string[]) => (started.push(args), args.length > 1 ? { complains: "This needs a browser on this computer, and none came." } : says);
+    expect(await type(nowhere(), ["me", "--open"], { ...patrick, beside })).toEqual({ status: 0, says: "A window for you alone is open in your browser.", complains: "" });
+    expect(await type(nowhere(), ["me", "--open", "--hub", hub.address], { ...patrick, beside })).toEqual({ status: 1, says: "", complains: "This needs a browser on this computer, and none came." });
+    expect(started).toEqual([["me"], ["me", "--hub", hub.address]]);
+    expect((await type(nowhere(), ["me", "--open"], patrick)).status).toBe(1);
+  });
+
   test("a key that is older than any spare one gets one there, and from then on it opens nothing any more", async () => {
     writeFileSync(fileOf(patrick), textOfKey(newKey(), hub.address));
     const { link, short } = await sends(patrick);

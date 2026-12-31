@@ -13,7 +13,7 @@ import { init, WHAT_IT_DOES } from "./init.ts";
 import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
 import { fetchMap, fetchTheirs, leftUnsaid, link, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
-import { me } from "./me.ts";
+import { me, openMine } from "./me.ts";
 import { changeOne, copyInvitation, endPerson, giveOne, inviteAgain, inviteOne, leaveOne, peopleForAProgram, sayYes, showPeople, takeOne } from "./people.ts";
 import { questions, THE_VERSION, WHAT_A_FILE_SAYS } from "./questions.ts";
 import { save, saveWhatIsSent } from "./save.ts";
@@ -77,7 +77,7 @@ passwords. No terminal shows it, because an AI can read what stands there:
 
   npx system-map-wiki me         opens a window in your browser, for you alone. There you connect your phone, so that all of your maps stand on it, write
                                  down your spare key, lock out a computer that you have lost, and let in a new one. With --hub <address> when your
-                                 maps stand in a hub of your own
+                                 maps stand in a hub of your own, and with --open the command ends at once and the window stays
 
 The hub keeps only the last version of a map. To keep one yourself, or to give all of it to an AI, there is a file:
 
@@ -167,7 +167,7 @@ async function does(args: string[], around: Around): Promise<number> {
     if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
     if (word === "add-on") return addOn(told) ? FINE : WRONG;
     if (word === "open") return (await open(told, behind[0], (link) => sayYes(told, link, isYes))) ? FINE : WRONG;
-    if (word === "me") return (await me(told, options.hub)) ? FINE : WRONG;
+    if (word === "me") return (await (options.open ? openMine : me)(told, options.hub)) ? FINE : WRONG;
     if (word === "people") return (await onAList(told, behind[0]!, options)) ? FINE : WRONG;
     if (word === "links" && behind[0] !== undefined) return (await oneMap(told, behind, options)) ? FINE : WRONG;
     if (word === "links" && options.json) return (await linksForAProgram(told)) ? FINE : WRONG;
@@ -284,7 +284,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   questions: { words: [0, 2], options: ["at-the-link", "of", "yes"] },
   link: { words: [0, 1], options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub", "after"] },
   links: { words: [0, 1000], options: ["open", "copy", "called", "json", "to-ask", "new", "until", "end", "with-questions", "yes"] },
-  me: { options: ["hub"] },
+  me: { options: ["hub", "open"] },
   people: { words: [1, 1], options: ["json", "invite", "again", "change", "may", "from", "copy", "called", "end", "with-questions", "give-to", "take", "leave", "yes"] },
   "take-back": { words: [0, 1000], options: ["yes"] },
   fetch: { words: [0, 1], options: ["yes"] },
