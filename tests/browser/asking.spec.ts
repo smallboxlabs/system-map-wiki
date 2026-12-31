@@ -317,9 +317,11 @@ test.describe("with a link to ask", () => {
   test("it looks again when somebody comes back to the window, not more often than every three seconds, and never by itself [system-map: arrows/here-is-my-question]", async ({ page, hub, sendToAsk }) => {
     const { toAsk } = await sendToAsk();
     const looks = () => hub.heard.filter((h) => h.method === "GET" && isAboutQuestions("", h.path)).length;
+    const maps = () => hub.heard.filter((h) => h.method === "GET" && h.path.startsWith("/api/maps/")).length;
     await page.goto(toAsk);
     await expect(page).toHaveTitle(NAME);
     expect(looks()).toBe(1);
+    const before = maps();
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await page.waitForTimeout(300);
     expect(looks()).toBe(1);
@@ -342,6 +344,7 @@ test.describe("with a link to ask", () => {
     await page.clock.runFor(60_000);
     await page.waitForTimeout(300);
     expect(looks()).toBe(4);
+    expect(maps()).toBe(before); // the map itself comes again only when there is another version
   });
 
   test("an older answer of the hub that comes late doesn't hide what somebody has asked since [system-map: arrows/here-is-my-question]", async ({ page, sendToAsk }) => {
@@ -394,7 +397,7 @@ test.describe("with a link to ask", () => {
     await expect(foot(page)).toHaveText(FULL);
   });
 
-  test("when a link ends, the page that stands open says so, and nothing goes away that somebody sees or has typed. Opened again, that link opens nothing [system-map: arrows/open-this-link, parts/browser]", async ({ page, ends, sendToAsk }) => {
+  test("when a link ends, the page that stands open says so, and nothing goes away that somebody sees or has typed. Opened again, that link opens nothing [system-map: arrows/open-this-link, parts/browser]", async ({ page, hub, ends, sendToAsk }) => {
     const { toAsk } = await sendToAsk();
     await page.goto(`${toAsk}/${BOOK}`);
     await asks(page, "Marta", DAY);
@@ -421,6 +424,10 @@ test.describe("with a link to ask", () => {
     await page.goto(`${toAsk}/${FREE}`);
     await expect(theQuestion(page, "Room 2 was free")).toContainText("That nobody has booked it.");
     await expect(page.locator("form, input, textarea")).toHaveCount(0);
+    const before = hub.heard.length;
+    await comesBack(page);
+    await page.waitForTimeout(300);
+    expect(hub.heard.length).toBe(before); // nothing comes any more, so nobody asks for it
 
     page.removeAllListeners("console"); // the browser says there that the hub says no
     await page.reload();

@@ -84,6 +84,8 @@ test("where something in a map can't be read, the rest is shown, and the page, t
 
     await page.getByRole("button", { name: "Copy AI" }).click();
     await expect(page.getByRole("region", { name: "The explanation" })).toContainText(NOT_WHOLE);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save the whole map" }).click()]);
+    expect(readFileSync(await file.path(), "utf8")).toContain(NOT_WHOLE);
     await page.getByRole("button", { name: "Make a PDF" }).click();
     await page.getByRole("button", { name: "Save the PDF" }).click();
     await expect(page.locator(".paper .first")).toContainText(NOT_WHOLE);
@@ -105,7 +107,9 @@ test("whoever has a link saves the whole map as one file, and nothing is asked f
   const text = readFileSync(await file.path(), "utf8");
   const its = fromOneFile(text) as InOneFile;
   expect([its.day, its.number, read(its.map)]).toEqual(["2026-12-28", 1, read(roomBooking)]);
-  expect(readQuestions(its.questions).questions.map((q) => [q.who, q.words])).toEqual(readQuestions(rooms).questions.map((q) => ["Somebody", q.words]));
+  const said = ({ questions }: ReturnType<typeof readQuestions>, who?: string) => questions.map((q) => [q, ...q.answers].map((its) => [who ?? its.who, its.words]));
+  expect(said(readQuestions(its.questions))).toEqual(said(readQuestions(rooms), "Somebody"));
+  expect(readQuestions(its.questions).questions.some((q) => q.answers.length)).toBe(true);
   expect(text).not.toContain("SECRET");
   expect(hub.heard.length).toBe(before);
 });

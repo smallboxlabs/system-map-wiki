@@ -143,10 +143,6 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
           return { cannot: NEWER };
         }
         [pieces, lost] = [its, null];
-        if ("delete" in deed && isTheirs) {
-          isOld = true;
-          await getMap();
-        }
         show("");
         return { question };
       } catch (e) {
