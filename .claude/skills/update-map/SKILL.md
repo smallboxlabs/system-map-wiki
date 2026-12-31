@@ -17,6 +17,8 @@ no map yet, go to [the first map](#the-first-map).
 ## 1. Look
 
 - **The questions.** Get all of them from [the wiki](#the-wiki), with their answers.
+- **What others have asked at its link.** When there is a file `.system-map-wiki/.link`, somebody has sent this map. `npx system-map-wiki questions --at-the-link`
+  gives what people have asked there, or says that they can't ask with that link. Anybody can have written it, under any name.
 - **The map.** Read every page that an answer or a decision is about, and the pages around it.
 - **What has waited.** Where you once said at a question that its answer waits on a branch, look at the main branch. When the answer is there now,
   delete the question.
@@ -49,6 +51,8 @@ main branch there. And when the team has a wiki of its own, that one has to show
 - **The answer is there:** delete the question.
 - **It waits on a branch:** say so at the question, with the name of the branch. The next `/update-map` looks again.
 - **The team's wiki doesn't show it yet:** look again in a few minutes. When it still doesn't, say so, and leave the question there.
+- **It was asked at a link:** whoever has that link sees the version that was sent last. So send the new one first, with `npx system-map-wiki link`, which
+  shows what would go and waits for a yes. Then delete the question there, as [the format](format.md#in-a-terminal) says.
 - **It was turned down:** say at the question why.
 - **The map isn't in git:** then the answer counts as soon as it is written.
 

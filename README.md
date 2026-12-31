@@ -85,10 +85,19 @@ npx system-map-wiki link
 
 It says what would go, who is named in it, and what stays on your computer. With `--look` behind it, it opens the page as others will see it, and sends nothing. After your yes, you get a link. Whoever has it opens the map in a browser, on a phone too, and needs no account. They can look at everything and make a PDF, and change nothing.
 
+**To hear what they think,** give them the other link to the same map. With that one they can also ask and answer there, and everybody who has it sees that:
+
+```
+npx system-map-wiki links <short name> --to-ask
+```
+
+`npx system-map-wiki links` says the short name, and at which map something new was asked. `npx system-map-wiki questions --at-the-link` brings you and your AI what people have said. When the map answers a question, send the new version, and delete the question. It is a place to ask something and settle it, so a hundred can be open at once.
+
 - **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without the link, not by us either: the map is locked on your computer first, and the key stands only in the link.
+- **Whoever has the link to ask can write there, under any name,** and nobody checks it. What they write is locked in their browser, like the map, so we can't read it. They can't change or delete anything, and you can. When somebody asks nonsense with it, `npx system-map-wiki take-back --to-ask` throws only this link away.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
 - **When your map changes,** type the same line again. The link stays the same, and everybody who has it sees the new version.
-- **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser, and with `--copy` its link goes into your clipboard. To take a map away, type `npx system-map-wiki take-back`. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for all of this. When nobody has opened a map for two years, it goes by itself.
+- **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser, where you can ask and delete, too. With `--copy` its link goes into your clipboard. To take a map away, type `npx system-map-wiki take-back`. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for all of this. When nobody has opened a map for two years, it goes by itself.
 - **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`.
 - **Keep a copy of the file `.system-map-wiki-key.json`** in a safe place. It is in your home folder, and shows that these maps are yours, on another computer too. There is no account, so when the file is lost, you can't change your maps any more. To have one taken away then, [write to us](https://systemmapwiki.me/about).
 
