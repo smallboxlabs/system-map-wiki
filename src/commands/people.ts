@@ -6,7 +6,7 @@ import { keyFileIn } from "../files/index.ts";
 import { ALL, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
-import { withTheSpareKey } from "./me.ts";
+import { withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
 import { andNews, asTyped, hostOf, newsOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, short, type Them, whatTheyKnow, whoSends } from "./links.ts";
 
 type Somebody = People["all"][number];
@@ -299,7 +299,7 @@ export async function sayYes(around: Around, link: Link, isYes: boolean): Promis
   const { address, name, but } = said;
   const one = { address, name: clean.called, day: "", as: name } satisfies Found;
   say(`\nYou are on the list of "${clean.called}" now, as "${name}".\n\n${howOn(one)}`);
-  if (!before) say(`\nThis was the first time from this computer, so you have a key of your own now: ${file.place}\nOnly with it do you get in. Keep a copy of that file in a safe place, and show it to nobody.`);
+  if (!before) say(`\nThis was the first time from this computer, so you have a key of your own now: ${file.place}\nOnly with it do you get in. ${WRITE_IT_DOWN}`);
   if (but) complain(`Only your own list of maps doesn't have it yet, so another computer of yours doesn't know it. ${but}`);
   if (around.ask && around.browse) await openOne(around, short(one));
   return but === null;

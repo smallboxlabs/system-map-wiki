@@ -7,6 +7,7 @@ import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, reme
 import { ALL, type Asked, asSent, atTheLink, changedKey, type Found, goOn, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, type Piece, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
+import { WRITE_IT_DOWN } from "./me.ts";
 
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
 const LONGEST_NAME = 100;
@@ -173,7 +174,7 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   say(`\n${itStands(went, address, before && stands, before?.as !== undefined)}`);
   if (!before) say(`When the map changes, the same command sends the new version to the same link. To take it away: npx system-map-wiki take-back\nIt goes by itself when nobody has opened it for two years.`);
   if (!before) say(`\nWith this link people can only read. For one with which they can also ask you something there: npx system-map-wiki links ${address.slice(0, SHORT)} --to-ask`);
-  if (itsKey === null) say(`\nThis was the first map from this computer, so you have a key of your own now: ${file.place}\nOnly with it can you change what you have sent, or take it back. Keep a copy of that file in a safe place, and show it to nobody.`);
+  if (itsKey === null) say(`\nThis was the first map from this computer, so you have a key of your own now: ${file.place}\nOnly with it can you change what you have sent, or take it back. ${WRITE_IT_DOWN}`);
   return true;
 }
 

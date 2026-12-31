@@ -63,7 +63,7 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, even
 
     const yes = await saysYes(link, marta!);
     expect(yes).toContain(`\nYou are on the list of "${NAME}" now, as "Marta".\n\nTo open it in your browser: npx system-map-wiki links ${short} --open\nTo bring its files into a folder: npx system-map-wiki fetch ${short}\n`);
-    expect(yes).toContain(`so you have a key of your own now: ${path.join(marta!.home!, KEY)}\n`);
+    expect(yes).toContain(`so you have a key of your own now: ${path.join(marta!.home!, KEY)}\nOnly with it do you get in. Write down your spare key, so you never lose that.`);
     const now = await works(nowhere(), ["people", short], anna!);
     expect(now).toContain(`${SENT_ON}. Marta has said yes, and is on the list now.\n\nWho gets in with a key of their own:\n\n  you: the map is yours\n  Marta: can read it and ask and answer\n`);
     expect(await works(nowhere(), ["people", short], anna!)).not.toContain("has said yes"); // it is said once

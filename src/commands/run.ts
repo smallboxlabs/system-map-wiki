@@ -71,6 +71,12 @@ else can use there. "people <short name>" shows who is on it and what each of th
   --give-to "Marta"              offers them the map. They say that they take it with --take, and then you say this once more. You stay on the list
   --leave                        takes yourself off the list of somebody else's map
 
+All of this belongs to a key that lies on your computer, and there is no account. So there is a spare key, for paper or for the place where you keep your
+passwords. No terminal shows it, because an AI can read what stands there:
+
+  npx system-map-wiki me         opens a window in your browser, for you alone. There you write down your spare key, lock out a computer that you have
+                                 lost, and let in a new one. With --hub <address> when your maps stand in a hub of your own
+
 The hub keeps only the last version of a map. To keep one yourself, or to give all of it to an AI, there is a file:
 
   npx system-map-wiki save                 puts the whole map into one file of plain text, and sends nothing. Behind it you can say what the

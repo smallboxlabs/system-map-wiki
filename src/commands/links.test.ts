@@ -210,6 +210,7 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     expect(await opens(says)).toEqual({ day: "2026-12-30", number: 1, map: shownIn(folder), questions: expect.any(Object) });
     expect(Object.keys((await opens(says)).questions).sort()).toEqual(Object.keys(askedIn(folder)).sort());
     expect(says).toContain(`This was the first map from this computer, so you have a key of your own now: ${path.join(home, KEY_FILE)}`);
+    expect(says).toContain("Write down your spare key, so you never lose that. With it you get in again on another computer, and lock out this one when it is lost: npx system-map-wiki me");
     expect(says).not.toContain(keyIn(home));
     expect(mapsThere()).toEqual([linkIn(says).address]);
     expect(readFileSync(linkFile(folder), "utf8")).toBe(`${linkIn(says).address}\n1\n`);

@@ -10,6 +10,9 @@ import type { Around } from "./around.ts";
 const AT_THE_SAME_TIME = "Another command has changed your key on this computer in the same moment. Try it once more.";
 const NOTHING_WITH_IT = "Nothing was ever sent with this spare key, and nobody has said yes to an invitation with it. So there is nothing to let this computer into.";
 
+/** What somebody reads when they have just got a key of their own. */
+export const WRITE_IT_DOWN = "Write down your spare key, so you never lose that. With it you get in again on another computer, and lock out this one when it is lost: npx system-map-wiki me";
+
 /** Opens the window, and is done when somebody closes it. "typed" is the hub in which their maps stand: a computer without a key can't know that by itself. */
 export async function me(around: Around, typed?: string): Promise<boolean> {
   const { its } = await here(around);
