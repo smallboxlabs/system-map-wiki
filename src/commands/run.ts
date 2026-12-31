@@ -11,7 +11,7 @@ import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { questionsAtTheLink } from "./at-the-link.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
 import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
-import { fetchMap, fetchTheirs, link, links, linksForAProgram, open, takeBack } from "./links.ts";
+import { fetchMap, fetchTheirs, leftUnsaid, link, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
 import { changeOne, copyInvitation, endPerson, giveOne, inviteAgain, inviteOne, leaveOne, peopleForAProgram, sayYes, showPeople, takeOne } from "./people.ts";
 import { questions, THE_VERSION, WHAT_A_FILE_SAYS } from "./questions.ts";
@@ -107,7 +107,15 @@ const BEGIN = "For a map of your own project, type this in its folder: npx syste
 
 const [FINE, WRONG, NOT_LIKE_THIS] = [0, 1, 2];
 
+/** Does what somebody has typed. What came up on the way, on the list of a map, stands at the end, when the command itself has said nothing of it. */
 export async function run(args: string[], around: Around): Promise<number> {
+  const told = { ...around, heard: new Map() };
+  const status = await does(args, told);
+  for (const says of leftUnsaid(told)) around.complain(harmless(says)); // beside what another program reads
+  return status;
+}
+
+async function does(args: string[], around: Around): Promise<number> {
   const say = (text: string) => around.say(harmless(text));
   const complain = (text: string) => around.complain(harmless(text));
 

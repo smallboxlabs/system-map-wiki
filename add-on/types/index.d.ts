@@ -1,4 +1,4 @@
-/** A map that somebody has sent, as "system-map-wiki links --json" says it. It has no link in it. */
+/** A map that somebody has sent, or at which others have let them in, as "system-map-wiki links --json" says it. It has no link in it. */
 export type SentMap = {
   /** Its short name, such as 7KpXw2R. */
   short: string;
@@ -9,6 +9,12 @@ export type SentMap = {
   wrong: string;
   /** How many questions are open there, and how much came since they have opened it last. Null, when nobody can ask there yet. */
   asked: { questions: number; new: number } | null;
+  /** The name under which they are on the list of somebody else's map. Null, when the map is their own. */
+  as: string | null;
+  /** What they may do there, each in a word: read, ask, change, links, invite, take back, people. */
+  can: readonly string[];
+  /** What is new on its list, such as who has said yes. The app says it once. */
+  news: readonly string[];
 };
 
 /** What stands about one link to such a map, as "system-map-wiki links <short name> --json" says it. The link itself isn't in it. */
@@ -29,6 +35,33 @@ export type ItsLink = {
   canEnd: boolean;
 };
 
+/** Somebody on the list of a map, or an invitation to which nobody has said yes yet. The invitation itself isn't in it. */
+export type Somebody = {
+  /** With it the app knows who is meant. It opens nothing. */
+  id: string;
+  name: string;
+  is: "owner" | "person" | "invitation";
+  isMe: boolean;
+  can: readonly string[];
+  /** The same as a sentence goes on: "can read it and ask and answer". */
+  says: string;
+  day: string;
+  until: string | null;
+  /** How many open questions have come from them. */
+  questions: number;
+};
+
+/** Who gets in at a map with a key of their own, as "system-map-wiki people <short name> --json" says it. */
+export type OnItsList = {
+  me: { can: readonly string[] };
+  /** They see everybody, and can change what somebody may do. Without it they see only themselves and whom they have let in. */
+  isAll: boolean;
+  /** The name with which they invite somebody. */
+  from: string;
+  news: readonly string[];
+  people: readonly Somebody[];
+};
+
 export type Menu = {
   /** As they were when somebody looked last. */
   maps: readonly SentMap[];
@@ -36,15 +69,19 @@ export type Menu = {
   from: number;
   /** The map that it is about, by its short name. All of them stand there when this is empty. */
   its: string;
-  /** What stands there about that map: what can be done with it, all its links, one of them, a field for the name of a new one, or the question whether something should really go. */
-  page: "" | "links" | "link" | "new" | "new to ask" | "end" | "delete";
+  /** What stands there about that map: what can be done with it, all its links or its people, one of them, a field for the name of a new one, or the question whether something should really go. */
+  page: "" | "links" | "link" | "new" | "new to ask" | "end" | "people" | "person" | "invite" | "invite to change" | "rights" | "take off" | "leave" | "delete";
   /** Its links. Null, as long as nobody has looked. */
   links: readonly ItsLink[] | null;
-  /** The first one of these that is on the screen. */
-  linksFrom: number;
   /** The link that it is about, by its id. */
   link: string;
-  /** The name that somebody has typed for a new link. */
+  /** Who is on its list. Null, as long as nobody has looked. */
+  on: OnItsList | null;
+  /** The one that it is about, by their id. */
+  person: string;
+  /** The first one of its links or its people that is on the screen. */
+  behindFrom: number;
+  /** The name that somebody has typed for a new link, or for whom they invite. */
   name: string;
   /** Where the arrow stands: at the short name of a map, at the id of a link, or at what else can be chosen. */
   at: string;

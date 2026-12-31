@@ -158,19 +158,25 @@ describe("the menu [system-map: arrows/make-a-map-of-this]", () => {
 
   test("it runs this version of the app, and only these of its commands. None of them says a link [system-map: parts/commands]", async () => {
     expect(JSON.parse(/^const APP = (\[.*\]);$/m.exec(menu)![1]!)).toEqual(["npx", "-y", "--prefix", ".", `system-map-wiki@${version}`]);
-    expect([...menu.matchAll(/\bapp\(\$, (.*?)\)\.then/g)].map((m) => m[1])).toEqual(['["links", "--json"]', '["links", short, "--json"]', "command, line"]);
+    expect([...menu.matchAll(/\bapp\(\$, (.*?)\)\.then/g)].map((m) => m[1])).toEqual(['["links", "--json"]', '[page, short, "--json"]', "command, line"]);
     expect(menu.match(/\$\.process\b/g)).toHaveLength(1);
     for (const code of [menu, words]) expect(code).not.toMatch(/\$\.(?:http|fs|mcp|model|agent|tool)\b/); // it asks nobody else, and opens no file
     const keys = [...words.matchAll(/^  if \(key === "(.+?)"\)/gm)].map((m) => m[1]!);
-    const [its, link] = [{ short: "7KpXw2R", name: "The bakery", day: "2026-12-30", wrong: "", asked: null }, { id: "Pipes".padEnd(22, "x"), name: "The plumbers", isUsual: false, mayAsk: true, day: "2026-12-31", until: null, questions: 1, canEnd: true }];
-    const deeds = keys.map((key) => deedOf(key, its, link, `R&D "50%"`)!);
-    expect(deeds.map(({ command }) => command.join(" ").replace(link.id, "<its id>")).sort()).toEqual([
+    const its = { short: "7KpXw2R", name: "The bakery", day: "2026-12-30", wrong: "", asked: null, as: null, can: [], news: [] };
+    const one = { id: "Marta".padEnd(22, "x"), name: "Marta", is: "person" as const, isMe: false, can: ["read"], says: "can read it", day: "2026-12-31", until: null, questions: 0 };
+    const link = { id: "Pipes".padEnd(22, "x"), name: "The plumbers", isUsual: false, mayAsk: true, day: "2026-12-31", until: null, questions: 1, canEnd: true };
+    const deeds = keys.map((key) => deedOf(key, its, { link, typed: `R&D "50%"` }) ?? deedOf(key, its, { one })!);
+    expect(deeds.map(({ command }) => command.join(" ").replace(link.id, "<its id>").replace(one.id, "<their id>")).sort()).toEqual([
       "links 7KpXw2R --copy", "links 7KpXw2R --copy --called <its id>", "links 7KpXw2R --copy --new -", "links 7KpXw2R --copy --to-ask", "links 7KpXw2R --copy --to-ask --new -",
-      "links 7KpXw2R --end <its id> --with-questions --yes", "links 7KpXw2R --end <its id> --yes", "links 7KpXw2R --open", "take-back 7KpXw2R --yes",
+      "links 7KpXw2R --end <its id> --with-questions --yes", "links 7KpXw2R --end <its id> --yes", "links 7KpXw2R --open",
+      "people 7KpXw2R --change <their id> --may ask --yes", "people 7KpXw2R --change <their id> --may change --yes", "people 7KpXw2R --change <their id> --may read --yes",
+      "people 7KpXw2R --copy --called <their id>", "people 7KpXw2R --copy --invite -", "people 7KpXw2R --copy --may change --invite -",
+      "people 7KpXw2R --end <their id> --with-questions --yes", "people 7KpXw2R --end <their id> --yes", "people 7KpXw2R --leave --yes",
+      "take-back 7KpXw2R --yes",
     ]);
-    for (const { command, typed } of deeds) expect([command, typed]).toEqual([command, command.includes("--new") ? `R&D "50%"` : undefined]); // what somebody has typed goes beside the command, and never into it
+    for (const { command, typed } of deeds) expect([command, typed]).toEqual([command, command.includes("-") ? `R&D "50%"` : undefined]); // what somebody has typed goes beside the command, and never into it
     // This version knows each of them, and says only that nobody has sent a map from here. When it doesn't know one, it says how it goes, and ends with a 2.
-    for (const command of [["links", "--json"], ["links", its.short, "--json"], ...deeds.map((deed) => deed.command)]) {
+    for (const command of [["links", "--json"], ["links", its.short, "--json"], ["people", its.short, "--json"], ...deeds.map((deed) => deed.command)]) {
       const said: string[] = [];
       const status = await run([...command], { folder: path.parse(root).root, home: path.join(root, "tests/nobody"), today: () => "2026-12-31", say: (t) => said.push(t), complain: (t) => said.push(t), paste: async () => "x" });
       const isTheList = command[1] === "--json";

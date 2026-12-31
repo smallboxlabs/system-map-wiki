@@ -72,8 +72,6 @@ export type Mine = {
   /** A map of theirs as it stands in the hub. When nothing stands there any more, it is the last version that this computer has seen there. */
   get(address: string): Promise<Sent>;
 
-  /** What was new on the list of a map while something else was done there. It is said once. */
-  news(address: string): News[];
   /** Who is on the list of a map. Null: this hub has no such map, or it knows no lists. */
   people(address: string): Promise<People | null>;
   /** The name under which they invite others. It is empty, as long as they have invited nobody. */
@@ -106,11 +104,13 @@ const NEWER = "Something else stands there by now than what you have seen, so no
 const NOT_ALLOWED = (what: string) => `You can't ${what}. Whoever looks after the list of this map can allow it.`;
 const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** "memory" is what this computer remembers, and "day" the day it is where they are: "2026-12-31". */
-export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = () => new Date().toISOString().slice(0, 10) }: { memory?: Memory; day?: () => string } = {}): Mine {
+/**
+ * "memory" is what this computer remembers, and "day" the day it is where they are: "2026-12-31". "hears" is told once what is new on the list of a map: whatever
+ * they do with it, this can come up on the way.
+ */
+export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = () => new Date().toISOString().slice(0, 10), hears = () => {} }: { memory?: Memory; day?: () => string; hears?: (address: string, news: readonly News[]) => void } = {}): Mine {
   const list = ownList(own, hub);
-  const fresh = new Map<string, News[]>();
-  const placeAt = async (address: string, itsHub = hub): Promise<At> => ({ ...(await itsPlace(own, itsHub, address)), hears: (news) => void fresh.set(address, [...(fresh.get(address) ?? []), ...news]) });
+  const placeAt = async (address: string, itsHub = hub): Promise<At> => ({ ...(await itsPlace(own, itsHub, address)), hears: (news) => hears(address, news) });
   /** A map of somebody else can stand in another hub than their own ones. What this computer remembers says which one, or their list does. The pass is only for their own. */
   async function at(address: string): Promise<At> {
     const isOwn = (await theirs(own, "maps", address.slice(0, SHORT))).address === address;
@@ -358,11 +358,6 @@ export function whatIsMine(own: string, hub: Hub, { memory = NO_MEMORY, day = ()
       const its = await at(address);
       const state = await lookedAfter(its);
       return state && { all: peopleOf(state).map(({ secret, ...one }) => ({ ...one, ...(secret && { link: linkTo({ hub: its.place.hub.address, address, secret }) }) })), isAll: looksAfterIt(state), me: { is: state.me.kind === "owner" ? "owner" : "person", may: state.me.may } };
-    },
-    news(address) {
-      const its = fresh.get(address) ?? [];
-      fresh.delete(address);
-      return its;
     },
     theirName: () => list.theirName(),
 

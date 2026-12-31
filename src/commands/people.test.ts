@@ -35,7 +35,7 @@ async function letsIn(short: string, name: string, by: By, ...more: string[]) {
   await saysYes(await invites(short, name, ...more), by);
   await works(nowhere(), ["people", short], anna!);
 }
-type OfPeople = { me: { is: string; name: string; can: string[] }; isAll: boolean; news: string; people: { id: string; name: string; is: string; isMe: boolean; can: string[]; until: string | null; questions: number; takesIt: string | null }[] };
+type OfPeople = { me: { is: string; name: string; can: string[] }; isAll: boolean; news: string[]; people: { id: string; name: string; is: string; isMe: boolean; can: string[]; until: string | null; questions: number; takesIt: string | null }[] };
 const peopleAt = async (short: string, by: By) => JSON.parse(await works(nowhere(), ["people", short, "--json"], by)) as OfPeople;
 const complains = async (args: string[], by: By, folder = nowhere()) => (await type(folder, args, by)).complains;
 /** After somebody has read what would happen, and has said yes. */
@@ -103,15 +103,32 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link]", ()
     expect((await peopleAt(short, anna!)).people.map(({ name }) => name)).toEqual(["", "Marta"]);
   });
 
+  test("whoever says yes is heard of once, by whatever comes next, also when that has another answer to give", async () => {
+    const { folder, short } = await sent();
+    const next: [args: string[], where: "says" | "complains"][] = [[["links"], "says"], [["people", short], "says"], [["links", short], "complains"], [["links", short, "--json"], "complains"], [["link", "--yes"], "complains"]];
+    for (const [i, [args, where]] of next.entries()) {
+      const by: By = { home: empty("a home") };
+      await saysYes(await invites(short, `Guest ${i}`, "--from", "Anna"), by);
+      const heard = `Guest ${i} has said yes, and is on the list now.`;
+      const its = await type(folder, args, anna!);
+      expect([args, its.status, its[where].includes(heard)]).toEqual([args, 0, true]);
+      if (where === "complains") expect(its.complains).toBe(`New on the list of ${short}: ${heard}`);
+      const later = await type(folder, args, anna!);
+      expect([args, later.says.includes(heard), later.complains.includes(heard)]).toEqual([args, false, false]);
+    }
+    await saysYes(await invites(short, "Marta"), marta!);
+    expect(JSON.parse(await works(nowhere(), ["links", "--json"], anna!)).maps[0].news).toEqual(["Marta has said yes, and is on the list now."]);
+  });
+
   test("another program asks for the name as a line, and reads who is on the list without an invitation in it", async () => {
     const { short } = await sent();
     const link = linkIn(await works(nowhere(), ["people", short, "--invite", "-", "--from", "Anna", "--may", "ask, change, links"], { ...anna!, pastes: "Marta" }));
     const says = await works(nowhere(), ["people", short, "--json"], anna!);
     expect(JSON.parse(says)).toEqual({
-      short, name: NAME, me: { is: "owner", name: "", can: ["read", "ask", "change", "links", "invite", "take back", "people"] }, isAll: true, news: "",
+      short, name: NAME, me: { is: "owner", name: "", can: ["read", "ask", "change", "links", "invite", "take back", "people"] }, isAll: true, from: "Anna", news: [],
       people: [
-        { id: expect.any(String), name: "", is: "owner", isMe: true, can: expect.any(Array), day: expect.any(String), until: null, questions: 0, takesIt: null },
-        { id: expect.any(String), name: "Marta", is: "invitation", isMe: false, can: ["read", "ask", "change", "links"], day: "2026-12-31", until: "2027-01-07", questions: 0, takesIt: null },
+        { id: expect.any(String), name: "", is: "owner", isMe: true, can: expect.any(Array), says: expect.any(String), day: expect.any(String), until: null, questions: 0, takesIt: null },
+        { id: expect.any(String), name: "Marta", is: "invitation", isMe: false, can: ["read", "ask", "change", "links"], says: "can read it, ask and answer, change it and make links to it", day: "2026-12-31", until: "2027-01-07", questions: 0, takesIt: null },
       ],
     });
     expect([says.includes(link.split("#")[1]!), says.includes("http")]).toEqual([false, false]);
@@ -212,6 +229,9 @@ describe("what somebody can do, and who goes [system-map: parts/commands]", () =
     expect(said.says).toContain("What they have asked and answered stays, with their name. When that should go, too: --with-questions");
     expect(await works(nowhere(), lineIn(said.complains), anna!)).toContain(`\nMarta is off the list. What they have seen or copied by now, nobody can take back. They still know "For the guests", so whoever has it still gets in. To see and end links: npx system-map-wiki links ${short}`);
     expect(await works(nowhere(), ["links"], marta!)).toContain("You don't get in there any more.");
+    expect(JSON.parse(await works(nowhere(), ["links", "--json"], marta!)).maps).toMatchObject([{ short, as: "Marta", can: [], wrong: expect.stringContaining("You don't get in there any more.") }]);
+    expect(await withAYes(["people", short, "--leave"], marta!)).toContain("\nIt is gone from yours.");
+    expect(await works(nowhere(), ["links"], marta!)).toBe("You have sent nothing, or you have taken all of it back.");
     expect(JSON.parse(await works(nowhere(), ["questions", "--of", short], anna!)).questions.map(({ who, by }: { who: string; by?: string }) => [who, by])).toContainEqual(["Marta", "list"]);
     expect(await withAYes(["people", short, "--end", "Ben"], anna!)).toContain("\nIt has ended.");
     expect((await peopleAt(short, anna!)).people.map(({ is }) => is)).toEqual(["owner"]);

@@ -1,5 +1,7 @@
 // What every command is told, and what several of them say or ask.
 
+import type { News } from "../links/index.ts";
+
 /** Where a command is run: it is told everything that isn't in the project. */
 export type Around = {
   folder: string;
@@ -16,6 +18,8 @@ export type Around = {
   browse?: (address: string) => Promise<void>;
   /** Puts something into their clipboard. */
   copy?: (text: string) => Promise<void>;
+  /** What this command has heard of the lists of their maps, by the address of the map, and hasn't said yet. */
+  heard?: Map<string, News[]>;
 };
 
 /** "yes" can stand behind the command already. When nobody is there who could say it, they read how: "toDoIt" is the whole line to type then. */

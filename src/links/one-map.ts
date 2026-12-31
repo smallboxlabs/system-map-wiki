@@ -111,7 +111,8 @@ export const linksOf = ({ way, may }: Pick<WayIn, "way" | "may">, ways: readonly
 /** "before" is the list as this computer has seen it last. Whoever has just been taken off by this command is no news. */
 function whatIsNew(now: Opened | null, before: Opened | null, without: string): [string, News][] {
   if (!now) return [];
-  const came = now.ways.flatMap(({ way, name, may, isNew, takes }): [string, News][] => (isNew ? [[way, { came: name, may }]] : takes ? [[way, { takes: name }]] : []));
+  const hasSaidSo = (way: string) => before === null || before.ways.some((its) => its.way === way && its.takes);
+  const came = now.ways.flatMap(({ way, name, may, isNew, takes }): [string, News][] => (isNew ? [[way, { came: name, may }]] : takes && !hasSaidSo(way) ? [[way, { takes: name }]] : []));
   const left = before?.ways.filter(({ kind, way }) => kind === "person" && way !== without && !now.ways.some((its) => its.way === way)) ?? [];
   const knew = (its: WayIn) => linksOf(its, before!.ways).filter(({ way }) => now.ways.some((one) => one.way === way)).map(({ name }) => name);
   return [...came, ...left.map((its): [string, News] => [its.way, { gone: its.name, knew: knew(its) }]), ...now.unread.map((name): [string, News] => [`unread ${name}`, { unread: name }])];

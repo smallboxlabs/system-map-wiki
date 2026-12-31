@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
-import { atTheLink, type Memory, type Mine, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
+import { atTheLink, type Memory, type Mine, type News, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
 import { madeOf, ownAt } from "./keys.ts";
 import { byChance, fromBase64, KEY, OWN } from "./letters.ts";
 import { A_PIECE, unlock } from "./lock.ts";
@@ -18,7 +18,8 @@ let hub: Hub;
 /** Somebody with a key of their own, at a computer that remembers what it has seen. */
 const somebody = (own = newKey(), files = new Map<string, string>()) => {
   const memory: Memory = { all: async () => [...files.keys()], read: async (at) => files.get(at) ?? null, keep: async (at, text) => void (text === null ? files.delete(at) : files.set(at, text)) };
-  return { own, files, mine: whatIsMine(own, { address: hub.address }, { memory, day: () => "2026-12-31" }) };
+  const heard: News[] = [];
+  return { own, files, heard, mine: whatIsMine(own, { address: hub.address }, { memory, day: () => "2026-12-31", hears: (_, news) => void heard.push(...news) }) };
 };
 type Somebody = ReturnType<typeof somebody>;
 let [anna, maria, ben]: Somebody[] = [];
@@ -47,7 +48,7 @@ async function letIn(who: Somebody, name: string, may: number, by = anna!): Prom
 }
 const people = async (whose: Mine) => (await whose.people(at))!;
 /** What whoever looks at the list hears of it. */
-const newsOf = async ({ mine }: Somebody) => (await mine.people(at), mine.news(at));
+const newsOf = async ({ mine, heard }: Somebody) => (await mine.people(at), heard.splice(0));
 const namesOf = async (whose: Mine) => (await people(whose)).all.map(({ is, name }) => `${is} ${name}`.trim());
 const lineOf = async (name: string) => (await people(anna!.mine)).all.find((its) => its.name === name)!.way;
 /** The line in the hub that somebody comes with. */
@@ -89,7 +90,7 @@ describe("an invitation [system-map: parts/links]", () => {
     const lock = there().lock;
     for (const act of [() => ben!.mine.sayYes(linkIn(link)), () => readInvitation(linkIn(link))]) await expect(act()).rejects.toThrow("Somebody has said yes to this invitation already");
     await anna!.mine.look(await anna!.mine.all()); // whatever she does with it, she hears it
-    expect(anna!.mine.news(at)).toEqual([{ came: "Maria", may: ASK }]);
+    expect(anna!.heard.splice(0)).toEqual([{ came: "Maria", may: ASK }]);
     expect(await newsOf(anna!)).toEqual([]);
     expect(there().lock).toBe(lock + 1);
     expect([await namesOf(anna!.mine), await maria!.mine.get(at)]).toEqual([["owner", "person Maria"], { ...rooms, number: 1 }]);
@@ -344,7 +345,7 @@ describe("the map gets another owner", () => {
     await maria!.mine.takeIt(at);
     await maria!.mine.takeIt(at);
     const now = await people(anna!.mine);
-    expect([now.all.find((its) => its.way === way)!.takesIt, anna!.mine.news(at)]).toEqual(["yes", [{ takes: "Maria" }]]);
+    expect([now.all.find((its) => its.way === way)!.takesIt, anna!.heard.splice(0)]).toEqual(["yes", [{ takes: "Maria" }]]);
     expect(await anna!.mine.giveTo(at, way, "Anna")).toBe("given");
     expect((await people(maria!.mine)).all.map(({ is, name, may }) => [is, name, may])).toEqual([["person", "Anna", 383], ["owner", "Maria", 511], ["invitation", "Ben", ASK]]);
     expect([(await people(maria!.mine)).me, (await people(anna!.mine)).me]).toEqual([{ is: "owner", may: 511 }, { is: "person", may: 383 }]);

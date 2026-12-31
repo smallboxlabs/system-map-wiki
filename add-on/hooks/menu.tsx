@@ -1,12 +1,13 @@
-// The menu in Claude Code's terminal. /maps shows the maps that somebody has sent, and the one that they choose opens in their browser. The right arrow leads
-// to what else can be done with it: copy a link to it, make one more or end one, or delete the map. Claude has no part in any of that.
+// The menu in Claude Code's terminal. /maps shows the maps that somebody has sent, and the ones at which others have let them in. The one that they choose opens in
+// their browser. The right arrow leads to what else can be done with it: copy a link to it, make one more or end one, invite somebody, say what they can do, or
+// delete the map. Claude has no part in any of that.
 // It looks like the one behind /model, and is gone when they have chosen. The words on its pages are in pages.ts.
-// The app does all of it, and tells this menu no link. So there is never a key in here.
+// The app does all of it, and tells this menu no link and no invitation. So there is never a key in here.
 
 import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register } from "claude-code";
-import type { ItsLink, Menu, SentMap } from "../types";
-import { BEFORE, type Deed, deedOf, FIELD, FIRST, isPage, type Line, pageOf } from "./pages.ts";
+import type { ItsLink, Menu, OnItsList, SentMap } from "../types";
+import { BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, pageOf } from "./pages.ts";
 
 const APP = ["npx", "-y", "--prefix", ".", "system-map-wiki@0.2.0"];
 const WINDOW = { component: "Pane", requestId: "maps" } as const;
@@ -19,7 +20,7 @@ const [SHORT, ID] = [/^[1-9A-HJ-NP-Za-km-z]{7}$/, /^[1-9A-HJ-NP-Za-km-z]{22}$/];
 /** Signs that a terminal draws twice as wide as a letter. */
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
 
-const EMPTY: Menu = { maps: [], from: 0, its: "", page: "", links: null, linksFrom: 0, link: "", name: "", at: "", says: "" };
+const EMPTY: Menu = { maps: [], from: 0, its: "", page: "", links: null, link: "", on: null, person: "", behindFrom: 0, name: "", at: "", says: "" };
 const menu = atom({ plugin: "system-map", key: "menu" } as const, EMPTY);
 /** What this session remembers can be from an older version of this menu. */
 const now = async ($: EngineInterface): Promise<Menu> => ({ ...EMPTY, ...(await read($, menu)) });
@@ -54,23 +55,29 @@ function why(error: unknown): string {
   return said.split(/\r?\n/).find((line) => line.trim() && !/^npm (?:notice|warn)/i.test(line)) ?? "That didn't work, and nobody said why.";
 }
 
-const mapsIn = (says: string) => (JSON.parse(says) as { maps: SentMap[] }).maps.filter(({ short }) => SHORT.test(short) && !gone.has(short));
-const linksIn = (says: string) => (JSON.parse(says) as { links: ItsLink[] }).links.filter(({ id }) => ID.test(id));
+const mapsIn = (says: string) => (JSON.parse(says) as { maps: SentMap[] }).maps.filter(({ short }) => SHORT.test(short));
+const linksIn = (says: string): Partial<Menu> => ({ links: (JSON.parse(says) as { links: ItsLink[] }).links.filter(({ id }) => ID.test(id)) });
+function peopleIn(says: string): Partial<Menu> {
+  const on = JSON.parse(says) as OnItsList;
+  return { on: { ...on, people: on.people.filter(({ id }) => ID.test(id)) }, says: on.news.join(" ") }; // what is new is said once, so it stands where there is always room
+}
 
 /** Looks whether something is new. Until then, the maps of the last time stand there. */
 async function look($: EngineInterface): Promise<void> {
-  const [mine, before] = [(looks += 1), turn];
+  const [mine, then] = [(looks += 1), turn];
+  const before = [...gone];
   const found: Partial<Menu> = await app($, ["links", "--json"]).then(mapsIn).then((maps) => ({ maps, says: "" }), (error) => ({ says: why(error) }));
   if (mine !== looks) return;
-  await change($, (now) => ({ ...found, from: now.from < (found.maps?.length ?? Infinity) ? now.from : 0, ...(before !== turn && { says: now.says }) }));
+  if (found.maps) before.forEach((short) => gone.delete(short)); // these went before it looked, so when one stands there now, it is back
+  await change($, (now) => ({ ...found, ...(found.maps && { maps: found.maps.filter(({ short }) => !gone.has(short)) }), from: now.from < (found.maps?.length ?? Infinity) ? now.from : 0, ...(then !== turn && { says: now.says }) }));
 }
 
-/** Which links there are to this map. When they come, somebody can have gone back already. */
-async function lookAtLinks($: EngineInterface, short: string): Promise<void> {
-  const found: Partial<Menu> = await app($, ["links", short, "--json"]).then(linksIn).then((links) => ({ links, says: "" }), (error) => ({ says: why(error) }));
+/** The links to this map, or its people. When they come, somebody can have gone back already. */
+async function lookBehind($: EngineInterface, short: string, page: "links" | "people"): Promise<void> {
+  const found: Partial<Menu> = await app($, [page, short, "--json"]).then(page === "links" ? linksIn : peopleIn).then((its) => ({ says: "", ...its }), (error) => ({ says: why(error) }));
   const before = await now($);
-  if (before.its !== short || before.page !== "links" || before.links) return;
-  const at = pageOf({ ...before, ...found }).lines[0]?.key ?? "";
+  if (before.its !== short || before.page !== page || before[page === "links" ? "links" : "on"]) return;
+  const at = firstOf(pageOf({ ...before, ...found }));
   await change($, () => ({ ...found, at }));
   if (at) pointAt($, at);
 }
@@ -83,54 +90,58 @@ async function run($: EngineInterface, { command, typed: line, meanwhile, done }
   const mine = (turn += 1);
   await change($, () => ({ says: meanwhile }));
   pointAt($, key); // after a digit, the arrow has to come along
-  const wrong = await app($, command, line).then(() => "", why);
+  const { said, wrong } = await app($, command, line).then((said) => ({ said, wrong: "" }), (error) => ({ said: "", wrong: why(error) }));
   underWay.delete(what);
-  if (!wrong && key === "really delete") {
+  if (!wrong && (key === "really delete" || key === "really leave")) {
     gone.add(short);
     await change($, ({ maps }) => ({ maps: maps.filter((map) => map.short !== short) }));
   }
   if (mine === turn) await (wrong ? change($, () => ({ says: wrong })) : close($));
-  if (!wrong && done) $.ui.log(done);
+  const words = done ?? said.trim().split(/\n\s*\n/).at(-1)!; // the app says first what it does, and then how it ended
+  if (!wrong && words) $.ui.log(words);
 }
 
-/** Leads to another page of the menu. "key" is where the arrow stands there. */
-async function goTo($: EngineInterface, where: Partial<Menu>, key: string): Promise<void> {
+/** Leads to another page of the menu. The arrow stands at its first line there, or at "key". */
+async function goTo($: EngineInterface, where: Partial<Menu>, key?: string): Promise<void> {
   turn += 1;
   typed = "";
-  await change($, () => ({ says: "", name: "", ...where, at: key }));
-  if (key) pointAt($, key);
+  const there = { says: "", name: "", ...where };
+  const at = key ?? firstOf(pageOf({ ...(await now($)), ...there }));
+  await change($, () => ({ ...there, at }));
+  if (at) pointAt($, at);
 }
 
 /** To the page from which this one was opened, and there to the line that led here. */
 async function goBack($: EngineInterface): Promise<void> {
-  const { its, page, link } = await now($);
-  if (page) await goTo($, { page: BEFORE[page] }, page === "link" ? link : page);
+  const { its, page, link, person } = await now($);
+  if (page) await goTo($, { page: BEFORE[page] }, page === "link" ? link : page === "person" ? person : page);
   else if (its) await goTo($, { its: "" }, its);
 }
 
 /** Somebody has chosen a line. */
 async function choose($: EngineInterface, key: string): Promise<void> {
-  const { maps, its, page, links, link } = await now($);
+  const { maps, its, page, links, link, on, person } = await now($);
   if (key === "more") return void (await change($, nextOnes));
   if (key === "keep") return goBack($);
-  if (key.startsWith(BEHIND)) return goTo($, { its: key.slice(BEHIND.length), page: "", links: null }, FIRST[""]);
-  if (key === "links") {
-    await goTo($, { page: "links", links: null, linksFrom: 0, says: "Looking for its links ..." }, "");
-    return lookAtLinks($, its);
+  if (key.startsWith(BEHIND)) return goTo($, { its: key.slice(BEHIND.length), page: "", links: null, on: null });
+  if (key === "links" || key === "people") {
+    await goTo($, { page: key, links: null, on: null, behindFrom: 0, says: `Looking for its ${key} ...` }, "");
+    return lookBehind($, its, key);
   }
-  if (isPage(key)) return goTo($, { page: key }, FIRST[key]);
-  if (page === "links") return goTo($, { page: "link", link: key }, FIRST.link);
+  if (isPage(key)) return goTo($, { page: key });
+  if (page === "links") return goTo($, { page: "link", link: key });
+  if (page === "people") return goTo($, { page: "person", person: key });
   const map = maps.find(({ short }) => short === (its || key));
-  const deed = map && deedOf(its ? key : "open", map, links?.find(({ id }) => id === link));
+  const deed = map && deedOf(its ? key : "open", map, { link: links?.find(({ id }) => id === link), one: on?.people.find(({ id }) => id === person) });
   if (deed) await run($, deed, key, map.short);
 }
 
-/** Somebody has typed a name for a new link, and pressed Enter. */
+/** Somebody has typed a name, for a new link or for whom they invite, and pressed Enter. */
 async function make($: EngineInterface, name: string): Promise<void> {
   const { maps, its, page } = await now($);
   const map = maps.find(({ short }) => short === its);
   const called = name.replace(/\s+/g, " ").trim();
-  const deed = map && deedOf(page, map, undefined, called);
+  const deed = map && deedOf(page, map, { typed: called });
   typed = name;
   await change($, (now) => ({ name: now.name === name ? (name.endsWith(" ") ? name.trimEnd() : `${name} `) : name })); // Claude Code empties the field with Enter, and fills it again only with something else than the last time
   if (!called) await change($, () => ({ says: "Say for whom it is, so that you know later which one to end." }));
@@ -140,17 +151,18 @@ async function make($: EngineInterface, name: string): Promise<void> {
 /** Where more stand in a list than fit. After the last ones come the first ones again. */
 function nextOnes(now: Menu): Partial<Menu> {
   const all = pageOf(now).lines.length;
-  const [from, shown] = [now.its ? now.linksFrom : now.from, lines.length - 1];
+  const [from, shown] = [now.its ? now.behindFrom : now.from, lines.length - 1];
   const next = from + shown < all ? from + shown : 0;
-  return now.its ? { linksFrom: next } : { from: next };
+  return now.its ? { behindFrom: next } : { from: next };
 }
 
 /** The right arrow leads to what lies behind a line, and the left one back again. */
 async function turnTo($: EngineInterface, key: string): Promise<void> {
-  const { maps, its, page, links, at } = await now($);
+  const { maps, its, page, links, on, at } = await now($);
   if (key === "left") return goBack($);
   if (!its && maps.some(({ short }) => short === at)) return choose($, BEHIND + at);
-  if (at === "links" || (page === "links" && links?.some(({ id }) => id === at))) await choose($, at);
+  const behind = page === "links" ? links : page === "people" ? on?.people : [];
+  if (at === "links" || at === "people" || behind?.some(({ id }) => id === at)) await choose($, at);
 }
 
 const pointAt = ($: EngineInterface, key: string) => void $.ui.focus({ requestId: WINDOW.requestId, key }).catch(() => {});
@@ -182,7 +194,7 @@ function fitting(all: number, lines: number): { fit: number; isAiry: boolean } {
 
 export const register: Register = (on) => {
   on("session.start", async ($, e, next) => {
-    if (e.surface === "terminal") await $.command.register({ name: "maps", description: "Shows the maps that you have sent, and opens one", immediate: true, isTerminalOnly: true });
+    if (e.surface === "terminal") await $.command.register({ name: "maps", description: "Shows your maps, and opens one", immediate: true, isTerminalOnly: true });
     return next(e);
   });
 
@@ -253,11 +265,13 @@ export const register: Register = (on) => {
     const arrow = (key: string) => isFocused && at === key && <Box position="absolute" left={0} top={0}><Text color="suggestion">{">"}</Text></Box>;
     const color = (key: string) => (isFocused && at === key ? { color: "suggestion" } : {});
 
-    if (!page.isList) {
+    // Where all lines of a page don't fit, it is drawn like a list, which shows some of them at a time.
+    const room = scroll.bodyRows - (page.field ? 1 : 0) - page.lines.reduce((sum, line) => sum + linesOf(line.says, bodyColumns - 5), 0);
+    const isTooHigh = !page.field && !page.isAsking && room < (says ? linesOf(says, bodyColumns) : 0);
+    if (!page.isList && !isTooHigh) {
       lines = page.lines.map(({ key }) => key);
       // A third of a terminal isn't much. The empty lines go first. Then it is more important what a yes means than which keys there are.
       const [title, words, theKeys] = [["title", 1], ["words", linesOf(page.words, bodyColumns)], ["keys", linesOf(last, bodyColumns)]] as const;
-      const room = scroll.bodyRows - (page.field ? 1 : 0) - page.lines.reduce((sum, line) => sum + linesOf(line.says, bodyColumns - 5), 0);
       const fits = whatFits(room, [...(says ? [theKeys, title, words] : page.isAsking ? [title, words, theKeys] : [title, theKeys, words]), ["space", 2]]);
       const space = fits("space") && <Text> </Text>;
       return (
@@ -267,7 +281,7 @@ export const register: Register = (on) => {
           {space}
           {page.field && (
             <Box key="at field" paddingLeft={2}>
-              <Input key={FIELD} label={page.field} value={its.name} placeholder="For the accountant" submitLabel="make and copy it" autoFocus onInput={(words) => void (typed = words)} onSubmit={(name) => void make($, name)} />
+              <Input key={FIELD} label={page.field.says} value={its.name} placeholder={page.field.example} submitLabel="make and copy it" autoFocus onInput={(words) => void (typed = words)} onSubmit={(name) => void make($, name)} />
             </Box>
           )}
           {page.lines.map(({ key, says: line }, i) => (
@@ -287,17 +301,19 @@ export const register: Register = (on) => {
       );
     }
 
-    const { fit, isAiry } = fitting(page.lines.length, scroll.bodyRows - 1 - linesOf(last, bodyColumns));
-    const from = its.its ? its.linksFrom : its.from;
+    const besideThem = scroll.bodyRows - 1 - linesOf(last, bodyColumns);
+    const hasKeys = says !== "" || besideThem > 1; // where there is hardly any room, the lines are more important than which keys there are
+    const { fit, isAiry } = fitting(page.lines.length, hasKeys ? besideThem : scroll.bodyRows - 1);
+    const from = its.its ? its.behindFrom : its.from;
     const shown = page.lines.slice(from, from + fit);
     const isMore = page.lines.length > fit;
     lines = [...shown.map(({ key }) => key), ...(isMore ? ["more"] : [])];
-    const more = from + fit >= page.lines.length ? "The first ones again" : its.its ? "More links" : "More maps";
+    const more = from + fit >= page.lines.length ? "The first ones again" : !its.its ? "More maps" : its.page === "links" ? "More links" : "More";
     const widest = (words: (line: Line) => string) => Math.max(...shown.map((line) => widthOf(words(line))));
-    const room = bodyColumns - 11; // the number stands in front of the name, and the sign at the end
+    const wideness = bodyColumns - 11; // the number stands in front of the name, and the sign at the end
     const [names, besides] = [widest((line) => line.says), widest(({ beside = "" }) => beside)];
-    const days = besides && room - besides - 3 >= Math.min(names, 30) ? besides + 3 : 0; // in a narrow window they stand only behind the line
-    const wide = Math.min(names, room - days);
+    const days = besides && wideness - besides - 3 >= Math.min(names, 30) ? besides + 3 : 0; // in a narrow window they stand only behind the line
+    const wide = Math.min(names, wideness - days);
     return (
       <Box flexDirection="column">
         <Text bold wrap="truncate">{page.title}</Text>
@@ -331,7 +347,7 @@ export const register: Register = (on) => {
           </Box>
         )}
         {isAiry && <Text> </Text>}
-        <Text dimColor={says === ""}>{last}</Text>
+        {hasKeys && <Text dimColor={says === ""}>{last}</Text>}
       </Box>
     );
   });

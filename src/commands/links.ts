@@ -11,7 +11,7 @@ import { type Around, isAgreed, some } from "./around.ts";
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
 const LONGEST_NAME = 100;
 
-export const short = ({ address }: Kept) => address.slice(0, SHORT);
+export const short = ({ address }: Pick<Kept, "address">) => address.slice(0, SHORT);
 export const hostOf = (hub: string) => new URL(hub).host;
 export const sentOn = ({ name, day, number, isLost }: Found) => (day ? `${name}${number ? `, version ${number}` : ""}, sent on ${dayInWords(day)}${isLost ? ", and your list has lost it" : ""}` : "a map that your list has lost");
 export const nameOf = (map: SystemMap) => [...nameIn(map.name)].slice(0, LONGEST_NAME).join("");
@@ -21,10 +21,10 @@ const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
 /** Who is responsible for the whole, as the map says it. */
 export const responsibleIn = (sent: Sent): string => nameIn(settingsOf(sent).responsible);
 
-function sender({ home, today }: Around, place: string, text: string) {
+function sender({ home, today, heard }: Around, place: string, text: string) {
   const its = readKey(text);
   if ("cannot" in its) throw new Error(`${place}: ${its.cannot}`);
-  const me = whatIsMine(its.key, its.hub, { memory: rememberedIn(home), day: today });
+  const me = whatIsMine(its.key, its.hub, { memory: rememberedIn(home), day: today, hears: (address, news) => void heard?.set(address, [...(heard.get(address) ?? []), ...news]) });
   return { hub: its.hub, ...me, all: async () => each(await me.all(), async (one) => (one.isLost ? withItsName(me, one) : one)) };
 }
 
@@ -233,22 +233,27 @@ const SAYS = (number: number | null) => ({
   "taken away": "The hub has taken it away, because somebody has reported it. Take it back, and it goes from this list.",
   "no way in": "You don't get in there any more. Somebody has taken you off its list, or the map was taken back.",
 });
-/** What is new on the list of a map: who has said yes, who has gone, and who takes it. It is said once. */
-export function newsOf(me: Them, one: Found): string {
-  const says = me.news(one.address).map((its) => {
+/** What is new on the list of a map: who has said yes, who has gone, and who takes it. Whoever asks says it, because it is heard only once. */
+export function newsOf({ heard }: Around, one: Pick<Kept, "address">): string[] {
+  const its = heard?.get(one.address) ?? [];
+  heard?.delete(one.address);
+  return its.map((its) => {
     if ("came" in its) return `${its.came} has said yes, and is on the list now.`;
     if ("unread" in its) return `Somebody has said yes to the invitation for ${its.unread}, but nobody can read it. So it is gone. Invite ${its.unread} again.`;
     if ("takes" in its) return `${its.takes} takes this map. To give it to them, say it once more: npx system-map-wiki people ${short(one)} --give-to ${asTyped(its.takes)}`;
     return `${its.gone} has gone from the list.${whatTheyKnow(its.knew, one)}`;
   });
-  return says.map((sentence) => ` ${sentence}`).join("");
 }
+/** The same, behind another sentence. */
+export const andNews = (around: Around, one: Pick<Kept, "address">): string => newsOf(around, one).map((sentence) => ` ${sentence}`).join("");
+/** And for the end of a command that has said nothing of it. */
+export const leftUnsaid = (around: Around): string[] => [...(around.heard?.keys() ?? [])].map((address) => `New on the list of ${short({ address })}:${andNews(around, { address })}`);
 
 /** A name behind a command, for whoever copies the whole line. Somebody else can have made it so that a terminal does something with it. */
 export const asTyped = (name: string) => (/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(name) ? `"${name}"` : '"…"');
 
 /** Whoever goes still knows the links that they have made. */
-export function whatTheyKnow(knew: readonly string[], one: Found): string {
+export function whatTheyKnow(knew: readonly string[], one: Pick<Kept, "address">): string {
   if (!knew.length) return "";
   const usual = knew.includes("") ? ["the usual link"] : [];
   const named = knew.filter(Boolean).map((name) => `"${name}"`);
@@ -270,7 +275,7 @@ export async function links(files: Files | null, around: Around): Promise<boolea
     return true;
   }
   const [stands, itsOwn] = [await me.look(all), await files?.address()];
-  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, `${whatIsWrong(stands.get(m.address)!)}${newsOf(me, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
+  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, `${whatIsWrong(stands.get(m.address)!)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
   const first = short(all[0]!);
   const theName = all.length > 1 ? "the short name of each" : "its short name";
   const group = (these: readonly Found[], says: string) => (these.length ? [`${says} ${some(these.length, "map")}${these.length > 1 ? ", the last one first" : ""}:\n\n${linesOf(these).join("\n")}`] : []);
@@ -286,7 +291,7 @@ export async function linksForAProgram(around: Around): Promise<boolean> {
   const stands = await me?.look(all);
   const its = (m: Kept) => stands!.get(m.address)!;
   const talk = (asked: Asked | null) => asked && { questions: asked.questions, new: asked.fresh };
-  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? ALL), news: newsOf(me!, m).trim() })) }, null, 2));
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : 0)), news: newsOf(around, m) })) }, null, 2));
   return true;
 }
 
