@@ -84,6 +84,25 @@ const LOOKING_AFTER = CHANGING | MAY.link | MAY.invite | MAY.manage;
  */
 export const withAllOfIt = (may: number): number => MAY.read | may | (may & (MAY.change | MAY.clear) && CHANGING) | (may & MAY.manage && LOOKING_AFTER);
 
+/** Each of them as somebody types it, and what it lets them do with the map. */
+const RIGHTS: readonly (readonly [right: number, word: string, does: string])[] = [
+  [MAY.read, "read", "read it"], [MAY.ask, "ask", "ask and answer"], [MAY.change | MAY.clear, "change", "change it"], [MAY.link, "links", "make links to it"],
+  [MAY.invite, "invite", "invite others"], [MAY.takeBack, "take back", "take it back"], [MAY.manage, "people", "change who gets in"],
+];
+export const RIGHTS_IN_WORDS: readonly string[] = RIGHTS.map(([, word]) => word);
+/** What somebody has typed, such as "ask, links", or the first word of it that is none of these. */
+export function rightsFrom(typed: string): number | { isNone: string } {
+  let may = 0;
+  for (const word of typed.split(",").map((w) => w.trim().toLowerCase().replace(/[\s-]+/g, " ")).filter(Boolean)) {
+    const its = RIGHTS.find(([, known]) => known === word);
+    if (!its) return { isNone: word };
+    may |= its[0];
+  }
+  return may && withAllOfIt(may);
+}
+/** What this lets somebody do, one by one. */
+export const whatTheyCan = (may: number): string[] => RIGHTS.filter(([right]) => (may & right) === right).map(([, , does]) => does);
+
 /** What an invitation says to whoever has got it: what the map is called, and who lets them in. */
 export type Letter = { called: string; from: string };
 /**

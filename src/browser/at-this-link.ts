@@ -11,8 +11,12 @@ import { today } from "./this-page.ts";
 export type ItsLink = {
   /** Where the map stands in the hub. What this browser remembers about it stands under that. */
   address: string;
-  /** Is it their own map, opened from their list? Then they can delete whatever was asked. Everybody else can only take back what they have asked in this browser. */
+  /** Have they opened it from their own list? Then they stand on the list of the map, and this window is good for a week. */
+  isOnTheList: boolean;
+  /** Is the map theirs? */
   isTheirs: boolean;
+  /** Can they delete whatever was asked? Everybody else can only take back what they have asked in this browser. */
+  canDelete: boolean;
   /** "silent": the hub hasn't said yet what stands there. "shut": nobody gets in there any more with what has opened this page. What was here stays as it was. */
   is: "open" | "shut" | "silent";
   /** So many questions stand there. Those that came along with the map aren't among them. */
@@ -38,9 +42,9 @@ export type AtThisLink = {
 };
 
 /** Why nobody can ask here any more. */
-export const whyShut = ({ isTheirs }: Pick<ItsLink, "isTheirs">): string =>
-  isTheirs
-    ? "In this window you can't ask or delete any more. It was good for a week, or until one of your links ends. Open the map from your list again, and you can."
+export const whyShut = ({ isOnTheList }: Pick<ItsLink, "isOnTheList">): string =>
+  isOnTheList
+    ? "In this window you can't ask or delete any more. It was good for a week, or until something changed about who gets in at this map. Open it from your own list again, and you can."
     : "This link has ended, so nobody can ask here with it any more. What you see is how it was until then. Whoever has sent the map can give you a new link.";
 
 const NOT_THERE = "What people have asked at this map can't be shown right now.";
@@ -53,33 +57,34 @@ const questionsIn = (pieces: readonly Piece[]) => pieces.map(({ at }) => at).fil
 /** "readBeside" reads a map as it was sent, beside the page. */
 export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<Now>, tell: (news: Partial<Now>) => void): AtThisLink {
   const { address } = link;
-  let mayDelete = false; // every question there, and not only what was asked in this browser
-  const there = atTheLink(link, ownKeyHere, () => mayDelete);
+  const isOnTheList = link.window !== undefined;
+  let canDelete = false; // every question there, and not only what was asked in this browser
+  const there = atTheLink(link, ownKeyHere, () => canDelete);
   const inTurn = oneAfterTheOther();
   let opens = link; // what gets the map
   let sent: Everything | null = null; // the map, with the questions that came along
   let isOld = false; // another version stands there by now, or may
   let newest = 0; // the number of the version that stood there when somebody asked last
-  let [canAsk, isTheirs] = [false, false];
+  let [canAsk, isTheirs, me] = [false, false, ""]; // "me" is the name of whoever stands on the list, and the owner has none there
   let pieces: readonly Piece[] = [];
   let is: ItsLink["is"] = "silent";
   let upTo: number | null = null; // somebody has seen it up to this number, before they opened this page
   let before: ItsLink["before"] = null;
   let lost: { deed: string; made: Question } | null = null; // somebody has said this, and the line broke. So nobody knows whether it got there
-  const now = () => atALink(sent!.questions, pieces);
+  const now = () => atALink(sent!, pieces);
   /** Did it get there? A question that was to go is gone then. */
   const isDone = (deed: Deed, { id, answers }: Question) => ("delete" in deed ? !now().questions.some((q) => q.id === id) : stands({ id, answers }, now().questions));
 
   const show = (trouble: string) => {
     if (!canAsk) return tell({ all: sent, trouble });
     const { questions, along, unread } = now();
-    if (upTo !== null) before ??= atALink(sent!.questions, pieces.filter(({ nth }) => nth <= upTo!)).questions;
+    if (upTo !== null) before ??= atALink(sent!, pieces.filter(({ nth }) => nth <= upTo!)).questions;
     const its: ItsLink = {
-      address, isTheirs, is, open: questionsIn(pieces).length, along, before,
+      address, isOnTheList, isTheirs, canDelete, is, open: questionsIn(pieces).length, along, before,
       unread: unread.questions.reduce((n, q) => n + 1 + q.answers, unread.answers),
       last: Math.max(0, ...pieces.map(({ nth }) => nth).filter(Number.isFinite)),
     };
-    tell({ all: { ...sent!, questions, link: its, toTry: false }, trouble }); // whoever has a link to ask doesn't only try it: others get what they write
+    tell({ all: { ...sent!, questions, link: its, you: me, toTry: false }, trouble }); // whoever has a link to ask doesn't only try it: others get what they write
   };
 
   /** Gets the map as it stands there now, or says why not. Then the older one stays, and the next look tries it once more. "meanwhile" begins as soon as it is clear that somebody can ask here. */
@@ -91,8 +96,9 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       [opens, is] = [usual, "shut"];
     }
     canAsk = opened.canAsk || is === "shut";
-    mayDelete = opened.canDelete;
-    isTheirs ||= opened.canDelete || opened.isOver === true;
+    canDelete = opened.canDelete;
+    me = opened.name ?? me;
+    isTheirs ||= isOnTheList && !opened.isOver && !opened.name;
     if (!canAsk) rememberNothing();
     const [its] = await Promise.all([readBeside(opened.sent), is !== "shut" && canAsk && meanwhile()]);
     if (its.all) [sent, isOld] = [its.all, false];
@@ -104,7 +110,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     try {
       const its = await there.read();
       if (its) [pieces, newest] = [its.pieces, its.number];
-      if (its) upTo ??= isTheirs ? (its.seen ?? 0) : (seenHere(address) ?? Infinity); // whoever comes for the first time hasn't missed anything
+      if (its) upTo ??= isOnTheList ? (its.seen ?? 0) : (seenHere(address) ?? Infinity); // whoever comes for the first time hasn't missed anything
       is = its ? "open" : "shut";
       return "";
     } catch (e) {
@@ -135,7 +141,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       if (why) return { cannot: why };
       const same = JSON.stringify(deed);
       if (lost?.deed === same && isDone(deed, lost.made)) return found();
-      const made = stepsFor(sent!.map, now(), deed, { day: today(), moment: Date.now().toString(36), ...(sent!.number && { version: sent!.number }) });
+      const made = stepsFor(sent!.map, now(), deed, { day: today(), moment: Date.now().toString(36), me, ...(sent!.number && { version: sent!.number }) });
       if ("cannot" in made) return { cannot: made.cannot };
       const question = made.question!; // on this page nobody can do anything with one that can't be read
       try {
@@ -150,7 +156,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       } catch (e) {
         lost = { deed: same, made: question };
         if (!(await look()) && isDone(deed, question)) return found();
-        return { cannot: is === "shut" ? whyShut({ isTheirs }) : whyIn(e) };
+        return { cannot: is === "shut" ? whyShut({ isOnTheList }) : whyIn(e) };
       }
     });
   const found = (): Sent => {
@@ -163,7 +169,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     look: () => inTurn(async () => void (await look())),
     wasOpened: () => void wasOpened(opens),
     saw: (nth) => {
-      if (!isTheirs) keepSeen(address, nth);
+      if (!isOnTheList) keepSeen(address, nth);
       else if (nth > (upTo ?? 0)) void there.saw(nth);
     },
     ways: {

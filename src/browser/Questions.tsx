@@ -33,7 +33,7 @@ export function Questions() {
                   what would change. Where nobody has decided, the question stays.
                 </p>
               )}
-              {i === 1 && link?.isTheirs && link.is === "open" && <p className="quiet">When the map has the answer, send the new version. Then delete the question.</p>}
+              {i === 1 && link?.canDelete && link.is === "open" && <p className="quiet">When the map has the answer, send the new version. Then delete the question.</p>}
               <ul className="all">
                 {of.map((q) => (
                   <li key={q.id}>

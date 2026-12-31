@@ -11,10 +11,11 @@ import { Said } from "./Said.tsx";
 import { IS_SENT } from "./sent.ts";
 
 /** What a map is that somebody has sent, and what whoever has opened it can do there. */
-function whatItIs({ sent, toTry, link }: Here): string {
+function whatItIs({ sent, toTry, link, you }: Here): string {
   const day = dayInWords(sent);
   if (toTry) return `This map is here to try, as it was on ${day}. You can ask, answer and delete. Nobody else sees that, and it is gone when you load this page again.`;
   if (link?.isTheirs) return `This is your map, as you sent it on ${day}. ${link.is === "shut" ? whyShut(link) : "Whoever has a link to ask can ask and answer here, and you can also delete."}`;
+  if (link?.isOnTheList) return `You have opened this map from your own list. This is how it was on ${day}. ${link.is === "shut" ? whyShut(link) : `You ask and answer here as ${you}, and nobody else can use that name.`}`;
   const what = `Somebody has sent this map, as it was on ${day}.`;
   if (link?.is === "shut") return `${what} You can look at all of it. ${whyShut(link)}`;
   if (link) return `${what} You can ask and answer in it, and everybody who can ask here can read that. Nobody can change the map here.`;

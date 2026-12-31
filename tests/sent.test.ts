@@ -61,10 +61,10 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
     expect(await openLink(here(links!.ended))).toHaveProperty("cannot");
     expect((await mine.links(address)).map(({ name, link, mayAsk }) => [name, readLink(link), mayAsk])).toEqual([["", here(links!.toRead), false], ["", here(links!.toAsk), true], ["Für die Gäste", here(links!["Für die Gäste"]), true]]);
     const opened = (await openLink(here(links!.toAsk))) as Opened;
-    const came = readSent(opened.sent).questions;
+    const along = readSent(opened.sent);
     const { pieces } = (await atTheLink(here(links!["Für die Gäste"])).read())!;
-    const { questions, unread } = atALink(came, pieces);
-    expect(questions.filter((q) => !came.some(({ id }) => id === q.id) || q.answers.length).flatMap((q) => [q, ...q.answers].map(({ who, words }) => `${who}: ${words}`))).toEqual(asked!);
+    const { questions, unread } = atALink(along, pieces);
+    expect(questions.filter((q) => !along.questions.some(({ id }) => id === q.id) || q.answers.length).flatMap((q) => [q, ...q.answers].map(({ who, words }) => `${who}: ${words}`))).toEqual(asked!);
     expect(unread).toEqual({ questions: [], answers: 0 });
     const ours = atTheLink(readLink((await mine.linkToOpen(address)).link) as Link);
     expect((await ours.read())!.seen).toBe(kept.whoGetsIn!.ways.find((way) => way.kind === "owner")!.seen);

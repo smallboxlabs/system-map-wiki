@@ -23,8 +23,9 @@ export type Step = { question: string } | { answer: string; to?: string } | { re
 /** A step before it goes. Only a question has a ticket. */
 type Ready = { ticket: string | undefined } & ({ at: string; text: string } | { remove: string; answers: number });
 
-/** Everything that was said there, and which version of the map stands there now. "seen" is only for whoever has sent the map: up to this number they have seen it. */
-export type AllOfIt = { pieces: Piece[]; number: number; seen?: number };
+/** Everything that was said there, and which version of the map stands there now. "me" and "seen" are only for whoever is on the list: who they are there, and up to which number they have seen it. */
+export type AllOfIt = { pieces: Piece[]; number: number; me?: Me; seen?: number };
+type Me = NonNullable<Piece["by"]>;
 
 export type AtTheLink = {
   /** Null: nobody gets in with this link any more. */
@@ -42,13 +43,16 @@ const TRIES = 4;
  * are no tickets. "canDelete": whether they may take away every question there, because then they need none for that.
  */
 export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: OwnKey, canDelete = () => false): AtTheLink =>
-  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), ownKey, canDelete);
+  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), { isOnTheList: window !== undefined, ownKey, canDelete });
 
 type OwnKey = () => string | Promise<string>;
 
+type How = { isOnTheList: boolean; ownKey?: OwnKey | undefined; canDelete?: () => boolean };
+
 /** The same for whoever comes with this. "place" is where the questions of a map stand. */
-export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: OwnKey, canDelete = () => false): AtTheLink {
+export function whatIsSaid(place: Place, shows: Promise<Shows>, { isOnTheList, ownKey, canDelete = () => false }: How): AtTheLink {
   const { address } = place;
+  let me: Me | undefined; // only the owner has no name on the list
   /** The key for asking by now, and its number. Null, as long as nobody has looked, and when the map has got another one. */
   let now: { nth: number; key: string } | null = null;
   const ticket = async (question: string) => ownKey && ticketFor(await ownKey(), address, question);
@@ -57,15 +61,16 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: OwnKey,
     const { proof, opens } = await shows;
     const its = await whatWasSaid(place, proof);
     if (!its) return null;
-    const { ask = {} } = (await openBox(address, its.way, its.lock, its.box, opens)) ?? {};
+    const { ask = {}, name: myName } = (await openBox(address, its.way, its.lock, its.box, opens)) ?? {};
     const key = ask[its.lock];
+    me = !isOnTheList ? undefined : myName ? { name: myName } : "owner";
     now = key ? { nth: its.lock, key } : null;
     const names = new Map(await Promise.all(its.names.map(async ({ way, lock: which, name }) => [way, await openName({ way, name, key: ask[which] })] as const)));
     const pieces = await Promise.all(its.said.map(async ({ nth, at, lock: which, locked, way }): Promise<Piece> => {
       const [opened, name] = [await unlock(locked, ask[which] ?? "", at, A_PIECE), way && names.get(way)];
       return { nth, at, text: "text" in opened ? opened.text : null, ...(way && way === its.owner ? { by: "owner" } : name ? { by: { name } } : {}) };
     }));
-    return { pieces, number: its.number, ...(its.seen !== undefined && { seen: its.seen }) };
+    return { pieces, number: its.number, ...(me && { me }), ...(its.seen !== undefined && { seen: its.seen }) };
   }
 
   /** The key of now. Whoever has read what stands there knows it already. */
@@ -100,7 +105,7 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: OwnKey,
       }));
       let then = [...pieces];
       for (const step of ready) {
-        if ("text" in step) then.push({ nth: await put(step), at: step.at, text: step.text });
+        if ("text" in step) then.push({ nth: await put(step), at: step.at, text: step.text, ...(me && { by: me }) });
         else if (await removeSaid(place, proof, step.remove, step.answers, step.ticket)) then = then.filter(({ at }) => at.split("/")[0] !== step.remove);
         else return null;
       }

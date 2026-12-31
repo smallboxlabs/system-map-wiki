@@ -24,12 +24,13 @@ export const Labs = () => (
 );
 
 /** Where a map comes from that somebody has sent, and what whoever has opened it can do with it. */
-function whereItComesFrom({ sent, number, toTry, link }: Here): string {
+function whereItComesFrom({ sent, number, toTry, link, you }: Here): string {
   const [day, version] = [dayInWords(sent), number === null ? "" : `version ${number} of `];
   if (link?.isTheirs) {
     const its = `This is ${version}your map, as you sent it on ${day}. When you send a new version, the same links show it.`;
     return `${its} ${link.is === "shut" ? whyShut(link) : "Everybody who has a link to ask can ask and answer here, under any name, and nobody checks it. When the map has the answer, delete the question, and there is room for the next one."}`;
   }
+  if (link?.isOnTheList) return `You stand on the list of this map${you && `, as ${you}`}. This is ${version ? `version ${number}, ` : ""}how it was on ${day}. ${link.is === "shut" ? whyShut(link) : "Everybody who has a link to ask can ask and answer here, under any name, and nobody checks it. Only you can do that under yours."}`;
   const its = `Somebody has sent this map. This is ${version ? `version ${number}, ` : ""}how it was on ${day}. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI`;
   if (toTry) return `${its}, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does.`;
   if (link?.is === "shut") return `${its}, and make a PDF. ${whyShut(link)}`;
@@ -39,7 +40,7 @@ function whereItComesFrom({ sent, number, toTry, link }: Here): string {
 
 export function About() {
   const here = useHere();
-  const { map, shared, you, sent, link } = here;
+  const { map, questions, shared, you, sent, link } = here;
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
   return (
@@ -64,6 +65,11 @@ export function About() {
         <li>
           <span className="sign number">1</span> <strong>A number</strong> shows the order: 1 comes first.
         </li>
+        {questions.some((q) => [q, ...q.answers].some(({ by }) => by)) && (
+          <li>
+            <strong>Invited</strong>, behind a name, says that it stands on the list of this map, and nobody else can use it here. Every other name was typed, and nobody has checked it.
+          </li>
+        )}
       </ul>
       <h3>{sent ? "Where it comes from" : "How it stays up to date"}</h3>
       <p>

@@ -25,7 +25,7 @@ const came = readQuestions(questions).questions;
 let pieces: Piece[] = [];
 async function says(link: string | AtTheLink, deed: Deed & { who: string; words: string }) {
   const there = typeof link === "string" ? atTheLink(readLink(link) as Link) : link;
-  const made = stepsFor(map, atALink(came, pieces), deed, { day, moment: "mxq1z8k0", version: 1 });
+  const made = stepsFor(map, atALink({ map, questions: came }, pieces), deed, { day, moment: "mxq1z8k0", version: 1 });
   if ("cannot" in made) throw new Error(made.cannot);
   pieces = (await there.do(made.steps, pieces))!;
   return made.question!.id;
@@ -61,6 +61,6 @@ const kept = {
   standsAt,
   whoGetsIn: { ...its, said: its.said.map((s) => ({ ...s, locked: s.locked.toString("base64") })) },
   links: { toRead, toAsk, "Für die Gäste": guests, ended, invitation },
-  asked: atALink(came, pieces).questions.filter((q) => q.answers.length).flatMap((q) => [q, ...q.answers].map(({ who, words }) => `${who}: ${words}`)),
+  asked: atALink({ map, questions: came }, pieces).questions.filter((q) => q.answers.length).flatMap((q) => [q, ...q.answers].map(({ who, words }) => `${who}: ${words}`)),
 };
 writeFileSync(path.join(import.meta.dirname, `${day}.json`), `${JSON.stringify(kept, null, 2)}\n`, { flag: "wx" });

@@ -2,7 +2,7 @@
 // has sent. Nothing of a map leaves this computer before somebody has seen what would go, and has said yes.
 
 import path from "node:path";
-import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, questionsSent, read, readQuestions, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
+import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
 import { asSent, type Asked, atTheLink, type Found, isAddress, type Kept, type Link, linkTo, type Looked, markOf, type Mine, newKey, type No, openLink, type Piece, readKey, readLink, type Sent, SHORT, textOfKey, type Went, wasOpened, whatIsMine } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
@@ -415,7 +415,7 @@ export async function open(around: Around, file?: string): Promise<boolean> {
 }
 
 /** The questions of a map, with everything that people have said at its link. */
-export const withWhatWasSaid = ({ questions }: Sent, pieces: readonly Piece[]) => Object.fromEntries(atALink(questionsSent(questions).questions, pieces).questions.map((q) => [fileOf(q), textOf(q)]));
+export const withWhatWasSaid = (sent: Sent, pieces: readonly Piece[]) => Object.fromEntries(atALink(readSent(sent), pieces).questions.map((q) => [fileOf(q), textOf(q)]));
 
 /** The page of a map as somebody gets it who has the link, on this computer. */
 async function openHere(sent: Sent, { today }: Around) {

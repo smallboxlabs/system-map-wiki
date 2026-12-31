@@ -29,12 +29,13 @@ const SHUT = "With this link nobody can ask. Whoever has sent the map can give y
 export async function questionsAtTheLink(files: Files | null, around: Around, its: string | undefined, { of, isYes, yesTo }: Which): Promise<boolean> {
   const { say, complain, today } = around;
   const { address, isTheirs, how, there, sent } = await whichMap(files, around, of);
-  const { map, questions: came } = readSent(sent);
+  const along = readSent(sent);
+  const { map } = along;
   const said = await there.read();
   if (!said) throw new Error(SHUT);
   let pieces: readonly Piece[] = said.pieces;
   if (its === undefined) {
-    const { questions, unread } = atALink(came, pieces);
+    const { questions, unread } = atALink(along, pieces);
     say(JSON.stringify({ map: map.name, ...(sent.number && { version: sent.number }), link: isTheirs ? YOURS : THEIRS, note: NOTE, questions, ...(unread.questions.length && { unread: unread.questions }) }, null, 2));
     return true;
   }
@@ -47,7 +48,7 @@ export async function questionsAtTheLink(files: Files | null, around: Around, it
   const [would, no]: [string[], string[]] = [[], []];
   let then = pieces; // first only in mind, so that all of it is done, or nothing
   for (const [i, { version, ...deed }] of deeds.entries()) {
-    const now = atALink(came, then);
+    const now = atALink(along, then);
     const made = stepsFor(map, now, deed, when(version));
     if ("cannot" in made) no.push(`${i + 1}. ${made.cannot}`);
     else if (!isTheirs && "delete" in deed && deed.answers > 0) no.push(`${i + 1}. ${ONLY_THEY}`);
@@ -72,7 +73,7 @@ export async function questionsAtTheLink(files: Files | null, around: Around, it
   say("");
   for (const [i, toDo] of deeds.entries()) {
     const { version, ...deed } = toDo;
-    const made = stepsFor(map, atALink(came, pieces), deed, when(version));
+    const made = stepsFor(map, atALink(along, pieces), deed, when(version));
     const now = "cannot" in made ? made.cannot : await there.do(made.steps, pieces).catch((e: Error) => e);
     if (now instanceof Error) {
       left.push(...deeds.slice(i));

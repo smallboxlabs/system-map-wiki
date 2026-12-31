@@ -12,7 +12,7 @@ export const hrefOf = (address: string): string => linkTo(FOLDER, address);
 export const addressAt = (link: Element | null | undefined): string | null => addressIn(FOLDER, link?.getAttribute("href") ?? "");
 
 const listening = new Set<() => void>();
-const here = () => addressIn(FOLDER, IS_SENT ? window.location.hash : window.location.pathname + window.location.search);
+const here = () => addressIn(FOLDER, IS_SENT ? window.location.hash || "#" : window.location.pathname + window.location.search);
 const now = () => here() ?? "/";
 
 function listen(tell: () => void) {

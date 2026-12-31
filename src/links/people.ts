@@ -7,7 +7,7 @@ import { byChance, fromBase64, OWN } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { NO_MAP } from "./lock.ts";
 import { addWay, type At, changeList, inOrder, looksAfterIt, type Memory, type State, today } from "./one-map.ts";
-import { ALL, type Box, MAY, STRONG } from "./packets.ts";
+import { ALL, type Box, MAY, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
 import { anInvitation, openBox, openList, saysTheirYes, type WayIn } from "./ways.ts";
 
 /** Somebody on the list, or an invitation to which nobody has said yes yet. "by" is who has let them in. "until" is the last day, in days since 1970. */
@@ -46,8 +46,8 @@ const cannotGive = ({ me }: State, may: number) => (me.kind !== "owner" && may &
 export type Invites = { name: string; may: number; from: string; called: string; day: string; place: string | null };
 
 /** Makes an invitation, and gives its secret. It works once, and for a week. Null: this hub has no such map, or it knows no lists. */
-export async function invite(at: At, memory: Memory, { name, may, ...its }: Invites): Promise<string | null> {
-  const state = await inOrder(at, memory);
+export async function invite(at: At, memory: Memory, { name, may: some, ...its }: Invites): Promise<string | null> {
+  const [state, may] = [await inOrder(at, memory), withAllOfIt(some)];
   if (!state) return null;
   if (!(state.me.may & MAY.invite)) throw new Error("You can't invite anybody to this map. Whoever looks after its list can, and only the owner can allow it to you.");
   if (peopleOf(state).some((one) => same(one.name, name) && one.way !== its.place)) throw new Error(`There is a ${name} on this list already. Nobody could tell the two apart, so take another name.`);
@@ -68,8 +68,9 @@ const notYours = (state: State) => {
 };
 
 /** From now on this person may do this, and nothing else. The map gets a new key, so nobody keeps one that they shouldn't have. */
-export const change = (at: At, memory: Memory, way: string, may: number): Promise<State | null> =>
+export const change = (at: At, memory: Memory, way: string, some: number): Promise<State | null> =>
   changeList(at, memory, (state) => {
+    const may = withAllOfIt(some);
     notYours(state);
     const its = theLine(state, way);
     const why = cannotGive(state, may & ~its.may);
@@ -99,6 +100,15 @@ export async function giveTo(at: At, memory: Memory, way: string, name: string):
 
 /** What an invitation says. "may" is what somebody will be able to do, and "isTheirPlace" says that they are on the list already, and get a new key for their place. */
 export type Invitation = { called: string; from: string; name: string; may: number; until: number | null; isTheirPlace: boolean };
+
+/** The same for people. Whoever shows it cleans the three names first, because somebody else has typed them. */
+export function invitationInWords({ called, from, name, may, isTheirPlace }: Invitation): string {
+  const [last, ...others] = whatTheyCan(may).toReversed();
+  const can = `can ${others.length ? `${others.toReversed().join(", ")} and ` : ""}${last}`;
+  return isTheirPlace
+    ? `${from} gives you a new key for your place at the map "${called}". You stand there as "${name}", and ${can}. Your old key opens nothing there from then on.`
+    : `${from} invites you to the map "${called}", as "${name}". Then you ${can}, and nobody else there can use that name.`;
+}
 
 const OPENS_NOTHING = "This invitation opens nothing any more. It was good for a week, or whoever has sent it has taken it back, or has gone themselves. Ask them for a new one.";
 const CANNOT_LET_IN = "Whoever has sent you this invitation can't let anybody in at this map any more. Ask somebody else there.";

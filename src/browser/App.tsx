@@ -191,7 +191,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
       wasSeen(q.id);
       const now = await askNow();
       leave(page ? its : "/questions", TITLE, ".page");
-      heardOnly(q, now, link && !link.isTheirs ? TAKEN_BACK : "Deleted.");
+      heardOnly(q, now, link && !link.canDelete ? TAKEN_BACK : "Deleted.");
     },
   };
   const hasWords = Object.values(words).some(Boolean);

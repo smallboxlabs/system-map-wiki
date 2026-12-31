@@ -6,7 +6,9 @@ import { type AnyPage, around, pageAt, type Remark, type SystemMap, type Texts }
 import { findPage } from "./names.ts";
 import { onlySeen } from "./unseen.ts";
 
-export type Answer = { who: string; day: string; words: string; /** At a link: which version of the map they had in front of them. */ version?: number };
+export type Answer = { who: string; day: string; words: string; /** At a link: which version of the map they had in front of them. */ version?: number; /** At a link: whose name that is. It stands in no file, and what stands in one doesn't count. */ by?: By };
+/** The owner of the map. Somebody on its list, and nobody else can write under that name. Or a name that somebody has only typed, although it stands on the list. About every other name nobody knows more than that it was typed. */
+export type By = "owner" | "list" | "typed";
 /** "at" is the page it is about, "arrows/save-this", also when that one is gone. */
 export type Question = Answer & { id: string; at: string; answers: Answer[] };
 
@@ -108,7 +110,9 @@ export const PLACE = /^(?:parts|arrows|events)\/[a-z0-9-]+$/;
 export const fileOf = ({ id }: Pick<Question, "id">): string => `${id}.json`;
 
 /** The text of its file. Its name is the name of the file, so it doesn't stand in there. */
-export const textOf = ({ id: _, ...rest }: Question): string => `${JSON.stringify(rest, null, 2)}\n`;
+export const textOf = ({ id: _, answers, ...rest }: Question): string => `${JSON.stringify({ ...onlySaid(rest), answers: answers.map(onlySaid) }, null, 2)}\n`;
+/** Without whose name it is, because only the hub can say that. */
+export const onlySaid = <T extends Answer>({ by: _, ...said }: T): Omit<T, "by"> => said;
 
 const when = ({ day, id }: Question) => `${day} ${id.slice(id.lastIndexOf("-") + 1)} ${id}`;
 /** The oldest first. */
@@ -122,7 +126,7 @@ export function readQuestions(texts: Texts): { questions: Question[]; wrong: Rem
     const id = FILE.exec(file)?.[1];
     const said = id && parsed(text);
     if (said && isQuestion(said)) {
-      questions.push({ id, ...said });
+      questions.push({ id, ...onlySaid(said), answers: said.answers.map(onlySaid) });
       wrong.push(...unseenIn(said).map((says) => ({ file, line: 1, says })));
     } else wrong.push({ file, line: 1, says: "This question can't be read. Correct the file, or take it away." });
   }

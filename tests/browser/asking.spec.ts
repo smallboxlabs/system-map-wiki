@@ -2,9 +2,9 @@
 
 import type { BrowserContext, Page } from "@playwright/test";
 import { atALink, type Deed, fileOf, type Question, readSent, stepsFor, textOf } from "../../src/core/index.ts";
-import { atTheLink, type Link, openLink, readLink } from "../../src/links/index.ts";
+import { atTheLink, type Link, MAY, type Mine, newKey, openLink, readLink, whatIsMine } from "../../src/links/index.ts";
 import { moments } from "../../src/server/index.ts";
-import type { There } from "../a-hub.ts";
+import type { Hub, There } from "../a-hub.ts";
 import { askedIn, but, oldAndNew, roomBooking } from "../maps.ts";
 import { asSomebody, everythingHeard, type Given, NAME, NO_SKIPPING, rooms, test as plain } from "./a-link.ts";
 import { allQuestions, expect, look, seesNothingWrong, theField, theQuestion } from "./open.ts";
@@ -50,13 +50,13 @@ const test = plain.extend<{ sendToAsk: (given?: Given) => Promise<Sent>; elsewhe
 
 /** Whoever has this link, on another computer. What they say goes there in the same way as from a page. */
 function whoever(link: string) {
-  const its = readLink(link) as Link;
-  const [there, moment] = [atTheLink(its), moments()];
+  const theirs = readLink(link) as Link;
+  const [there, moment] = [atTheLink(theirs), moments()];
   const stands = async () => {
-    const [sent, said] = await Promise.all([openLink(its), there.read()]);
+    const [sent, said] = await Promise.all([openLink(theirs), there.read()]);
     if ("cannot" in sent || !said) throw new Error("Nobody can ask there.");
-    const { map, questions } = readSent(sent.sent);
-    return { map, pieces: said.pieces, now: atALink(questions, said.pieces) };
+    const its = readSent(sent.sent);
+    return { map: its.map, pieces: said.pieces, now: atALink(its, said.pieces) };
   };
   const does = async (deed: Deed): Promise<Question> => {
     const { map, pieces, now } = await stands();
@@ -821,7 +821,7 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await theField(page).fill(DAY);
     await page.getByLabel("Asked by").fill("Anna");
     await press(page, "Ask");
-    const HOW = "In this window you can't ask or delete any more. It was good for a week, or until one of your links ends. Open the map from your list again, and you can.";
+    const HOW = "In this window you can't ask or delete any more. It was good for a week, or until something changed about who gets in at this map. Open it from your own list again, and you can.";
     await expect(foot(page).getByRole("alert")).toHaveText(HOW);
     await expect(theField(page)).toHaveValue(DAY);
     await theField(page).fill("");
@@ -835,5 +835,112 @@ test.describe("whoever has sent the map, and opens it from their own list", () =
     await page.goto("about:blank");
     await page.goto((await mine.linkToOpen(address)).link);
     await expect(page.getByRole("article")).toContainText("you can also delete");
+  });
+});
+
+/** An invitation to this map, as whoever has sent it makes one. */
+const invites = async (mine: Mine, address: string, name: string, may: number) => (await mine.invite(address, { name, may, from: "Anna", called: NAME, place: null }))!;
+/** Somebody has said yes to one, with a key of their own, and whoever looks after the list has been there since. */
+async function letsIn(mine: Mine, hub: Hub, address: string, name: string, may: number): Promise<Mine> {
+  const theirs = whatIsMine(newKey(), { address: hub.address });
+  await theirs.sayYes(readLink(await invites(mine, address, name, may)) as Link);
+  await mine.people(address);
+  return theirs;
+}
+
+test.describe("somebody on the list of a map, who opens it from their own list", () => {
+  const TYPED = "marta (only typed, so it can be somebody else), 31 December 2026";
+  const WINDOW_OVER = "In this window you can't ask or delete any more. It was good for a week, or until something changed about who gets in at this map. Open it from your own list again, and you can.";
+  const article = (page: Page) => page.getByRole("article");
+
+  test("asks and answers with the name that stands there, and whoever only types that name looks different [system-map: parts/browser, arrows/here-is-my-question]", async ({ page, hub, mine, elsewhere, sendToAsk }) => {
+    const { address, toAsk } = await sendToAsk();
+    const marta = await letsIn(mine, hub, address, "Marta", MAY.read | MAY.ask);
+    await page.goto((await marta.linkToOpen(address)).link);
+    await expect(article(page)).toContainText("You have opened this map from your own list. This is how it was on 28 December 2026. You ask and answer here as Marta, and nobody else can use that name.");
+    await expect(page).toHaveURL(`${hub.address}/${address}#`); // nothing in the address opens it for anybody else
+    await inPicture(page, BOOK).click();
+    await theField(page).fill(DAY);
+    await expect(foot(page)).toContainText("Asked by Marta");
+    await expect(foot(page)).toContainText("Everybody who can ask here can read it.");
+    await expect(foot(page)).not.toContainText("Nobody checks the name.");
+    await expect(page.getByLabel("Asked by")).toHaveCount(0);
+    await press(page, "Ask");
+    await expect(says(page)).toHaveText(SAVED);
+    await expect(theQuestion(page, DAY)).toContainText("Marta (invited), 31 December 2026");
+
+    const ben = await elsewhere();
+    await ben.goto(`${toAsk}/${BOOK}`);
+    await answers(ben, DAY, "marta", "Yes, I have asked.");
+    await expect(theQuestion(ben, DAY)).toContainText(TYPED);
+    const anna = await elsewhere();
+    await anna.goto((await mine.linkToOpen(address)).link);
+    await inPicture(anna, BOOK).click();
+    await answers(anna, DAY, "Anna", "No, only for half a day.");
+    for (const one of [anna, page]) {
+      if (one === page) await comesBack(page);
+      await expect(theQuestion(one, DAY)).toContainText("Marta (invited), 31 December 2026");
+      await expect(theQuestion(one, DAY)).toContainText(TYPED);
+      await expect(theQuestion(one, DAY)).toContainText("Anna (owner of the map), 31 December 2026");
+    }
+
+    await page.reload(); // only this window knows how to open it
+    await expect(theQuestion(page, DAY)).toContainText("Anna (owner of the map), 31 December 2026");
+    await page.goBack();
+    await expect(article(page)).toContainText("You ask and answer here as Marta");
+    await page.goto(`${hub.address}/${address}#/about`);
+    await expect(article(page)).toContainText("You stand on the list of this map, as Marta. This is version 1, how it was on 28 December 2026.");
+    await expect(article(page)).toContainText("Invited, behind a name, says that it stands on the list of this map, and nobody else can use it here.");
+    await seesNothingWrong(page, "how to read a map, for somebody on its list", NO_SKIPPING);
+    const copied = await elsewhere();
+    await copied.goto(`${hub.address}/${address}#/${BOOK}`);
+    await expect(copied.getByRole("main")).toContainText("This link isn't complete.");
+  });
+
+  test("deletes what others have asked only when they may change the map, and otherwise takes back their own [system-map: arrows/here-is-my-question]", async ({ page, hub, mine, elsewhere, sendToAsk }) => {
+    const { address, toAsk } = await sendToAsk();
+    const their = whoever(toAsk);
+    await their.asks(BOOK, "Ben", WEEK);
+    const [marta, zoe] = [await letsIn(mine, hub, address, "Marta", MAY.read | MAY.ask), await letsIn(mine, hub, address, "Zoë", MAY.read | MAY.ask | MAY.change)];
+    await page.goto((await marta.linkToOpen(address)).link);
+    await inPicture(page, BOOK).click();
+    await theField(page).fill(DAY);
+    await press(page, "Ask");
+    await expect(theQuestion(page, DAY).getByRole("button", { name: BACK })).toHaveCount(1);
+    await expect(theQuestion(page, WEEK).getByLabel("An answer")).toHaveCount(1); // it stood there alone, so it is open
+    await expect(page.getByRole("button", { name: "Delete this question" })).toHaveCount(0);
+
+    const other = await elsewhere();
+    await other.goto((await zoe.linkToOpen(address)).link);
+    await inPicture(other, BOOK).click();
+    await theQuestion(other, WEEK).getByRole("button", { name: WEEK }).click();
+    await theQuestion(other, WEEK).getByRole("button", { name: "Delete this question" }).click();
+    await press(other, "Delete it");
+    await expect(says(other)).toHaveText("Deleted.");
+    expect((await their.all()).map((q) => q.words)).not.toContain(WEEK);
+  });
+
+  test("who goes from the list reads it in the window that stands open, and loses nothing that they have typed [system-map: arrows/open-this-link]", async ({ page, hub, mine, sendToAsk }) => {
+    const { address } = await sendToAsk();
+    const marta = await letsIn(mine, hub, address, "Marta", MAY.read | MAY.ask);
+    await page.goto((await marta.linkToOpen(address)).link);
+    await inPicture(page, BOOK).click();
+    await theField(page).fill(DAY);
+    await mine.takeOff(address, (await mine.people(address))!.all.find((one) => one.name === "Marta")!.way, { withQuestions: false });
+    await press(page, "Ask");
+    await expect(foot(page).getByRole("alert")).toHaveText(WINDOW_OVER);
+    await expect(theField(page)).toHaveValue(DAY);
+    await page.evaluate(() => window.addEventListener("beforeunload", (e) => e.stopImmediatePropagation(), { capture: true }));
+  });
+
+  test("an invitation says in a browser what it is, and shows no map. When somebody has used it, it says that [system-map: arrows/open-this-link]", async ({ page, hub, mine, sendToAsk }) => {
+    const { address } = await sendToAsk();
+    const link = await invites(mine, address, "Marta", MAY.read | MAY.ask | MAY.link);
+    await page.goto(link);
+    await expect(page.getByRole("main")).toContainText(`Anna invites you to the map "${NAME}", as "Marta". Then you can read it, ask and answer and make links to it, and nobody else there can use that name. To say yes, type npx system-map-wiki open on your computer, and paste this link there. It works once, so give it to nobody else.`);
+    await seesNothingWrong(page, "an invitation", NO_SKIPPING);
+    await whatIsMine(newKey(), { address: hub.address }).sayYes(readLink(link) as Link);
+    await page.reload();
+    await expect(page.getByRole("main")).toContainText("Somebody has said yes to this invitation already, so it opens nothing any more.");
   });
 });

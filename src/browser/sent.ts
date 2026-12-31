@@ -2,7 +2,8 @@
 // browser. The secret stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { type Link, linkTo, NO_KEY, readLink, type Sent } from "../links/index.ts";
+import { nameIn } from "../core/index.ts";
+import { invitationInWords, isAddress, isInvitation, type Link, NO_KEY, readInvitation, readLink, type Sent } from "../links/index.ts";
 import { atThisLink } from "./at-this-link.ts";
 import type { Beside } from "./beside.ts";
 import { keepWindow, windowHere } from "./remembered.ts";
@@ -12,16 +13,24 @@ import { useThisPage } from "./this-page.ts";
 // Some programs write the # as %23. A browser sends that along, and whoever copies the address again would spread it. So the page opens once more, as it should be
 if (window.location.pathname.includes("%23")) window.location.replace(window.location.href.replace("%23", "#"));
 
-const inTheAddress = readLink(window.location.href);
+const inTheAddress = whatStandsThere();
 const link = "cannot" in inTheAddress ? null : inThisWindow(inTheAddress);
 const noLink = "cannot" in inTheAddress ? inTheAddress.cannot : "";
 
 /** Does this page stand on the hub, and has somebody sent this map? Then nobody can change it. */
 export const IS_SENT: boolean = link !== null || noLink === NO_KEY;
 /** What every address on this page begins with. */
-export const BEFORE = link ? new URL(linkTo(link)).hash : "#";
+export const BEFORE = `#${link ? link.secret : ""}`;
 
-/** Whoever opens a map of their own comes with one more secret. It goes out of the address at once, so nobody passes it on, and only this window remembers it. */
+/** Whoever is on the list of a map, and knows no link to it, has opened it with this window alone. When the page is loaded again, only this window knows that. */
+function whatStandsThere(): ReturnType<typeof readLink> {
+  const read = readLink(window.location.href);
+  const address = window.location.pathname.split("/")[1] ?? "";
+  const opened = "cannot" in read && isAddress(address) ? windowHere({ address, secret: "" }) : undefined;
+  return opened ? { hub: window.location.origin, address, secret: "", window: opened } : read;
+}
+
+/** Whoever opens a map from their own list comes with one more secret. It goes out of the address at once, so nobody passes it on, and only this window remembers it. */
 function inThisWindow(its: Link): Link {
   if (its.window) {
     keepWindow(its, its.window);
@@ -43,8 +52,9 @@ if (IS_SENT) {
 
 export function useSent(): Wiki {
   const { now, newest, tell, ways } = useThisPage();
-  const [there] = useState(() => (link ? atThisLink(link, readBeside, tell) : null));
+  const [there] = useState(() => (link && !isInvitation(link.secret) ? atThisLink(link, readBeside, tell) : null));
   useEffect(() => {
+    if (link && !there) return void whatItOffers(link).then((trouble) => tell({ trouble }));
     if (!there) return tell({ trouble: noLink });
     void there.look();
     return whenBack(() => void there.look());
@@ -57,6 +67,18 @@ export function useSent(): Wiki {
     if (its?.is === "open") return whenSeen(() => there!.saw(its.last));
   }, [its?.is, its?.last]);
   return { ...now, askNow: async () => (await there?.look(), newest()), ways: there && its ? there.ways : ways };
+}
+
+const TO_SAY_YES = "To say yes, type npx system-map-wiki open on your computer, and paste this link there. It works once, so give it to nobody else.";
+
+/** An invitation shows no map yet, but whoever has got it reads what it is before they get themselves anything. */
+async function whatItOffers(link: Link): Promise<string> {
+  try {
+    const its = await readInvitation(link);
+    return `${invitationInWords({ ...its, called: nameIn(its.called), from: nameIn(its.from), name: nameIn(its.name) })} ${TO_SAY_YES}`;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
 }
 
 const PATIENCE = 30_000; // a large map takes four seconds on a computer, and a phone can be six times slower

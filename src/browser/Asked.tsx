@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { type Answer, dayInWords, inShort, named, type Question, whoKnows } from "../core/index.ts";
+import { type Answer, type By, dayInWords, inShort, named, type Question, whoKnows } from "../core/index.ts";
 import { Cannot, Field, type Typed } from "./Fields.tsx";
 import { canAsk, some, useHere } from "./here.ts";
 import type { Ways } from "./server.ts";
@@ -46,7 +46,7 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
   const more = q.words.startsWith(first) ? q.words.slice(first.length).trim() : q.words; // what stands above already isn't said twice, when the words begin with it
   const isThere = questions.some((x) => x.id === q.id);
   const isOlder = [q, ...q.answers].some(({ version }) => isBefore(version, number));
-  const canTakeBack = link !== null && !link.isTheirs && !isAlong && isMine(q);
+  const canTakeBack = link !== null && !link.canDelete && !isAlong && isMine(q);
   return (
     <div id={q.id} className="one" role="group" aria-label={first} tabIndex={-1}>
       <h4>
@@ -70,9 +70,9 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
               {ways && (canAsk(here) || doing.typed.words(q.id)) && <Reply q={q} ways={ways} doing={doing} />}
-              {ways && (!link || link.isTheirs) && (isAlong ? <p className="quiet">{CAME_ALONG}</p> : <Away q={q} says={deleting(q)} ways={ways} doing={doing} />)}
+              {ways && (!link || link.canDelete) && (isAlong ? <p className="quiet">{CAME_ALONG}</p> : <Away q={q} says={deleting(q)} ways={ways} doing={doing} />)}
               {ways && canTakeBack && <Away q={q} says={q.answers.length ? null : TAKING_BACK} ways={ways} doing={doing} />}
-              {link && !link.isTheirs && !isAlong && !canTakeBack && q.answers.length > 0 && <p className="quiet">{WHO_DELETES}</p>}
+              {link && !link.canDelete && !isAlong && !canTakeBack && q.answers.length > 0 && <p className="quiet">{WHO_DELETES}</p>}
             </>
           )}
         </>
@@ -87,13 +87,17 @@ export const answerAt = (question: string, nth: number) => `${question}.${nth}`;
 /** Had they an older version of the map in front of them than the one that stands here now? */
 const isBefore = (version: number | undefined, number: number | null): boolean => version !== undefined && number !== null && version < number;
 
+/** Whose name that is. Anybody with a link can type any name, so whoever stands on the list looks different. */
+const WHOSE: Record<By, string> = { owner: "owner of the map", list: "invited", typed: "only typed, so it can be somebody else" };
+
 /** Who said it, on which day, about which version when that was an older one, and the words as they were typed. */
-function Said({ id, by: { who, day, version, words } }: { id?: string; by: Answer }) {
+function Said({ id, by: { who, by, day, version, words } }: { id?: string; by: Answer }) {
   const { number } = useHere();
   return (
     <div id={id} className={id ? "said answer" : "said"} tabIndex={-1}>
       <p className="by">
-        <b>{who}</b>, <time dateTime={day}>{dayInWords(day)}</time>
+        <b>{who}</b>
+        {by && ` (${WHOSE[by]})`}, <time dateTime={day}>{dayInWords(day)}</time>
         {isBefore(version, number) && `, about version ${version}`}
       </p>
       {words && <p className="words">{words}</p>}

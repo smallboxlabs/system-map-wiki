@@ -77,10 +77,10 @@ export function ownKeyHere(): string {
 }
 
 /**
- * The secret with which somebody has opened a map of their own. It is there only for this window, and only behind the link that it came with: whoever puts
+ * The secret with which somebody has opened a map from their own list. It is there only for this window, and only behind the link that it came with: whoever puts
  * another link to the same map in here wants to see what others see.
  */
-export function windowHere({ address, secret }: Link): string | undefined {
+export function windowHere({ address, secret }: Pick<Link, "address" | "secret">): string | undefined {
   const [link, window] = String(get(at("window", address), here) ?? "").split("~");
   return link === secret ? window : undefined;
 }
