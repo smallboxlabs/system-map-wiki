@@ -10,14 +10,14 @@ import { Said } from "./Said.tsx";
 
 export function Paper({ pictures, day }: { pictures: readonly string[]; day: string }) {
   const here = useHere();
-  const { map, questions, isWhole } = here;
+  const { map, questions, number, isWhole } = here;
   const { title, tree, sheets, where, howToRead, words, of } = useMemo(() => paperOf(map, questions, pictures), [map, questions, pictures]);
 
   // the browser calls the file like the page, and the foot of every sheet says where it is from. The page can have got another name since the last time
   useLayoutEffect(() => {
     const before = document.title;
     document.title = `${title}, ${day}`;
-    document.documentElement.style.setProperty("--foot", JSON.stringify(`${map.name}, ${day}`));
+    document.documentElement.style.setProperty("--foot", JSON.stringify([map.name, number !== null && `version ${number}`, day].filter(Boolean).join(", ")));
     return () => void (document.title = before);
   });
 
@@ -27,7 +27,7 @@ export function Paper({ pictures, day }: { pictures: readonly string[]; day: str
         <p className="above">{map.name}</p>
         <h1>{title}</h1>
         <p>
-          This is how the map stood on {day}. It goes on changing, and what holds now stands in the wiki.
+          This is {number !== null && `version ${number}, `}how the map stood on {day}. It goes on changing, and what holds now stands in the wiki.
           {sheets.length < of && ` Here ${sheets.length === 1 ? "is" : "are"} ${sheets.length} of its ${of} pictures.`}
         </p>
         {!isWhole && <p>{NOT_WHOLE}</p>}

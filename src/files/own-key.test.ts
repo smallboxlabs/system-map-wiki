@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, test } from "vitest";
-import { bringMap, keyFileIn, linkFileIn, openProject, ticketsFileIn } from "./index.ts";
+import { bringMap, keyFileIn, linkFileIn, openProject, rememberedIn, ticketsFileIn } from "./index.ts";
 
 const made: string[] = [];
 afterAll(() => made.forEach((f) => rmSync(f, { recursive: true, force: true, maxRetries: 5 })));
@@ -86,6 +86,28 @@ describe("a link to ask that somebody else has sent [system-map: arrows/where-is
     await files.keepAskAt("6Tn4GkBybTYQUi2Vr2ZREa");
     expect([await openProject(folder).askAt(), await files.address(), (await files.read()).questions]).toEqual(["6Tn4GkBybTYQUi2Vr2ZREa", null, {}]);
     expect(readdirSync(path.join(folder, ".system-map-wiki")).sort()).toEqual([".ask", ".gitignore"]);
+  });
+});
+
+describe("what a computer remembers of the maps that were sent [system-map: parts/files]", () => {
+  const ADDRESS = "6Tn4GkBybTYQUi2Vr2ZREa";
+  test("stands in the home folder, one file for each map, and is gone when nobody needs it any more", async () => {
+    const home = empty();
+    const remembered = rememberedIn(home);
+    await remembered.keep(ADDRESS, null);
+    expect([await remembered.read(ADDRESS), readdirSync(home)]).toEqual([null, []]); // asking makes nothing
+    await remembered.keep(ADDRESS, "the first");
+    await remembered.keep(ADDRESS, "the second");
+    await remembered.keep(ADDRESS.replace("6", "7"), "another");
+    expect([await rememberedIn(home).read(ADDRESS), readdirSync(path.join(home, ".system-map-wiki-sent")).sort()]).toEqual(["the second", [".gitignore", `${ADDRESS}.json`, `${ADDRESS.replace("6", "7")}.json`]]);
+    await remembered.keep(ADDRESS, null);
+    expect(await remembered.read(ADDRESS)).toBe(null);
+  });
+  test("only whoever owns it can read it, where a computer knows such a thing", async (t) => {
+    if (process.platform === "win32") return t.skip();
+    const home = empty();
+    await rememberedIn(home).keep(ADDRESS, "mine");
+    expect(statSync(path.join(home, `.system-map-wiki-sent/${ADDRESS}.json`)).mode & 0o777).toBe(0o600);
   });
 });
 

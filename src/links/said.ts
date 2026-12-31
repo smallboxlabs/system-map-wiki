@@ -1,12 +1,13 @@
-// What people ask at a link, and answer there. Each piece is locked by itself, before it goes, and the hub keeps it beside the map. Whoever has the link to
-// ask can read all of it and add something. Whoever has sent the map can delete, and whoever has asked a question can take it back with the ticket for it, as
-// long as nobody has answered. What the pieces mean, this part doesn't know.
+// What people ask at a map, and answer there. Each piece is locked by itself, before it goes, and the hub keeps it beside the map. Whoever may ask there can
+// read all of it and add something. Whoever has sent the map can delete, and whoever has asked a question can take it back with the ticket for it, as long as
+// nobody has answered. What the pieces mean, this part doesn't know.
 
-import { removeSaid, say, saySeen, type Place, whatWasSaid } from "./hub.ts";
-import { madeOf, ticketFor } from "./keys.ts";
+import { NOTHING_HERE, type Place, removeSaid, say, saySeen, whatWasSaid } from "./hub.ts";
+import { madeOf, type Shows, ticketFor } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
+import { openBox } from "./ways.ts";
 
 /** A question stands at a name of its own, and an answer at "<question>/<answer>". Without a text it can't be opened, or it isn't in its place. "nth" is its number: they come in this order. */
 export type Piece = { nth: number; at: string; text: string | null };
@@ -16,55 +17,85 @@ export const MOST_QUESTIONS = 100;
 export type Step = { question: string } | { answer: string; to?: string } | { remove: string; answers: number };
 
 /** A step before it goes. Only a question has a ticket. */
-type Ready = { ticket: string | undefined } & ({ at: string; text: string; locked: Uint8Array<ArrayBuffer> } | { remove: string; answers: number });
+type Ready = { ticket: string | undefined } & ({ at: string; text: string } | { remove: string; answers: number });
+
+/** Everything that was said there, and which version of the map stands there now. "seen" is only for whoever has sent the map: up to this number they have seen it. */
+export type AllOfIt = { pieces: Piece[]; number: number; seen?: number };
 
 export type AtTheLink = {
-  /** Everything that was said there. "seen" is only for whoever has sent the map: up to this number they have seen it. Null: nobody can ask with this link any more. */
-  read(): Promise<{ pieces: Piece[]; seen?: number } | null>;
+  /** Null: nobody gets in with this link any more. */
+  read(): Promise<AllOfIt | null>;
   /** Does this where these pieces stand, and gives what stands there then, as far as this program knows. Null: a question wasn't deleted, because somebody has answered since. */
   do(steps: readonly Step[], pieces: readonly Piece[]): Promise<Piece[] | null>;
   /** Whoever has sent the map has seen everything up to this number. */
   saw(nth: number): Promise<void>;
 };
 
+const TRIES = 4;
+
 /** "ownKey" gives a key of whoever asks here, and the tickets for their questions are made from it. Nobody is asked for it before it is needed. Without one there are no tickets. */
-export function atTheLink({ hub, address, asks, deletes }: Link, ownKey?: () => string | Promise<string>): AtTheLink {
-  if (!asks) throw new Error("With this link nobody can ask.");
-  const place: Place = { hub: { address: hub }, kind: "questions", address };
-  const made = madeOf(asks);
-  /** Whoever has sent the map comes as that, so their own words aren't new to them. */
-  const proof = async () => deletes ?? (await made).proof;
+export const atTheLink = ({ hub, address, secret, window }: Link, ownKey?: () => string | Promise<string>): AtTheLink =>
+  whatIsSaid({ hub: { address: hub }, kind: "questions", address }, madeOf(window ?? secret), window ? undefined : ownKey);
+
+/** The same for whoever comes with this. "place" is where the questions of a map stand. */
+export function whatIsSaid(place: Place, shows: Promise<Shows>, ownKey?: () => string | Promise<string>): AtTheLink {
+  const { address } = place;
+  /** The key for asking by now, and its number. Null, as long as nobody has looked, and when the map has got another one. */
+  let now: { nth: number; key: string } | null = null;
   const ticket = async (question: string) => ownKey && ticketFor(await ownKey(), address, question);
 
+  async function read(): Promise<AllOfIt | null> {
+    const { proof, opens } = await shows;
+    const its = await whatWasSaid(place, proof);
+    if (!its) return null;
+    const { ask = {} } = (await openBox(address, its.way, its.lock, its.box, opens)) ?? {};
+    const key = ask[its.lock];
+    now = key ? { nth: its.lock, key } : null;
+    const pieces = await Promise.all(its.said.map(async ({ nth, at, lock: which, locked }): Promise<Piece> => {
+      const opened = await unlock(locked, ask[which] ?? "", at, A_PIECE);
+      return { nth, at, text: "text" in opened ? opened.text : null };
+    }));
+    return { pieces, number: its.number, ...(its.seen !== undefined && { seen: its.seen }) };
+  }
+
+  /** The key of now. Whoever has read what stands there knows it already. */
+  async function theKey(): Promise<{ nth: number; key: string }> {
+    if (!now && !(await read())) throw new Error(NOTHING_HERE);
+    if (!now) throw new Error("With this link nobody can ask.");
+    return now;
+  }
+
+  /** Puts one piece there. When the map has got another key in this moment, it is locked once more with that one. */
+  async function put({ at, text, ticket }: { at: string; text: string; ticket: string | undefined }): Promise<number> {
+    for (let round = 0; round < TRIES; round++) {
+      const { nth, key } = await theKey();
+      const itsNumber = await say(place, (await shows).proof, { at, lock: nth, locked: await lock(text, key, at, A_PIECE), ticket });
+      if (itsNumber !== null) return itsNumber;
+      now = null;
+    }
+    throw new Error("Whoever has sent this map is changing who gets in right now. Try it again in a moment.");
+  }
+
   return {
-    async read() {
-      const its = await whatWasSaid(place, await proof());
-      if (!its) return null;
-      const { opens } = await made;
-      const pieces = await Promise.all(its.said.map(async ({ nth, at, locked }): Promise<Piece> => {
-        const opened = await unlock(locked, opens, at, A_PIECE);
-        return { nth, at, text: "text" in opened ? opened.text : null };
-      }));
-      return { pieces, ...(its.seen !== undefined && { seen: its.seen }) };
-    },
+    read,
     async do(steps, pieces) {
-      const { opens } = await made;
+      const { proof } = await shows;
       let question = "";
-      // locked before the first one goes, so nothing goes when one of them is too long
       const ready = await Promise.all(steps.map(async (step): Promise<Ready> => {
-        if ("remove" in step) return { ...step, ticket: deletes ? undefined : await ticket(step.remove) };
+        if ("remove" in step) return { ...step, ticket: await ticket(step.remove) };
         const name = byChance(KEY);
         const [at, text] = "question" in step ? [(question = name), step.question] : [`${step.to ?? question}/${name}`, step.answer];
-        return { at, text, locked: await lock(text, opens, at, A_PIECE), ticket: "question" in step ? await ticket(name) : undefined };
+        await lock(text, name, at, A_PIECE); // only to see that it isn't too long. So nothing goes when one of them is
+        return { at, text, ticket: "question" in step ? await ticket(name) : undefined };
       }));
-      let now = [...pieces];
+      let then = [...pieces];
       for (const step of ready) {
-        if ("locked" in step) now.push({ nth: await say(place, await proof(), step.at, step.locked, step.ticket), at: step.at, text: step.text });
-        else if (await removeSaid(place, await proof(), step.remove, step.answers, step.ticket)) now = now.filter(({ at }) => at.split("/")[0] !== step.remove);
+        if ("text" in step) then.push({ nth: await put(step), at: step.at, text: step.text });
+        else if (await removeSaid(place, proof, step.remove, step.answers, step.ticket)) then = then.filter(({ at }) => at.split("/")[0] !== step.remove);
         else return null;
       }
-      return now;
+      return then;
     },
-    saw: async (nth) => saySeen(place, await proof(), nth),
+    saw: async (nth) => saySeen(place, (await shows).proof, nth),
   };
 }

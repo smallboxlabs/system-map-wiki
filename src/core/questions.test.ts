@@ -183,8 +183,8 @@ describe("the files in which they stand [system-map: arrows/what-stands-there-no
     const { questions, wrong } = readQuestions({ "a-1.json": JSON.stringify({ ...its, answers: [{ who: "Ben", day: "2026-12-27", words: "So.", liked: 3 }, { who: "Ben", day: "2026-12-27", words: "Or so.", liked: 1 }], mood: "good" }) });
     expect(questions).toHaveLength(1);
     expect(wrong).toEqual([
-      { file: "a-1.json", line: 1, says: `"mood" is nothing that a question can say, so nobody sees it. There are at, who, day, words and answers.` },
-      { file: "a-1.json", line: 1, says: `"liked" is nothing that an answer can say, so nobody sees it. There are who, day and words.` },
+      { file: "a-1.json", line: 1, says: `"mood" is nothing that a question can say, so nobody sees it. There are at, who, day, words, version and answers.` },
+      { file: "a-1.json", line: 1, says: `"liked" is nothing that an answer can say, so nobody sees it. There are who, day, words and version.` },
     ]);
   });
 

@@ -6,7 +6,7 @@ import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
 import { answerAt, Asked, type Doing } from "./Asked.tsx";
-import type { ItsLink } from "./at-this-link.ts";
+import { type ItsLink, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
 import { type Here, HereContext, useHere } from "./here.ts";
@@ -27,13 +27,12 @@ const FOLD = ".fold";
 const OPEN = ".left [aria-current=page]:not(.title)"; // what is open, as the picture or the list shows it. When it is the frame, all of the picture is about it, and it begins at its top
 const VIEWS: Record<View, string> = { map: "Map", list: "List", questions: "Questions" };
 const GONE = "A question is deleted when the map has its answer, or when it doesn't matter any more.";
-const GONE_WITH_ITS_LINK = "What was asked with this link is gone, because the link to ask was thrown away.";
 const HERE_NOW = "It is here now, and only you can see it.";
 const ASKED = "Saved. Nobody gets a message about it, so tell somebody who would know.";
 const askedAt = ({ isTheirs }: ItsLink) =>
   isTheirs
-    ? "Saved, and everybody with your link to ask can read it. Nobody gets a message about it, so tell somebody who would know."
-    : "Saved, and everybody with this link can read it. Nobody gets a message about it, so tell whoever has sent you the map.";
+    ? "Saved, and everybody who can ask here can read it. Nobody gets a message about it, so tell somebody who would know."
+    : "Saved, and everybody who can ask here can read it. Nobody gets a message about it, so tell whoever has sent you the map.";
 const ANSWERED = "Saved.";
 const TAKEN_BACK = "You have taken your question back.";
 
@@ -50,7 +49,7 @@ export function App() {
 
 type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings, texts, link }, trouble, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, link }, trouble, askNow, ways }: It) {
   const itsPlace = link?.address ?? map.name; // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -74,11 +73,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
   const isWhole = wrong.length === 0;
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, sent, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
+      map, questions, shared, you, sent, number, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, sent, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
+    [map, questions, shared, you, sent, number, toTry, link, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -94,8 +93,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
     setSince(lookedLast); // the hub has said it later than it gave the map
     setBefore(lookedLast);
   }
-  const isShut = link?.is === "shut";
-  const news = useMemo(() => (isShut ? [] : newsSince(before, questions).slice(-3).reverse()), [isShut, before, questions]);
+  const news = useMemo(() => newsSince(before, questions).slice(-3).reverse(), [before, questions]);
   const [goTo, setGoTo] = useState({ place: "", see: ".page" }); // where the keyboard goes now, and what has to be in sight. Without a place it stays where it is
 
   // under the map the page folds away into one line, and the map has all the room. What is open stays open
@@ -257,9 +255,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
 
   const stay = gone.filter((q) => named(words, q.id)?.trim()); // deleted while somebody was typing an answer
   const [wanted, wantedHere] = [known.questions.find((q) => q.id === question), questions.find((q) => q.id === question)];
-  const isSilent = link?.is === "silent"; // then nobody knows whether it is gone
-  const isGone = question !== "" && !wantedHere && !isSilent && !stay.some((q) => q.id === question);
-  const whyGone = isShut ? GONE_WITH_ITS_LINK : GONE;
+  const isUnknown = link !== null && link.is !== "open"; // then nobody knows whether it is gone
+  const isGone = question !== "" && !wantedHere && !isUnknown && !stay.some((q) => q.id === question);
   return (
     <HereContext value={here}>
       <div className={isFolded ? "wiki folded" : "wiki"} onClick={follow}>
@@ -323,7 +320,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
                 <Instructions of={map.instructions} />
               ) : page && !beside ? (
                 <Page page={page}>
-                  {isGone && wanted && <p className="note">{`"${inShort(wanted.words)}" isn't there any more. ${whyGone}`}</p>}
+                  {isGone && wanted && <p className="note">{`"${inShort(wanted.words)}" isn't there any more. ${GONE}`}</p>}
                   <Asked of={[...questionsAt(questions, [open]), ...questionsAt(stay, [open])]} doing={doing} />
                 </Page>
               ) : wantedHere && !beside ? (
@@ -334,8 +331,9 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, toTry, drawings
                 </>
               ) : question && !beside ? (
                 <>
-                  <Top above="a question" title={isSilent ? "This question can't be shown right now" : "This question isn't there any more"} />
-                  {!isSilent && <p>{whyGone}</p>}
+                  <Top above="a question" title={isUnknown ? "This question can't be shown right now" : "This question isn't there any more"} />
+                  {!isUnknown && <p>{GONE}</p>}
+                  {link?.is === "shut" && <p>{whyShut(link)}</p>}
                 </>
               ) : beside || open ? (
                 <NotThere address={beside || open} />

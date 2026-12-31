@@ -16,6 +16,8 @@ export type Here = {
   you: string;
   /** The day on which somebody has sent this map: "2026-12-30". Empty, when it is a project's own. */
   sent: string;
+  /** Which version of the map that is. Null, when nobody has counted. */
+  number: number | null;
   /** Has somebody sent it to try? Then what people write here stays on this page, and nobody else sees it. */
   toTry: boolean;
   /** The link to ask that somebody has opened. Null, when it was another one, or none. */
@@ -55,7 +57,7 @@ export function useLinks() {
   return (page: string, address = `/${page}`) => (!paper ? hrefOf(address) : paper.has(page) ? `#${page}` : undefined);
 }
 
-/** Can somebody ask here? When their link was thrown away, the ways are still there for what they have typed, but nothing gets through any more. */
+/** Can somebody ask here? When their link has ended, the ways are still there for what they have typed, but nothing gets through any more. */
 export const canAsk = ({ ways, link }: Here): boolean => ways !== null && link?.is !== "shut";
 
 /** The day it is for whoever sits here. */

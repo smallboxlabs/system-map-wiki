@@ -57,15 +57,15 @@ export function keepAsked(where: string, change: (mine: Mine[]) => Mine[]): Mine
 
 /* ---------- at a link to ask ---------- */
 
-/** When such a link was thrown away, everything begins anew with the next one to the same map. A few of its letters tell them apart, and nobody can ask with those. */
-const at = (what: string, { address, asks = "" }: Link) => `system-map-wiki: ${what} at ${address} ${asks.slice(0, 7)}`;
+/** All links to a map have the same address, so it is the same with each of them. */
+const at = (what: string, address: string) => `system-map-wiki: ${what} at ${address}`;
 
 /** Up to which number somebody has seen what was said there. Null: they were never here. */
-export function seenHere(link: Link): number | null {
-  const nth = get(at("seen", link));
+export function seenHere(address: string): number | null {
+  const nth = get(at("seen", address));
   return typeof nth === "number" ? nth : null;
 }
-export const keepSeen = (link: Link, nth: number): void => keep(at("seen", link), nth);
+export const keepSeen = (address: string, nth: number): void => keep(at("seen", address), nth);
 
 let own = "";
 /** The key of whoever asks in this browser. The tickets for their questions are made from it, and it goes nowhere. Where a browser remembers nothing, it is there as long as the page is. */
@@ -76,9 +76,12 @@ export function ownKeyHere(): string {
   return own;
 }
 
-/** The proof to delete, for whoever has sent the map. It is there only for this window. */
-export function proofHere(link: Link): string | undefined {
-  const proof = get(at("deletes", link), here);
-  return typeof proof === "string" ? proof : undefined;
+/**
+ * The secret with which somebody has opened a map of their own. It is there only for this window, and only behind the link that it came with: whoever puts
+ * another link to the same map in here wants to see what others see.
+ */
+export function windowHere({ address, secret }: Link): string | undefined {
+  const [link, window] = String(get(at("window", address), here) ?? "").split("~");
+  return link === secret ? window : undefined;
 }
-export const keepProof = (link: Link, proof: string): void => keep(at("deletes", link), proof, here);
+export const keepWindow = ({ address, secret }: Link, window: string): void => keep(at("window", address), `${secret}~${window}`, here);

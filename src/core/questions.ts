@@ -6,7 +6,7 @@ import { type AnyPage, around, pageAt, type Remark, type SystemMap, type Texts }
 import { findPage } from "./names.ts";
 import { onlySeen } from "./unseen.ts";
 
-export type Answer = { who: string; day: string; words: string };
+export type Answer = { who: string; day: string; words: string; /** At a link: which version of the map they had in front of them. */ version?: number };
 /** "at" is the page it is about, "arrows/save-this", also when that one is gone. */
 export type Question = Answer & { id: string; at: string; answers: Answer[] };
 
@@ -48,12 +48,12 @@ export type Deed = { at: string; who: string; words: string } | { to: string; wh
 export type Done = { question: Question; change: { file: string; becomes: string | null } } | { cannot: string; because?: "gone" | "newer"; question?: Question };
 
 /** What comes of it, as the map and the questions stand now. The page, a program at the wiki's door and a command all go this way. */
-export function whatComesOf(map: SystemMap, there: Texts, deed: Deed, { day, moment }: { day: string; moment: string }): Done {
+export function whatComesOf(map: SystemMap, there: Texts, deed: Deed, { moment, ...when }: { day: string; moment: string; version?: number }): Done {
   const written = (made: Question | No): Done => ("cannot" in made ? made : { question: made, change: { file: fileOf(made), becomes: textOf(made) } });
-  if ("at" in deed) return written(ask(map, there, { ...deed, day, moment }));
+  if ("at" in deed) return written(ask(map, there, { ...deed, ...when, moment }));
   const question = readQuestions(there).questions.find((q) => q.id === ("to" in deed ? deed.to : deed.delete));
   if (!question) return { cannot: "This question isn't there any more.", because: "gone" };
-  if ("to" in deed) return written(answer(question, { who: deed.who, words: deed.words, day }));
+  if ("to" in deed) return written(answer(question, { who: deed.who, words: deed.words, ...when }));
   // Whoever deletes says how many answers they have read. So nothing goes that somebody has added in the meantime
   if (question.answers.length !== deed.answers) return { cannot: NEWER, because: "newer", question };
   return { question, change: { file: fileOf(question), becomes: null } };
@@ -72,13 +72,13 @@ export function whoWrites({ keptBy }: SystemMap, login: string, typed: string): 
 }
 
 /** Who said what, and on which day, or why that can't be kept. */
-export function signed({ who: typed, day, words: said }: Answer): Answer | No {
+export function signed({ who: typed, day, words: said, version }: Answer): Answer | No {
   const [who, words] = [nameIn(typed), clean(said)];
   if (!words) return { cannot: "There is nothing to save yet. One sentence is enough." };
   if (words.length > MOST_LETTERS) return { cannot: "That is more than 20,000 letters. One real thing that happens is enough." };
   if (!who) return { cannot: "Say who you are. Without a name nothing is saved." };
   if ([...who].length > LONGEST_NAME) return { cannot: `A name has ${LONGEST_NAME} letters at most.` };
-  return { who, day, words };
+  return { who, day, ...(version !== undefined && { version }), words };
 }
 
 /** Control characters, and the sign for a letter that was lost. */
@@ -130,12 +130,13 @@ export function readQuestions(texts: Texts): { questions: Question[]; wrong: Rem
 }
 
 const AN_ANSWER = ["who", "day", "words"];
-const A_QUESTION = ["at", ...AN_ANSWER, "answers"];
+const CAN_SAY = [...AN_ANSWER, "version"];
+const A_QUESTION = ["at", ...CAN_SAY, "answers"];
 
 /** What a newer version of this app, or another program, has written into a question. It stays in the file, and nobody sees it. */
 function unseenIn(question: Omit<Question, "id">): string[] {
   const others = (its: object, known: readonly string[], what: string) => Object.keys(its).filter((name) => !known.includes(name)).map((name) => `"${name}" is nothing that ${what} can say, so nobody sees it. There are ${inARow(known)}.`);
-  return [...new Set([...others(question, A_QUESTION, "a question"), ...question.answers.flatMap((a) => others(a, AN_ANSWER, "an answer"))])];
+  return [...new Set([...others(question, A_QUESTION, "a question"), ...question.answers.flatMap((a) => others(a, CAN_SAY, "an answer"))])];
 }
 
 export function parsed(text: string): unknown {
@@ -146,7 +147,10 @@ export function parsed(text: string): unknown {
   }
 }
 
-export const isAnswer = (x: unknown): x is Answer => typeof x === "object" && x !== null && AN_ANSWER.every((k) => typeof (x as Record<string, unknown>)[k] === "string");
+export function isAnswer(x: unknown): x is Answer {
+  const its = (x ?? {}) as Record<string, unknown>;
+  return AN_ANSWER.every((k) => typeof its[k] === "string") && (its.version === undefined || (Number.isSafeInteger(its.version) && (its.version as number) > 0));
+}
 const isQuestion = (x: unknown): x is Omit<Question, "id"> => isAnswer(x) && "at" in x && PLACE.test(String(x.at)) && "answers" in x && Array.isArray(x.answers) && x.answers.every(isAnswer);
 
 /* ---------- where they belong, and what is new ---------- */

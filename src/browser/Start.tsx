@@ -14,10 +14,10 @@ import { IS_SENT } from "./sent.ts";
 function whatItIs({ sent, toTry, link }: Here): string {
   const day = dayInWords(sent);
   if (toTry) return `This map is here to try, as it was on ${day}. You can ask, answer and delete. Nobody else sees that, and it is gone when you load this page again.`;
-  if (link?.isTheirs) return `This is your map, as you sent it on ${day}. ${link.is === "shut" ? whyShut(link) : "Whoever has your link to ask can ask and answer here, and you can also delete."}`;
+  if (link?.isTheirs) return `This is your map, as you sent it on ${day}. ${link.is === "shut" ? whyShut(link) : "Whoever has a link to ask can ask and answer here, and you can also delete."}`;
   const what = `Somebody has sent this map, as it was on ${day}.`;
   if (link?.is === "shut") return `${what} You can look at all of it. ${whyShut(link)}`;
-  if (link) return `${what} You can ask and answer in it, and everybody who has this link can read that. Nobody can change the map here.`;
+  if (link) return `${what} You can ask and answer in it, and everybody who can ask here can read that. Nobody can change the map here.`;
   return `${what} You can look at all of it, and nobody can change it here.${IS_SENT ? " To ask something, you need a link to ask from whoever has sent it." : ""}`;
 }
 

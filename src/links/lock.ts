@@ -43,7 +43,7 @@ export async function lock(text: string, key: string, where = "", most = A_MAP):
   return all;
 }
 
-const DOESNT_FIT = "This key doesn't open the map. Perhaps a letter of the link got lost on its way, so ask for the whole link again.";
+export const DOESNT_FIT = "This key doesn't open the map. Perhaps a letter of the link got lost on its way, so ask for the whole link again.";
 const TOO_NEW = "This map was locked by a newer version of System Map Wiki than this one. The newest one opens it.";
 export const NO_MAP = "What stands here isn't a map that this version of System Map Wiki can open. Perhaps the newest one can.";
 /** The limits can go up one day, and then whoever has this version hears why a link doesn't open. */

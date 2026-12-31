@@ -1,8 +1,9 @@
-// How somebody talks to the hub. It keeps locked packets at addresses, and knows nothing about them. What it says no with is said on.
+// How somebody talks to the hub. It keeps locked packets at addresses, and for each map the list of who gets in. What it says no with is said on.
 
 import type { Kind } from "./keys.ts";
-import { LETTERS } from "./letters.ts";
+import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { LARGER, MOST_BYTES, utf8, versionOf } from "./lock.ts";
+import type { Card } from "./packets.ts";
 
 export type Hub = {
   /** "https://systemmapwiki.me" */
@@ -14,28 +15,28 @@ export type Hub = {
 /** A map stands in the hub for two years after somebody has opened it last. The list of what somebody has sent stays longer. What people ask at a map stands at its address, too. */
 export type Place = { hub: Hub; kind: Kind | "questions"; address: string };
 
-export type There = { locked: Uint8Array<ArrayBuffer>; version: string };
-
 const LOCKED = "application/octet-stream";
 const PATIENCE = 10_000;
 const TRIES = 3;
 const SILENT = "The hub doesn't answer. Look whether you are online, and try it again in a moment.";
 const TOO_MUCH = "That was a lot in a short time. Try it again in a minute."; // what stands in front of the hub can say it too, and then without words
 const LONGEST_NO = 300;
+/** One sentence for all of it, because the hub doesn't say which of them it is. */
+export const NOTHING_HERE = "This link opens nothing any more. Whoever has sent the map has ended this link or taken the map back, or nobody has opened it for two years. Ask them for a new one.";
 const SOMETHING_ELSE = (status: number) => `${SILENT} Something else has answered (${status}).`;
 
 /** It can be over in a moment. When the hub is full or closed (507 and 503), it says so, and asking again doesn't help. */
 const isAHiccup = (status: number) => status >= 500 && ![503, 507].includes(status);
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-type Asks = { proof?: string; locked?: Uint8Array<ArrayBuffer>; headers?: Record<string, string> };
+type Asks = { proof?: string | undefined; body?: Uint8Array<ArrayBuffer> | string; headers?: Record<string, string> };
 
 /** Everything that is asked here can be asked twice, and the hub is the same afterwards. So a line that breaks is tried again. */
-async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, kind, address }: Place, { proof, locked, headers }: Asks = {}, more = ""): Promise<Response> {
+async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, kind, address }: Place, { proof, body, headers }: Asks = {}, more = ""): Promise<Response> {
   const init: RequestInit = {
     method,
-    headers: { ...headers, ...(proof && { Authorization: `Bearer ${proof}` }), ...(proof && hub.pass && { "Hub-Pass": hub.pass }), ...(locked && { "Content-Type": LOCKED }) },
-    ...(locked && { body: locked }),
+    headers: { ...headers, ...(proof && { Authorization: `Bearer ${proof}` }), ...(proof && hub.pass && { "Hub-Pass": hub.pass }), ...(body !== undefined && { "Content-Type": typeof body === "string" ? "application/json" : LOCKED }) },
+    ...(body !== undefined && { body }),
     cache: "no-store",
     credentials: "omit",
     redirect: "manual", // a hub answers itself. One of a stranger could send this computer on to something that only this computer can reach
@@ -67,50 +68,90 @@ async function upTo(most: number, answer: Response): Promise<Uint8Array<ArrayBuf
 
 /** Why the hub says no: in its own words, on one line, and behind its name. Something else can answer in its place, such as a page that wants somebody to sign in to a network. */
 async function whyNot(answer: Response, { hub }: Place): Promise<Error> {
-  const why = await wordsIn(answer).catch(() => null);
-  if (!why) return new Error(answer.status === 429 ? TOO_MUCH : SOMETHING_ELSE(answer.status));
+  const { cannot: why } = await jsonIn(answer, 10_000);
+  if (typeof why !== "string") return new Error(answer.status === 429 ? TOO_MUCH : SOMETHING_ELSE(answer.status));
   const letters = [...why.replace(/[\s\p{C}]+/gu, " ").trim()];
   return new Error(`${new URL(hub.address).host} says: ${letters.length > LONGEST_NO ? `${letters.slice(0, LONGEST_NO).join("")} …` : letters.join("")}`);
 }
 
-async function wordsIn(answer: Response): Promise<string | null> {
-  const said: unknown = JSON.parse(new TextDecoder().decode((await upTo(10_000, answer)) ?? new Uint8Array()));
-  return typeof said === "object" && said !== null && "cannot" in said && typeof said.cannot === "string" ? said.cannot : null;
+/** Nothing, when it is no JSON, or more than it can be. */
+async function jsonIn(answer: Response, most: number): Promise<Record<string, unknown>> {
+  try {
+    const said: unknown = JSON.parse(new TextDecoder().decode((await upTo(most, answer)) ?? new Uint8Array()));
+    return typeof said === "object" && said !== null ? (said as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
 }
 
-/** Null, when nothing stands there. When there was something, and we have taken it away, it says why. */
-export async function whatStandsAt(place: Place): Promise<There | null> {
-  const answer = await ask("GET", place);
+const numberIn = (headers: Headers, name: string): number | null => {
+  const its = headers.get(name);
+  return its !== null && /^\d{1,9}$/.test(its) ? Number(its) : null;
+};
+const versionIn = (headers: Headers): string => /^(?:W\/)?"([0-9a-f]{64})"$/.exec(headers.get("etag") ?? "")?.[1] ?? "";
+
+/* ---------- what stands at an address ---------- */
+
+const NAME = `[${LETTERS}]{22}`;
+const isName = (x: unknown): x is string => typeof x === "string" && new RegExp(`^${NAME}$`).test(x);
+
+/** What the hub says about a map with every answer. An older hub, and one that has no list for it yet, says only a part of it. */
+export type Door = {
+  /** Which version stands there, and with which key it is locked. Null: the hub doesn't say. */
+  number: number | null;
+  lock: number;
+  /** What whoever has come may do there. */
+  may: number;
+  /** The way by which they come in, and their box. Null: there is no list yet, and everybody gets the map who knows its address. */
+  way: { name: string; box: Uint8Array<ArrayBuffer> } | null;
+};
+
+function doorOf(headers: Headers): Door {
+  const [name, box] = [headers.get("hub-way"), headers.get("hub-box")];
+  return { number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, may: numberIn(headers, "hub-may") ?? 1, way: isName(name) && box ? { name, box: fromBase64(box) } : null };
+}
+
+export type There = { locked: Uint8Array<ArrayBuffer>; version: string; door: Door };
+
+/** Null, when nothing stands there for whoever shows this. When there was something, and we have taken it away, it says why. */
+export async function whatStandsAt(place: Place, proof?: string): Promise<There | null> {
+  const answer = await ask("GET", place, { proof });
   if (answer.status === 404) return null;
   if (!answer.ok || answer.headers.get("content-type") !== LOCKED) throw await whyNot(answer, place);
   const locked = await upTo(MOST_BYTES, answer).catch((cause) => Promise.reject(new Error(SILENT, { cause })));
   if (!locked) throw new Error(LARGER);
-  return { locked, version: await versionOf(locked) };
+  return { locked, version: await versionOf(locked), door: doorOf(answer.headers) };
 }
 
 /** How many questions are open at a map, and how much has come since whoever has sent it has looked. */
 export type Asked = { questions: number; fresh: number };
+/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, and "changes" goes up with every change of the map or of its list. */
+export type Seen = { version: string; number: number | null; lock: number; changes: number | null; asked: Asked | null };
 
-/**
- * Which version stands there, without getting it. Null, when nothing does, or when we have taken it away. Empty, when the hub doesn't say. With the proof to
- * delete what people ask at this map, it also says how many questions there are. "asked" is null when nobody can ask there.
- */
-export async function versionAt(place: Place, deletes?: string): Promise<{ version: string; asked: Asked | null } | { version: null; isTaken: boolean }> {
-  const answer = await ask("HEAD", place, { ...(deletes && { proof: deletes }) });
-  const [questions, fresh] = ["hub-questions", "hub-new"].map((name) => /^\d{1,9}$/.exec(answer.headers.get(name) ?? "")?.[0]);
-  if (answer.ok) return { version: /^(?:W\/)?"([0-9a-f]{64})"$/.exec(answer.headers.get("etag") ?? "")?.[1] ?? "", asked: questions && fresh ? { questions: Number(questions), fresh: Number(fresh) } : null };
+/** Null, when nothing stands there, or when we have taken it away. Asking for this doesn't count as a visit. */
+export async function lookAt(place: Place, proof: string): Promise<Seen | { version: null; isTaken: boolean }> {
+  const answer = await ask("HEAD", place, { proof });
+  const { headers } = answer;
+  const [questions, fresh] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new")];
+  if (answer.ok) return { version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), asked: questions === null ? null : { questions, fresh: fresh ?? 0 } };
   if (answer.status === 404 || answer.status === 410) return { version: null, isTaken: answer.status === 410 };
   throw new Error(answer.status === 429 ? TOO_MUCH : SILENT);
 }
 
-/** "instead" is the version that somebody has read. When another one stands there by now, nothing is written, and the answer is no. Null: nothing may stand there yet. */
+/** Puts a packet there: the locked list of somebody's own maps, or a map in a hub that knows no lists of who gets in. "instead" is the version that somebody has read, and null when nothing may stand there yet. False: another one stands there by now, so nothing was written. */
 export async function keep(place: Place, proof: string, locked: Uint8Array<ArrayBuffer>, instead?: string | null): Promise<boolean> {
   const headers: Record<string, string> = instead ? { "If-Match": `"${instead}"` } : instead === null ? { "If-None-Match": "*" } : {};
-  const answer = await ask("PUT", place, { proof, locked, headers });
-  if (answer.status === 412) return (await versionAt(place)).version === (await versionOf(locked)); // an earlier try got there, and only its answer was lost
-  if (!answer.ok) throw await whyNot(answer, place);
-  return true;
+  return isWritten(await ask("PUT", place, { proof, body: locked, headers }), place);
 }
+
+async function isWritten(answer: Response, place: Place): Promise<boolean> {
+  if (!answer.ok && answer.status !== 412) throw await whyNot(answer, place);
+  return answer.ok;
+}
+
+/** The next version of a map, locked with the key of now. False: another one stands there by now than the one that somebody has read. */
+export const putNext = async (place: Place, proof: string, { locked, number, instead }: { locked: Uint8Array<ArrayBuffer>; number: number; instead: string }): Promise<boolean> =>
+  isWritten(await ask("PUT", place, { proof, body: locked, headers: { "If-Match": `"${instead}"`, "Hub-Number": `${number}` } }), place);
 
 /** It is gone afterwards, also when it was gone before. */
 export async function takeAway(place: Place, proof: string): Promise<void> {
@@ -118,49 +159,88 @@ export async function takeAway(place: Place, proof: string): Promise<void> {
   if (!answer.ok && answer.status !== 404 && answer.status !== 410) throw await whyNot(answer, place);
 }
 
-/* ---------- what people ask at a map ---------- */
+/* ---------- who gets in at a map ---------- */
 
-/** From now on people can ask at this map with this link, and with no other. "asks" and "deletes" are hashes of the two proofs. False: this hub has no such map, or it can't keep questions. */
-export async function letAsk(place: Place, proof: string, { asks, deletes }: { asks: string; deletes: string }): Promise<boolean> {
-  const answer = await ask("PUT", place, { proof, headers: { "Hub-Asks": asks, "Hub-Deletes": deletes } });
-  if (answer.status === 404) return false;
+/** One way in, as the hub keeps it. It can't open the box or the card, and knows only the hash of what somebody shows there. "until" is the last day, in days since 1970. */
+export type Line = { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string };
+export type Listed = Line & { /** So many questions came by this way, and are still there. */ questions: number };
+/** The whole list. "changes" is null for a map that has none yet. "locks" are the numbers of the keys that something is still locked with. */
+export type OnTheList = { version: string; number: number; lock: number; changes: number; isDue: boolean; ways: Listed[]; locks: number[] };
+
+const MOST_ON_A_LIST = 2_000_000;
+
+/** Null: this hub has no such map, or it knows no lists. */
+export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList | null> {
+  const answer = await ask("GET", place, { proof }, "/ways");
+  if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
-  return true;
+  const changes = Number(/^(?:W\/)?"(\d{1,9})"$/.exec(answer.headers.get("etag") ?? "")?.[1] ?? NaN);
+  const { version, number, lock, isDue, ways, locks } = await jsonIn(answer, MOST_ON_A_LIST);
+  if (Number.isNaN(changes) || typeof version !== "string" || typeof number !== "number" || typeof lock !== "number" || !Array.isArray(ways) || !Array.isArray(locks)) throw new Error(SOMETHING_ELSE(answer.status));
+  return { version, number, lock, changes, isDue: isDue === true, ways: (ways as unknown[]).flatMap(aLine), locks: locks.filter((n): n is number => typeof n === "number") };
 }
 
-/** One piece of what was said there, as it is locked. An answer stands at "<question>/<answer>". */
-export type Said = { nth: number; at: string; locked: Uint8Array<ArrayBuffer> };
+function aLine(x: unknown): Listed[] {
+  const { way, kind, belongs, by, proof, may, until, box, card, questions } = (x ?? {}) as Record<string, unknown>;
+  const isOne = [way, belongs, by].every(isName) && [kind, proof, box, card].every((its) => typeof its === "string") && typeof may === "number" && (until === null || typeof until === "number");
+  return isOne ? [{ way, kind, belongs, by, proof, may, until, box, card, questions: typeof questions === "number" ? questions : 0 } as Listed] : [];
+}
 
-const A_NAME = `[${LETTERS}]{22}`;
-const AT = new RegExp(`^${A_NAME}(?:/${A_NAME})?$`);
+/** A map with everybody who gets in, and the key that it is locked with from now on. */
+export type Whole = { number: number; lock: number; locked: Uint8Array<ArrayBuffer>; ways: Line[] };
+/** "instead" is the state that somebody has read, and null when nothing may stand there yet. "no lists": this is an older hub. */
+export async function putWhole(place: Place, proof: string, { locked, ...its }: Whole, instead: number | null): Promise<"written" | "newer" | "no lists"> {
+  const answer = await ask("PUT", place, { proof, body: JSON.stringify({ ...its, locked: inBase64(locked) }), headers: instead === null ? { "If-None-Match": "*" } : { "If-Match": `"${instead}"` } }, "/ways");
+  if (answer.status === 404) return "no lists";
+  return (await isWritten(answer, place)) ? "written" : "newer";
+}
+
+/** One more way in, made for the key with this number. False: the map has another key by now. */
+export const putWay = async (place: Place, proof: string, line: Line, lock: number): Promise<boolean> => isWritten(await ask("PUT", place, { proof, body: JSON.stringify({ ...line, lock }) }, `/ways/${line.way}`), place);
+
+/** Nobody comes in this way from now on, also when nobody did before. What was asked by it goes only when somebody wants that. */
+export async function endWay(place: Place, proof: string, way: string, withQuestions: boolean): Promise<void> {
+  const answer = await ask("DELETE", place, { proof, ...(withQuestions && { headers: { "Hub-With-Questions": "yes" } }) }, `/ways/${way}`);
+  if (!answer.ok && answer.status !== 404) throw await whyNot(answer, place);
+}
+
+/* ---------- what people ask at a map ---------- */
+
+/** One piece of what was said there, as it is locked, and with which key. An answer stands at "<question>/<answer>". */
+export type Said = { nth: number; at: string; lock: number; locked: Uint8Array<ArrayBuffer> };
+/** All of it, in the order in which it came, and what the map is like by now. "seen" is there only for whoever has a way of their own: up to this number they have seen it. */
+export type AllSaid = { said: Said[]; number: number; lock: number; way: string; box: Uint8Array<ArrayBuffer>; seen?: number };
+
+const AT = new RegExp(`^${NAME}(?:/${NAME})?$`);
 const MOST_SAID = 1_000_000;
 
-/** All of it, in the order in which it came. "seen" is there only for whoever has sent the map: up to this number they have seen it. Null: nobody can ask there with this link. */
-export async function whatWasSaid(place: Place, proof: string): Promise<{ said: Said[]; seen?: number } | null> {
+/** Null: nobody comes in with this any more. */
+export async function whatWasSaid(place: Place, proof: string): Promise<AllSaid | null> {
   const answer = await ask("GET", place, { proof });
   if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
-  const its = await upTo(MOST_SAID, answer).then((bytes) => JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array())) as { said?: unknown; seen?: unknown }).catch(() => ({}) as { said?: unknown; seen?: unknown });
-  if (!Array.isArray(its.said)) throw new Error(SOMETHING_ELSE(answer.status));
-  return { said: (its.said as unknown[]).flatMap(aPiece), ...(typeof its.seen === "number" && { seen: its.seen }) };
+  const { said, number, lock, way, box, seen } = await jsonIn(answer, MOST_SAID);
+  if (!Array.isArray(said) || typeof number !== "number" || typeof lock !== "number" || !isName(way) || typeof box !== "string") throw new Error(SOMETHING_ELSE(answer.status));
+  return { said: (said as unknown[]).flatMap(aPiece), number, lock, way, box: fromBase64(box), ...(typeof seen === "number" && { seen }) };
+}
+
+/** The hub says the same when a question is gone and when nobody comes in with this any more. So whoever hears it looks which of them it is. */
+async function areStillIn(place: Place, proof: string): Promise<void> {
+  if (!(await whatWasSaid(place, proof))) throw new Error(NOTHING_HERE);
 }
 
 /** The hub can be one of a stranger, so nothing is taken for granted. What has no name of a piece is none. */
 function aPiece(x: unknown): Said[] {
-  const { nth, at, locked } = (x ?? {}) as Record<string, unknown>;
-  if (typeof nth !== "number" || typeof at !== "string" || !AT.test(at) || typeof locked !== "string") return [];
-  try {
-    return [{ nth, at, locked: Uint8Array.from(atob(locked), (letter) => letter.charCodeAt(0)) }];
-  } catch {
-    return [{ nth, at, locked: new Uint8Array() }];
-  }
+  const { nth, at, lock, locked } = (x ?? {}) as Record<string, unknown>;
+  return typeof nth === "number" && typeof at === "string" && AT.test(at) && typeof lock === "number" && typeof locked === "string" ? [{ nth, at, lock, locked: fromBase64(locked) }] : [];
 }
 
-/** Puts one piece there, under a name that nothing else has, and gives its number. With "ticket" somebody can take this question back later. The hub gets only a hash of it. */
-export async function say(place: Place, proof: string, at: string, locked: Uint8Array<ArrayBuffer>, ticket?: string): Promise<number> {
-  const answer = await ask("PUT", place, { proof, locked, ...(ticket && { headers: { "Hub-Takes-Back": await versionOf(utf8(ticket)) } }) }, `/${at}`);
-  if (!answer.ok) throw await whyNot(answer, place);
-  const { nth } = (await answer.json().catch(() => ({}))) as { nth?: unknown };
+/** Puts one piece there, under a name that nothing else has, and gives its number. With "ticket" somebody can take this question back later. The hub gets only a hash of it. Null: the map has another key by now. */
+export async function say(place: Place, proof: string, { at, lock, locked, ticket }: { at: string; lock: number; locked: Uint8Array<ArrayBuffer>; ticket?: string | undefined }): Promise<number | null> {
+  const answer = await ask("PUT", place, { proof, body: locked, headers: { "Hub-Lock": `${lock}`, ...(ticket && { "Hub-Takes-Back": await versionOf(utf8(ticket)) }) } }, `/${at}`);
+  if (answer.status === 404) await areStillIn(place, proof);
+  if (!(await isWritten(answer, place))) return null;
+  const { nth } = await jsonIn(answer, 10_000);
   return typeof nth === "number" ? nth : Infinity; // it is the last one, whatever its number is
 }
 
@@ -168,16 +248,17 @@ export async function say(place: Place, proof: string, at: string, locked: Uint8
 export async function removeSaid(place: Place, proof: string, question: string, answers: number, ticket?: string): Promise<boolean> {
   const answer = await ask("DELETE", place, { proof, headers: { "If-Match": `"${answers}"`, ...(ticket && { "Hub-Ticket": ticket }) } }, `/${question}`);
   if (answer.status === 412) return false;
+  if (answer.status === 404) await areStillIn(place, proof);
   if (!answer.ok && answer.status !== 404) throw await whyNot(answer, place);
   return true;
 }
 
-/** Whoever has sent the map has seen everything up to this number. When the hub doesn't hear it, that is no trouble. */
+/** Whoever has a way of their own has seen everything up to this number. When the hub doesn't hear it, that is no trouble. */
 export async function saySeen(place: Place, proof: string, nth: number): Promise<void> {
   await ask("POST", place, { proof }, `/seen/${nth}`).catch(() => {});
 }
 
 /** Somebody has the map on their screen. When the hub doesn't hear it, that is no trouble for them. */
-export async function sayOpened(place: Place): Promise<void> {
-  await ask("POST", place, {}, "/opened").catch(() => {});
+export async function sayOpened(place: Place, proof: string): Promise<void> {
+  await ask("POST", place, { proof }, "/opened").catch(() => {});
 }

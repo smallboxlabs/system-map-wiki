@@ -40,5 +40,20 @@ export function inBytes(letters: string, size: number): Uint8Array<ArrayBuffer> 
   return bytes;
 }
 
+/** Longer things go as others write them, in base 64. */
+export function inBase64(bytes: Uint8Array): string {
+  let text = "";
+  for (let at = 0; at < bytes.length; at += 8192) text += String.fromCharCode(...bytes.subarray(at, at + 8192)); // all at once would be too many for one call
+  return btoa(text);
+}
+/** Nothing, when it is no such text. */
+export function fromBase64(text: string): Uint8Array<ArrayBuffer> {
+  try {
+    return Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0));
+  } catch {
+    return new Uint8Array();
+  }
+}
+
 /** Letters that nobody can guess. */
 export const byChance = (size: number): string => inLetters(crypto.getRandomValues(new Uint8Array(size)));

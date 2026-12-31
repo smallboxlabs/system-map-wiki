@@ -1,19 +1,19 @@
-// What people ask at the link with which this page was opened, and what they answer there. It stands in the hub, locked, and everybody who has the link can
-// add something at any moment. So everything here happens one after the other, and what is older never comes after what is newer.
+// What stands at the link with which this page was opened: the map, and for whoever may ask there, what people ask and answer. It stands in the hub, locked,
+// and others can add something at any moment. So everything here happens one after the other, and what is older never comes after what is newer.
 
 import { atALink, type Deed, NEWER, type Question, stepsFor } from "../core/index.ts";
-import { atTheLink, type Link, type Piece } from "../links/index.ts";
-import { keepSeen, ownKeyHere, seenHere } from "./remembered.ts";
+import { atTheLink, type Link, openLink, type Piece, type Sent as SentMap, wasOpened } from "../links/index.ts";
+import { keepSeen, ownKeyHere, rememberNothing, seenHere } from "./remembered.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
 import { today } from "./this-page.ts";
 
-/** What the page knows of the link to ask that somebody has opened. */
+/** What the page knows of a link with which somebody can ask. */
 export type ItsLink = {
   /** Where the map stands in the hub. What this browser remembers about it stands under that. */
   address: string;
-  /** Have they sent the map themselves? Then they can delete whatever was asked. Everybody else can only take back what they have asked in this browser. */
+  /** Is it their own map, opened from their list? Then they can delete whatever was asked. Everybody else can only take back what they have asked in this browser. */
   isTheirs: boolean;
-  /** "silent": the hub hasn't said yet what stands there. "shut": whoever has sent the map has thrown away this link to ask. */
+  /** "silent": the hub hasn't said yet what stands there. "shut": nobody gets in there any more with what has opened this page. What was here stays as it was. */
   is: "open" | "shut" | "silent";
   /** So many questions stand there. Those that came along with the map aren't among them. */
   open: number;
@@ -28,31 +28,38 @@ export type ItsLink = {
 };
 
 export type AtThisLink = {
-  /** Asks what stands there now, and tells the page. */
+  /** Asks what stands there now, and tells the page. With a link only to read, nothing comes after the map. */
   look: () => Promise<void>;
-  /** Somebody has had everything on their screen that was said up to this number. */
+  /** Somebody has the map on their screen. */
+  wasOpened: () => void;
+  /** And everything that was said there up to this number. */
   saw: (nth: number) => void;
   ways: Ways;
 };
 
-/** Why nobody can ask with a link that was thrown away. */
+/** Why nobody can ask here any more. */
 export const whyShut = ({ isTheirs }: Pick<ItsLink, "isTheirs">): string =>
-  isTheirs ? "With this link nobody can ask any more, because you have thrown it away. Open the map from your list again, and you can ask here." : "Nobody can ask here any more with this link. Whoever has sent it can give you a new one.";
+  isTheirs
+    ? "In this window you can't ask or delete any more. It was good for a week, or until one of your links ends. Open the map from your list again, and you can."
+    : "This link has ended, so nobody can ask here with it any more. What you see is how it was until then. Whoever has sent the map can give you a new link.";
 
-const NOT_THERE = "What people have asked with this link can't be shown right now.";
+const NOT_THERE = "What people have asked at this map can't be shown right now.";
 const PERHAPS_OLD = "Somebody may have asked or answered something here that you don't see yet.";
 
 const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The names of the questions that stand there. The hub counts them in the same way. */
 const questionsIn = (pieces: readonly Piece[]) => pieces.map(({ at }) => at).filter((at) => !at.includes("/"));
 
-/** "getMap" gets the map as it stands in the hub now. */
-export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: Partial<Now>) => void): AtThisLink {
+/** "readBeside" reads a map as it was sent, beside the page. */
+export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<Now>, tell: (news: Partial<Now>) => void): AtThisLink {
+  const { address } = link;
   const there = atTheLink(link, ownKeyHere);
-  const isTheirs = link.deletes !== undefined;
   const inTurn = oneAfterTheOther();
+  let opens = link; // what gets the map
   let sent: Everything | null = null; // the map, with the questions that came along
-  let isOld = true; // it has to be got, or got again
+  let isOld = false; // another version stands there by now, or may
+  let newest = 0; // the number of the version that stood there when somebody asked last
+  let [canAsk, isTheirs] = [false, false];
   let pieces: readonly Piece[] = [];
   let is: ItsLink["is"] = "silent";
   let upTo: number | null = null; // somebody has seen it up to this number, before they opened this page
@@ -63,30 +70,40 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
   const isDone = (deed: Deed, { id, answers }: Question) => ("delete" in deed ? !now().questions.some((q) => q.id === id) : stands({ id, answers }, now().questions));
 
   const show = (trouble: string) => {
+    if (!canAsk) return tell({ all: sent, trouble });
     const { questions, along, unread } = now();
     if (upTo !== null) before ??= atALink(sent!.questions, pieces.filter(({ nth }) => nth <= upTo!)).questions;
     const its: ItsLink = {
-      address: link.address, isTheirs, is, open: questionsIn(pieces).length, along, before,
+      address, isTheirs, is, open: questionsIn(pieces).length, along, before,
       unread: unread.questions.reduce((n, q) => n + 1 + q.answers, unread.answers),
       last: Math.max(0, ...pieces.map(({ nth }) => nth).filter(Number.isFinite)),
     };
-    tell({ all: { ...sent!, questions, link: its, toTry: false }, trouble }); // whoever has a link to ask doesn't only try it: everybody else gets what they write
+    tell({ all: { ...sent!, questions, link: its, toTry: false }, trouble }); // whoever has a link to ask doesn't only try it: others get what they write
   };
 
-  /** When it can't be got again, the older one stays, and the next look tries it once more. */
-  async function getIfOld(): Promise<Now | null> {
-    if (!isOld) return null;
-    const got = await getMap();
-    if (got.all) [sent, isOld] = [got.all, false];
-    return got;
+  /** Gets the map as it stands there now, or says why not. Then the older one stays, and the next look tries it once more. "meanwhile" begins as soon as it is clear that somebody can ask here. */
+  async function getMap(meanwhile: () => Promise<void> = async () => {}): Promise<string> {
+    const opened = await openLink(opens);
+    if ("cannot" in opened) return opened.cannot;
+    if (opened.isOver) {
+      const { window: _, ...usual } = link;
+      [opens, is] = [usual, "shut"];
+    }
+    canAsk = opened.canAsk || is === "shut";
+    isTheirs ||= opened.canDelete || opened.isOver === true;
+    if (!canAsk) rememberNothing();
+    const [its] = await Promise.all([readBeside(opened.sent), is !== "shut" && canAsk && meanwhile()]);
+    if (its.all) [sent, isOld] = [its.all, false];
+    return its.trouble;
   }
 
   /** Why the hub doesn't say what stands there, or nothing. */
   async function read(): Promise<string> {
     try {
       const its = await there.read();
-      [pieces, is] = [its?.pieces ?? [], its ? "open" : "shut"];
-      if (its) upTo ??= isTheirs ? (its.seen ?? 0) : (seenHere(link) ?? Infinity); // whoever comes for the first time hasn't missed anything
+      if (its) [pieces, newest] = [its.pieces, its.number];
+      if (its) upTo ??= isTheirs ? (its.seen ?? 0) : (seenHere(address) ?? Infinity); // whoever comes for the first time hasn't missed anything
+      is = its ? "open" : "shut";
       return "";
     } catch (e) {
       return whyIn(e);
@@ -94,17 +111,20 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
   }
 
   async function look(): Promise<string> {
+    if (sent && (!canAsk || is === "shut")) return ""; // nothing comes after that
     const had = questionsIn(pieces);
-    const [got, why] = await Promise.all([getIfOld(), read()]);
-    if (is === "open" && had.some((name) => !questionsIn(pieces).includes(name))) await getAnew();
-    if (sent) show(why && `${is === "silent" ? NOT_THERE : PERHAPS_OLD} ${why}`);
-    else tell(got!);
+    let [why, whyNoMap] = ["", ""];
+    const ask = async () => void (why = await read());
+    if (sent) await ask();
+    else whyNoMap = await getMap(ask);
+    if (!sent) {
+      tell({ all: null, trouble: whyNoMap });
+      return whyNoMap;
+    }
+    isOld ||= newest > (sent.number ?? 0) || had.some((name) => !questionsIn(pieces).includes(name)); // a question goes when the map has its answer
+    if (isOld) await getMap();
+    show(why && `${is === "silent" ? NOT_THERE : PERHAPS_OLD} ${why}`);
     return why;
-  }
-  /** A question goes when the map has its answer. So the map comes anew then. */
-  async function getAnew(): Promise<void> {
-    isOld = true;
-    await getIfOld();
   }
 
   const does = (deed: Deed): Promise<Sent> =>
@@ -113,7 +133,7 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
       if (why) return { cannot: why };
       const same = JSON.stringify(deed);
       if (lost?.deed === same && isDone(deed, lost.made)) return found();
-      const made = stepsFor(sent!.map, now(), deed, { day: today(), moment: Date.now().toString(36) });
+      const made = stepsFor(sent!.map, now(), deed, { day: today(), moment: Date.now().toString(36), ...(sent!.number && { version: sent!.number }) });
       if ("cannot" in made) return { cannot: made.cannot };
       const question = made.question!; // on this page nobody can do anything with one that can't be read
       try {
@@ -123,7 +143,10 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
           return { cannot: NEWER };
         }
         [pieces, lost] = [its, null];
-        if ("delete" in deed && isTheirs) await getAnew();
+        if ("delete" in deed && isTheirs) {
+          isOld = true;
+          await getMap();
+        }
         show("");
         return { question };
       } catch (e) {
@@ -140,8 +163,9 @@ export function atThisLink(link: Link, getMap: () => Promise<Now>, tell: (news: 
 
   return {
     look: () => inTurn(async () => void (await look())),
+    wasOpened: () => void wasOpened(opens),
     saw: (nth) => {
-      if (!isTheirs) keepSeen(link, nth);
+      if (!isTheirs) keepSeen(address, nth);
       else if (nth > (upTo ?? 0)) void there.saw(nth);
     },
     ways: {

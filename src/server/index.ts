@@ -38,10 +38,10 @@ type Behind = {
   /** The header in which the team's login says who has signed in. Names come from there then, and nothing gets in without one. Otherwise they are typed. */
   namesFrom?: string;
   /**
-   * The day on which somebody has sent this map, and whether it is there to try. Nothing can be changed here then: what somebody tries stays on their page.
-   * The page gets the texts, and reads them itself.
+   * The day on which somebody has sent this map, which version of it that was, and whether it is there to try. Nothing can be changed here then: what
+   * somebody tries stays on their page. The page gets the texts, and reads them itself.
    */
-  sent?: { day: string; toTry?: true };
+  sent?: { day: string; number?: number; toTry?: true };
 };
 
 const PAGE = fileURLToPath(new URL("../../dist/page/", import.meta.url)); // the same from src/server and from dist/server

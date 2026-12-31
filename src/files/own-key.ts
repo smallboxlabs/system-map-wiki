@@ -1,6 +1,6 @@
-// Somebody's own key: one file in their home folder, for everything that they send from this computer. And the links to ask that others have sent them,
-// because a key stands in each of those too, with the key for the tickets of what they have asked there. None of it stands in a project, so it can't get
-// into git with one. What the texts mean, this part doesn't know.
+// Somebody's own key: one file in their home folder, for everything that they send from this computer. Beside it stand what this computer remembers of each
+// map that has gone out, and the links to ask that others have sent them, with the key for the tickets of what they have asked there. None of it stands in a
+// project, so it can't get into git with one. What the texts mean, this part doesn't know.
 
 import path from "node:path";
 import { codeOf, keepBeside, pause, textOf, writeDown } from "./keep.ts";
@@ -40,4 +40,12 @@ export type LinkFile = { read(): Promise<string | null>; keep(link: string): Pro
 export function linkFileIn(home: string, address: string): LinkFile {
   const folder = linksIn(home);
   return { read: () => textOf(path.join(folder, address)), keep: (link) => keepBeside(folder, address, link, ONLY_FOR_ME) };
+}
+
+/** What this computer remembers of each map that was sent, by its address, in case the hub loses it. "keep" with nothing takes it away. */
+export type Remembered = { read(address: string): Promise<string | null>; keep(address: string, text: string | null): Promise<void> };
+
+export function rememberedIn(home: string): Remembered {
+  const folder = path.join(home, ".system-map-wiki-sent");
+  return { read: (address) => textOf(path.join(folder, `${address}.json`)), keep: (address, text) => keepBeside(folder, `${address}.json`, text, ONLY_FOR_ME) };
 }

@@ -44,9 +44,9 @@ const COPIED = "Copied. Paste it into a chat.";
 
 function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: string; isBack: boolean; onPaper: () => void; close: () => void }) {
   const here = useHere();
-  const { map, questions, open, sent, link, isWhole } = here;
+  const { map, questions, open, sent, number, link, isWhole } = here;
   const [isSent, canOthersAsk] = [sent !== "" && !link?.isTheirs, link?.is === "open"];
-  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, isSent, canOthersAsk, isWhole }), [map, questions, level, open, day, isSent, canOthersAsk, isWhole]);
+  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, version: number, isSent, canOthersAsk, isWhole }), [map, questions, level, open, day, number, isSent, canOthersAsk, isWhole]);
   const [explanation, picture, toPaper] = [useRef<HTMLPreElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null)];
   const [canCopy, setCanCopy] = useState(takesPictures);
   const [says, setSays] = useState({ words: "", picture: "" }); // only the last one is on the clipboard, so only that one says so

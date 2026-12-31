@@ -13,20 +13,25 @@ export const WHAT_A_FILE_SAYS = `  [
     { "delete": "<name of a question>", "answers": 2 }                   deletes it, when it has the two answers that you have read
   ]`;
 
+/** At a link it can also say which version of the map somebody has read before they asked or answered. */
+export type ToDo = Deed & { version?: number };
+
 /** What a file says that is to be done, and what still stands in it afterwards. Null, when it says nothing like that, and then they have read why. */
-export async function whatToDo({ folder, complain }: Around, its: string): Promise<{ deeds: Deed[]; leave: (left: readonly Deed[]) => Promise<void> } | null> {
+export async function whatToDo({ folder, complain }: Around, its: string, { isAtALink = false } = {}): Promise<{ deeds: ToDo[]; leave: (left: readonly ToDo[]) => Promise<void> } | null> {
   const file = await handedOver(path.resolve(folder, its));
   if (!file) {
     complain(`There is no file ${its} here.`);
     return null;
   }
-  const deeds = deedsIn(file.text);
+  const deeds = deedsIn(file.text, isAtALink);
   if (!deeds) {
-    complain(`Nothing is done, because ${its} isn't a list of what to do. In JSON it looks like this, with as many as you like:\n\n${WHAT_A_FILE_SAYS}`);
+    complain(`Nothing is done, because ${its} isn't a list of what to do. In JSON it looks like this, with as many as you like:\n\n${WHAT_A_FILE_SAYS}${isAtALink ? `\n\n${THE_VERSION}` : ""}`);
     return null;
   }
   return { deeds, leave: (left) => file.leave(left.length ? `${JSON.stringify(left, null, 2)}\n` : null) }; // what is done goes, or whoever hands it over again would ask it twice
 }
+
+export const THE_VERSION = `At a link, whoever asks or answers can also say which version of the map they have read: "version": 14`;
 
 /** One line for what was done. */
 export const wasDone = (deed: Deed, question: Pick<Question, "id" | "at">) => ("at" in deed ? `Asked at ${question.at}: ${question.id}` : `${"to" in deed ? "Answered" : "Deleted"}: ${question.id}`);
@@ -79,13 +84,17 @@ export async function questions(files: Files, around: Around, its?: string): Pro
 const KINDS: Record<string, "string" | "number">[] = [{ at: "string", who: "string", words: "string" }, { to: "string", who: "string", words: "string" }, { delete: "string", answers: "number" }];
 
 /** What stands in the file, when it is a list of such things and of nothing else. Otherwise it may be any other file, and stays as it is. */
-function deedsIn(text: string): Deed[] | null {
+function deedsIn(text: string, isAtALink: boolean): ToDo[] | null {
   let all: unknown;
   try {
     all = JSON.parse(text.replace(/^\uFEFF/, "")); // some programs on Windows begin a file with this mark
   } catch {
     return null;
   }
-  const isDeed = (x: unknown) => typeof x === "object" && x !== null && KINDS.some((kind) => Object.keys(x).length === Object.keys(kind).length && Object.entries(kind).every(([name, is]) => typeof (x as Record<string, unknown>)[name] === is));
-  return Array.isArray(all) && all.length > 0 && all.every(isDeed) ? (all as Deed[]) : null;
+  const isDeed = (x: unknown) => {
+    const { version, ...its } = (typeof x === "object" && x !== null ? x : {}) as Record<string, unknown>;
+    if (version !== undefined && !(isAtALink && "words" in its && Number.isSafeInteger(version) && (version as number) > 0)) return false;
+    return KINDS.some((kind) => Object.keys(its).length === Object.keys(kind).length && Object.entries(kind).every(([name, is]) => typeof its[name] === is));
+  };
+  return Array.isArray(all) && all.length > 0 && all.every(isDeed) ? (all as ToDo[]) : null;
 }

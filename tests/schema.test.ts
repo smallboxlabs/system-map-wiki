@@ -134,6 +134,7 @@ describe("the app and the schemas say the same about one file, whatever stands i
     const tries: [object, boolean][] = [
       [{}, true], [{ answers: [] }, true], [{ answers: [answer, answer] }, true], [{ at: "desk" }, false], [{ at: "parts/../desk" }, false], [{ at: undefined }, false], [{ who: undefined }, false], [{ words: 5 }, false], [{ answers: undefined }, false],
       [{ answers: {} }, false], [{ answers: [{ ...answer, words: undefined }] }, false], [{ mood: "good" }, false], [{ answers: [{ ...answer, liked: 3 }] }, false],
+      [{ version: 14, answers: [{ ...answer, version: 15 }] }, true], [{ version: "14" }, false], [{ version: 0 }, false], [{ answers: [{ ...answer, version: 1.5 }] }, false],
     ];
     for (const [change, isGood] of tries) {
       const its = JSON.parse(JSON.stringify({ ...question, ...change })) as object;

@@ -67,10 +67,10 @@ function questionIn(text: string | null): Question | null {
   return said && typeof its?.id === "string" && ID.test(its.id) && typeof its.at === "string" && PLACE.test(its.at) ? { id: its.id, at: its.at, ...said, answers: [] } : null;
 }
 
-const pieceOf = ({ id, at, who, day, words }: Question) => JSON.stringify({ id, at, who, day, words });
+const pieceOf = ({ id, at, answers: _, ...said }: Question) => JSON.stringify({ id, at, ...said });
 
 /** What comes of it when somebody asks, answers or deletes there, and what has to be done for it. Without a question, it was one that nobody can read. */
-export function stepsFor(map: SystemMap, { questions, along, stands, unread }: AtALink, deed: Deed, when: { day: string; moment: string }): { question?: Question; steps: Step[] } | { cannot: string } {
+export function stepsFor(map: SystemMap, { questions, along, stands, unread }: AtALink, deed: Deed, when: { day: string; moment: string; version?: number }): { question?: Question; steps: Step[] } | { cannot: string } {
   const hidden = "delete" in deed && unread.questions.find((q) => q.delete === deed.delete);
   if (hidden) return hidden.answers === deed.answers ? { steps: [{ remove: hidden.delete, answers: hidden.answers }] } : { cannot: NEWER };
   const made = whatComesOf(map, Object.fromEntries(questions.map((q) => [fileOf(q), textOf(q)])), deed, when);

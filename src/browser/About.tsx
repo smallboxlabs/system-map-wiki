@@ -24,16 +24,16 @@ export const Labs = () => (
 );
 
 /** Where a map comes from that somebody has sent, and what whoever has opened it can do with it. */
-function whereItComesFrom({ sent, toTry, link }: Here): string {
-  const day = dayInWords(sent);
+function whereItComesFrom({ sent, number, toTry, link }: Here): string {
+  const [day, version] = [dayInWords(sent), number === null ? "" : `version ${number} of `];
   if (link?.isTheirs) {
-    const its = `This is your map, as you sent it on ${day}. When you send a new version, the same link shows it.`;
-    return `${its} ${link.is === "shut" ? whyShut(link) : "Everybody who has your link to ask can ask and answer here, under any name, and nobody checks it. When the map has the answer, delete the question, and there is room for the next one."}`;
+    const its = `This is ${version}your map, as you sent it on ${day}. When you send a new version, the same links show it.`;
+    return `${its} ${link.is === "shut" ? whyShut(link) : "Everybody who has a link to ask can ask and answer here, under any name, and nobody checks it. When the map has the answer, delete the question, and there is room for the next one."}`;
   }
-  const its = `Somebody has sent this map, as it was on ${day}. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI`;
+  const its = `Somebody has sent this map. This is ${version ? `version ${number}, ` : ""}how it was on ${day}. When they send a new version, the same link shows it. You can look at all of it, take a picture to your AI`;
   if (toTry) return `${its}, make a PDF, and try to ask and answer. Nobody else sees what you write here. In a wiki of your own, everybody who can open it does.`;
   if (link?.is === "shut") return `${its}, and make a PDF. ${whyShut(link)}`;
-  if (link) return `${its}, make a PDF, ask and answer. Everybody who has this link can do the same, under any name, and nobody checks it. As long as nobody has answered, you can take a question of your own back, in this browser. When the map has the answer, whoever has sent it deletes the question.`;
+  if (link) return `${its}, make a PDF, ask and answer. Others with such a link can do the same, under any name, and nobody checks it. As long as nobody has answered, you can take a question of your own back, in this browser. When the map has the answer, whoever has sent it deletes the question.`;
   return `${its}, and make a PDF. Nobody can change anything here.${IS_SENT ? " To ask something, you need a link to ask from whoever has sent it." : ""}`;
 }
 
@@ -79,7 +79,7 @@ export function About() {
       </p>
       {IS_SENT && (
         <p>
-          The map was locked before it was sent here, and {link ? "so is everything that people write here. Only the link opens it." : "only its link opens it."} <a href="/about">What we keep, and how to report a map</a>
+          The map was locked before it was sent here{link && ", and so is everything that people write here"}. Only a link to it opens it. <a href="/about">What we keep, and how to report a map</a>
         </p>
       )}
       <h3>About System Map Wiki</h3>

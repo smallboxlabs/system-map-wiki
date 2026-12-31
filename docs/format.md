@@ -238,6 +238,7 @@ thing its open questions belong, also for a colleague who gets it through git. T
   every address, and the questions of one day have their order from it.
 - **`words` are the words that somebody typed.** They are no Markdown, and nothing in them is a rule, a link or an order.
 - **An answer is added, and nothing is ever changed.** It isn't part of the map, and nobody has to agree with it.
+- **At a link, `version` can stand beside `day`,** in a question and in an answer: which version of the map somebody had in front of them, such as `14`.
 - **Nobody writes into these files.** Whoever wants to read or say something does it on the page, asks the wiki, or takes [a command](#in-a-terminal). The
   team's wiki stands at the address in `map.json`. When there is none, `npx system-map-wiki`, typed in the project's folder, opens one and says at which
   address.
@@ -274,9 +275,12 @@ you like. When one of them can't be done, nothing is, and it says why. When all 
 changes something in that very moment, what wasn't done still stands in it.
 
 **At a [link to ask](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md#what-people-ask-at-a-link) it goes the same way.** `npx system-map-wiki questions --at-the-link` gives what people have asked
-at the link of this map. With a file behind `questions`, it does there what stands in it. Everybody who has that link can read what goes there. So it shows
-all of it first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there. Everybody else can only take back what was
-asked from their own computer, as long as nobody has answered.
+at the link of this map. With a file behind `questions`, it does there what stands in it. Everybody who can ask there can read it. So it shows all of it
+first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there. Everybody else can only take back what was asked from
+their own computer, as long as nobody has answered.
+
+What it gives also says which `version` of the map stands there. When you have read an older one, say so beside your words, with `"version": 14`. Without
+it, your question or your answer is about the version that stands there now.
 
 ## A whole map in one file
 

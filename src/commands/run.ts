@@ -9,10 +9,11 @@ import { type Around, some } from "./around.ts";
 import { addOn, WHAT_IT_GIVES } from "./add-on.ts";
 import { questionsAtTheLink } from "./at-the-link.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
-import { copyOne, fetchMap, fetchTheirs, link, links, linksForAProgram, open, openOne, showLinkToAsk, takeBack } from "./links.ts";
+import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
+import { fetchMap, fetchTheirs, link, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { onThePictures } from "./look.ts";
-import { questions, WHAT_A_FILE_SAYS } from "./questions.ts";
-import { save } from "./save.ts";
+import { questions, THE_VERSION, WHAT_A_FILE_SAYS } from "./questions.ts";
+import { save, saveWhatIsSent } from "./save.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
@@ -35,23 +36,33 @@ same link gets the new version. What you type behind it says how it goes:
 
 And around that:
 
-  npx system-map-wiki links                shows what you have sent, and the short name of each. Behind a short name it shows that link,
-                                           with --open behind that it opens the map in your browser instead, and with --copy the link
-                                           goes into your clipboard. With --to-ask it is the link with which people can also ask there
-  npx system-map-wiki take-back            takes the map of this project back, or the ones whose short names you type behind it. With
-                                           --to-ask only the link to ask goes, and what was asked with it
+  npx system-map-wiki links                shows what you have sent, and the short name of each
+  npx system-map-wiki links <short name>   shows every link to that map. More about these stands below
+  npx system-map-wiki take-back            takes the map of this project back, or the ones whose short names you type behind it
   npx system-map-wiki open                 asks for a link that somebody has sent you, and opens it on this computer
   npx system-map-wiki fetch                asks for one, too, and brings the files of that map into this folder, so you can go on with it
   npx system-map-wiki fetch <short name>   does that with a map that you have sent yourself
 
+A map can have several links, and each of them can end alone. Behind "links <short name>" you say what you want:
+
+  --to-ask                       the link with which people can also ask and answer there
+  --new "For the accountant"     one more link, with a name that only you see. With --to-ask people can also ask with it, and with
+                                 --until 2027-01-31 it opens nothing any more after that day
+  --end "For the accountant"     this link opens nothing any more, and all others stay as they are. The ones without a name are called
+                                 "to read" and "to ask". With --with-questions everything goes, too, that was asked with it
+  --copy                         puts the link into your clipboard, and shows it nowhere. Alone it is the one to read, and it goes together
+                                 with --to-ask, with --new, and with --called "For the accountant"
+  --open                         opens the map in your browser, so you can also answer and delete there
+
 The hub keeps only the last version of a map. To keep one yourself, or to give all of it to an AI, there is a file:
 
   npx system-map-wiki save                 puts the whole map into one file of plain text, and sends nothing. Behind it you can say what the
-                                           file is called, and --with-answers and --without-questions work as with a link
+                                           file is called, and --with-answers and --without-questions work as with a link. With
+                                           --of <short name> it is the version that stands at the links to that map, with its number
   npx system-map-wiki open <file>          opens such a file as a map, and "fetch <file>" brings the files of that map into this folder
 
 What people do on the page, an AI or another program can do with a command, on the computer where the questions stand. And "links --json" gives it the
-list of what you have sent, without the links:
+list of what you have sent, or behind a short name the names of its links, and never a link itself:
 
   npx system-map-wiki questions            gives everything that has been asked and answered
   npx system-map-wiki questions <file>     does what stands in that file, all of it or nothing, and then the file goes:
@@ -62,6 +73,8 @@ What people have asked at a link stands there, and not on your computer. The sam
 
   npx system-map-wiki questions --at-the-link           at the link that this map has, or that it came with
   npx system-map-wiki questions --of <short name>       at the link of another map that you have sent
+
+${THE_VERSION}
 
 A shared wiki stands at port 4747, or at the one you type behind it: share 8080. And you choose where the names come from:
 
@@ -116,14 +129,13 @@ export async function run(args: string[], around: Around): Promise<number> {
     if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
     if (word === "add-on") return addOn(told) ? FINE : WRONG;
     if (word === "open") return (await open(told, behind[0])) ? FINE : WRONG;
+    if (word === "links" && behind[0] !== undefined) return (await oneMap(told, behind, options)) ? FINE : WRONG;
     if (word === "links" && options.json) return (await linksForAProgram(told)) ? FINE : WRONG;
-    if (word === "links" && options.open) return (await openOne(told, behind[0]!)) ? FINE : WRONG;
-    if (word === "links" && options.copy) return (await copyOne(told, behind[0]!, options["to-ask"] ?? false)) ? FINE : WRONG;
-    if (word === "links" && options["to-ask"]) return (await showLinkToAsk(told, behind[0]!)) ? FINE : WRONG;
     if (word === "fetch") return (await (behind[0] === undefined || isAFile(behind[0]) ? fetchTheirs(told, behind[0]) : fetchMap(told, behind[0], isYes))) ? FINE : WRONG;
     const folder = findProject(around.folder);
-    if (word === "links") return (await links(folder === null ? null : openProject(folder), told, behind)) ? FINE : WRONG;
-    if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, { isYes, toAsk: options["to-ask"] ?? false })) ? FINE : WRONG;
+    if (word === "links") return (await links(folder === null ? null : openProject(folder), told)) ? FINE : WRONG;
+    if (word === "take-back") return (await takeBack(folder === null ? null : openProject(folder), told, behind, isYes)) ? FINE : WRONG;
+    if (word === "save" && options.of !== undefined) return (await saveWhatIsSent(told, options.of, { as: behind[0], talk: talkIn(options) })) ? FINE : WRONG;
     if (word === "questions" && isAtALink(options)) return (await questionsAtTheLink(folder === null ? null : openProject(folder), told, behind[0], { of: options.of, isYes, yesTo: behind[1] })) ? FINE : WRONG;
     if (folder === null && word === "") {
       const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today });
@@ -135,7 +147,7 @@ export async function run(args: string[], around: Around): Promise<number> {
       return WRONG;
     }
     const files = openProject(folder);
-    const talk = options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions";
+    const talk = talkIn(options);
     if (word === "save") return (await save(files, told, { as: behind[0], talk })) ? FINE : WRONG;
     if (word === "link") {
       return (await link(files, told, { isYes, yesTo: behind[0], isLook: options.look ?? false, talk, toTry: options["to-try"] ?? false, insteadOf: options["instead-of"], hub: options.hub })) ? FINE : WRONG;
@@ -174,10 +186,34 @@ export async function run(args: string[], around: Around): Promise<number> {
   }
 }
 
+const talkIn = (options: Options) => (options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions");
+
+/** What somebody wants of the links to one map of theirs. */
+async function oneMap(told: Around, names: readonly string[], options: Options): Promise<boolean> {
+  const [name, mayAsk] = [names[0]!, options["to-ask"] ?? false];
+  if (options.new !== undefined) {
+    const until = options.until === undefined ? null : readDay(options.until, told.today());
+    if (until === null || typeof until === "number") return addLink(told, name, { called: options.new, mayAsk, until, isCopied: options.copy ?? false });
+    told.complain(until.cannot);
+    return false;
+  }
+  if (options.end !== undefined) return endOne(told, name, options.end, { isYes: options.yes ?? false, withQuestions: options["with-questions"] ?? false });
+  if (options.json) return itsLinksForAProgram(told, name);
+  if (options.open) return openOne(told, name);
+  if (options.copy) return copyOne(told, name, { which: options.called, mayAsk });
+  return mayAsk ? showLinkToAsk(told, name) : showLinks(told, names);
+}
+
 /** What a header can be called. Never one in which a password or a key stands: that would be on the page for everybody. */
 const NAMES_A_HEADER = /^(?!.*(?:authorization|cookie))[\w-]+$/i;
 
-type Options = { yes?: boolean; "names-from"?: string; look?: boolean; "with-answers"?: boolean; "without-questions"?: boolean; "to-try"?: boolean; "instead-of"?: string; hub?: string; open?: boolean; copy?: boolean; json?: boolean; "to-ask"?: boolean; "at-the-link"?: boolean; of?: string };
+/** Every word with "--" that somebody can type, and whether something stands behind it. */
+const OPTIONS = {
+  yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, look: { type: "boolean" }, "with-answers": { type: "boolean" }, "without-questions": { type: "boolean" }, "to-try": { type: "boolean" },
+  "instead-of": { type: "string" }, hub: { type: "string" }, open: { type: "boolean" }, copy: { type: "boolean" }, called: { type: "string" }, json: { type: "boolean" }, "to-ask": { type: "boolean" },
+  new: { type: "string" }, until: { type: "string" }, end: { type: "string" }, "with-questions": { type: "boolean" }, "at-the-link": { type: "boolean" }, of: { type: "string" },
+} as const;
+type Options = { [Name in keyof typeof OPTIONS]?: (typeof OPTIONS)[Name]["type"] extends "string" ? string : boolean };
 type Typed = { word: string; behind: string[]; options: Options };
 
 /** What can stand behind each word: how many more words, at least and at most, and which options. */
@@ -189,12 +225,14 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   check: {},
   questions: { words: [0, 2], options: ["at-the-link", "of", "yes"] },
   link: { words: [0, 1], options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub"] },
-  links: { words: [0, 1000], options: ["open", "copy", "json", "to-ask"] },
-  "take-back": { words: [0, 1000], options: ["yes", "to-ask"] },
+  links: { words: [0, 1000], options: ["open", "copy", "called", "json", "to-ask", "new", "until", "end", "with-questions", "yes"] },
+  "take-back": { words: [0, 1000], options: ["yes"] },
   fetch: { words: [0, 1], options: ["yes"] },
   open: { words: [0, 1] },
-  save: { words: [0, 1], options: ["with-answers", "without-questions"] },
+  save: { words: [0, 1], options: ["with-answers", "without-questions", "of"] },
 };
+/** What can stand together behind "links <short name>", each of these alone or with some of the others. */
+const TOGETHER: (keyof Options)[][] = [["json"], ["open"], ["copy", "to-ask"], ["copy", "called"], ["new", "to-ask", "until", "copy"], ["end", "with-questions", "yes"]];
 
 const isALink = (said: string) => /#|%23|:\/\//.test(said);
 /** A short name has only letters and digits in it, and the name of a file ends with a dot and something more. */
@@ -203,10 +241,11 @@ const isAFile = (said: string) => /[./\\]/.test(said) && !isALink(said);
 function isKnown({ word, behind, options }: Typed): boolean {
   if (!Object.hasOwn(KNOWN, word)) return false;
   if (word === "link" && behind.length && !options.yes) return false; // what stands behind it says what a yes was for
-  if (word === "links" && Object.keys(options).length && ([options.open, options.copy, options.json].filter(Boolean).length > 1 || (options["to-ask"] && (options.open || options.json)) || behind.length !== (options.json ? 0 : 1))) return false; // one map opens, or one link is copied, and a program gets the whole list
+  const said = Object.keys(options) as (keyof Options)[];
+  if (word === "links" && said.length && (behind.length ? behind.length > 1 || !TOGETHER.some((these) => said.every((option) => these.includes(option)) && (said.includes(these[0]!) || said.join() === "to-ask")) : said.join() !== "json")) return false;
   if (word === "questions" && (options.yes ? !behind.length || !isAtALink(options) : behind.length > 1)) return false; // only what goes to a link needs a yes, and what stands behind it says what it was for
   const { words: [least, most] = [0, 0], options: its = [] } = KNOWN[word]!;
-  return behind.length >= least && behind.length <= most && (Object.keys(options) as (keyof Options)[]).every((option) => its.includes(option));
+  return behind.length >= least && behind.length <= most && said.every((option) => its.includes(option));
 }
 
 const isAtALink = (options: Options) => options["at-the-link"] === true || options.of !== undefined;
@@ -214,14 +253,7 @@ const isAtALink = (options: Options) => options["at-the-link"] === true || optio
 /** What somebody has typed. Nothing, when there is a word with "--" that the wiki doesn't know, or one that says nothing. */
 function typedIn(args: string[]): Typed | null {
   try {
-    const { values, positionals } = parseArgs({
-      args, allowPositionals: true,
-      options: {
-        help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" }, yes: { type: "boolean", short: "y" }, "names-from": { type: "string" }, look: { type: "boolean" }, "with-answers": { type: "boolean" },
-        "without-questions": { type: "boolean" }, "to-try": { type: "boolean" }, "instead-of": { type: "string" }, hub: { type: "string" }, open: { type: "boolean" }, copy: { type: "boolean" }, json: { type: "boolean" },
-        "to-ask": { type: "boolean" }, "at-the-link": { type: "boolean" }, of: { type: "string" },
-      },
-    });
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { ...OPTIONS, help: { type: "boolean", short: "h" }, version: { type: "boolean", short: "v" } } });
     const { help, version, ...options } = values;
     return { word: help ? "help" : version ? "version" : (positionals[0] ?? ""), behind: positionals.slice(1), options };
   } catch {

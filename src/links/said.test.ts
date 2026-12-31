@@ -1,16 +1,18 @@
 // What somebody can count on who asks at a link, and who has sent the map: tried with a hub that breaks off, is older, or belongs to a stranger.
 
-import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { aHub, type Hub } from "../../tests/a-hub.ts";
+import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
 import { atTheLink, type Link, type Mine, newKey, openLink, readLink, type Sent, whatIsMine } from "./index.ts";
-import { asksAt, listName, madeOf, theirs, ticketFor } from "./keys.ts";
-import { byChance, inBytes, KEY, OWN } from "./letters.ts";
+import { madeOf, ownAt, ticketFor } from "./keys.ts";
+import { byChance, fromBase64, inBytes, KEY, OWN } from "./letters.ts";
 import { linkTo } from "./link.ts";
 import { lock, unlock } from "./lock.ts";
+import { MAY } from "./packets.ts";
+import { openBox } from "./ways.ts";
 
 const payments: Sent = { day: "2026-12-30", map: { "map.json": `{ "name": "Payments" }` }, questions: {} };
 const [QUESTION, ANSWER, ANOTHER] = [`{"words":"Who has the last word?"}`, `{"words":"Marta has."}`, `{"words":"And at night?"}`];
+const NOTHING_HERE = "This link opens nothing any more.";
 
 let hub: Hub;
 let own: string;
@@ -27,12 +29,12 @@ const linkIn = (text: string): Link => {
   if ("cannot" in link) throw new Error(link.cannot);
   return link;
 };
-/** Somebody sends a map, and lets people ask at it. */
+/** Somebody sends a map, and lets people ask at it. "sender" is whoever has sent it, in the window in which they have opened it. */
 async function sends(whose = mine) {
   const at = await whose.newAddress();
-  const { link } = await whose.send(at, "Payments", payments, { isNew: true });
-  const toAsk = (await whose.linkToAsk(at))!;
-  return { at, link, toAsk, asks: atTheLink(linkIn(toAsk)), sender: atTheLink(linkIn((await whose.linkToOpen(at)).link)) };
+  const { link } = await whose.send(at, "Payments", payments, { instead: null });
+  const toAsk = (await whose.usualLink(at, true))!;
+  return { at, link: link!, toAsk, asks: atTheLink(linkIn(toAsk)), sender: atTheLink(linkIn((await whose.linkToOpen(at)).link)) };
 }
 /** Says one thing there, and gives the name at which it stands. */
 const says = async (whoever: ReturnType<typeof atTheLink>, text: string, to?: string) => (await whoever.do([to ? { answer: text, to } : { question: text }], []))!.at(-1)!.at;
@@ -41,13 +43,21 @@ const deletes = async (whoever: ReturnType<typeof atTheLink>, question: string, 
 const textsOf = async (asks: ReturnType<typeof atTheLink>) => (await asks.read())?.pieces.map((p) => p.text);
 const counts = async (at: string) => (await mine.look(await mine.all())).get(at)!.asked;
 const isAbout = (_: string, path: string) => path.startsWith("/api/questions/");
+const there = (at: string) => hub.there.get(`maps/${at}`)!;
+/** The key for asking of whoever comes with this link, as they find it in their box. */
+async function keyFor(at: string, link: string) {
+  const { proof, opens } = await madeOf(linkIn(link).secret);
+  const line = there(at).ways.find((way) => way.proof === sha256(proof))!;
+  return (await openBox(at, line.way, line.lock, fromBase64(line.box), opens))!.ask[line.lock]!;
+}
 
 describe("a link to read and ask [system-map: arrows/give-me-a-link, arrows/open-this-link, events/somebody-asks-at-a-link]", () => {
-  test("opens the map, and whoever has it sees what all others have said with it, in the order in which it came", async () => {
-    const { link, toAsk, asks } = await sends();
-    expect(toAsk).toMatch(new RegExp(`^${link}-[1-9A-HJ-NP-Za-km-z]{22}$`));
-    expect(await openLink(linkIn(toAsk))).toEqual(payments);
-    expect(await asks.read()).toEqual({ pieces: [] });
+  test("opens the map, and whoever has it sees what all others have said, in the order in which it came", async () => {
+    const { at, link, toAsk, asks } = await sends();
+    expect(toAsk).toMatch(new RegExp(`^${hub.address}/${at}#[1-9A-HJ-NP-Za-km-z]{22}$`)); // it looks like the one to read, and is another one
+    expect(toAsk).not.toBe(link);
+    expect(await openLink(linkIn(toAsk))).toEqual({ sent: { ...payments, number: 1 }, canAsk: true, canDelete: false });
+    expect(await asks.read()).toEqual({ pieces: [], number: 1 });
     const question = await says(asks, QUESTION);
     const others = atTheLink(linkIn(toAsk));
     await says(others, ANOTHER);
@@ -58,61 +68,54 @@ describe("a link to read and ask [system-map: arrows/give-me-a-link, arrows/open
     expect([pieces[0]!.at, pieces[2]!.at]).toEqual([question, answer]);
   });
 
-  test("is always the same one, until it is thrown away. The next one is another, and the link to read stays", async () => {
-    const { at, link, toAsk, asks } = await sends();
-    await says(asks, QUESTION);
-    await mine.send(at, "Payments, new", { ...payments, day: "2027-01-04" }, { isNew: false });
-    expect([await mine.linkToAsk(at), await textsOf(asks)]).toEqual([toAsk, [QUESTION]]);
-    await mine.throwAway(at);
-    expect([await asks.read(), await counts(at)]).toEqual([null, null]);
-    await expect(says(asks, QUESTION)).rejects.toThrow("Nobody can ask at this map with this link.");
-    expect(await openLink(linkIn(toAsk))).toMatchObject({ day: "2027-01-04" }); // they can still read the map
-    const next = (await mine.linkToAsk(at))!;
-    expect([next === toAsk, next.startsWith(`${link}-`), await mine.linkTo(at)]).toEqual([false, true, link]);
-    expect([await textsOf(atTheLink(linkIn(next))), await asks.read()]).toEqual([[], null]);
-    await mine.throwAway(at);
-    await mine.send(at, "Payments", payments, { isNew: false });
-    expect([toAsk, next]).not.toContain(await mine.linkToAsk(at));
+  test("everybody who may ask at a map sees the same, by whichever link they have come", async () => {
+    const { at, asks } = await sends();
+    const guests = atTheLink(linkIn((await mine.newLink(at, { name: "For the guests", mayAsk: true, until: null }))!));
+    const question = await says(asks, QUESTION);
+    await says(guests, ANSWER, question);
+    for (const who of [asks, guests]) expect(await textsOf(who)).toEqual([QUESTION, ANSWER]);
   });
 
-  test("when throwing it away breaks off, nobody can ask with it as soon as there is a next one", async () => {
+  test("hears with the questions when a newer version of the map stands there", async () => {
     const { at, asks } = await sends();
-    hub.break("before", 3, (method, path) => method === "DELETE" && isAbout(method, path));
-    await expect(mine.throwAway(at)).rejects.toThrow("The hub doesn't answer.");
-    await mine.linkToAsk(at);
+    await says(asks, QUESTION);
+    await mine.send(at, "Payments, new", { ...payments, day: "2027-01-04" }, { instead: 1 });
+    expect(await asks.read()).toMatchObject({ number: 2, pieces: [{ text: QUESTION }] });
+  });
+
+  test("with a link to read nobody can see it, or say something", async () => {
+    const { link, asks } = await sends();
+    await says(asks, QUESTION);
+    expect(await openLink(linkIn(link))).toMatchObject({ canAsk: false, canDelete: false });
+    const reader = atTheLink(linkIn(link));
+    await expect(reader.read()).rejects.toThrow("With this link nobody can see what was asked at this map.");
+    await expect(says(reader, ANOTHER)).rejects.toThrow("With this link nobody can see what was asked at this map.");
+    expect(await textsOf(asks)).toEqual([QUESTION]);
+  });
+
+  test("when it has ended, nobody gets in with it, also in the middle of writing", async () => {
+    const { at, toAsk, asks } = await sends();
+    await says(asks, QUESTION);
+    const { way } = (await mine.links(at)).find((one) => one.link === toAsk)!;
+    await mine.endLink(at, way, { withQuestions: false });
     expect(await asks.read()).toBeNull();
+    await expect(says(asks, ANOTHER)).rejects.toThrow(NOTHING_HERE);
+    expect(await openLink(linkIn(toAsk))).toEqual({ cannot: expect.stringContaining(NOTHING_HERE) });
   });
 
-  test("on another computer with the same key it is the same one", async () => {
-    const { at, toAsk } = await sends();
-    await mine.throwAway(at);
-    const next = await mine.linkToAsk(at);
-    expect(next).not.toBe(toAsk);
-    expect(await whatIsMine(own, { address: hub.address }).linkToAsk(at)).toBe(next);
-  });
-
-  test("goes when the map is taken back", async () => {
-    const { at, asks } = await sends();
-    await says(asks, QUESTION);
-    await mine.takeBack([at]);
-    expect([await asks.read(), hub.asking.size]).toEqual([null, 0]);
-    expect(await mine.linkToAsk(at)).toBeNull();
-  });
-
-  test("a hub that can't keep questions has none, and whoever opens their own map gets the one to read", async () => {
-    const older = await aHub({ older: true });
-    const whose = whatIsMine(own, { address: older.address });
-    const at = await whose.newAddress();
-    const { link } = await whose.send(at, "Payments", payments, { isNew: true });
-    expect([await whose.linkToAsk(at), await whose.linkToOpen(at)]).toEqual([null, { link, canAsk: false }]);
-    expect((await whose.look(await whose.all())).get(at)).toEqual({ is: "as sent", asked: null });
-    await older.close();
-  });
-
-  test("a map that isn't on their list any more can't get one, because nobody knows whether one was thrown away", async () => {
-    const { at, link } = await sends();
-    hub.there.delete(`lists/${(await theirs(own, "lists", await listName(own))).address}`);
-    expect([await mine.linkToAsk(at), await mine.linkToOpen(at)]).toEqual([null, { link, canAsk: false }]);
+  test("when the map gets another key while somebody writes, what they say gets there all the same, and everybody can read it", async () => {
+    const { at, toAsk, asks } = await sends();
+    const before = await says(asks, QUESTION);
+    await mine.newLink(at, { name: "For a day", mayAsk: true, until: null });
+    const { way } = (await mine.links(at)).find(({ name }) => name === "For a day")!;
+    hub.before = async (method, path) => {
+      if (method !== "PUT" || !isAbout(method, path)) return;
+      hub.before = null;
+      await mine.endLink(at, way, { withQuestions: false });
+    };
+    await says(asks, ANSWER, before);
+    expect([there(at).lock, there(at).said.map((s) => s.lock)]).toEqual([2, [1, 2]]);
+    for (const who of [asks, atTheLink(linkIn(toAsk))]) expect(await textsOf(who)).toEqual([QUESTION, ANSWER]);
   });
 
   test("a hub that wants a pass gets it from whoever sends the map, and from nobody who asks", async () => {
@@ -129,36 +132,29 @@ describe("a link to read and ask [system-map: arrows/give-me-a-link, arrows/open
 
 describe("what people say at a link is locked [system-map: parts/links, parts/hub, arrows/keep-this-locked-map]", () => {
   test("the hub gets no key, no word of it, and no link", async () => {
-    const { at, toAsk, asks, sender } = await sends();
+    const { at, link, toAsk, asks, sender } = await sends();
     const question = await says(asks, QUESTION);
     await says(asks, ANSWER, question);
     await asks.read();
     await sender.read();
     await counts(at);
-    const link = linkIn(toAsk);
-    const { opens, proof } = await madeOf(link.asks!);
-    const { deletes } = await asksAt(own, at.slice(0, 7), 0);
+    const secrets = [linkIn(link).secret, linkIn(toAsk).secret, linkIn((await mine.linkToOpen(at)).link).window!];
+    const all16 = [...secrets, await keyFor(at, toAsk), (await ownAt(own, at.slice(0, 7))).opens, (await madeOf(secrets[1]!)).opens];
     for (const { method, path, url, headers, body } of hub.heard) {
       const all = `${method} ${path} ${url} ${JSON.stringify(headers)} ${body.toString("latin1")}`;
-      for (const secret of [own, link.key, link.asks!, opens, "last word", "Marta"]) expect(all).not.toContain(secret);
-      for (const bytes of [inBytes(own, OWN)!, inBytes(link.asks!, KEY)!, inBytes(opens, KEY)!]) expect(body.includes(Buffer.from(bytes))).toBe(false);
+      for (const secret of [own, ...all16, "last word", "Marta"]) expect(all).not.toContain(secret);
+      for (const bytes of [inBytes(own, OWN)!, ...all16.map((secret) => inBytes(secret, KEY)!)]) expect(body.includes(Buffer.from(bytes))).toBe(false);
     }
-    const hashOf = (text: string) => createHash("sha256").update(text).digest("hex");
-    expect(hub.asking.get(`maps/${at}`)).toMatchObject({ asks: hashOf(proof), deletes: hashOf(deletes) });
-  });
-
-  test("with the link to read nobody can see it, or say something", async () => {
-    const { link, asks } = await sends();
-    await says(asks, QUESTION);
-    expect(linkIn(link)).not.toHaveProperty("asks");
-    expect(() => atTheLink(linkIn(link))).toThrow("With this link nobody can ask.");
+    const proofs = [(await madeOf(secrets[0]!)).proof, (await madeOf(secrets[1]!)).proof, (await ownAt(own, at.slice(0, 7))).proof];
+    expect(there(at).ways.map((way) => way.proof)).toEqual(expect.arrayContaining(proofs.map(sha256))); // it keeps only a hash of what they show
+    expect(JSON.stringify(there(at).ways)).not.toContain(proofs[0]);
   });
 
   test("an answer opens only under its question, and nothing opens in another place", async () => {
     const { at, asks } = await sends();
     const [one, two] = [await says(asks, QUESTION), await says(asks, ANOTHER)];
     await says(asks, ANSWER, one);
-    const { said } = hub.asking.get(`maps/${at}`)!;
+    const { said } = there(at);
     said[2]!.at = said[2]!.at.replace(one, two); // a hub that wants somebody to seem to have said yes to something else
     expect(await textsOf(asks)).toEqual([QUESTION, ANOTHER, null]);
     [said[0]!.locked, said[1]!.locked] = [said[1]!.locked, said[0]!.locked];
@@ -168,15 +164,15 @@ describe("what people say at a link is locked [system-map: parts/links, parts/hu
   test("what can't be opened hides nothing, and keeps its place, so whoever has sent the map can delete it", async () => {
     const { at, toAsk, asks, sender } = await sends();
     await says(asks, QUESTION);
-    const { opens } = await madeOf(linkIn(toAsk).asks!);
-    const [none, huge] = [byChance(KEY), byChance(KEY)];
-    const { said } = hub.asking.get(`maps/${at}`)!;
-    said.push({ nth: 2, at: none, locked: Buffer.from("not locked at all") }, { nth: 3, at: huge, locked: Buffer.from(await lock("a".repeat(400_000), opens)) });
-    said.push({ nth: 4, at: "../maps", locked: Buffer.from("x") }); // no name of a piece: a hub of a stranger can say anything
-    hub.asking.get(`maps/${at}`)!.last = 4;
-    expect((await asks.read())!.pieces.map((p) => [p.at === none || p.at === huge, p.text])).toEqual([[false, QUESTION], [true, null], [true, null]]);
+    const [none, huge, old] = [byChance(KEY), byChance(KEY), byChance(KEY)];
+    const its = there(at);
+    const { way } = its.said[0]!;
+    its.said.push({ nth: 2, at: none, way, lock: 1, locked: Buffer.from("not locked at all") }, { nth: 3, at: huge, way, lock: 1, locked: Buffer.from(await lock("a".repeat(400_000), await keyFor(at, toAsk), huge)) });
+    its.said.push({ nth: 4, at: old, way, lock: 99, locked: Buffer.from("with a key that nobody has") }, { nth: 5, at: "../maps", way, lock: 1, locked: Buffer.from("x") }); // no name of a piece: a hub of a stranger can say anything
+    its.last = 5;
+    expect((await asks.read())!.pieces.map((p) => [[none, huge, old].includes(p.at), p.text])).toEqual([[false, QUESTION], [true, null], [true, null], [true, null]]);
     expect(await deletes(sender, none, 0)).toBe(true);
-    expect((await asks.read())!.pieces.length).toBe(2);
+    expect((await asks.read())!.pieces.length).toBe(3);
   });
 
   test("several steps are done one after the other, and an answer can go to the question that has just gone there", async () => {
@@ -207,8 +203,8 @@ describe("what people say at a link is locked [system-map: parts/links, parts/hu
     const { at, toAsk, asks } = await sends();
     const question = await says(asks, QUESTION);
     await says(asks, ANSWER, question);
-    const { opens } = await madeOf(linkIn(toAsk).asks!);
-    for (const { at: where, locked } of hub.asking.get(`maps/${at}`)!.said) {
+    const opens = await keyFor(at, toAsk);
+    for (const { at: where, locked } of there(at).said) {
       const bytes = new Uint8Array(locked);
       const key = await crypto.subtle.importKey("raw", inBytes(opens, KEY)!, "AES-GCM", false, ["decrypt"]);
       const packed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(1, 13), additionalData: Buffer.concat([Buffer.of(1), Buffer.from(where)]) }, key, bytes.subarray(13));
@@ -255,21 +251,39 @@ describe("whoever has sent the map [system-map: arrows/this-is-on-the-map-now]",
     expect((await sender.do([{ remove: question, answers: 1 }], pieces))!.map((p) => p.text)).toEqual([ANOTHER]);
   });
 
-  test("what shows that a map is theirs stands only in the link with which they open it themselves", async () => {
-    const { at, toAsk } = await sends();
-    const { link, canAsk } = await mine.linkToOpen(at);
-    const { deletes } = await asksAt(own, at.slice(0, 7), 0);
-    expect([link, canAsk]).toEqual([`${toAsk}~${deletes}`, true]);
-    expect(linkIn(link)).toEqual({ ...linkIn(toAsk), deletes });
-    expect(linkTo(linkIn(link))).toBe(toAsk); // whoever writes the link down again leaves it out
+  test("opens it with a way in of their own, which stands only in the address for their browser, and ends after a week", async () => {
+    const { at, link } = await sends();
+    const { link: opens, canAsk } = await mine.linkToOpen(at);
+    expect(canAsk).toBe(true);
+    const { window, ...usual } = linkIn(opens);
+    expect([linkTo(usual), opens]).toEqual([link, `${link}~${window}`]); // so whoever copies the address afterwards has the link to read
+    expect(await openLink(linkIn(opens))).toEqual({ sent: { ...payments, number: 1 }, canAsk: true, canDelete: true });
+    const today = Math.floor(Date.now() / 86_400_000);
+    const line = there(at).ways.at(-1)!;
+    expect(line).toMatchObject({ kind: "window", may: MAY.read + MAY.ask + MAY.clear, until: today + 7 });
+    line.until = today - 1;
+    expect(await openLink(linkIn(opens))).toEqual({ sent: { ...payments, number: 1 }, canAsk: false, canDelete: false, isOver: true });
+    line.until = today;
+    await mine.endLink(at, (await mine.links(at))[1]!.way, { withQuestions: false }); // with a new key all windows are over
+    expect(await openLink(linkIn(opens))).toMatchObject({ canDelete: false, isOver: true });
   });
 
-  test("the list says how many links were thrown away, and an older version leaves that as it is", async () => {
-    const { at } = await sends();
-    await mine.throwAway(at);
-    const { address, key } = await theirs(own, "lists", await listName(own));
-    const its = await unlock(new Uint8Array(hub.there.get(`lists/${address}`)!.locked), key);
-    expect(JSON.parse("text" in its ? its.text : "")).toMatchObject({ maps: [{ address: at, thrownAway: 1 }] });
+  test("what they say in such a window is said by them, and isn't new to them", async () => {
+    const { at, sender } = await sends();
+    await says(sender, QUESTION);
+    expect(await counts(at)).toEqual({ questions: 1, fresh: 0 });
+    expect(there(at).said[0]!.way).toBe(there(at).ways.find((way) => way.kind === "owner")!.way);
+  });
+
+  test("can do the same with their own key, without a window", async () => {
+    const { at, asks } = await sends();
+    const question = await says(asks, QUESTION);
+    hub.heard.length = 0;
+    const theirs = await mine.questionsAt(at);
+    await says(theirs, ANSWER, question);
+    expect(await theirs.read()).toMatchObject({ seen: 0, pieces: [{ text: QUESTION }, { text: ANSWER }] });
+    expect(await deletes(theirs, question, 1)).toBe(true);
+    expect(hub.heard.every(({ path }) => path.startsWith("/api/questions/"))).toBe(true);
   });
 });
 
@@ -325,8 +339,10 @@ describe("whoever has asked something [system-map: arrows/here-is-my-question, a
     await says(reader!, ANSWER, question);
     expect(await textsOf(reader!)).toEqual([QUESTION, ANSWER]);
     expect(await deletes(sender!, question, 1)).toBe(true);
-    for (const who of [sender!, reader!]) await expect(says(who, QUESTION)).rejects.toThrow("nobody needs a key for this");
+    await expect(says(reader!, QUESTION)).rejects.toThrow("nobody needs a key for this");
     expect(await textsOf(asks)).toEqual([]);
+    await says(sender!, QUESTION); // whoever has sent the map can delete everything anyway
+    expect(hub.heard.at(-1)!.headers).not.toHaveProperty("hub-takes-back");
   });
 });
 
@@ -348,7 +364,7 @@ describe("the line breaks", () => {
       const hers = await says(marta, ANOTHER);
       once();
       expect([how, await deletes(marta, hers, 0)]).toEqual([how, true]);
-      expect([how, await textsOf(asks), hub.asking.get(`maps/${at}`)!.last]).toEqual([how, [], 3]);
+      expect([how, await textsOf(asks), there(at).last]).toEqual([how, [], 3]);
     }
   });
 
@@ -359,9 +375,9 @@ describe("the line breaks", () => {
     expect(await textsOf(asks)).toEqual([]);
   });
 
-  test("whoever only wants to open their own map can do that, also when nobody can ask right now", async () => {
+  test("whoever only wants to open their own map can do that, also when the hub takes nothing right now", async () => {
     const { at, link } = await sends();
-    hub.answers = { status: 429, type: "application/json", body: `{"cannot":"That was a lot in a short time."}`, to: isAbout };
+    hub.answers = { status: 503, type: "application/json", body: `{"cannot":"The hub takes nothing for now."}`, to: (method) => method === "PUT" };
     expect(await mine.linkToOpen(at)).toEqual({ link, canAsk: false });
   });
 });
@@ -382,24 +398,8 @@ describe("what the hub says no with is said on", () => {
   test("and in one, a piece that makes no sense hides no other", async () => {
     const { asks } = await sends();
     const [name, other] = [byChance(KEY), byChance(KEY)];
-    const body = JSON.stringify({ said: [null, "x", { nth: 1, at: name }, { nth: "2", at: name, locked: "" }, { nth: 3, at: name, locked: "%%%" }, { nth: 4, at: other, locked: "" }] });
-    hub.answers = { status: 200, body, type: "application/json", to: isAbout };
-    expect(await asks.read()).toEqual({ pieces: [{ nth: 3, at: name, text: null }, { nth: 4, at: other, text: null }] });
-  });
-});
-
-describe("a link to ask as somebody pastes it", () => {
-  const [address, key, asks, deletes] = ["6Tn4GkBybTYQUi2Vr2ZREa", "4hA3gDjHv5HPTZp6xE1aLT", "PhNBmk2vAVNU3AbWKavfGF", "GZQ4TcnfgEUE7iwUsc1iCaQhLG83tAPahK27DEau4jcW"];
-  const good = { hub: "https://systemmapwiki.me", address, key, asks };
-  const its = linkTo(good);
-  test("is understood, and as mails and chats change it on its way", () => {
-    expect(its).toBe(`https://systemmapwiki.me/${address}#${key}-${asks}`);
-    for (const pasted of [its, `${its}/arrows/save-this?inside=page`, `${its}.`, `(${its})`, its.replace("#", "/?from=chat#"), its.replace("#", "%23"), `Here: ${its}\r\n\r\nAnna`]) expect([pasted, readLink(pasted)]).toEqual([pasted, good]);
-    expect(readLink(`${its}~${deletes}/arrows/save-this`)).toEqual({ ...good, deletes });
-    expect(readLink(`${its}~${deletes.slice(1)}`)).toEqual(good);
-  });
-  test("without the last part it is the link to read, and with half of it, it isn't complete", () => {
-    for (const read of [`https://systemmapwiki.me/${address}#${key}`, `https://systemmapwiki.me/${address}#${key}- the map`, `https://systemmapwiki.me/${address}#${key}-`]) expect([read, readLink(read)]).toEqual([read, { hub: good.hub, address, key }]);
-    for (const half of [its.slice(0, -1), `${its}x`, `https://systemmapwiki.me/${address}#${key}-0${asks.slice(1)}`]) expect([half, readLink(half)]).toEqual([half, { cannot: "This link isn't complete. A part of what stands behind the - is missing. Ask for the whole link again." }]);
+    const said = [null, "x", { nth: 1, at: name }, { nth: "2", at: name, lock: 1, locked: "" }, { nth: 3, at: name, lock: 1, locked: "%%%" }, { nth: 4, at: other, lock: 1, locked: "" }, { nth: 5, at: other, locked: "" }];
+    hub.answers = { status: 200, body: JSON.stringify({ said, number: 1, lock: 1, way: name, box: "%%%" }), type: "application/json", to: isAbout };
+    expect(await asks.read()).toEqual({ number: 1, pieces: [{ nth: 3, at: name, text: null }, { nth: 4, at: other, text: null }] });
   });
 });

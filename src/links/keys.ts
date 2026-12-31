@@ -1,5 +1,6 @@
-// Whose is it? From somebody's own key comes all that they need for one place in the hub: its address, the key that opens what stands there, and the
-// proof that it is theirs. docs/links.md says how, so that somebody else can do it too. None of this may ever change: every link would be another one.
+// Whose is it? From somebody's own key comes all that they need for one place in the hub: its address, the proof that it is theirs, and a key. And from the
+// secret in a link comes what somebody needs who has got it. docs/links.md says how, so that somebody else can do it too. None of this may ever change: every
+// link would be another one.
 
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
 import { sha256, utf8 } from "./lock.ts";
@@ -9,7 +10,7 @@ export type Kind = "maps" | "lists";
 
 export type Theirs = {
   address: string;
-  /** It stands in the link, and opens what stands at this address. */
+  /** It opens the list of what somebody has sent. Of a map it is the secret in its first link, when it was sent before there was a list of who gets in. */
   key: string;
   /** Whoever has it may change what stands at this address. The hub gets it, and it is good for nothing else. */
   proof: string;
@@ -19,7 +20,7 @@ export type Theirs = {
 export const SHORT = 7;
 const BEHIND = 15; // together they are as long as sixteen bytes in letters, and a link still fits into one line of a mail
 
-/** Another key for every purpose, made from somebody's own one (HKDF), or from the one for asking. None of them tells anything about that one, or about another. */
+/** Another key for every purpose, made from somebody's own one (HKDF), or from one that is as long as the secret in a link. None of them tells anything about that one, or about another. */
 async function madeFrom(key: string, what: string, size: number, itsSize = OWN): Promise<string> {
   const its = inBytes(key, itsSize);
   if (!its) throw new Error("This is no key of System Map Wiki.");
@@ -33,16 +34,15 @@ export async function theirs(own: string, kind: Kind, name: string): Promise<The
   return { address: name + inLetters(await sha256(utf8(name + proof))).slice(-BEHIND), key, proof };
 }
 
-/**
- * For asking at a map of theirs: the key that stands in the link to ask, and the proof with which only they delete what was asked. "nth" says how many
- * links to ask they have thrown away before, so the next one is another.
- */
-export const asksAt = async (own: string, name: string, nth: number): Promise<{ asks: string; deletes: string }> => ({
-  asks: await madeFrom(own, `asks at maps/${name}/${nth}`, KEY),
-  deletes: await madeFrom(own, `deletes at maps/${name}/${nth}`, OWN),
-});
-/** What everybody makes who has a link to ask: the key for what people say there, and the proof that they have this link. */
-export const madeOf = async (asks: string): Promise<{ opens: string; proof: string }> => ({ opens: await madeFrom(asks, "opens questions", KEY, KEY), proof: await madeFrom(asks, "asks", OWN, KEY) });
+/** With what somebody comes to a map: the proof that they show at the hub, and the key that opens their box. In that one lie the keys of the map. */
+export type Shows = { proof: string; opens: string };
+/** Everybody makes this who has a link, from the secret in it. */
+export const madeOf = async (secret: string): Promise<Shows> => ({ proof: await madeFrom(secret, "comes in", OWN, KEY), opens: await madeFrom(secret, "opens the box", KEY, KEY) });
+/** And whoever has sent the map comes with their own key. "name" is the short name of the map. */
+export const ownAt = async (own: string, name: string): Promise<Shows> => ({ proof: (await theirs(own, "maps", name)).proof, opens: await madeFrom(own, `opens my box at maps/${name}`, KEY) });
+
+/** On a card stands what a way in is, for whoever looks after the list. This opens all cards that were written by one of them, and "list" is the key of the whole list. */
+export const opensCards = (list: string, by: string): Promise<string> => madeFrom(list, `opens the cards of ${by}`, KEY, KEY);
 
 /**
  * The ticket for one question at a link: whoever has asked it takes it back with that. "own" is a key of theirs, wherever they have asked, and "question" the

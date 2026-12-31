@@ -33,7 +33,7 @@ export function Questions() {
                   what would change. Where nobody has decided, the question stays.
                 </p>
               )}
-              {i === 1 && link?.isTheirs && link.is === "open" && <p className="quiet">When the map has the answer, send the new version to the same link. Then delete the question.</p>}
+              {i === 1 && link?.isTheirs && link.is === "open" && <p className="quiet">When the map has the answer, send the new version. Then delete the question.</p>}
               <ul className="all">
                 {of.map((q) => (
                   <li key={q.id}>
@@ -53,7 +53,7 @@ export function Questions() {
       {link && link.unread > 0 && (
         <p className="quiet unread">
           {some(link.unread, "thing")} that somebody has put here can't be read: this page doesn't know how {link.unread === 1 ? "it is" : "they are"} written.
-          {link.isTheirs && " When somebody fills this place with nonsense, throw away the link with which people can ask, and give them a new one."}
+          {link.isTheirs && " When somebody fills this place with nonsense, end the link that they have. What was asked with it can go at the same time."}
         </p>
       )}
     </nav>

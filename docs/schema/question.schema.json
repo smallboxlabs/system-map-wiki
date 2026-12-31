@@ -18,6 +18,11 @@
       "type": "string",
       "description": "On which day, such as 2026-12-30."
     },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "At a link: which version of the map they had in front of them."
+    },
     "words": {
       "type": "string",
       "description": "What they have typed."
@@ -35,6 +40,11 @@
           "day": {
             "type": "string",
             "description": "On which day."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "At a link: which version of the map they had in front of them."
           },
           "words": {
             "type": "string",

@@ -7,7 +7,7 @@ import { onDisk, type Texts, textsIn } from "./texts.ts";
 
 export type { Change } from "./keep.ts";
 export { handedOver, oneFile };
-export { type KeyFile, keyFileIn, type LinkFile, linkFileIn, ticketsFileIn } from "./own-key.ts";
+export { type KeyFile, keyFileIn, type LinkFile, linkFileIn, type Remembered, rememberedIn, ticketsFileIn } from "./own-key.ts";
 export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
 export type { Texts } from "./texts.ts";
 
@@ -24,7 +24,7 @@ export type Files = {
   keep<Made extends { change: Change } | { cannot: string }>(make: (now: OnTheDisk) => Made): Promise<Made>;
   /** The address that this project's map has in the hub, when it was sent there. It stands beside the questions, so git passes it over. */
   address(): Promise<string | null>;
-  /** Which version of it was sent from here last, or brought here. Null, when nobody knows. */
+  /** Which version of it was sent from here last, or brought here: its number, or for one from before there were numbers a longer name. Null, when nobody knows. */
   version(): Promise<string | null>;
   /** The file in which it stands. */
   addressStands: string;

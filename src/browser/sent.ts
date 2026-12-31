@@ -1,11 +1,11 @@
-// A map that somebody has sent. This page stands on the hub then, and its address is the link: it gets the locked map there, once, and opens it here,
-// in the browser. The key stands behind the #, and no browser sends that part to anybody.
+// A map that somebody has sent. This page stands on the hub then, and its address is the link: it gets the locked map there, and opens it here, in the
+// browser. The secret stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { HALF, type Link, linkTo, NO_KEY, openLink, readLink, type Sent, wasOpened } from "../links/index.ts";
+import { type Link, linkTo, NO_KEY, readLink, type Sent } from "../links/index.ts";
 import { atThisLink } from "./at-this-link.ts";
 import type { Beside } from "./beside.ts";
-import { keepProof, proofHere, rememberNothing } from "./remembered.ts";
+import { keepWindow, windowHere } from "./remembered.ts";
 import type { Now, Wiki } from "./server.ts";
 import { useThisPage } from "./this-page.ts";
 
@@ -14,22 +14,22 @@ if (window.location.pathname.includes("%23")) window.location.replace(window.loc
 
 const inTheAddress = readLink(window.location.href);
 const link = "cannot" in inTheAddress ? null : inThisWindow(inTheAddress);
+const noLink = "cannot" in inTheAddress ? inTheAddress.cannot : "";
 
 /** Does this page stand on the hub, and has somebody sent this map? Then nobody can change it. */
-export const IS_SENT: boolean = link !== null || ("cannot" in inTheAddress && [NO_KEY, HALF].includes(inTheAddress.cannot));
+export const IS_SENT: boolean = link !== null || noLink === NO_KEY;
 /** What every address on this page begins with. */
 export const BEFORE = link ? new URL(linkTo(link)).hash : "#";
-if (IS_SENT && !link?.asks) rememberNothing();
 
-/** Whoever opens a map of their own comes with the proof to delete. It goes out of the address at once, so nobody passes it on with that, and only this window remembers it. */
+/** Whoever opens a map of their own comes with one more secret. It goes out of the address at once, so nobody passes it on, and only this window remembers it. */
 function inThisWindow(its: Link): Link {
-  if (!its.asks) return its;
-  const deletes = its.deletes ?? proofHere(its);
-  if (its.deletes) {
-    keepProof(its, its.deletes);
-    window.history.replaceState(window.history.state, "", window.location.href.replace(`~${its.deletes}`, ""));
+  if (its.window) {
+    keepWindow(its, its.window);
+    window.history.replaceState(window.history.state, "", window.location.href.replace(`~${its.window}`, ""));
+    return its;
   }
-  return { ...its, ...(deletes && { deletes }) };
+  const opened = windowHere(its);
+  return { ...its, ...(opened && { window: opened }) };
 }
 
 // Every link on this page has the key in it, and a browser puts it into whatever somebody pastes or drags. So only the words go along
@@ -43,25 +43,20 @@ if (IS_SENT) {
 
 export function useSent(): Wiki {
   const { now, newest, tell, ways } = useThisPage();
-  const [there] = useState(() => (link?.asks ? atThisLink(link, getIt, tell) : null)); // with a link to read, nothing comes after the map
+  const [there] = useState(() => (link ? atThisLink(link, readBeside, tell) : null));
   useEffect(() => {
-    if (!there) return void getIt().then(tell);
+    if (!there) return tell({ trouble: noLink });
     void there.look();
     return whenBack(() => void there.look());
   }, []);
   const [isOpen, its] = [now.all !== null, now.all?.link];
   useEffect(() => {
-    if (isOpen && link) return whenSeen(() => void wasOpened(link));
+    if (isOpen && there) return whenSeen(there.wasOpened);
   }, [isOpen]);
   useEffect(() => {
     if (its?.is === "open") return whenSeen(() => there!.saw(its.last));
   }, [its?.is, its?.last]);
-  return { ...now, askNow: async () => (await there?.look(), newest()), ways: there?.ways ?? ways };
-}
-
-async function getIt(): Promise<Now> {
-  const sent = "cannot" in inTheAddress ? inTheAddress : await openLink(inTheAddress);
-  return "cannot" in sent ? { all: null, trouble: sent.cannot } : readBeside(sent);
+  return { ...now, askNow: async () => (await there?.look(), newest()), ways: there && its ? there.ways : ways };
 }
 
 const PATIENCE = 30_000; // a large map takes four seconds on a computer, and a phone can be six times slower
@@ -79,7 +74,7 @@ export const readBeside = (sent: Sent): Promise<Now> =>
       done(now);
     };
     const timer = setTimeout(() => end({ all: null, trouble: TOO_LONG }), PATIENCE);
-    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day, toTry: sent.toTry === true, link: null }, trouble: "" }));
+    reader.addEventListener("message", ({ data }: MessageEvent<Beside>) => end({ all: { ...data, shared: false, you: "", sent: sent.day, number: sent.number ?? null, toTry: sent.toTry === true, link: null }, trouble: "" }));
     reader.addEventListener("error", (e) => end({ all: null, trouble: e.message ? NOT_READABLE : HALF_THERE })); // a browser gives a reason when it has begun, and none when it couldn't
     reader.postMessage(sent);
   });

@@ -34,16 +34,19 @@ export function Asked({ of, doing }: { of: readonly Question[]; doing: Doing }) 
 }
 
 const CAME_ALONG = "This question came along with the map, so it stays here until you send the map again without it.";
+const WHO_DELETES = "When the map has the answer, whoever has sent it deletes this question.";
 
 const inARow = (names: string[]) => [names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" or ");
 
 function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing }) {
   const here = useHere();
-  const { map, questions, ways, link, isMine } = here;
+  const { map, questions, ways, link, number, isMine } = here;
   const isAlong = link?.along.has(q.id) === true;
   const first = inShort(q.words);
   const more = q.words.startsWith(first) ? q.words.slice(first.length).trim() : q.words; // what stands above already isn't said twice, when the words begin with it
   const isThere = questions.some((x) => x.id === q.id);
+  const isOlder = [q, ...q.answers].some(({ version }) => isBefore(version, number));
+  const canTakeBack = link !== null && !link.isTheirs && !isAlong && isMine(q);
   return (
     <div id={q.id} className="one" role="group" aria-label={first} tabIndex={-1}>
       <h4>
@@ -60,14 +63,16 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
           {q.answers.map((a, i) => (
             <Said key={i} id={answerAt(q.id, i + 1)} by={a} />
           ))}
+          {isOlder && <p className="quiet">{`This is version ${number} by now.`}</p>}
           {!isThere ? (
-            <TooLate isShut={link?.is === "shut"} words={doing.typed.words(q.id)} onTaken={() => doing.typed.onWords(q.id, "")} />
+            <TooLate words={doing.typed.words(q.id)} onTaken={() => doing.typed.onWords(q.id, "")} />
           ) : (
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
               {ways && (canAsk(here) || doing.typed.words(q.id)) && <Reply q={q} ways={ways} doing={doing} />}
               {ways && (!link || link.isTheirs) && (isAlong ? <p className="quiet">{CAME_ALONG}</p> : <Away q={q} says={deleting(q)} ways={ways} doing={doing} />)}
-              {ways && link && !link.isTheirs && !isAlong && isMine(q) && <Away q={q} says={q.answers.length ? null : TAKING_BACK} ways={ways} doing={doing} />}
+              {ways && canTakeBack && <Away q={q} says={q.answers.length ? null : TAKING_BACK} ways={ways} doing={doing} />}
+              {link && !link.isTheirs && !isAlong && !canTakeBack && q.answers.length > 0 && <p className="quiet">{WHO_DELETES}</p>}
             </>
           )}
         </>
@@ -79,15 +84,22 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
 /** The place of an answer on the page. */
 export const answerAt = (question: string, nth: number) => `${question}.${nth}`;
 
-/** Who said it, on which day, and the words as they were typed. */
-const Said = ({ id, by: { who, day, words } }: { id?: string; by: Answer }) => (
-  <div id={id} className={id ? "said answer" : "said"} tabIndex={-1}>
-    <p className="by">
-      <b>{who}</b>, <time dateTime={day}>{dayInWords(day)}</time>
-    </p>
-    {words && <p className="words">{words}</p>}
-  </div>
-);
+/** Had they an older version of the map in front of them than the one that stands here now? */
+const isBefore = (version: number | undefined, number: number | null): boolean => version !== undefined && number !== null && version < number;
+
+/** Who said it, on which day, about which version when that was an older one, and the words as they were typed. */
+function Said({ id, by: { who, day, version, words } }: { id?: string; by: Answer }) {
+  const { number } = useHere();
+  return (
+    <div id={id} className={id ? "said answer" : "said"} tabIndex={-1}>
+      <p className="by">
+        <b>{who}</b>, <time dateTime={day}>{dayInWords(day)}</time>
+        {isBefore(version, number) && `, about version ${version}`}
+      </p>
+      {words && <p className="words">{words}</p>}
+    </div>
+  );
+}
 
 const Reply = ({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) => (
   <Field
@@ -103,10 +115,10 @@ const Reply = ({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) =>
   />
 );
 
-/** Somebody has deleted the question while an answer was being typed, or thrown away the link to ask, and all questions with it. The words stay until they are taken away. */
-const TooLate = ({ isShut, words, onTaken }: { isShut: boolean; words: string; onTaken: () => void }) => (
+/** Somebody has deleted the question while an answer was being typed. The words stay until they are taken away. */
+const TooLate = ({ words, onTaken }: { words: string; onTaken: () => void }) => (
   <div className="late" role="alert">
-    <p>{isShut ? "The link to ask was thrown away" : "Somebody has deleted this question"} in the meantime, so your answer can't be saved here. These are your words:</p>
+    <p>Somebody has deleted this question in the meantime, so your answer can't be saved here. These are your words:</p>
     <blockquote className="words">{words}</blockquote>
     <button type="button" className="or" onClick={onTaken}>
       Throw them away

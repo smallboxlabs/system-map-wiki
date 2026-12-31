@@ -57,7 +57,7 @@ describe("what stands at a link [system-map: events/somebody-asks-at-a-link, arr
   });
 
   test("what can't be read hides nothing, and is counted", () => {
-    const broken = [null, "", "{", "[]", "null", "5", {}, { ...text, id: "../x" }, { ...text, id: "a".repeat(200) }, { ...text, at: "claude.md" }, { ...text, words: 5 }, { ...text, words: " " }, { ...text, who: "\u202E" }, { ...text, day: 7 }, { ...text, id: "constructor.json" }, { ...text, day: "yesterday" }, { ...text, day: `2026-12-31${" ".repeat(9)}x` }, { ...text, who: "x".repeat(101) }, { ...text, words: "x".repeat(20_001) }];
+    const broken = [null, "", "{", "[]", "null", "5", {}, { ...text, id: "../x" }, { ...text, id: "a".repeat(200) }, { ...text, at: "claude.md" }, { ...text, words: 5 }, { ...text, words: " " }, { ...text, who: "\u202E" }, { ...text, day: 7 }, { ...text, version: "14" }, { ...text, version: 1.5 }, { ...text, version: 0 }, { ...text, id: "constructor.json" }, { ...text, day: "yesterday" }, { ...text, day: `2026-12-31${" ".repeat(9)}x` }, { ...text, who: "x".repeat(101) }, { ...text, words: "x".repeat(20_001) }];
     for (const one of broken) {
       const its = atALink([came], there([N1, one], [`${N1}/${N3}`, said("Ben", "What?")], [N2, text], [`${N2}/${N4}`, one === null ? null : { who: "Ben" }]));
       expect([one, its.questions.map((q) => [q.words, q.answers.length]), its.unread]).toEqual([one, [["And at night?", 0], ["Who pays?", 1]], { questions: [{ delete: N1, answers: 1 }], answers: 1 }]);
@@ -86,6 +86,15 @@ describe("what somebody does there [system-map: arrows/here-is-my-question, arro
   test("a question goes there with its name, and an answer under its question", () => {
     expect(did(its, { at: "desk", who: " Anna ", words: " Why? " })).toEqual([{ question: { id: "why-7f3b", at: "parts/desk", who: "Anna", day: "2026-12-31", words: "Why?" } }]);
     expect(did(its, { to: text.id, who: "Anna", words: "I am." })).toEqual([{ answer: said("Anna", "I am."), to: N1 }]);
+  });
+
+  test("both of them say which version of the map somebody had in front of them, and a question that came along doesn't get one", () => {
+    const steps = (deed: Deed) => (stepsFor(map, its, deed, { ...when, version: 14 }) as { steps: Record<string, string>[] }).steps.map((step) => JSON.parse(Object.values(step)[0]!));
+    expect(steps({ at: "desk", who: "Anna", words: "Why?" })).toEqual([{ id: "why-7f3b", at: "parts/desk", who: "Anna", day: "2026-12-31", version: 14, words: "Why?" }]);
+    expect(steps({ to: text.id, who: "Anna", words: "I am." })).toEqual([{ ...said("Anna", "I am."), version: 14 }]);
+    expect(steps({ to: came.id, who: "Anna", words: "The guest." })).toEqual([copyOf(came), { ...said("Anna", "The guest."), version: 14 }]);
+    const read = atALink([came], there([N1, { ...text, version: 13 }], [`${N1}/${N2}`, { ...said("Ben", "Nobody."), version: 14 }])).questions;
+    expect(read.map((q) => [q.version, ...q.answers.map((a) => a.version)])).toEqual([[13, 14], [undefined, undefined]]);
   });
 
   test("before the first answer to one that came along, a copy of it goes there. It is the same one then", () => {
