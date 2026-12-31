@@ -7,7 +7,7 @@
 import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register } from "claude-code";
 import type { AnotherSpareKey, ItsLink, Menu, OnItsList, SentMap } from "../types";
-import { aboutTheNext, BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, ME, OPEN_MINE, pageOf } from "./pages.ts";
+import { BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, ME, OPEN_MINE, pageOf } from "./pages.ts";
 
 const APP = ["npx", "-y", "--prefix", ".", "system-map-wiki@0.2.0"];
 const WINDOW = { component: "Pane", requestId: "maps" } as const;
@@ -20,7 +20,7 @@ const [SHORT, ID] = [/^[1-9A-HJ-NP-Za-km-z]{7}$/, /^[1-9A-HJ-NP-Za-km-z]{22}$/];
 /** Signs that a terminal draws twice as wide as a letter. */
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
 
-const EMPTY: Menu = { maps: [], hasLooked: false, from: 0, its: "", page: "", links: null, link: "", on: null, person: "", behindFrom: 0, name: "", at: "", says: "" };
+const EMPTY: Menu = { maps: [], hasLooked: false, next: null, from: 0, its: "", page: "", links: null, link: "", on: null, person: "", behindFrom: 0, name: "", at: "", says: "" };
 const menu = atom({ plugin: "system-map", key: "menu" } as const, EMPTY);
 /** What this session remembers can be from an older version of this menu. */
 const now = async ($: EngineInterface): Promise<Menu> => ({ ...EMPTY, ...(await read($, menu)) });
@@ -29,8 +29,10 @@ const change = ($: EngineInterface, how: (now: Menu) => Partial<Menu>) => update
 // Whoever has waited and finds a higher number says nothing any more, and closes nothing: somebody has chosen something else since then.
 let turn = 0;
 let looks = 0;
-/** What can be chosen right now, line by line, so a digit does what it stands beside. */
+/** What can be chosen right now, line by line. */
 let lines: readonly string[] = [];
+/** And what each digit chooses, so it does what it stands beside. */
+let numbered: readonly string[] = [];
 /** What stands in the field for a name, and whether the keys go there. Then a digit is only a digit. */
 let typed = "";
 let isTyping = false;
@@ -57,7 +59,7 @@ function why(error: unknown): string {
 
 function mapsIn(says: string): Partial<Menu> {
   const { maps, next } = JSON.parse(says) as { maps: SentMap[]; next?: AnotherSpareKey | null };
-  return { maps: maps.filter(({ short }) => SHORT.test(short)), hasLooked: true, says: next ? aboutTheNext(next) : "" };
+  return { maps: maps.filter(({ short }) => SHORT.test(short)), hasLooked: true, next: next ?? null, says: "" };
 }
 const linksIn = (says: string): Partial<Menu> => ({ links: (JSON.parse(says) as { links: ItsLink[] }).links.filter(({ id }) => ID.test(id)) });
 function peopleIn(says: string): Partial<Menu> {
@@ -155,7 +157,7 @@ async function make($: EngineInterface, name: string): Promise<void> {
 /** Where more stand in a list than fit. After the last ones come the first ones again. */
 function nextOnes(now: Menu): Partial<Menu> {
   const all = pageOf(now).lines.length;
-  const [from, shown] = [now.its ? now.behindFrom : now.from, lines.length - 1];
+  const [from, shown] = [now.its ? now.behindFrom : now.from, lines.indexOf("more")];
   const next = from + shown < all ? from + shown : 0;
   return now.its ? { behindFrom: next } : { from: next };
 }
@@ -204,8 +206,8 @@ export const register: Register = (on) => {
 
   on("command.run", { command: "maps" }, async ($) => {
     turn += 1;
-    await change($, ({ maps, hasLooked }) => ({ ...EMPTY, maps, hasLooked, says: maps.length || hasLooked ? "" : "Looking for your maps ..." }));
-    await $.ui.open({ id: WINDOW.requestId, title: "Your maps", focus: true, closeOnEscape: true, rows: 17, columns: 64 });
+    await change($, ({ maps, hasLooked, next }) => ({ ...EMPTY, maps, hasLooked, next, says: maps.length || hasLooked ? "" : "Looking for your maps ..." }));
+    await $.ui.open({ id: WINDOW.requestId, title: "Your maps", focus: true, closeOnEscape: true, rows: 18, columns: 64 });
     void look($);
     return {};
   });
@@ -225,8 +227,8 @@ export const register: Register = (on) => {
   // A number that stands beside nothing does nothing. Otherwise it would land in the line where somebody writes to Claude.
   on("ui.key", { ...WINDOW, key: DIGITS }, ($, e, next) => {
     if (isTyping) return next(e);
-    const key = lines[Number(e.key) - 1];
-    if (key && key !== "more") void choose($, key);
+    const key = numbered[Number(e.key) - 1];
+    if (key) void choose($, key);
     return {};
   });
 
@@ -251,7 +253,7 @@ export const register: Register = (on) => {
     const page = pageOf(its);
     isTyping = page.field !== undefined && at === FIELD;
     if (!page.lines.length) {
-      lines = [];
+      lines = numbered = [];
       return (
         <Box flexDirection="column">
           <Text bold wrap="truncate">{page.title}</Text>
@@ -264,7 +266,8 @@ export const register: Register = (on) => {
 
     const enter = e.viewport?.isFullscreen === false ? "enter" : "enter or click"; // Claude Code hears the mouse only in full screen
     const keys = isTyping ? "\u2193 to go back" : isFocused ? `\u2191/\u2193 to navigate \u00b7 ${enter} to ${page.keys}` : "/maps to choose one";
-    const last = says || `${keys} \u00b7 esc to cancel`;
+    const theirKeys = `${keys} \u00b7 esc to cancel`;
+    const last = says || theirKeys;
     /** The engine draws a bar in front of the line that has the keys. The arrow stands on it, as in all lists of Claude Code. */
     const arrow = (key: string) => isFocused && at === key && <Box position="absolute" left={0} top={0}><Text color="suggestion">{">"}</Text></Box>;
     const color = (key: string) => (isFocused && at === key ? { color: "suggestion" } : {});
@@ -273,7 +276,7 @@ export const register: Register = (on) => {
     const room = scroll.bodyRows - (page.field ? 1 : 0) - page.lines.reduce((sum, line) => sum + linesOf(line.says, bodyColumns - 5), 0);
     const isTooHigh = !page.field && !page.isAsking && room < (says ? linesOf(says, bodyColumns) : 0);
     if (!page.isList && !isTooHigh) {
-      lines = page.lines.map(({ key }) => key);
+      lines = numbered = page.lines.map(({ key }) => key);
       // A third of a terminal isn't much. The empty lines go first. Then it is more important what a yes means than which keys there are.
       const [title, words, theKeys] = [["title", 1], ["words", linesOf(page.words, bodyColumns)], ["keys", linesOf(last, bodyColumns)]] as const;
       const fits = whatFits(room, [...(says ? [theKeys, title, words] : page.isAsking ? [title, words, theKeys] : [title, theKeys, words]), ["space", 2]]);
@@ -305,53 +308,65 @@ export const register: Register = (on) => {
       );
     }
 
-    const besideThem = scroll.bodyRows - 1 - linesOf(last, bodyColumns);
-    const hasKeys = says !== "" || besideThem > 1; // where there is hardly any room, the lines are more important than which keys there are
-    const { fit, isAiry } = fitting(page.lines.length, hasKeys ? besideThem : scroll.bodyRows - 1);
+    // Where there is hardly any room, some maps and the way to the next ones are more important than which keys there are. That these are their maps they know.
+    const { below, notice = "" } = page;
+    const least = Math.min(page.lines.length, below ? 4 : 2);
+    const theirs = scroll.bodyRows - (below ? 1 : 0) - (says ? linesOf(says, bodyColumns) : 0);
+    const isWhole = theirs - linesOf(notice, bodyColumns) >= least;
+    const left = theirs - (!notice ? 0 : isWhole ? linesOf(notice, bodyColumns) : 1);
+    const [title, theKeys] = [["title", 1], ["keys", says ? 0 : linesOf(theirKeys, bodyColumns)]] as const;
+    const around = below ? [theKeys, title] : [title, theKeys];
+    const fits = whatFits(left - least, around);
+    const { fit, isAiry } = fitting(page.lines.length, left - around.reduce((sum, [what, lines]) => sum + (fits(what) ? lines : 0), 0));
     const from = its.its ? its.behindFrom : its.from;
     const shown = page.lines.slice(from, from + fit);
     const isMore = page.lines.length > fit;
-    lines = [...shown.map(({ key }) => key), ...(isMore ? ["more"] : [])];
+    const isNumbered = below && shown.length < DIGITS.length;
+    lines = [...shown.map(({ key }) => key), ...(isMore ? ["more"] : []), ...(below ? [below.key] : [])];
+    numbered = [...shown.map(({ key }) => key), ...(isNumbered ? [below.key] : [])];
     const more = from + fit >= page.lines.length ? "The first ones again" : !its.its ? "More maps" : its.page === "links" ? "More links" : "More";
-    const widest = (words: (line: Line) => string) => Math.max(0, ...shown.map((line) => (line.isAlone ? 0 : widthOf(words(line)))));
+    const widest = (words: (line: Line) => string) => Math.max(...shown.map((line) => widthOf(words(line))));
     const wideness = bodyColumns - 11; // the number stands in front of the name, and the sign at the end
     const [names, besides] = [widest((line) => line.says), widest(({ beside = "" }) => beside)];
     const days = besides && wideness - besides - 3 >= Math.min(names, 30) ? besides + 3 : 0; // in a narrow window they stand only behind the line
     const wide = Math.min(names, wideness - days);
+    const lineBelow = (key: string, sign: string, line: string) => (
+      <Box key={`at ${key}`}>
+        <Button key={key} plain label={line} onPress={() => void choose($, key)}>
+          <Box>
+            <Text dimColor>{sign}</Text>
+            <Box width={bodyColumns - 6}><Text {...color(key)} wrap="truncate">{line}</Text></Box>
+          </Box>
+        </Button>
+        {arrow(key)}
+      </Box>
+    );
     return (
       <Box flexDirection="column">
-        <Text bold wrap="truncate">{page.title}</Text>
+        {fits("title") && <Text bold wrap="truncate">{page.title}</Text>}
         {isAiry && <Text dimColor wrap="truncate">{page.words}</Text>}
         {isAiry && <Text> </Text>}
-        {shown.map(({ key, says: line, beside = "", isNew, isAlone }, i) => (
+        {shown.map(({ key, says: line, beside = "", isNew }, i) => (
           <Box key={`at ${key}`}>
             <Button key={key} plain label={line} {...(i === 0 && { autoFocus: true })} onPress={() => void choose($, key)}>
               <Box>
                 <Text dimColor>{` ${i + 1}.  `}</Text>
-                <Box width={isAlone ? wideness : wide}>
+                <Box width={wide}>
                   <Text {...color(key)} wrap="truncate">{line}</Text>
                 </Box>
-                {days > 0 && !isAlone && <Box width={days}><Text dimColor={!isNew}>{`   ${beside}`}</Text></Box>}
+                {days > 0 && <Box width={days}><Text dimColor={!isNew}>{`   ${beside}`}</Text></Box>}
               </Box>
             </Button>
-            {!its.its && !isAlone && <Text>{"  "}</Text>}
-            {!its.its && !isAlone && <Button key={BEHIND + key} plain dimColor label={` ${LEADS_ON} `} onPress={() => void choose($, BEHIND + key)} />}
+            {!its.its && <Text>{"  "}</Text>}
+            {!its.its && <Button key={BEHIND + key} plain dimColor label={` ${LEADS_ON} `} onPress={() => void choose($, BEHIND + key)} />}
             {arrow(key)}
           </Box>
         ))}
-        {isMore && (
-          <Box key="at more">
-            <Button key="more" plain label={more} onPress={() => void choose($, "more")}>
-              <Box>
-                <Text dimColor>{` ${LEADS_ON}   `}</Text>
-                <Text {...color("more")}>{more}</Text>
-              </Box>
-            </Button>
-            {arrow("more")}
-          </Box>
-        )}
+        {isMore && lineBelow("more", ` ${LEADS_ON}   `, more)}
+        {below && lineBelow(below.key, isNumbered ? ` ${shown.length + 1}.  ` : "     ", below.says)}
         {isAiry && <Text> </Text>}
-        {hasKeys && <Text dimColor={says === ""}>{last}</Text>}
+        {notice !== "" && <Text {...(!isWhole && { wrap: "truncate" as const })}>{notice}</Text>}
+        {(says !== "" || fits("keys")) && <Text dimColor={says === ""}>{last}</Text>}
       </Box>
     );
   });

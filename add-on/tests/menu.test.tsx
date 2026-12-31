@@ -81,7 +81,7 @@ function computer(on: On) {
 }
 
 type Drawn = { drawn: () => Promise<RenderElement> };
-type Node = string | { type?: string; props?: { width?: number; position?: string; label?: string }; children?: Node[] };
+type Node = string | { type?: string; props?: { width?: number; position?: string; label?: string; wrap?: string }; children?: Node[] };
 const wordsIn = (node: Node): string => {
   if (typeof node !== "object") return String(node ?? "");
   const words = node.children?.length ? node.children.map(wordsIn).join("") : (node.props?.label ?? "");
@@ -220,14 +220,19 @@ describe("the menu", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(FULL);
     await typeAndWait($, ui);
-    const waits = "Another spare key of yours counts from 30 January 2027. If you haven't asked for it, somebody else has your key. Then open the last line now.";
-    expect((await lines(ui)).at(-1)).toBe(waits);
+    const waits = "Another spare key of yours counts from 30 January 2027. If you haven't asked for it, open the last line now.";
+    expect((await lines(ui)).slice(-4)).toEqual([`  3.  ${YOU}`, "", waits, expect.stringContaining("to navigate")]);
     await ui.press({ key: "behind 7KpXw2R" });
     await says(ui, "Delete this map");
     expect((await lines(ui)).join("\n")).not.toContain("spare key");
+    await moveTo($, "delete");
+    await ui.press({ key: "delete" });
+    await ui.press({ key: "keep" });
+    await type($);
+    await says(ui, waits);
     world.next = { from: "2027-01-30", counts: true };
     await type($);
-    await says(ui, "Another spare key of yours counts since 30 January 2027. Open the last line, and type it there once. If you haven't asked for it, somebody else has your key.");
+    await says(ui, "Another spare key of yours counts since 30 January 2027. Open the last line now, also when you haven't asked for it.");
     world.next = null;
     await type($);
     await until(async () => !(await lines(ui)).join("\n").includes("Another spare key"));
@@ -343,6 +348,9 @@ describe("whoever has sent many", () => {
   const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const many = (n: number) => Array.from({ length: n }, (_, i) => ({ short: `7KpXw2${LETTERS[i]}`, name: `Map ${i + 1}`, day: "2026-12-30", wrong: "" }));
   const names = async (ui: Drawn) => mapsIn(await lines(ui)).map((line) => /Map \d+/.exec(line)![0]);
+  /** How many lines of a terminal it needs. Only words that aren't cut can need more than one. */
+  const highOf = async (ui: Drawn, wide: number) =>
+    (((await ui.drawn()) as Node & object).children ?? []).reduce((sum: number, row) => sum + (typeof row === "object" && row.type === "Text" && !row.props?.wrap ? Math.max(1, Math.ceil(wordsIn(row).length / wide)) : 1), 0);
 
   test("sees nine at a time, and below them the way to the next ones, as with more models", async ($, on) => {
     const world = computer(on);
@@ -351,7 +359,7 @@ describe("whoever has sent many", () => {
     const ui = await $.ui.mount(low(20));
     await typeAndWait($, ui);
     expect(await names(ui)).toEqual(many(9).map(({ name }) => name));
-    expect((await lines(ui)).slice(-3)).toEqual(["  \u25b8   More maps", "", expect.stringContaining("to navigate")]);
+    expect((await lines(ui)).slice(-4)).toEqual(["  \u25b8   More maps", `      ${YOU}`, "", expect.stringContaining("to navigate")]);
     await ui.press({ key: "more" });
     expect(await names(ui)).toEqual(many(18).slice(9).map(({ name }) => name));
     await ui.press({ key: many(11)[10]!.short });
@@ -360,7 +368,7 @@ describe("whoever has sent many", () => {
     await typeAndWait($, ui);
     expect((await names(ui))[0]).toBe("Map 1"); // it begins with the last ones that were sent, each time
     for (let i = 0; i < 2; i++) await ui.press({ key: "more" });
-    expect([await names(ui), (await lines(ui)).at(-3)]).toEqual([["Map 19", "Map 20"], "  \u25b8   The first ones again"]);
+    expect([await names(ui), (await lines(ui)).slice(-4, -2)]).toEqual([["Map 19", "Map 20"], ["  \u25b8   The first ones again", `  3.  ${YOU}`]]);
     await ui.press({ key: "more" });
     expect((await names(ui))[0]).toBe("Map 1");
   });
@@ -378,7 +386,7 @@ describe("whoever has sent many", () => {
       expect((await names(ui))[0]).toBe("Map 10");
       world.maps = now;
       await world.goOn();
-      await until(async () => (await names(ui)).length !== 9 || (await lines(ui)).length !== 15 || world.waits.length === 0);
+      await until(async () => (await names(ui)).length !== 9 || (await lines(ui)).length !== 16 || world.waits.length === 0);
       for (let i = 0; i < 30; i++) await Promise.resolve();
       expect((await names(ui))[0]).toBe(first);
     }
@@ -390,7 +398,7 @@ describe("whoever has sent many", () => {
     await $.session.start(START);
     const ui = await $.ui.mount(low(6));
     await typeAndWait($, ui);
-    expect((await lines(ui)).map((line) => line.trim().replace(/ {3}30.*/, ""))).toEqual(["Your maps", "1.  Map 1", "2.  Map 2", "3.  Map 3", "\u25b8   More maps", expect.stringContaining("to navigate")]);
+    expect((await lines(ui)).map((line) => line.trim().replace(/ {3}30.*/, ""))).toEqual(["1.  Map 1", "2.  Map 2", "3.  Map 3", "\u25b8   More maps", `4.  ${YOU}`, expect.stringContaining("to navigate")]); // whoever has typed /maps knows what this is
     world.maps = many(2);
     await typeAndWait($, ui);
     expect((await lines(ui)).map((line) => line.trim().replace(/ {3}30.*/, ""))).toEqual(["Your maps", "1.  Map 1", "2.  Map 2", `3.  ${YOU}`, expect.stringContaining("to navigate")]);
@@ -399,16 +407,19 @@ describe("whoever has sent many", () => {
   test("it always fits into the room that it gets, or the arrows would move the page and not the arrow", async ($, on) => {
     const world = computer(on);
     await $.session.start(START);
-    for (const n of [0, 1, 2, 5, 9, 10, 24]) {
+    for (const [n, next] of [0, 1, 2, 5, 9, 10, 24].flatMap((n) => [[n, null], [n, { from: "2027-01-30", counts: true }]] as const)) {
       world.maps = many(n);
+      world.next = n ? next : null; // without a map there is nothing that could know of one
       for (const [room, wide] of [[4, 100], [6, 100], [8, 40], [9, 100], [11, 100], [14, 100], [16, 30], [40, 60]] as const) {
         const ui = await $.ui.mount(low(room, wide));
         await typeAndWait($, ui);
         const seen: string[] = [];
         do {
           const all = await lines(ui);
-          const high = all.length - 1 + Math.ceil(all.at(-1)!.length / wide); // only the last words may need more than one line
+          const high = await highOf(ui, wide);
           if (high > room) throw new Error(`${n} maps in ${room} lines of ${wide}: ${high}\n${all.join("\n")}`);
+          if (!all.some((line) => line.includes("Your phone"))) throw new Error(`${n} maps in ${room} lines of ${wide}, and no way to what is theirs alone\n${all.join("\n")}`);
+          if (world.next && !all.some((line) => line.startsWith("Another spare key"))) throw new Error(`${n} maps in ${room} lines of ${wide}, and nothing about the spare key\n${all.join("\n")}`);
           seen.push(...(await names(ui)));
           if (!all.some((line) => line.includes("More maps"))) break;
           await ui.press({ key: "more" });

@@ -77,6 +77,7 @@ export type Menu = {
   maps: readonly SentMap[];
   /** Somebody has looked, so when no map stands there, there is none. */
   hasLooked: boolean;
+  next: AnotherSpareKey | null;
   /** The first one that is on the screen. It moves when there are more than fit. */
   from: number;
   /** The map that it is about, by its short name. All of them stand there when this is empty. */

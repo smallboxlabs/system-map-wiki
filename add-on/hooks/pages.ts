@@ -8,13 +8,17 @@ const NONE_YET = "You haven't sent a map yet. /system-map:link sends one.";
 export const FIELD = "name";
 
 /** One line that can be chosen. "beside" stands behind it in a list, and is as bright as its name when there is something new. */
-export type Line = { key: string; says: string; beside?: string; isNew?: boolean; /** It is no map, so nothing stands behind it. */ isAlone?: true };
+export type Line = { key: string; says: string; beside?: string; isNew?: boolean };
 export type Page = {
   title: string;
   words: string;
   lines: readonly Line[];
   /** Any number of lines, and each of them leads on. */
   isList?: true;
+  /** What stands below the list in any case, also when only some of it fits. */
+  below?: Line;
+  /** What they have to know, however little room there is. */
+  notice?: string;
   /** Something would go. So what a yes means is more important than which keys there are. */
   isAsking?: true;
   /** What stands in front of the field, when somebody types something here, and what could stand in it. Claude Code puts a colon behind the first. */
@@ -59,21 +63,22 @@ function besideMap(map: SentMap): string {
 }
 /** What belongs to somebody, and to no map. */
 export const ME = "me";
-const theMaps = ({ maps, hasLooked }: Menu): Page => ({
-  title: "Your maps",
-  words: maps.length ? "Choose one, and it opens in your browser." : NONE_YET,
-  isList: true,
-  lines: [
-    ...maps.map((map) => ({ key: map.short, says: map.name, beside: besideMap(map), isNew: !map.wrong && newAt(map) > 0 })),
-    ...(maps.length || hasLooked ? [{ key: ME, says: "Your phone, computers and spare key", isAlone: true as const }] : []),
-  ],
-  keys: "open \u00b7 \u2192 to share or delete",
-});
-/** It stands there each time, also when they have asked for it themselves: only they can know that nobody else has. */
-export const aboutTheNext = ({ from, counts }: AnotherSpareKey): string =>
-  counts
-    ? `Another spare key of yours counts since ${inWords(from)}. Open the last line, and type it there once. If you haven't asked for it, somebody else has your key.`
-    : `Another spare key of yours counts from ${inWords(from)}. If you haven't asked for it, somebody else has your key. Then open the last line now.`;
+/** They read it each time, also when they have asked for it themselves: only they can know that nobody else has. What to do then stands in their window. */
+const aboutTheNext = ({ from, counts }: AnotherSpareKey): string =>
+  `Another spare key of yours counts ${counts ? "since" : "from"} ${inWords(from)}. ${counts ? "Open the last line now, also when you haven't asked for it." : "If you haven't asked for it, open the last line now."}`;
+function theMaps({ maps, hasLooked, next }: Menu): Page {
+  const theirs = { key: ME, says: "Your phone, computers and spare key" };
+  if (!maps.length) return { title: "Your maps", words: NONE_YET, lines: hasLooked ? [theirs] : [], keys: "open" };
+  return {
+    title: "Your maps",
+    words: "Choose one, and it opens in your browser.",
+    isList: true,
+    lines: maps.map((map) => ({ key: map.short, says: map.name, beside: besideMap(map), isNew: !map.wrong && newAt(map) > 0 })),
+    below: theirs,
+    ...(next && { notice: aboutTheNext(next) }),
+    keys: "open \u00b7 \u2192 to share or delete",
+  };
+}
 
 /** A usual one has no name, so it is called by what people can do with it. */
 const called = ({ name, isUsual, mayAsk }: ItsLink) => (isUsual ? `The usual one to ${mayAsk ? "ask" : "read"}` : name);
