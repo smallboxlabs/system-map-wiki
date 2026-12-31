@@ -161,16 +161,20 @@ export async function takeAway(place: Place, proof: string): Promise<void> {
 
 /* ---------- who gets in at a map ---------- */
 
+/** What only the spare key of somebody can say: docs/links.md, "The spare key". */
+export type Signed = { open: string; salt: string; sign: string };
+
 /**
  * One way in, as the hub keeps it. It can't open the box, the card or the name, and knows only the hash of what somebody shows there. "until" is the last day,
- * in days since 1970, and "place" the line of somebody else, when an invitation gives that one a new key.
+ * in days since 1970, and "place" the line of somebody else, when an invitation gives that one a new key. With a "guard" only the spare key puts another key there.
  */
-export type Line = { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string; name?: string };
+export type Line = { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string; name?: string; guard?: string };
 /**
  * "questions": so many came by this way, and are still there. "nameLock" is the number of the key that the name is locked with. "answer" is what somebody has
- * left who has said yes, and "used" the invitation with which they came, when it led to a line that was there already. "takes": they want to be the owner.
+ * left who has said yes, and "used" the invitation with which they came, when it led to a line that was there already. "moved" is what they
+ * have left with every other key since, one after the other. "takes": they want to be the owner.
  */
-export type Listed = Line & { questions: number; nameLock: number | null; answer: string | null; used: { way: string; by: string; card: string } | null; takes: boolean };
+export type Listed = Line & { questions: number; nameLock: number | null; answer: string | null; used: { way: string; by: string; card: string } | null; moved?: string[]; takes: boolean };
 /** What somebody gets of the list who doesn't look after it: their own line, and what they have made. */
 export type PartOfIt = { version: string; number: number; lock: number; ways: Listed[] };
 /** The whole list. "changes" is 0 for a map that has none yet. "locks" are the numbers of the keys that something is still locked with. */
@@ -194,7 +198,7 @@ export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList 
 }
 
 function aLine(x: unknown): Listed[] {
-  const { way, kind, belongs, by, proof, may, until, box, card, place, name, nameLock, answer, used, takes, questions } = (x ?? {}) as Record<string, unknown>;
+  const { way, kind, belongs, by, proof, may, until, box, card, place, name, guard, nameLock, answer, used, moved, takes, questions } = (x ?? {}) as Record<string, unknown>;
   const isOne = [way, belongs, by].every(isName) && [kind, proof, box, card].every((its) => typeof its === "string") && typeof may === "number" && (until === null || typeof until === "number");
   if (!isOne) return [];
   const came = (used ?? {}) as Record<string, unknown>;
@@ -202,9 +206,11 @@ function aLine(x: unknown): Listed[] {
     ...({ way, kind, belongs, by, proof, may, until, box, card } as Line),
     ...(isName(place) && { place }),
     ...(typeof name === "string" && { name }),
+    ...(typeof guard === "string" && { guard }),
     nameLock: typeof nameLock === "number" ? nameLock : null,
     answer: typeof answer === "string" ? answer : null,
     used: isName(came.way) && isName(came.by) && typeof came.card === "string" ? { way: came.way, by: came.by, card: came.card } : null,
+    ...(Array.isArray(moved) && { moved: moved.map(String) }),
     takes: takes === 1,
     questions: typeof questions === "number" ? questions : 0,
   }];
@@ -212,8 +218,8 @@ function aLine(x: unknown): Listed[] {
 
 /** A map with everybody who gets in, and the key that it is locked with from now on. */
 export type Whole = { number: number; lock: number; locked: Uint8Array<ArrayBuffer>; ways: Line[] };
-/** "instead" is the state that somebody has read, and null when nothing may stand there yet. "no lists": this is an older hub. */
-export async function putWhole(place: Place, proof: string, { locked, ...its }: Whole, instead: number | null): Promise<"written" | "newer" | "no lists"> {
+/** "instead" is the state that somebody has read, and null when nothing may stand there yet. "signed" is there when the map gets another owner. "no lists": this is an older hub. */
+export async function putWhole(place: Place, proof: string, { locked, ...its }: Whole & { signed?: Signed | undefined }, instead: number | null): Promise<"written" | "newer" | "no lists"> {
   const answer = await ask("PUT", place, { proof, body: JSON.stringify({ ...its, locked: inBase64(locked) }), headers: instead === null ? { "If-None-Match": "*" } : { "If-Match": `"${instead}"` } }, "/ways");
   if (answer.status === 404) return "no lists";
   return (await isWritten(answer, place)) ? "written" : "newer";
@@ -242,12 +248,19 @@ export async function whatIsOffered(place: Place, proof: string): Promise<{ lock
 }
 
 /** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on. It gives their line, and what they may do. Null: the map has another key by now. */
-export async function sayYes(place: Place, proof: string, yes: { proof: string; box: string; answer: string; lock: number }): Promise<{ way: string; may: number } | null> {
+export async function sayYes(place: Place, proof: string, yes: { proof: string; box: string; answer: string; lock: number; guard?: string | undefined }): Promise<{ way: string; may: number } | null> {
   const answer = await ask("POST", place, { proof, body: JSON.stringify(yes) }, "/yes");
   if (!(await isWritten(answer, place))) return null;
   const { way, may } = await jsonIn(answer, 10_000);
   if (!isName(way) || typeof may !== "number") throw new Error(SOMETHING_ELSE(answer.status));
   return { way, may };
+}
+
+/** From now on somebody comes to their own place with another key. "gone": nobody comes in with this proof any more. "newer": the map has another key by now. */
+export async function putKey(place: Place, proof: string, next: { proof: string; box: string; answer: string; lock: number; guard?: string | undefined; signed?: Signed | undefined }): Promise<"written" | "newer" | "gone"> {
+  const answer = await ask("POST", place, { proof, body: JSON.stringify(next) }, "/keys");
+  if (answer.status === 404) return "gone";
+  return (await isWritten(answer, place)) ? "written" : "newer";
 }
 
 /** Whoever the owner wants to give the map to says that they take it. */

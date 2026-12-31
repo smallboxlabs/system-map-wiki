@@ -1,0 +1,152 @@
+// Somebody has lost a computer. Whoever has it now comes with the key that lies on it, so all of their places get another one: at every map, and for their own
+// list. Their spare key makes it, and signs for each place, because the old key alone isn't enough for that. All of it can break off in the middle, and the
+// next command goes on. It doesn't need the spare key again.
+
+import { type Hub, lookAt, putKey, type Signed, wasTakenBack, whoGetsIn } from "./hub.ts";
+import { ownAt } from "./keys.ts";
+import { fromBase64 } from "./letters.ts";
+import { utf8, versionOf } from "./lock.ts";
+import { type At, copyOf, inOrder, itsPlace, type Keys, linksOf, type Memory } from "./one-map.ts";
+import { ownList } from "./own-list.ts";
+import type { Kept } from "./packets.ts";
+import { ANOTHER_KEY, ownFrom, signedWith, signerOf } from "./spare.ts";
+import { openBox, openList, saysTheirKey, type WayIn } from "./ways.ts";
+
+/** The keys that somebody goes away from, and what their spare key has signed for each map, by its address. It is good for this one step, and for nothing else. */
+export type Moving = { from: Keys; signs: Record<string, string> };
+
+type Where = { hub: Hub; memory: Memory; day: string };
+
+const AT_ONCE = 4;
+const MOST_TRIES = 8;
+const AHEAD = 4; // so many keys further it looks for a list. Whoever has found a computer can take the older ones away, and never one that they don't know
+
+/** The keys that this spare one has made and that somebody uses, or has used: the last one that has a list in the hub, and whether that one is over. Null: there is none. */
+export async function newestFrom(spare: string, hub: Hub): Promise<{ nth: number; own: string } | null> {
+  let newest: { nth: number; own: string } | null = null;
+  for (let from = 1; ; from = newest!.nth + 1) {
+    const some = await Promise.all(Array.from({ length: AHEAD }, async (_, i) => {
+      const own = await ownFrom(spare, from + i);
+      const list = await ownList(own, hub).whole().catch(() => null); // what can't be read was none of theirs
+      return list && !list.over ? { nth: from + i, own } : null;
+    }));
+    const last = some.findLast((one) => one !== null);
+    if (!last) return newest;
+    newest = last;
+  }
+}
+
+/** The keys on a computer. "nth" says which of those it is that the spare one makes, and one that is older than any spare key has none. */
+export type KeysHere = Keys & { nth?: number | undefined };
+const NOT_THIS_ONE = "This is a spare key, and not the one that belongs to this computer.";
+
+/**
+ * From which keys to which ones somebody goes who locks out a computer. "here" is what lies on the one in front of them. Null: nothing, or they have only the
+ * paper. When another computer of theirs has begun already, this one goes to the same key. "from" is null when nothing was ever sent with any of them.
+ */
+export async function nextFrom(spare: string, here: KeysHere | null, hub: Hub): Promise<{ from: Keys | null; to: Required<KeysHere> }> {
+  const signer = await signerOf(spare);
+  if (here?.signer && here.signer !== signer) throw new Error(NOT_THIS_ONE);
+  const newest = await newestFrom(spare, hub);
+  const nthHere = here?.nth ?? 0;
+  const isAhead = newest !== null && newest.nth > nthHere;
+  const isBegun = isAhead && here !== null && !(await ownList(here.own, hub).whole())?.over;
+  const nth = isBegun ? newest.nth : Math.max(nthHere, newest?.nth ?? 0) + 1;
+  return { from: isAhead && !isBegun ? { own: newest.own, signer } : here && { own: here.own, signer: here.signer }, to: { own: await ownFrom(spare, nth), signer, nth } };
+}
+
+/** The hub in which a map stands: their own one, or the one of whoever has let them in there. */
+const itsHub = (hub: Hub, other: string | undefined): Hub => (other && other !== hub.address ? { address: other } : hub);
+const hashOf = (proof: string) => versionOf(utf8(proof));
+
+/**
+ * Gets everything ready, and changes nothing at any map yet: from now on their list stands at its new place, too, and the spare key has signed for each map.
+ * "spare" is the one that belongs to the keys from which they go away.
+ */
+export async function getReady(from: Keys, to: Keys, spare: string, { hub, memory }: Omit<Where, "day">): Promise<Moving> {
+  const list = await ownList(from.own, hub).whole();
+  if (list && !list.over) await ownList(to.own, hub).takeIn(list);
+  const maps = await allOf(to, { hub, memory });
+  const signs = await Promise.all(maps.map(async ({ address, hub: its }): Promise<[string, string]> => {
+    const [before, after] = [await ownAt(from.own, its.address, address, from.signer), await ownAt(to.own, its.address, address, to.signer)];
+    return [address, await signedWith(spare, ANOTHER_KEY, [address, await hashOf(before.proof), await hashOf(after.proof), after.guard?.guard ?? ""])];
+  }));
+  return { from, signs: Object.fromEntries(signs) };
+}
+
+/** Every map that their list knows, or this computer. */
+async function allOf(to: Keys, { hub, memory }: Omit<Where, "day">): Promise<{ address: string; name: string; hub: Hub }[]> {
+  const listed = (await ownList(to.own, hub).whole())?.maps ?? [];
+  const known = (await memory.all().catch(() => [])).filter((address) => !listed.some((m) => m.address === address));
+  return [
+    ...listed.map(({ address, name, hub: other }: Kept) => ({ address, name, hub: itsHub(hub, other) })),
+    ...(await Promise.all(known.map(async (address) => ({ address, name: "", hub: itsHub(hub, (await copyOf(memory, address))?.hub) })))),
+  ];
+}
+
+/** What somebody finds on the list of a map that has come there in their name since this computer has seen it last. */
+export type Since = { links: string[]; people: string[] };
+/**
+ * How it has gone at one map. "knows" are the links that whoever has the lost computer knows, and those go on until somebody ends them. "no way in": they don't
+ * get in there with either key, because somebody has taken them off, or the map is gone. "but" says why it has to be tried once more.
+ */
+export type Moved = { address: string; name: string } & ({ is: "moved"; since: Since; knows: string[] } | { is: "no way in" } | { is: "not yet"; but: string });
+
+/** Goes from one map to the next. "left" is what has to be done once more: everything that couldn't be reached. When nothing is, the old list is over. */
+export async function goOn(moving: Moving, to: Keys, { hub, memory, day }: Where): Promise<{ left: Moving | null; maps: Moved[] }> {
+  const maps: Moved[] = [];
+  const all = (await allOf(to, { hub, memory })).filter(({ address }) => address in moving.signs);
+  const waiting = [...all];
+  const some = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+      const { address, name } = next;
+      const its = await atOneMap(await itsPlace(moving.from, next.hub, address), await itsPlace(to, next.hub, address), { sign: moving.signs[address]!, signer: moving.from.signer, memory, day }).catch((e: unknown) => ({ is: "not yet" as const, but: e instanceof Error ? e.message : String(e) }));
+      maps.push({ address, name, ...its });
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, some));
+  const left = maps.filter(({ is }) => is === "not yet").map(({ address }) => address);
+  if (!left.length) await ownList(moving.from.own, hub).end(day);
+  return { left: left.length ? { ...moving, signs: Object.fromEntries(left.map((address) => [address, moving.signs[address]!])) } : null, maps: all.flatMap(({ address }) => maps.find((m) => m.address === address) ?? []) };
+}
+
+type OneMap = { is: "moved"; since: Since; knows: string[] } | { is: "no way in" };
+
+async function atOneMap(from: At, to: At, { sign, signer, memory, day }: { sign: string; signer: string | undefined; memory: Memory; day: string }): Promise<OneMap> {
+  const { address, place, own } = from;
+  let is: { since: Since; knows: string[] } = { since: { links: [], people: [] }, knows: [] };
+  for (let round = 0; round < MOST_TRIES; round++) {
+    const there = await whoGetsIn(place, own.proof).catch(async (e: unknown) => ((await wasTakenBack(place, own.proof)) ? null : Promise.reject(e as Error)));
+    if (!there) {
+      if (await whoGetsIn(place, to.own.proof)) return done(to, memory, is);
+      if ((await lookAt(place, own.proof)).version !== null) throw new Error("This hub can't give a place another key yet.");
+      return { is: "no way in" };
+    }
+    if ("changes" in there && !there.changes) {
+      await inOrder(from, memory); // it was sent before there were lists, so it gets one first
+      continue;
+    }
+    const [now, copy] = [await openList(address, there, own), await copyOf(memory, address)];
+    const line = now && there.ways.find(({ way }) => way === now.me.way);
+    const box = line && (await openBox(address, line.way, there.lock, fromBase64(line.box), own.opens));
+    if (!box) throw new Error("What stands there can't be opened with your key.");
+    const before = copy && (await openList(address, copy, own));
+    is = { since: before ? whatIsNew(now.ways, before.ways, now.me.way) : is.since, knows: linksOf(now.me, now.ways).map(({ name }) => name) };
+    const signed: Signed | undefined = own.guard && signer ? { open: signer, salt: own.guard.salt, sign } : undefined;
+    const next = await saysTheirKey(address, there.lock, { way: line.way, box }, own, to.own, day);
+    if ((await putKey(place, own.proof, { ...next, lock: there.lock, signed })) === "written") return done(to, memory, is);
+  }
+  throw new Error("This map has changed again and again on another computer.");
+}
+
+/** They come with the new key now. When they look after the list, the map gets one, too, and otherwise the next one who does gives it that. */
+async function done(to: At, memory: Memory, its: { since: Since; knows: string[] }): Promise<OneMap> {
+  await inOrder(to, memory).catch(() => null); // when that breaks off, the next look does it
+  return { is: "moved", ...its };
+}
+
+function whatIsNew(now: readonly WayIn[], before: readonly WayIn[], me: string): Since {
+  const isNew = now.filter(({ way, by }) => by === me && way !== me && !before.some((one) => one.way === way));
+  const names = (kind: WayIn["kind"]) => isNew.filter((one) => one.kind === kind).map(({ name }) => name);
+  return { links: names("link"), people: names("person") };
+}

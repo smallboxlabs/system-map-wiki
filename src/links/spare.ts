@@ -5,7 +5,7 @@
 import { join } from "./hpke.ts";
 import { madeFrom } from "./keys.ts";
 import { byChance, fromBase64, inBase64, inBytes, inLetters, KEY, OWN } from "./letters.ts";
-import { type No, sha256, utf8, versionOf } from "./lock.ts";
+import { type No, sha256, utf8 } from "./lock.ts";
 
 export const newSpare = (): string => byChance(KEY);
 
@@ -56,12 +56,3 @@ export const [ANOTHER_KEY, ANOTHER_OWNER] = ["another key", "another owner"] as 
 /** "its" says for exactly what this is, one thing on each line. So nobody can use it for anything else. */
 export const signedWith = async (spare: string, what: typeof ANOTHER_KEY | typeof ANOTHER_OWNER, its: readonly (string | number)[]): Promise<string> =>
   inBase64(new Uint8Array(await crypto.subtle.sign(ED25519, await closedHalf(spare), utf8([`system-map-wiki: ${what}`, ...its].join("\n")))));
-
-/**
- * What the hub keeps at a place of theirs, so that only their spare key puts another key there. It is another one at every map, so it doesn't show the hub which
- * places belong together. Whoever uses the spare key shows the salt and the open half, and the hub sees that this is the guard.
- */
-export async function guardAt(own: string, hub: string, address: string, signer: string): Promise<{ salt: string; guard: string }> {
-  const salt = await madeFrom(own, `guards my place at ${new URL(hub).origin}/${address}`, OWN);
-  return { salt, guard: await versionOf(utf8(signer + salt)) };
-}

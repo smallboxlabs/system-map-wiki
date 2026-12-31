@@ -1,7 +1,7 @@
 // A hub that isn't on the internet, for the tests of whoever talks to one. It keeps to what the map promises under "Keep this, locked" and "What stands
 // at this address?", and says what it was sent. The real one has a repository of its own, and is tried there with this app.
 
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -77,6 +77,15 @@ export function fits(address: string, proof: string): boolean {
   return address.length === 22;
 }
 
+/** What only a spare key can do: docs/links.md, "The spare key". "open" is the half that is known, and the guard was made from it. */
+type Signed = { open: string; salt: string; sign: string };
+function isSigned(guard: string | null | undefined, signed: Signed | null | undefined, what: string, its: (string | number)[]): boolean {
+  if (!guard) return true;
+  if (!signed || sha256(signed.open + signed.salt) !== guard) return false;
+  const key = createPublicKey({ key: Buffer.concat([Buffer.from("302a300506032b6570032100", "hex"), Buffer.from(signed.open, "base64")]), format: "der", type: "spki" });
+  return verify(null, Buffer.from([`system-map-wiki: ${what}`, ...its].join("\n")), key, Buffer.from(signed.sign, "base64"));
+}
+
 type Headers = IncomingMessage["headers"];
 type Says = [status: number, what: object | Buffer, headers?: Record<string, string>];
 const no = (status: number, cannot: string): Says => [status, { cannot }];
@@ -95,6 +104,7 @@ const NOBODY_HERE = no(405, "Nobody can do that here.");
 const NO_WAY_IN = no(400, "This is no way in that the hub could keep.");
 const SAME_NAME = no(409, "Something else has this name already.");
 const USED = no(410, "Somebody has said yes to this invitation already, so it opens nothing any more.");
+const ONLY_THE_SPARE_KEY = no(403, "Only the spare key of whoever has this place can do that.");
 const IS_THEIRS = no(409, "This map belongs to you already.");
 const cannot = ({ kind }: Pick<Who, "kind">, what: string) =>
   no(403, kind === "invitation" ? "This is an invitation. It opens the map as soon as somebody has said yes to it." : kind === "person" ? `You can't ${what}. Whoever looks after the list of this map can allow it.` : `With this link nobody can ${what}.`);
@@ -147,6 +157,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const who = is ? whoComes(is, proof) : null;
     const its = { is, who, proof, isTheirs, headers, body, at };
     if (more === "/yes") return saysYes(method, its);
+    if (more === "/keys") return changesKey(method, its);
     if (!who && is?.ways.some((w) => w.was === sha256(proof ?? ""))) return USED;
     if (who?.kind === "invitation" && more !== "/ways") return cannot(who, "");
     if (kind === "questions") return askAt(method, more, its);
@@ -208,7 +219,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     thatHold(is).filter((w) => whose === null || w.way === whose || w.by === whose).map(({ seen: _, was: __, ...w }) => {
       const name = is.names.find((n) => n.way === w.way);
       const questions = is.said.filter((s) => s.way === w.way && !s.at.includes("/")).length;
-      return { ...w, place: w.place ?? null, answer: w.answer ?? null, used: w.used ?? null, takes: w.takes ? 1 : 0, name: name?.name ?? null, nameLock: name?.lock ?? null, questions };
+      return { ...w, place: w.place ?? null, answer: w.answer ?? null, used: w.used ?? null, moved: w.moved ?? null, guard: w.guard ?? null, takes: w.takes ? 1 : 0, name: name?.name ?? null, nameLock: name?.lock ?? null, questions };
     });
   const called = (is: There, { way, name }: Line, lock: number) => void (name && (is.names = [...is.names.filter((n) => n.way !== way), { way, lock, name }]));
 
@@ -230,7 +241,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (is?.changes ? !who : !isTheirs) return is?.changes ? NOTHING : NOT_THEIRS;
     if (is?.changes && !(who!.may & MAY.manage)) return cannot(who!, "change who gets in");
     if (!is && hasNoPass(headers)) return NO_PASS; // it is for new maps. Whoever is on a list was let in by somebody who had it
-    const { number, lock, locked, ways } = JSON.parse(body.toString()) as { number: number; lock: number; locked: string; ways: Line[] };
+    const { number, lock, locked, ways, signed } = JSON.parse(body.toString()) as { number: number; lock: number; locked: string; ways: Line[]; signed?: Signed };
     const [bytes, instead] = [Buffer.from(locked, "base64"), headers["if-none-match"] === "*" ? null : headers["if-match"]];
     if (bytes.length > MOST) return TOO_LARGE;
     if (instead === undefined) return no(400, "This has to say what it takes the place of.");
@@ -240,12 +251,14 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (!is && hub.gone.has(at)) return TAKEN_BACK;
     const comes = is?.changes ? who! : { kind: "owner", may: ALL, way: "" };
     if ((is && (number < is.number || lock <= is.lock)) || !isAList(ways, is?.ways ?? [], comes, sha256(proof), today())) return NO_LIST;
+    const [owner, after] = [is?.ways, ways].map((all) => all?.find((w) => w.kind === "owner"));
+    if (owner && owner.way !== after!.way && !isSigned(owner.guard, signed, "another owner", [at.slice(5), owner.way, after!.way, is!.changes])) return ONLY_THE_SPARE_KEY;
     const before = new Map(is?.ways.map((w) => [w.way, w]));
     const next: There = {
       ...(is ?? asBefore(bytes)), locked: bytes, number, lock, changes, isDue: false,
       ways: ways.map(({ name: _, ...w }) => {
-        const { came = changes, seen = 0, was, takes = false } = before.get(w.way) ?? {};
-        return { ...w, lock, came, seen, ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
+        const { came = changes, seen = 0, was, takes = false, guard = w.guard ?? null } = before.get(w.way) ?? {};
+        return { ...w, guard, lock, came, seen, ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
       }),
     };
     for (const w of ways) called(next, w, lock);
@@ -302,7 +315,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       return who.its!.takes || (Object.assign(who.its!, { takes: true }), is.changes++), yes();
     }
     if (who && who.kind !== "invitation") return cannot(who, "say yes to anything");
-    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number };
+    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string };
     if (!who) return used!.proof === its.proof ? yes({ way: used!.way, may: used!.may }) : USED; // the answer got lost on its way, or somebody else was faster
     if (!who.gets) return no(403, "Whoever has sent this invitation can't let anybody in any more.");
     if (its.lock !== is.lock) return OTHER_KEY;
@@ -311,9 +324,29 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (there && (there.kind !== "person" || (who.place && who.place !== there.way))) return no(409, "You are on the list of this map already, at another place. Take yourself off there first.");
     const [to, may] = who.place ? [who.place, who.gets] : there ? [there.way, there.may | who.gets] : [who.way, who.gets];
     const [line, { way, by, card }] = [is.ways.find((w) => w.way === to)!, is.ways.find((w) => w.way === who.way)!];
-    Object.assign(line, { kind: "person", belongs: to, place: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
+    const guard = line.proof === its.proof ? (line.guard ?? its.guard) : its.guard; // whoever comes with the same key can't put another guard there
+    Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, moved: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
     Object.assign(is, { ways: is.ways.filter((w) => w === line || w.way !== way), changes: is.changes + 1, isDue: true });
     return yes({ way: to, may });
+  }
+
+  /** Somebody gives their own place another key. */
+  function changesKey(method: string, { is, who, proof, body, at }: Comes): Says {
+    if (method !== "POST") return NOBODY_HERE;
+    if (!proof) return NO_PROOF;
+    if (!is) return NOTHING;
+    const next = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string | null; signed?: Signed | null };
+    const other = is.ways.find((w) => w.proof === next.proof);
+    if (!who) return other && other.box === next.box ? yes() : NOTHING;
+    if (who.kind !== "owner" && who.kind !== "person") return cannot(who, "change the key of a place");
+    const its = who.its!;
+    if (!isSigned(its.guard, next.signed, "another key", [at.slice(5), its.proof, next.proof, next.guard ?? ""])) return ONLY_THE_SPARE_KEY;
+    if (next.lock !== is.lock) return OTHER_KEY;
+    if (other) return no(409, "Something else has this key already.");
+    if ((its.moved?.length ?? 0) >= 5) return no(409, "This place has got five new keys since anybody has looked after the list of this map. As soon as somebody has, there is room for the next.");
+    Object.assign(its, { proof: next.proof, box: next.box, lock: next.lock, guard: next.guard ?? null, moved: [...(its.moved ?? []), next.answer] });
+    Object.assign(is, { ways: is.ways.filter((w) => w === its || w.belongs !== its.way), changes: is.changes + 1, isDue: true });
+    return yes();
   }
 
   /** What people ask at a map, and what others answer. */

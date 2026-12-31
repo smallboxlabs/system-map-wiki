@@ -239,6 +239,7 @@ export function newsOf({ heard }: Around, one: Pick<Kept, "address">): string[] 
   heard?.delete(one.address);
   return its.map((its) => {
     if ("came" in its) return `${its.came} has said yes, and is on the list now.`;
+    if ("moved" in its) return `${its.moved} comes with another key now, and nobody gets in with the old one. That is what somebody does who has lost a computer. When you don't expect it from them, ask them.`;
     if ("unread" in its) return `Somebody has said yes to the invitation for ${its.unread}, but nobody can read it. So it is gone. Invite ${its.unread} again.`;
     if ("takes" in its) return `${its.takes} takes this map. To give it to them, say it once more: npx system-map-wiki people ${short(one)} --give-to ${asTyped(its.takes)}`;
     return `${its.gone} has gone from the list.${whatTheyKnow(its.knew, one)}`;

@@ -6,8 +6,9 @@ import { madeOf, ownAt } from "./keys.ts";
 import { byChance, fromBase64, OWN } from "./letters.ts";
 import type { Link } from "./link.ts";
 import { NO_MAP } from "./lock.ts";
-import { addWay, type At, changeList, inOrder, looksAfterIt, type Memory, type State, today } from "./one-map.ts";
+import { addWay, type At, changeList, inOrder, type Keys, looksAfterIt, type Memory, type State, today } from "./one-map.ts";
 import { ALL, type Box, MAY, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
+import { ANOTHER_OWNER, signedWith, signerOf } from "./spare.ts";
 import { anInvitation, openBox, openList, saysTheirYes, type WayIn } from "./ways.ts";
 
 /** Somebody on the list, or an invitation to which nobody has said yes yet. "by" is who has let them in. "until" is the last day, in days since 1970. */
@@ -80,10 +81,15 @@ export const change = (at: At, memory: Memory, way: string, some: number): Promi
 
 /**
  * The map gets another owner, in three steps: the owner offers it, the other one says that they take it, and then the owner gives it to them. This does the
- * first one, or the third one when the second is done. "name" is the one under which whoever gives it stands on the list from then on.
+ * first one, or the third one when the second is done. "name" is the one under which whoever gives it stands on the list from then on. The third one needs
+ * the spare key, when there is one. Otherwise whoever has found their computer could keep the map for good.
  */
-export async function giveTo(at: At, memory: Memory, way: string, name: string): Promise<"offered" | "given"> {
+export async function giveTo(at: At, memory: Memory, way: string, name: string, spare?: string): Promise<"offered" | "given" | "needs it"> {
   let is: "offered" | "given" = "offered";
+  const { address, own: { guard } } = at;
+  const state = guard && !spare ? await inOrder(at, memory) : null;
+  if (state?.me.kind === "owner" && theLine(state, way).takes) return "needs it";
+  const signed = async ({ me, changes }: State) => (is === "given" && guard && spare ? { open: await signerOf(spare), salt: guard.salt, sign: await signedWith(spare, ANOTHER_OWNER, [address, me.way, way, changes]) } : undefined);
   await changeList(at, memory, (state) => {
     if (state.me.kind !== "owner") throw new Error("Only whoever the map belongs to can give it to somebody else.");
     if (peopleOf(state).some((one) => same(one.name, name) && !one.isMe)) throw new Error(`There is a ${name} on this list already, and you would stand there with the same name. Take another one for yourself.`);
@@ -93,7 +99,7 @@ export async function giveTo(at: At, memory: Memory, way: string, name: string):
       if (one.way === way && one.kind === "person") return { ...one, kind: "owner", may: ALL, until: null };
       return one.kind === "owner" ? { ...one, kind: "person", name, may: ALL & ~MAY.own } : one;
     });
-  });
+  }, signed);
   return is;
 }
 
@@ -133,9 +139,9 @@ export async function readInvitation(link: Link): Promise<Invitation> {
 }
 
 /** Says yes, with their own key. From now on that one opens the map for them, and the invitation nothing. It gives the name under which they stand on the list. */
-export async function sayYesTo(link: Link, own: string, day: string): Promise<{ called: string; name: string; may: number }> {
+export async function sayYesTo(link: Link, { own, signer }: Keys, day: string): Promise<{ called: string; name: string; may: number }> {
   const { hub, address, secret } = link;
-  const [me, place] = [await ownAt(own, hub, address), { hub: { address: hub }, kind: "maps", address } as const];
+  const [me, place] = [await ownAt(own, hub, address, signer), { hub: { address: hub }, kind: "maps", address } as const];
   for (let round = 0; round < MOST_TRIES; round++) {
     const its = await offered(link);
     const there = its.place === null ? await whoGetsIn(place, me.proof) : null; // are they on the list already?

@@ -11,12 +11,13 @@ const CHANGING = MAY.read | MAY.ask | MAY.change | MAY.clear;
 const LOOKING_AFTER = CHANGING | MAY.link | MAY.invite | MAY.manage;
 
 /** One way in to a map, as it was sent. */
-export type Line = { way: string; kind: string; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string | null; name?: string | null };
+export type Line = { way: string; kind: string; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string | null; name?: string | null; guard?: string | null };
 /**
  * As it stands on the list: with which key its box is locked, with which change it came, and up to which number somebody has seen what was said. "was" is the
- * proof of the invitation that they have used, "answer" what they have left then, and "used" that invitation, when it led to a line that was there already.
+ * proof of the invitation that they have used, "answer" what they have left then, and "used" that invitation, when it led to a line that was there already. "moved" is what
+ * they have left with every new key since. With a "guard" only their spare key puts another one there.
  */
-export type OnTheList = Line & { lock: number; came: number; seen: number; was?: string; answer?: string | null; used?: { way: string; by: string; card: string } | null; takes?: boolean };
+export type OnTheList = Line & { lock: number; came: number; seen: number; was?: string; answer?: string | null; used?: { way: string; by: string; card: string } | null; moved?: string[] | null; takes?: boolean };
 
 /** Who comes: by which way, to whom that belongs, and what they may do. Whoever comes with an invitation may nothing yet. "gets" is what they would get. */
 export type Who = { way: string; belongs: string; kind: string; may: number; gets: number; place: string | null; box: string; its: OnTheList | null };
@@ -37,7 +38,8 @@ export function whoShows(ways: readonly OnTheList[], proof: string, today: numbe
 const has = (may: number, all: number) => (may & all) === all;
 const hangsTogether = (may: number) => has(may, 1) && has(may, MAY.change) === has(may, MAY.clear) && (!(may & MAY.change) || has(may, CHANGING)) && (!(may & MAY.manage) || has(may, LOOKING_AFTER));
 
-function isWhole({ way, belongs, by, proof, box, card, name, place }: Line): boolean {
+function isWhole({ way, belongs, by, proof, box, card, name, place, guard }: Line): boolean {
+  if (guard && !/^[0-9a-f]{64}$/.test(guard)) return false;
   const areNames = [way, belongs, by, ...(place ? [place] : [])].every((its) => new RegExp(`^${NAME}$`).test(its));
   return areNames && /^[0-9a-f]{64}$/.test(proof) && box !== "" && box.length <= 4000 && card !== "" && card.length <= 2000 && (name ?? "").length <= 400;
 }
@@ -45,7 +47,7 @@ function canBe(line: Line, today: number): boolean {
   const { way, kind, belongs, by, may, until, place, name } = line;
   const isShort = until !== null && until <= today + 8;
   if (!isWhole(line)) return false;
-  if (kind === "invitation") return belongs === by && isShort && !(may & MAY.own) && hangsTogether(may);
+  if (kind === "invitation") return belongs === by && place !== by && isShort && !(may & MAY.own) && hangsTogether(may);
   if (place) return false; // only an invitation leads to the place of somebody
   if (kind === "person") return belongs === way && hangsTogether(may);
   if (kind === "owner") return belongs === way && may === ALL && until === null;

@@ -4,7 +4,7 @@
 
 import { openHalfOf } from "./hpke.ts";
 import { byChance, inBytes, inLetters, KEY, OWN } from "./letters.ts";
-import { type Opens, sha256, utf8 } from "./lock.ts";
+import { type Opens, sha256, utf8, versionOf } from "./lock.ts";
 
 /** Maps and lists stand beside each other in the hub. */
 export type Kind = "maps" | "lists";
@@ -46,18 +46,28 @@ export async function madeOf(secret: string): Promise<{ proof: string; opens: st
   return { proof: await madeFrom(secret, "comes in", OWN, sizeOf(secret)), opens: await madeFrom(secret, "opens the box", KEY, sizeOf(secret)) };
 }
 
+/**
+ * What the hub keeps at a place of somebody, so that only their spare key puts another key there. It is another one at every map, so it doesn't show which
+ * places belong together. Whoever comes with the spare key shows the salt and the half that is known, and the hub sees that this is the guard.
+ */
+export type Guard = { salt: string; guard: string };
+export async function guardAt(own: string, hub: string, address: string, signer: string): Promise<Guard> {
+  const salt = await madeFrom(own, `guards my place at ${new URL(hub).origin}/${address}`, OWN);
+  return { salt, guard: await versionOf(utf8(signer + salt)) };
+}
+
 /** Somebody comes with their own key. "open" is the half that others may know: with it, and with what "opens" says that they know, they lock something for this one. */
-export type Own = { proof: string; opens: { closed: string; knows: string }; open: string };
+export type Own = { proof: string; opens: { closed: string; knows: string }; open: string; guard?: Guard };
 const openOf = async (closed: string): Promise<string> => inLetters(await openHalfOf(inBytes(closed, OWN)!));
 
 /**
  * It is another one at every hub and every address, so what whoever looks after one list knows of somebody is good for no other one. Only whoever has sent a
- * map first shows the proof that its address was made from.
+ * map first shows the proof that its address was made from. "signer" is the known half of their spare key, when they have one.
  */
-export async function ownAt(own: string, hub: string, address: string): Promise<Own> {
+export async function ownAt(own: string, hub: string, address: string, signer?: string): Promise<Own> {
   const at = `${new URL(hub).origin}/${address}`;
   const [first, proof, closed, knows] = [await theirs(own, "maps", address.slice(0, SHORT)), await madeFrom(own, `comes in at ${at}`, OWN), await madeFrom(own, `opens my box at ${at}`, OWN), await madeFrom(own, `knows who fills my box at ${at}`, OWN)];
-  return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed) };
+  return { proof: first.address === address ? first.proof : proof, opens: { closed, knows }, open: await openOf(closed), ...(signer && { guard: await guardAt(own, hub, address, signer) }) };
 }
 
 /** On a card stands what a way in is. This opens the cards of the links and invitations that one of them has made, and "list" is the key of the whole list. */
@@ -72,6 +82,8 @@ export async function forAnswers(list: string): Promise<{ closed: string; open: 
 }
 /** The secret that both know for that: whoever has the invitation, and whoever can read its card. */
 export const saysYes = (secret: string): Promise<string> => madeFrom(secret, "says yes", OWN);
+/** And when somebody gives their place another key. "knows" is what stood on their card until then. */
+export const saysAnotherKey = (knows: string): Promise<string> => madeFrom(knows, "another key", OWN);
 
 /**
  * The ticket for one question at a link: whoever has asked it takes it back with that. "own" is a key of theirs, wherever they have asked, and "question" the

@@ -12,7 +12,16 @@ export type OwnList = {
   /** The name under which they invite others. It is empty, as long as they have invited nobody. */
   theirName(): Promise<string>;
   callThem(name: string): Promise<void>;
+  /** All of it, also when its key is over. Null: nothing stands there. */
+  whole(): Promise<List | null>;
+  /** Everything that stands on another list of theirs stands here from now on, too. What stands here already stays as it is. */
+  takeIn(other: List): Promise<void>;
+  /** Nothing stands here any more but the day, so a computer that comes with this key later hears what has happened. */
+  end(day: string): Promise<void>;
 };
+
+/** What a computer reads there that was locked out. */
+export const isOver = (day: string) => `This computer was locked out on ${day}, with your spare key, and gets in nowhere any more. When it is yours, and you have it back, let it in again: npx system-map-wiki me`;
 
 const MOST_TRIES = 12;
 
@@ -32,11 +41,18 @@ export function ownList(own: string, hub: Hub): OwnList {
     return { list, version: there.version };
   }
 
+  const readIt = async () => {
+    const { list } = await read();
+    if (list.over) throw new Error(isOver(list.over));
+    return list;
+  };
+
   /** "make" gives the same list again when nothing has to change. */
-  async function write(make: (list: List) => List): Promise<void> {
+  async function write(make: (list: List) => List, { isLast = false } = {}): Promise<void> {
     const { place, key, proof } = await itsPlace();
     for (let round = 0; round < MOST_TRIES; round++) {
       const { list, version } = await read();
+      if (list.over && !isLast) throw new Error(isOver(list.over));
       const next = make(list);
       if (next === list) return;
       const locked = await lock(textOfList(next), key).catch(() => null);
@@ -47,12 +63,23 @@ export function ownList(own: string, hub: Hub): OwnList {
   }
 
   return {
-    read: async () => (await read()).list.maps,
+    read: async () => (await readIt()).maps,
     change: (make) => write((list) => {
       const maps = make(list.maps);
       return maps.length === list.maps.length && maps.every((m, i) => m === list.maps[i]) ? list : { ...list, maps };
     }),
-    theirName: async () => (await read()).list.me,
+    theirName: async () => (await readIt()).me,
     callThem: (name) => write((list) => (list.me === name ? list : { ...list, me: name })),
+    whole: async () => {
+      const { list, version } = await read();
+      return version === null ? null : list;
+    },
+    takeIn: ({ maps, me, others, more }) => write((list) => {
+      const isNew = maps.filter((m) => !list.maps.some(({ address }) => address === m.address));
+      const isMore = Object.keys(more).some((name) => !(name in list.more)) || (me !== "" && !list.me) || others.some((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)));
+      if (!isNew.length && !isMore) return list;
+      return { ...list, maps: [...isNew, ...list.maps], me: list.me || me, others: [...list.others, ...others.filter((one) => !list.others.some((its) => JSON.stringify(its) === JSON.stringify(one)))], more: { ...more, ...list.more } };
+    }),
+    end: (day) => write((list) => (list.over ? list : { ...EMPTY, over: day }), { isLast: true }),
   };
 }

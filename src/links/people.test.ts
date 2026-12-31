@@ -107,7 +107,7 @@ describe("an invitation [system-map: parts/links, events/somebody-is-let-in]", (
 
     const again = somebody(); // to the same place, with another key
     await again.mine.sayYes(linkIn(await invites(anna!.mine, "Ben", MANAGES, way)));
-    for (const who of [again, maria!, anna!]) expect([await newsOf(who), await newsOf(who)]).toEqual([who === again ? [] : [{ came: "Ben", may: MANAGES }], []]);
+    for (const who of [again, maria!, anna!]) expect([await newsOf(who), await newsOf(who)]).toEqual([who === again ? [] : [{ moved: "Ben" }], []]);
 
     // somebody who invites, and doesn't look after the list. When that changes, nobody has come or gone who was there before
     await anna!.mine.change(at, await lineOf("Maria"), INVITES);

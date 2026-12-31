@@ -2,8 +2,9 @@
 
 import { createHash, createPrivateKey, createPublicKey, hkdfSync, verify } from "node:crypto";
 import { describe, expect, test } from "vitest";
+import { guardAt } from "./keys.ts";
 import { byChance, fromBase64, inBytes, inLetters, KEY, OWN } from "./letters.ts";
-import { ANOTHER_KEY, fromPaper, guardAt, newSpare, onPaper, ownFrom, signedWith, signerOf } from "./spare.ts";
+import { ANOTHER_KEY, fromPaper, newSpare, onPaper, ownFrom, signedWith, signerOf } from "./spare.ts";
 
 const [SPARE, HUB, ADDRESS] = ["PhNBmk2vAVNU3AbWKavfGF", "https://systemmapwiki.me", "6Tn4GkBybTYQUi2Vr2ZREa"]; // no key of anybody
 const made = (from: string, what: string, size: number, itsSize = KEY) => inLetters(new Uint8Array(hkdfSync("sha256", inBytes(from, itsSize)!, new Uint8Array(), `system-map-wiki: ${what}`, size)));
@@ -35,7 +36,7 @@ describe("the spare key [system-map: parts/links]", () => {
   });
 
   test("signs one thing at one place, and whoever has the open half can check it", async () => {
-    const its = [ADDRESS, "WmTqL8dZcY3vNfJr5XeKpB", "0a".repeat(32), "0b".repeat(32), ""];
+    const its = [ADDRESS, "0a".repeat(32), "0b".repeat(32), ""];
     const [sign, open] = [fromBase64(await signedWith(SPARE, ANOTHER_KEY, its)), pairOf(made(SPARE, "signs", 32))];
     expect(verify(null, Buffer.from(["system-map-wiki: another key", ...its].join("\n")), open, sign)).toBe(true);
     expect(verify(null, Buffer.from(["system-map-wiki: another owner", ...its].join("\n")), open, sign)).toBe(false);
