@@ -331,6 +331,8 @@ test.describe("with a link to ask", () => {
       await page.waitForTimeout(250); // what has come has to be read first, and only then the page waits for the next time
       expect(looks()).toBe(before + times);
     };
+    const got: number[] = [];
+    page.on("response", (its) => isAboutQuestions("", new URL(its.url()).pathname) && got.push(its.status()));
     const goesBy = (ms: number) => () => page.clock.runFor(ms);
     const isNow = (state: string) => () =>
       page.evaluate((state) => {
@@ -372,6 +374,7 @@ test.describe("with a link to ask", () => {
     await then(0, isNow("visible")); // away for a moment only
     await then(1, goesBy(5_000));
     expect(maps()).toBe(before); // the map itself comes again only when there is another version
+    expect([got.filter((status) => status === 200).length, new Set(got)]).toEqual([2, new Set([200, 304])]); // and what was said comes twice: at the beginning, and with Marta's question
 
     await ends(toAsk);
     await then(1, goesBy(5_000));

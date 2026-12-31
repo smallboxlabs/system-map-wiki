@@ -33,7 +33,7 @@ export type Hub = {
   /** The maps that were taken back, and what their last owner has shown. Nothing can stand at their addresses any more. */
   gone: Map<string, string>;
   /** Every request, in the order in which it came. */
-  heard: { method: string; path: string; /** As it came, with everything behind the path. */ url: string; headers: IncomingMessage["headers"]; body: Buffer }[];
+  heard: { method: string; path: string; /** As it came, with everything behind the path. */ url: string; headers: IncomingMessage["headers"]; body: Buffer; /** The number that it has answered with. */ said?: number }[];
   /** The next requests that "which" is true for break off like this. What comes back ends it before that. */
   break(how: Breaks, times: number, which?: (method: string, path: string) => boolean): () => void;
   /** Called before a request is done, so a test can do something in between. */
@@ -120,7 +120,8 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     request.on("end", () => void done(Buffer.concat(parts)).catch(() => request.socket.destroy()));
     const done = async (body: Buffer) => {
       const [method, at] = [request.method!, new URL(request.url!, "http://hub").pathname];
-      hub.heard.push({ method, path: at, url: request.url!, headers: request.headers, body });
+      const heard: Hub["heard"][number] = { method, path: at, url: request.url!, headers: request.headers, body };
+      hub.heard.push(heard);
       const broken = breaks.find((b) => b.left > 0 && b.which(method, at));
       if (broken) broken.left--;
       if (broken?.how === "before") return void request.socket.destroy();
@@ -128,7 +129,9 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       if (page && !at.startsWith("/api/")) return void give(at, answer);
       await hub.before?.(method, at);
       const [status, says, more] = act(method, at, request.headers, body);
+      heard.said = status;
       if (broken) return void request.socket.destroy();
+      if (status === 304) return void answer.writeHead(status, more).end();
       const isBytes = Buffer.isBuffer(says);
       answer.writeHead(status, { "Content-Type": isBytes ? "application/octet-stream" : "application/json", ...more });
       answer.end(method === "HEAD" ? undefined : isBytes ? says : JSON.stringify(says));
@@ -366,7 +369,9 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       const isOnTheList = (way: string) => is.names.some((n) => n.way === way) || is.ways.some((w) => w.way === way && (w.kind === "owner" || w.kind === "person"));
       const said = is.said.map(({ nth, at, lock, locked, way }) => ({ nth, at, lock, locked: locked.toString("base64"), way: who.may & MAY.manage || isOnTheList(way) ? way : null }));
       const names = is.names.filter((n) => n.way === who.belongs || is.said.some((s) => s.way === n.way));
-      return yes({ said, names, owner: is.ways.find((w) => w.kind === "owner")?.way ?? null, number: is.number, lock: is.lock, way: who.way, box: who.box, ...(who.kind !== "link" && { seen: who.its!.seen }) });
+      const its = { said, names, owner: is.ways.find((w) => w.kind === "owner")?.way ?? null, number: is.number, lock: is.lock, way: who.way, box: who.box, ...(who.kind !== "link" && { seen: who.its!.seen }) };
+      const ETag = `"${sha256(JSON.stringify(its))}"`;
+      return headers["if-none-match"] === ETag ? [304, {}, { ETag }] : [200, its, { ETag }];
     }
     if (!(who.may & MAY.ask)) return cannot(who, "ask at this map");
     if (seen && method === "POST") {

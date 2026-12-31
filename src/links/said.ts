@@ -55,11 +55,14 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, { isOnTheList, o
   let me: Me | undefined; // only the owner has no name on the list
   /** The key for asking by now, and its number. Null, as long as nobody has looked, and when the map has got another one. */
   let now: { nth: number; key: string } | null = null;
+  /** What stood there at the last look, and with which tag the hub knows that again. */
+  let had: { tag: string | null; all: AllOfIt } | null = null;
   const ticket = async (question: string) => ownKey && ticketFor(await ownKey(), address, question);
 
   async function read(): Promise<AllOfIt | null> {
     const { proof, opens } = await shows;
-    const its = await whatWasSaid(place, proof);
+    const its = await whatWasSaid(place, proof, now && had?.tag); // the key for asking comes with all of it. So whoever needs that one gets everything
+    if (its === "nothing new") return had!.all;
     if (!its) return null;
     const { ask = {}, name: myName } = (await openBox(address, its.way, its.lock, its.box, opens)) ?? {};
     const key = ask[its.lock];
@@ -70,7 +73,8 @@ export function whatIsSaid(place: Place, shows: Promise<Shows>, { isOnTheList, o
       const [opened, name] = [await unlock(locked, ask[which] ?? "", at, A_PIECE), way && names.get(way)];
       return { nth, at, text: "text" in opened ? opened.text : null, ...(way && way === its.owner ? { by: "owner" } : name ? { by: { name } } : {}) };
     }));
-    return { pieces, number: its.number, ...(me && { me }), ...(its.seen !== undefined && { seen: its.seen }) };
+    had = { tag: its.tag, all: { pieces, number: its.number, ...(me && { me }), ...(its.seen !== undefined && { seen: its.seen }) } };
+    return had.all;
   }
 
   /** The key of now. Whoever has read what stands there knows it already. */

@@ -299,21 +299,23 @@ export async function sayThatTheyTakeIt(place: Place, proof: string): Promise<vo
 export type Said = { nth: number; at: string; lock: number; locked: Uint8Array<ArrayBuffer>; way?: string };
 /**
  * All of it, in the order in which it came, and what the map is like by now. "names" are the locked names of people who have said something, and "owner" is the
- * way of whoever the map belongs to. "seen" is there only for whoever has a way of their own: up to this number they have seen it.
+ * way of whoever the map belongs to. "seen" is there only for whoever has a way of their own: up to this number they have seen it. Whoever says the "tag" at
+ * the next look hears only whether something is new. An older hub gives none.
  */
-export type AllSaid = { said: Said[]; names: { way: string; lock: number; name: string }[]; owner: string | null; number: number; lock: number; way: string; box: Uint8Array<ArrayBuffer>; seen?: number };
+export type AllSaid = { said: Said[]; names: { way: string; lock: number; name: string }[]; owner: string | null; number: number; lock: number; way: string; box: Uint8Array<ArrayBuffer>; seen?: number; tag: string | null };
 
 const AT = new RegExp(`^${NAME}(?:/${NAME})?$`);
 const MOST_SAID = 1_000_000;
 
-/** Null: nobody comes in with this any more. */
-export async function whatWasSaid(place: Place, proof: string): Promise<AllSaid | null> {
-  const answer = await ask("GET", place, { proof });
+/** Null: nobody comes in with this any more. With the "tag" of the last look, the hub can also say that nothing is new since. */
+export async function whatWasSaid(place: Place, proof: string, tag?: string | null): Promise<AllSaid | "nothing new" | null> {
+  const answer = await ask("GET", place, { proof, ...(tag && { headers: { "If-None-Match": tag } }) });
   if (answer.status === 404) return null;
+  if (answer.status === 304 && tag) return "nothing new";
   if (!answer.ok) throw await whyNot(answer, place);
   const { said, names, owner, number, lock, way, box, seen } = await jsonIn(answer, MOST_SAID);
   if (!Array.isArray(said) || typeof number !== "number" || typeof lock !== "number" || !isName(way) || typeof box !== "string") throw new Error(SOMETHING_ELSE(answer.status));
-  return { said: (said as unknown[]).flatMap(aPiece), names: Array.isArray(names) ? (names as unknown[]).flatMap(aName) : [], owner: isName(owner) ? owner : null, number, lock, way, box: fromBase64(box), ...(typeof seen === "number" && { seen }) };
+  return { said: (said as unknown[]).flatMap(aPiece), names: Array.isArray(names) ? (names as unknown[]).flatMap(aName) : [], owner: isName(owner) ? owner : null, number, lock, way, box: fromBase64(box), ...(typeof seen === "number" && { seen }), tag: answer.headers.get("etag") };
 }
 function aName(x: unknown): AllSaid["names"] {
   const { way, lock, name } = (x ?? {}) as Record<string, unknown>;

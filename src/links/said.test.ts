@@ -130,6 +130,64 @@ describe("a link to read and ask [system-map: arrows/give-me-a-link, arrows/open
   });
 });
 
+describe("whoever looks again [system-map: arrows/what-stands-at-this-address]", () => {
+  const answered = () => hub.heard.filter(({ method, path }) => method === "GET" && isAbout(method, path)).map(({ said }) => said);
+
+  test("gets nothing twice: the hub says that nothing is new, and it is all still there", async () => {
+    const { asks } = await sends();
+    await says(asks, QUESTION);
+    const all = await asks.read();
+    hub.heard.length = 0;
+    for (let i = 0; i < 3; i++) expect(await asks.read()).toEqual(all);
+    expect(answered()).toEqual([304, 304, 304]);
+  });
+
+  test("sees the same as somebody who comes right now, whatever has happened since", async () => {
+    const { at, toAsk, asks, sender } = await sends();
+    const others = atTheLink(linkIn(toAsk));
+    let question = "";
+    const steps: [what: string, does: () => Promise<unknown>][] = [
+      ["a question", async () => (question = await says(others, QUESTION))],
+      ["an answer", () => says(sender, ANSWER, question)],
+      ["one of their own", () => says(asks, ANOTHER)],
+      ["a newer version", () => mine.send(at, "Payments, new", { ...payments, day: "2027-01-04" }, { instead: 1 })],
+      ["another key", async () => {
+        await mine.newLink(at, { name: "For a day", mayAsk: true, until: null });
+        await mine.endLink(at, (await mine.links(at)).find(({ name }) => name === "For a day")!.way, { withQuestions: false });
+      }],
+      ["a question goes", () => deletes(sender, question, 1)],
+    ];
+    await asks.read();
+    for (const [what, does] of steps) {
+      await does();
+      hub.heard.length = 0;
+      expect([what, await asks.read()]).toEqual([what, await atTheLink(linkIn(toAsk)).read()]);
+      expect([what, answered()]).toEqual([what, [200, 200]]);
+      await asks.read();
+      expect([what, answered().at(-1)]).toEqual([what, 304]);
+    }
+    await mine.endLink(at, (await mine.links(at)).find((one) => one.link === toAsk)!.way, { withQuestions: false });
+    expect(await asks.read()).toBeNull();
+  });
+
+  test("can still say something when the hub has refused it once, and nothing else is new there", async () => {
+    const { asks } = await sends();
+    const question = await says(asks, QUESTION);
+    await asks.read();
+    let times = 1;
+    hub.answers = { status: 412, type: "application/json", body: `{"cannot":"The map has another key by now. Read it again."}`, to: (method) => method === "PUT" && times-- > 0 };
+    await says(asks, ANSWER, question);
+    expect(await textsOf(asks)).toEqual([QUESTION, ANSWER]);
+  });
+
+  test("gets all of it each time from a hub that doesn't know this yet", async () => {
+    const { asks } = await sends();
+    hub.answers = { status: 200, body: JSON.stringify({ said: [], number: 7, lock: 1, way: byChance(KEY), box: "" }), type: "application/json", to: isAbout };
+    for (let i = 0; i < 2; i++) expect(await asks.read()).toEqual({ number: 7, pieces: [] });
+    expect(hub.heard.filter(({ method, path }) => method === "GET" && isAbout(method, path)).map(({ headers }) => headers["if-none-match"])).toEqual([undefined, undefined]);
+  });
+});
+
 describe("what people say at a link is locked [system-map: parts/links, parts/hub, arrows/keep-this-locked-map]", () => {
   test("the hub gets no key, no word of it, and no link", async () => {
     const { at, link, toAsk, asks, sender } = await sends();
@@ -399,7 +457,7 @@ describe("what the hub says no with is said on", () => {
   });
   test("and what isn't an answer of a hub is none", async () => {
     const { asks } = await sends();
-    for (const [status, body, type] of [[200, "<h1>Please sign in</h1>", "text/html"], [200, "{}", "application/json"], [200, `{"said":7}`, "application/json"], [500, "", "text/plain"]] as const) {
+    for (const [status, body, type] of [[200, "<h1>Please sign in</h1>", "text/html"], [200, "{}", "application/json"], [200, `{"said":7}`, "application/json"], [304, "", "text/plain"], [500, "", "text/plain"]] as const) {
       hub.answers = { status, body, type, to: isAbout };
       await expect(asks.read()).rejects.toThrow("Something else has answered");
     }
