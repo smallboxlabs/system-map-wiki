@@ -3,10 +3,12 @@
 import { arrange, type At } from "./arrange.ts";
 import { BESIDE, type Box, EMPTY, type Holds, IN_THE_FRAME, inIt, sized } from "./boxes.ts";
 import { column } from "./column.ts";
+import { FAR, type Junction, meet, SQUARE } from "./junctions.ts";
 import { cheapest, type End, lay } from "./lines.ts";
 import { onTheFrame, wrongIn } from "./look-again.ts";
 import { areTooNear, makeHigher, manyBetween, roomFor } from "./many.ts";
 import { along, around, hit, holding, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
+import { FINE, roomOf, signsOn, spotsOn } from "./signs.ts";
 import { MARK, stepsAt, stepsOn } from "./steps.ts";
 import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
 
@@ -15,12 +17,17 @@ export type Picture = {
   frame: { id: string; title: string };
   /** "holds" are the names of what stands in a box, when there is something. */
   boxes: { id: string; title: string; duty: string; note: string; holds: string[]; inside: boolean; at: At | null }[];
-  /** An arrow goes from boxes to a box. Both can be the frame too. "nth" is its place in the story that the first page tells, when it has one. */
-  arrows: { id: string; from: string[]; to: string; title: string; note: string; nth: number | null }[];
+  /**
+   * An arrow goes from boxes to a box. Both can be the frame too. "nth" is its place in the story that the first page tells, when it has one. "sign" stands beside its line, and when it is late, two
+   * strokes go across it. Only those that say the same under "meets" can meet on their way to a box.
+   */
+  arrows: { id: string; from: string[]; to: string; title: string; note: string; nth: number | null; sign: string; isLate: boolean; meets: string }[];
   /** The words at the door of a box that holds something, and what stands behind their number when there isn't room for all of their names. */
   says: { door: string; parts: string };
   /** Is it for a window as narrow as a phone's? */
   narrow?: boolean;
+  /** Do arrows meet that arrive at the same side of a box? In a narrow window they never do. */
+  junctions?: boolean;
 };
 
 /** Every box and every arrow has a place where a mark can stand, and places for the numbers of a story's steps. So nothing moves when there are some. */
@@ -29,7 +36,10 @@ export type Drawn = {
   height: number;
   frame: Rect & { id: string; title: Words; mark: Spot };
   boxes: (Rect & { id: string; inside: boolean; title: Words; duty: Words | null; holds: Holds | null; note: Words | null; mark: Spot; steps: Spot[] })[];
-  arrows: { id: string; lines: Line[]; title: Words; note: Words | null; mark: Spot; steps: Spot[] }[];
+  /** A line that is open ends at a junction, and has no head. There are as many signs as lines, or none, and two strokes for each line, or none. */
+  arrows: { id: string; lines: (Line & { isOpen?: true })[]; title: Words; note: Words | null; mark: Spot; steps: Spot[]; signs: Spot[]; strokes: Line[] }[];
+  /** Where arrows meet, and the line that goes on from there to their box. */
+  junctions: Junction[];
 };
 
 const STEP = 10;
@@ -42,11 +52,12 @@ export function draw(given: Picture): Drawn {
   return (given.narrow && column(picture)) || spread(picture);
 }
 
-/** For a wide window, and for a phone. A picture that is too large for a phone is the same one in both, and it is drawn once. */
-export function drawBoth(given: Picture): { wide: Drawn; narrow: Drawn } {
+/** For a wide window, with every arrow on its own and with those that meet, and for a phone. What is the same is drawn once: when none of them meet, and when a phone has no room for it. */
+export function drawBoth(given: Picture): { wide: Drawn; met: Drawn; narrow: Drawn } {
   const picture = inOrder(given);
-  const wide = spread(picture);
-  return { wide, narrow: column(picture) ?? wide };
+  const places = bestPlaces(picture);
+  const wide = drawn(picture, places);
+  return { wide, met: together(picture, places, wide), narrow: column(picture) ?? wide };
 }
 
 /** So the same map always gives the same picture. */
@@ -57,20 +68,43 @@ function inOrder(given: Picture): Picture {
 }
 
 function spread(picture: Picture): Drawn {
-  const ways = arrange(picture);
-  return ways.length === 1 ? drawn(picture, ways[0]!) : cheapest(ways.map((places) => drawn(picture, places)), (its) => onTheFrame(its).length + wrongIn(its).length);
+  const places = bestPlaces(picture);
+  const alone = drawn(picture, places);
+  return picture.junctions ? together(picture, places, alone) : alone;
 }
 
-function drawn(picture: Picture, places: ReadonlyMap<string, At>): Drawn {
+/** Where the boxes stand is the same whether arrows meet or not. So nobody has to look for them again. */
+function bestPlaces(picture: Picture): ReadonlyMap<string, At> {
+  const ways = arrange(picture);
+  return ways.length === 1 ? ways[0]! : cheapest(ways.map((places) => ({ places, its: drawn(picture, places) })), ({ its }) => wrong(its)).places;
+}
+
+const wrong = (its: Drawn): number => onTheFrame(its).length + wrongIn(its).length;
+
+/** With arrows that meet. It is drawn in a few ways, until nothing stands on anything that doesn't do so without them either. When none of them meet, it is the same picture. */
+function together(picture: Picture, places: ReadonlyMap<string, At>, alone: Drawn): Drawn {
+  const ways: Drawn[] = [];
+  for (const fars of FAR) {
+    const its = drawn(picture, places, fars);
+    if (!its.junctions.length) continue;
+    if (wrong(its) <= wrong(alone)) return its;
+    ways.push(its);
+  }
+  return ways.length ? cheapest(ways, wrong) : alone;
+}
+
+/** With "fars" arrows meet, so far from their box. */
+function drawn(picture: Picture, places: ReadonlyMap<string, At>, fars?: readonly number[]): Drawn {
   let { boxes, frame } = standing(picture, places);
-  let { arrows, lines, steps, words } = arrowsAndWords(picture, boxes, frame);
+  let { arrows, lines, junctions, steps, signs, words } = arrowsAndWords(picture, boxes, frame, fars);
   // words that belong inside get room there, and then everything is looked at once more
-  for (let round = 0; round < 2 && widen(frame, boxes, arrows, words); round++) ({ arrows, lines, steps, words } = arrowsAndWords(picture, boxes, frame));
+  for (let round = 0; round < 2 && widen(frame, boxes, arrows, words); round++) ({ arrows, lines, junctions, steps, signs, words } = arrowsAndWords(picture, boxes, frame, fars));
 
   const all = holding([...boxes, frame, ...[...lines.values()].flat().map(rectOf), ...words.taken]);
   const [right, down] = [MARGIN - Math.floor(all.x), MARGIN - Math.floor(all.y)];
   const move = <T extends Spot | Rect | Words>(t: T): T => (Array.isArray(t) ? [t[0] + right, t[1] + down] : { ...t, x: t.x + right, y: t.y + down }) as T;
   const moved = (w: Words | null | undefined) => (w ? move(w) : null);
+  const moveLine = ({ from, to }: Line): Line => ({ from: move(from), to: move(to) });
   return {
     width: Math.ceil(all.x + all.w) + right + MARGIN,
     height: Math.ceil(all.y + all.h) + down + MARGIN,
@@ -78,21 +112,31 @@ function drawn(picture: Picture, places: ReadonlyMap<string, At>): Drawn {
     boxes: boxes.map((b) => ({ ...move(rect(b)), id: b.id, inside: b.inside, ...inIt({ ...b, ...move(rect(b)) }), note: moved(words.boxNotes.get(b.id)), mark: move([b.x + b.w, b.y] as Spot), steps: stepsAt(b).map(move) })),
     arrows: arrows.flatMap(({ id }) => {
       const its = lines.get(id)!;
-      return its.length ? [{ id, lines: its.map(({ from, to }) => ({ from: move(from), to: move(to) })), title: move(words.titles.get(id)!), note: moved(words.notes.get(id)), mark: move(words.marks.get(id)!), steps: steps.get(id)!.map(move) }] : [];
+      if (!its.length) return [];
+      const { signs: spots, strokes } = signs.get(id)!;
+      return [{
+        id, lines: its.map((line) => ({ ...moveLine(line), ...(line.isOpen && { isOpen: line.isOpen }) })), title: move(words.titles.get(id)!), note: moved(words.notes.get(id)), mark: move(words.marks.get(id)!),
+        steps: steps.get(id)!.map(move), signs: spots.map(move), strokes: strokes.map(moveLine),
+      }];
     }),
+    junctions: junctions.map(({ at, line, arrows }) => ({ at: move(at), line: moveLine(line), arrows })),
   };
 }
 
-function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame) {
+function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame, fars?: readonly number[]) {
   const ends = new Map<string, End & { inside?: boolean }>([...boxes, frame].map((e) => [e.id, e]));
   const arrows = picture.arrows.flatMap((a) => {
     const to = ends.get(a.to);
     const from = a.from.flatMap((id) => (id !== a.to ? (ends.get(id) ?? []) : []));
     return to && from.length ? [{ ...a, from, to, inside: [...from, to].every((e) => e === frame || e.inside === true), room: roomFor(a) }] : [];
   });
-  const lines = lay(arrows, boxes, [frame.name]);
+  const wires = lay(arrows, boxes, [frame.name]);
+  const junctions = fars ? meet(wires, boxes, [frame.name], fars) : [];
+  const lines = new Map(arrows.map(({ id }) => [id, wires.filter((w) => w.arrow === id).map(({ line, isOpen }): Line & { isOpen?: true } => (isOpen ? { ...line, isOpen } : line))]));
   const steps = new Map([...lines].flatMap(([id, [first]]) => (first ? [[id, stepsOn(first, [...boxes, frame])] as const] : [])));
-  return { arrows, lines, steps, words: placeWords({ boxes: picture.boxes, arrows }, boxes, frame, lines, steps) };
+  const more = { lines: junctions.map((j) => j.line), taken: junctions.map((j) => around(j.at, SQUARE)) };
+  const signs = signsOn(arrows, lines, { boxes, frame, steps, more });
+  return { arrows, lines, junctions, steps, signs, words: placeWords({ boxes: picture.boxes, arrows }, boxes, frame, lines, steps, { lines: more.lines, taken: [...more.taken, ...roomOf(signs.values())] }) };
 }
 
 /** Makes the frame larger when words that belong inside don't fit into it, but never onto a box outside. Says whether it did. */
@@ -172,12 +216,14 @@ function breaks(words: string, look: Look, letters: number[]): Text[] {
 }
 
 type Titled = { id: string; title: string; note: string; inside: boolean };
+type Signed = Titled & { sign: string; isLate: boolean };
 
-function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled[] }, boxes: readonly Box[], frame: Frame, lines: ReadonlyMap<string, Line[]>, steps: ReadonlyMap<string, Spot[]>) {
+/** "more" are lines that belong to no arrow alone, and what stands on or beside a line already. */
+function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Signed[] }, boxes: readonly Box[], frame: Frame, lines: ReadonlyMap<string, Line[]>, steps: ReadonlyMap<string, Spot[]>, more: { lines: readonly Line[]; taken: readonly Rect[] }) {
   const [titles, notes, boxNotes, marks] = [new Map<string, Placed>(), new Map<string, Placed>(), new Map<string, Placed>(), new Map<string, Spot>()];
   const corners: Spot[] = [[frame.x, frame.y], [frame.x + frame.w, frame.y], [frame.x + frame.w, frame.y + frame.h], [frame.x, frame.y + frame.h]];
   const edges = corners.map((from, i): Line => ({ from, to: corners[(i + 1) % 4]! }));
-  const everyLine = [...lines].flatMap(([id, its]) => its.map((line) => ({ id, line })));
+  const everyLine = [...[...lines].flatMap(([id, its]) => its.map((line) => ({ id, line }))), ...more.lines.map((line) => ({ id: "", line }))];
   const boxMarks = boxes.map((b) => around([b.x + b.w, b.y], MARK));
   const firstSteps = [...steps.values(), ...boxes.map(stepsAt)].map(([first]) => around(first!, MARK));
 
@@ -188,6 +234,7 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled
     if (sum >= least) return sum;
     for (const mark of boxMarks) if (hit(area, mark, 3)) sum += 1000;
     for (const step of firstSteps) if (hit(area, step, 3)) sum += 600;
+    for (const o of more.taken) if (hit(area, o, 3)) sum += 600;
     if (hit(area, frame.name, 8)) sum += 1000;
     if (sum >= least) return sum;
     for (const o of [...titles.values(), ...notes.values(), ...boxNotes.values()]) if (o !== me && hit(area, o.area, 8)) sum += 1000;
@@ -204,12 +251,14 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled
 
   const roomFor = (note: string) => breaks(note, "note", ARROW_NOTE).slice(0, 1).reduce((_, text) => text.h + 9, 0);
   const places = new Map(picture.arrows.map((a) => [a.id, beside(a.id, breaks(a.title, "say", [30, 22, 16, 12]), roomFor(a.note))]));
-  const placeTitle = (a: Titled) => {
+  const placeTitle = (a: Signed) => {
     const its = lines.get(a.id);
     if (places.get(a.id)!.length) titles.set(a.id, best(places.get(a.id)!, a.id, a.inside, titles.get(a.id)));
     if (!its?.length) return;
-    const others = { lines: everyLine.filter((l) => l.id !== a.id).map((l) => l.line), marks: [...marks].filter(([id]) => id !== a.id).map(([, spot]) => spot) };
-    marks.set(a.id, markOn(its, titles.get(a.id)?.area ?? null, boxes, steps.get(a.id)!, others));
+    const others = { lines: everyLine.filter((l) => l.id !== a.id).map((l) => l.line), marks: [...marks].filter(([id]) => id !== a.id).map(([, spot]) => spot), taken: more.taken };
+    const spots = its.flatMap((line) => spotsOn(line, a.sign || a.isLate ? FINE : 6));
+    const title = titles.get(a.id)?.area;
+    marks.set(a.id, markOn(spots, title ? [title.x + title.w / 2, title.y + title.h / 2] : along(its[0]!, 0.5), boxes, steps.get(a.id)!, others));
   };
   for (let round = 0; round < 2; round++) picture.arrows.forEach(placeTitle);
   for (const b of picture.boxes) {
@@ -238,7 +287,7 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled
   return {
     titles: new Map([...[...lines.keys()].map((id) => [id, none] as const), ...only(titles)]), notes: only(notes), boxNotes: only(boxNotes), marks,
     areas: new Map([...picture.arrows, ...picture.boxes].map(({ id }) => [id, [titles, notes, boxNotes].flatMap((all) => all.get(id)?.area ?? [])])),
-    taken: [...[titles, notes, boxNotes].flatMap((all) => [...all.values()].map((p) => p.area)), ...[...marks.values(), ...[...steps.values()].flat(), ...boxes.map((b): Spot => [b.x + b.w, b.y])].map((m) => around(m, MARK))],
+    taken: [...[titles, notes, boxNotes].flatMap((all) => [...all.values()].map((p) => p.area)), ...[...marks.values(), ...[...steps.values()].flat(), ...boxes.map((b): Spot => [b.x + b.w, b.y])].map((m) => around(m, MARK)), ...more.taken],
   };
 }
 
@@ -270,12 +319,8 @@ function placesBeside(line: Line, text: Text, under: number): Place[] {
 }
 
 /** On the line, as near to its words as it can be, and behind the first number. */
-function markOn(lines: readonly Line[], words: Rect | null, boxes: readonly Box[], [first, second]: readonly Spot[], others: { lines: readonly Line[]; marks: readonly Spot[] }): Spot {
-  const spots = lines.flatMap((line) => {
-    const count = Math.max(2, Math.round(long(line) / 6));
-    return Array.from({ length: count - 1 }, (_, i) => along(line, (i + 1) / count));
-  });
-  const [cx, cy] = words ? [words.x + words.w / 2, words.y + words.h / 2] : along(lines[0]!, 0.5);
+function markOn(spots: readonly Spot[], middle: Spot, boxes: readonly Box[], [first, second]: readonly Spot[], others: { lines: readonly Line[]; marks: readonly Spot[]; taken: readonly Rect[] }): Spot {
+  const [cx, cy] = middle;
   return cheapest(spots, (spot, least) => {
     const area = around(spot, MARK);
     let sum = Math.abs(spot[0] - cx) + Math.abs(spot[1] - cy);
@@ -285,6 +330,7 @@ function markOn(lines: readonly Line[], words: Rect | null, boxes: readonly Box[
     for (const o of others.lines) if (through(o, area, 2)) sum += 300;
     if (sum >= least) return sum;
     for (const o of others.marks) if (hit(area, around(o, MARK), 1)) sum += 600;
+    for (const o of others.taken) if (hit(area, o, 1)) sum += 600;
     if (first && hit(area, around(first, MARK), 1)) sum += 900;
     if (second && hit(area, around(second, MARK), 1)) sum += 40; // hardly any arrow has two steps
     return sum;

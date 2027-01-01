@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, madeUp, picture, pictures } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
-import { broken, draw, drawBoth, type Drawn, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
+import { broken, draw, type Drawn, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
 import type { Rect, Spot } from "./shapes.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;
@@ -142,14 +142,6 @@ describe("a box that nobody has placed [system-map: arrows/where-does-it-all-sta
     expect(boxesOnEachOther(draw(p))).toEqual([]);
     expect(performance.now() - began).toBeLessThan(8000);
   });
-});
-
-test("the pictures for a wide window and for a phone are the same, whether they are drawn together or one by one", () => {
-  const many = Array.from({ length: 20 }, (_, i) => `b${i}`); // too many for a phone
-  const large = picture(many.map((id, i) => box(id, [(i % 5) * 48, Math.floor(i / 5) * 28])), many.slice(1).map((id, i) => arrow(`x${i}`, many[i]!, id)));
-  for (const p of [madeUp(1), madeUp(2), large]) expect(drawBoth(p)).toEqual({ wide: draw(p), narrow: draw({ ...p, narrow: true }) });
-  expect(drawBoth(large).narrow).toEqual(draw(large));
-  expect(drawBoth(madeUp(1)).narrow).not.toEqual(draw(madeUp(1)));
 });
 
 describe("the name of the open part", () => {

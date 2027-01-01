@@ -3,23 +3,26 @@ import { describe, expect, test } from "vitest";
 import { level, pictureOf, read, type Texts, withAPicture } from "../src/core/index.ts";
 import { boxesOnEachOther, draw, type Drawn, LOOKS, onTheFrame, wordsOutside, type Words, wrongIn } from "../src/drawing/index.ts";
 import { damaged } from "./damage.ts";
-import { newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
+import { canteen, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
 
-const drawn = (texts: Texts, part: string, narrow = false) => {
+const drawn = (texts: Texts, part: string, narrow = false, junctions = false) => {
   const { map } = read(texts);
-  return { map, picture: draw({ ...pictureOf(map, level(map, part)), narrow }) };
+  return { map, picture: draw({ ...pictureOf(map, level(map, part)), narrow, junctions }) };
 };
 
 /** One line for everything on a picture. */
-function inLines({ width, height, frame, boxes, arrows }: Drawn): string[] {
+function inLines({ width, height, frame, boxes, arrows, junctions }: Drawn): string[] {
   const words = (w: Words | null) => (w ? `, "${w.lines.join(" / ")}" at ${w.x} ${Math.round(w.y)}` : "");
   const spot = ([x, y]: readonly [number, number]) => `${Math.round(x)} ${Math.round(y)}`;
+  const line = (l: Drawn["junctions"][number]["line"]) => `${spot(l.from)} to ${spot(l.to)}`;
+  const besides = ({ signs, strokes }: Drawn["arrows"][number]) => (signs.length ? `, sign ${signs.map(spot).join(" and ")}` : "") + (strokes.length ? `, strokes ${strokes.map(line).join(" and ")}` : "");
   const box = (b: Drawn["frame"], more = "") => `  ${b.id}: ${b.x} ${b.y}, ${b.w} x ${b.h}${words(b.title)}${more}, mark ${spot(b.mark)}`;
   return [
     `  ${width} x ${height}`,
     box(frame),
     ...boxes.map((b) => box(b, words(b.duty) + words(b.note))),
-    ...arrows.map((a) => `  ${a.id}: ${a.lines.map((l) => `${spot(l.from)} to ${spot(l.to)}`).join(" and ")}${words(a.title)}${words(a.note)}, mark ${spot(a.mark)}, step ${spot(a.steps[0]!)}`),
+    ...arrows.map((a) => `  ${a.id}: ${a.lines.map(line).join(" and ")}${words(a.title)}${words(a.note)}, mark ${spot(a.mark)}, step ${spot(a.steps[0]!)}${besides(a)}`),
+    ...junctions.map((j) => `  ${j.arrows.join(" and ")} meet, and go on: ${line(j.line)}`),
   ];
 }
 
@@ -40,7 +43,22 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
     // when something has: look at the pictures in the browser, and if they are as they should be, npx vitest run tests/picture.test.ts -u
     const examples = { ...ours, "web-shop": [webShop, "shop"], warehouse: [webShop, "warehouse"] } as const;
     const lines = Object.entries(examples).flatMap(([name, [texts, part]]) => [name, ...inLines(drawn(texts, part).picture), "", `${name}, on a phone`, ...inLines(drawn(texts, part, true).picture), ""]);
-    await expect(lines.join("\n")).toMatchFileSnapshot("pictures.txt");
+    const signed = ["canteen", "kitchen"].flatMap((part) => [part, ...inLines(drawn(canteen, part).picture), "", `${part}, where arrows meet`, ...inLines(drawn(canteen, part, false, true).picture), "", `${part}, on a phone`, ...inLines(drawn(canteen, part, true).picture), ""]);
+    await expect([...lines, ...signed].join("\n")).toMatchFileSnapshot("pictures.txt");
+  });
+
+  test("with groups, signs and delays nothing stands on anything either, whether arrows meet or not, and on a phone", () => {
+    for (const part of ["canteen", "kitchen"]) {
+      const [alone, met, phone] = [drawn(canteen, part).picture, drawn(canteen, part, false, true).picture, drawn(canteen, part, true).picture];
+      for (const picture of [alone, met, phone]) expect([part, wrongIn(picture), onTheFrame(picture)]).toEqual([part, [], picture === phone ? expect.anything() : []]);
+      expect([part, alone.junctions.length, met.junctions.length, phone.junctions.length]).toEqual([part, 0, part === "canteen" ? 1 : 0, 0]);
+      const { map } = drawn(canteen, part);
+      for (const picture of [alone, met, phone])
+        for (const a of picture.arrows) {
+          const { sign, delay } = map.arrows.find((x) => `arrows/${x.name}` === a.id)!;
+          expect([a.id, a.signs.length, a.strokes.length]).toEqual([a.id, sign ? a.lines.length : 0, delay ? 2 * a.lines.length : 0]);
+        }
+    }
   });
 
   test("its letters are about as large on every level, in an ordinary window", () => {

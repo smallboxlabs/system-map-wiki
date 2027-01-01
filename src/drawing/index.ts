@@ -3,5 +3,6 @@
 export { type At, placesIn } from "./arrange.ts";
 export type { Holds } from "./boxes.ts";
 export { type Drawn, draw, drawBoth, type Picture } from "./draw.ts";
+export { type Junction, SQUARE } from "./junctions.ts";
 export { boxesOnEachOther, onTheFrame, wordsOutside, wrongIn } from "./look-again.ts";
 export { areaOf, broken, type Look, LOOKS, widthOf, type Words } from "./words.ts";

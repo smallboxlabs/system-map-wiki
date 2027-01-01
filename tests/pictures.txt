@@ -461,3 +461,124 @@ warehouse, on a phone
   arrows/this-is-everything: 257 297 to 257 370, "This is everything" at 273 344, mark 257 340, step 257 314
   arrows/this-order-can-go-out: 337 102 to 337 207, "This order / can go out" at 353 125, mark 337 145, step 337 119
   arrows/this-parcel-is-closed: 317 460 to 317 533, "This parcel is / closed" at 333 495, mark 317 503, step 317 477
+
+canteen
+  1832 x 1047
+  canteen: 30 255, 1772 x 762, "CANTEEN" at 48 283, mark 144 278
+  guests: 1036 601, 210 x 70, "GUESTS" at 1052 627, "how many come to eat" at 1052 651, mark 1246 601
+  hands: 76 601, 240 x 70, "HANDS AT THE COUNTER" at 92 627, "how many people serve" at 92 651, mark 316 601
+  kitchen: 556 601, 240 x 130, "KITCHEN" at 572 627, "having enough ready at / noon" at 572 651, mark 796 601
+  left-over: 556 321, 240 x 70, "WHAT IS LEFT" at 572 347, "takings without the wages" at 572 371, mark 796 321
+  pace: 556 881, 230 x 90, "PACE" at 572 907, "how many get their plate / in a minute" at 572 931, mark 786 881
+  queue: 1036 881, 220 x 70, "QUEUE" at 1052 907, "how many stand in line" at 1052 931, mark 1256 881
+  takings: 1036 321, 190 x 70, "TAKINGS" at 1052 347, "what a day brings in" at 1052 371, mark 1226 321
+  tiredness: 76 881, 250 x 90, "TIREDNESS" at 92 907, "how worn out the people at / the counter are" at 92 931, mark 326 881
+  wages: 76 321, 210 x 90, "WAGES" at 92 347, "what the people at the / counter get" at 92 371, mark 286 321
+  waiting: 1516 881, 240 x 90, "WAITING" at 1532 907, "how long somebody stands / there" at 1532 931, mark 1756 881
+  weather: 1516 41, 200 x 70, "WEATHER" at 1532 67, "how nice it is outside" at 1532 91, mark 1716 41
+  arrows/fill-the-line: 1141 671 to 1141 881, "Fill the line" at 1157 780, mark 1141 775, step 1141 688, sign 1131 863
+  arrows/make-everybody-wait: 1256 916 to 1516 916, "Makes everybody wait" at 1305 896, mark 1382 916, step 1273 916, sign 1498 926
+  arrows/keep-people-away: 1564 881 to 1204 671, "Keeps people away" at 1317 717, mark 1384 776, step 1535 864, sign 1213 691, strokes 1339 742 to 1332 754 and 1335 739 to 1328 751
+  arrows/are-paid: 181 601 to 181 411, "Are paid" at 197 510, mark 181 507, step 181 584, sign 171 429
+  arrows/bring-in: 1036 356 to 796 356, "Are what there is" at 858 336, mark 916 356, step 1019 356, sign 814 366
+  arrows/eat-outside: 1556 111 to 1204 601, "Lets people eat outside" at 1402 360, mark 1380 356, step 1544 128, sign 1205 579
+  arrows/get-plates-out: 268 671 to 602 881, "Get more plates out" at 368 714, mark 434 776, step 295 688, sign 593 861
+  arrows/how-many-will-come: 796 636 to 1036 636, "How many will come?" at 841 616, mark 916 636, step 813 636
+  arrows/nobody-waits-for-a-dish: 671 731 to 671 881, "Nobody waits for a dish" at 687 814, mark 671 809, step 671 748, sign 661 863
+  arrows/pay-for-their-lunch: 1131 601 to 1131 391, "Pay for their lunch" at 989 500, mark 1131 497, step 1131 584, sign 1121 409
+  arrows/shorten-the-line: 786 916 to 1036 916, "Shortens the line" at 849 896, mark 906 916, step 803 916, sign 1018 926
+  arrows/slow-people-down: 326 921 to 556 921, "Slows them down" at 376 901, mark 436 921, step 343 921, sign 538 931
+  arrows/take-away: 286 356 to 556 356, "Are taken from it" at 364 336, mark 422 356, step 303 356, sign 538 366
+  arrows/wear-people-out: 556 951 to 326 951, "Wears people out" at 384 979, mark 446 951, step 539 951, sign 344 961, strokes 412 944 to 412 958 and 407 944 to 407 958
+
+canteen, where arrows meet
+  1832 x 1047
+  canteen: 30 255, 1772 x 762, "CANTEEN" at 48 283, mark 144 278
+  guests: 1036 601, 210 x 70, "GUESTS" at 1052 627, "how many come to eat" at 1052 651, mark 1246 601
+  hands: 76 601, 240 x 70, "HANDS AT THE COUNTER" at 92 627, "how many people serve" at 92 651, mark 316 601
+  kitchen: 556 601, 240 x 130, "KITCHEN" at 572 627, "having enough ready at / noon" at 572 651, mark 796 601
+  left-over: 556 321, 240 x 70, "WHAT IS LEFT" at 572 347, "takings without the wages" at 572 371, mark 796 321
+  pace: 556 881, 230 x 90, "PACE" at 572 907, "how many get their plate / in a minute" at 572 931, mark 786 881
+  queue: 1036 881, 220 x 70, "QUEUE" at 1052 907, "how many stand in line" at 1052 931, mark 1256 881
+  takings: 1036 321, 190 x 70, "TAKINGS" at 1052 347, "what a day brings in" at 1052 371, mark 1226 321
+  tiredness: 76 881, 250 x 90, "TIREDNESS" at 92 907, "how worn out the people at / the counter are" at 92 931, mark 326 881
+  wages: 76 321, 210 x 90, "WAGES" at 92 347, "what the people at the / counter get" at 92 371, mark 286 321
+  waiting: 1516 881, 240 x 90, "WAITING" at 1532 907, "how long somebody stands / there" at 1532 931, mark 1756 881
+  weather: 1516 41, 200 x 70, "WEATHER" at 1532 67, "how nice it is outside" at 1532 91, mark 1716 41
+  arrows/fill-the-line: 1141 671 to 1141 881, "Fill the line" at 1157 780, mark 1141 775, step 1141 688, sign 1131 863
+  arrows/make-everybody-wait: 1256 916 to 1516 916, "Makes everybody wait" at 1305 896, mark 1382 916, step 1273 916, sign 1498 926
+  arrows/keep-people-away: 1564 881 to 1204 671, "Keeps people away" at 1317 717, mark 1384 776, step 1535 864, sign 1213 691, strokes 1339 742 to 1332 754 and 1335 739 to 1328 751
+  arrows/are-paid: 181 601 to 181 411, "Are paid" at 197 510, mark 181 507, step 181 584, sign 171 429
+  arrows/bring-in: 1036 356 to 796 356, "Are what there is" at 858 336, mark 916 356, step 1019 356, sign 814 366
+  arrows/eat-outside: 1556 111 to 1204 601, "Lets people eat outside" at 1402 360, mark 1380 356, step 1544 128, sign 1205 579
+  arrows/get-plates-out: 268 671 to 637 843, "Get more plates out" at 385 706, mark 453 757, step 305 688, sign 616 846
+  arrows/how-many-will-come: 796 636 to 1036 636, "How many will come?" at 841 616, mark 916 636, step 813 636
+  arrows/nobody-waits-for-a-dish: 637 731 to 637 843, "Nobody waits for a dish" at 653 791, mark 637 795, step 637 748, sign 627 825
+  arrows/pay-for-their-lunch: 1131 601 to 1131 391, "Pay for their lunch" at 989 500, mark 1131 497, step 1131 584, sign 1121 409
+  arrows/shorten-the-line: 786 916 to 1036 916, "Shortens the line" at 849 896, mark 906 916, step 803 916, sign 1018 926
+  arrows/slow-people-down: 326 921 to 556 921, "Slows them down" at 376 901, mark 436 921, step 343 921, sign 538 931
+  arrows/take-away: 286 356 to 556 356, "Are taken from it" at 364 336, mark 422 356, step 303 356, sign 538 366
+  arrows/wear-people-out: 556 951 to 326 951, "Wears people out" at 384 979, mark 446 951, step 539 951, sign 344 961, strokes 412 944 to 412 958 and 407 944 to 407 958
+  arrows/get-plates-out and arrows/nobody-waits-for-a-dish meet, and go on: 637 843 to 637 881
+
+canteen, on a phone
+  452 x 1750
+  canteen: 12 143, 428 x 1595, "CANTEEN" at 30 171, mark 126 166
+  guests: 34 383, 272 x 70, "GUESTS" at 50 409, "how many come to eat" at 50 433, mark 306 383
+  hands: 147 1357, 271 x 70, "HANDS AT THE COUNTER" at 163 1383, "how many people serve" at 163 1407, mark 418 1357
+  kitchen: 87 685, 204 x 130, "KITCHEN" at 103 711, "having enough ready / at noon" at 103 735, mark 291 685
+  left-over: 34 1488, 246 x 70, "WHAT IS LEFT" at 50 1514, "takings without the wages" at 50 1538, mark 280 1488
+  pace: 87 901, 331 x 70, "PACE" at 103 927, "how many get their plate in a minute" at 103 951, mark 418 901
+  queue: 147 539, 271 x 70, "QUEUE" at 163 565, "how many stand in line" at 163 589, mark 418 539
+  takings: 34 1226, 280 x 70, "TAKINGS" at 50 1252, "what a day brings in" at 50 1276, mark 314 1226
+  tiredness: 87 1065, 227 x 90, "TIREDNESS" at 103 1091, "how worn out the people / at the counter are" at 103 1115, mark 314 1065
+  wages: 34 1644, 384 x 70, "WAGES" at 50 1670, "what the people at the counter get" at 50 1694, mark 418 1644
+  waiting: 169 187, 249 x 90, "WAITING" at 185 213, "how long somebody stands / there" at 185 237, mark 418 187
+  weather: 34 12, 384 x 70, "WEATHER" at 50 38, "how nice it is outside" at 50 62, mark 418 12
+  arrows/fill-the-line: 202 453 to 202 539, "Fill the line" at 218 500, mark 202 496, step 202 470, sign 192 521
+  arrows/make-everybody-wait: 332 539 to 332 277, "Makes / everybody / wait" at 348 315, mark 332 330, step 332 522, sign 322 295
+  arrows/keep-people-away: 205 277 to 205 383, "Keeps people / away" at 221 324, mark 205 330, step 205 294, sign 195 365, strokes 198 351 to 212 351 and 198 356 to 212 356
+  arrows/are-paid: 306 1427 to 306 1644, "Are paid" at 322 1458, mark 306 1470, step 306 1444, sign 296 1626
+  arrows/bring-in: 131 1296 to 131 1488, "Are what there is" at 147 1338, mark 131 1339, step 131 1313, sign 121 1470
+  arrows/eat-outside: 153 82 to 153 383, "Lets people eat outside" at 169 124, mark 153 125, step 153 99, sign 143 365
+  arrows/get-plates-out: 340 1357 to 340 971, "Get more / plates out" at 356 1177, mark 340 1191, step 340 1340, sign 330 989
+  arrows/how-many-will-come: 131 685 to 131 453, "How many will come?" at 147 647, mark 131 642, step 131 668
+  arrows/nobody-waits-for-a-dish: 140 815 to 140 901, "Nobody waits for a / dish" at 156 852, mark 140 858, step 140 832, sign 130 883
+  arrows/pay-for-their-lunch: 71 453 to 71 1226, "Pay for their lunch" at 87 1193, mark 71 1189, step 71 470, sign 61 1208
+  arrows/shorten-the-line: 317 901 to 317 609, "Shortens the / line" at 333 647, mark 317 647, step 317 884, sign 307 627
+  arrows/slow-people-down: 123 1065 to 123 971, "Slows them / down" at 139 1012, mark 123 1018, step 123 1048, sign 113 989
+  arrows/take-away: 137 1644 to 137 1558, "Are taken from it" at 153 1605, mark 137 1601, step 137 1627, sign 127 1576
+  arrows/wear-people-out: 235 971 to 235 1065, "Wears / people out" at 251 1012, mark 235 1018, step 235 988, sign 225 1047, strokes 228 1033 to 242 1033 and 228 1038 to 242 1038
+
+kitchen
+  827 x 522
+  kitchen: 30 30, 332 x 462, "KITCHEN" at 48 58, mark 139 53
+  dishes: 76 96, 230 x 90, "DISHES" at 92 122, "how many different ones / there are" at 92 146, mark 306 96
+  guests: 556 96, 210 x 70, "GUESTS" at 572 122, "how many come to eat" at 572 146, mark 766 96
+  pace: 556 376, 230 x 90, "PACE" at 572 402, "how many get their plate / in a minute" at 572 426, mark 786 376
+  pots: 76 376, 240 x 70, "FULL POTS" at 92 402, "how much is ready at noon" at 92 426, mark 316 376
+  arrows/fill-the-pots: 191 186 to 191 376, "Takes time from the / others" at 207 276, mark 191 282, step 191 203, sign 181 358
+  arrows/how-many-will-come: 362 131 to 556 131, "How many will come?" at 384 111, mark 459 131, step 379 131
+  arrows/nobody-waits-for-a-dish: 362 421 to 556 421, "Nobody waits for a dish" at 378 401, mark 460 421, step 379 421, sign 538 431
+
+kitchen, where arrows meet
+  827 x 522
+  kitchen: 30 30, 332 x 462, "KITCHEN" at 48 58, mark 139 53
+  dishes: 76 96, 230 x 90, "DISHES" at 92 122, "how many different ones / there are" at 92 146, mark 306 96
+  guests: 556 96, 210 x 70, "GUESTS" at 572 122, "how many come to eat" at 572 146, mark 766 96
+  pace: 556 376, 230 x 90, "PACE" at 572 402, "how many get their plate / in a minute" at 572 426, mark 786 376
+  pots: 76 376, 240 x 70, "FULL POTS" at 92 402, "how much is ready at noon" at 92 426, mark 316 376
+  arrows/fill-the-pots: 191 186 to 191 376, "Takes time from the / others" at 207 276, mark 191 282, step 191 203, sign 181 358
+  arrows/how-many-will-come: 362 131 to 556 131, "How many will come?" at 384 111, mark 459 131, step 379 131
+  arrows/nobody-waits-for-a-dish: 362 421 to 556 421, "Nobody waits for a dish" at 378 401, mark 460 421, step 379 421, sign 538 431
+
+kitchen, on a phone
+  452 x 617
+  kitchen: 12 168, 428 x 294, "KITCHEN" at 30 196, mark 121 191
+  dishes: 34 212, 384 x 70, "DISHES" at 50 238, "how many different ones there are" at 50 262, mark 418 212
+  guests: 34 535, 384 x 70, "GUESTS" at 50 561, "how many come to eat" at 50 585, mark 418 535
+  pace: 34 12, 384 x 70, "PACE" at 50 38, "how many get their plate in a minute" at 50 62, mark 418 12
+  pots: 34 368, 384 x 70, "FULL POTS" at 50 394, "how much is ready at noon" at 50 418, mark 418 368
+  arrows/fill-the-pots: 147 282 to 147 368, "Takes time from the others" at 163 329, mark 147 325, step 147 299, sign 137 350
+  arrows/how-many-will-come: 165 462 to 165 535, "How many will come?" at 181 509, mark 165 505, step 165 479
+  arrows/nobody-waits-for-a-dish: 158 168 to 158 82, "Nobody waits for a dish" at 174 129, mark 158 125, step 158 151, sign 148 100

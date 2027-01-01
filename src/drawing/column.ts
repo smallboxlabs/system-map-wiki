@@ -5,6 +5,7 @@ import { BESIDE, inIt, sized } from "./boxes.ts";
 import type { Drawn, Picture } from "./draw.ts";
 import { orders } from "./order.ts";
 import type { Line, Rect, Spot } from "./shapes.ts";
+import { SIGN, STROKES, strokesAt } from "./signs.ts";
 import { MARK, NUMBER, stepsAt, stepsOn } from "./steps.ts";
 import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
 
@@ -17,8 +18,14 @@ const NEXT = 28; // from one arrow to the next one
 const PAST = { left: 16, right: 26 }; // from an arrow to the box that it goes past. On its right there can be two marks
 const OVER = 8; // so far words can stand out to the right of the boxes
 const AIR = { above: 10, below: 15 }; // around the words: on the upper edge of the next box there can be marks
+/** The sign of an arrow stands on the left of its line: how far from it, and from the box where it ends. */
+const SIGNED = { aside: 4 + SIGN, back: 12 + SIGN };
+const FREE = SIGNED.back + SIGN + 2; // from that box until nothing of the sign is in the way any more
 
 type Arrow = Picture["arrows"][number];
+/** From the box where an arrow ends to the middle of its strokes, and until there is room for its mark. */
+const strokesBack = ({ sign }: Arrow) => (sign ? FREE + STROKES : 20);
+const markBack = (a: Arrow) => MARK + (a.isLate ? strokesBack(a) + STROKES + 1 : a.sign ? FREE : 13);
 /** The words of an arrow with its note under them. */
 type Block = { title: string[]; note: string[]; w: number; h: number };
 type Blocks = ReadonlyMap<Arrow, Block>;
@@ -109,7 +116,8 @@ function plansFor(picture: Picture, order: readonly string[], smallest: Blocks):
     const [from, to] = [rowOf(f, arrow.to), rowOf(arrow.to, f)];
     return { arrow, from, to, top: Math.min(from, to), bottom: Math.max(from, to) };
   }));
-  const past = wires.some((w) => crosses(w, upper + 1)) ? nameOf(picture.frame.title, SHORT).w + 2 * MARK + BESIDE : 0;
+  const isSignedThere = wires.some((w) => w.to === upper && w.from > upper && w.arrow.sign); // it stands between the line and the mark of the name
+  const past = wires.some((w) => crosses(w, upper + 1)) ? nameOf(picture.frame.title, SHORT).w + 2 * MARK + BESIDE + (isSignedThere ? SIGN : 0) : 0;
   const plans = sidesOf(rows, wires).map((side) => {
     const plan: Plan = { rows, upper, lower, wires, side, inRow: rows.flatMap((_, row) => [2 * row, 2 * row + 1].map((at) => fromTheLeft(wires, side, at))), words: new Map(), past };
     return { plan, need: placeWords(plan, smallest) };
@@ -265,9 +273,15 @@ function drawnAs(picture: Picture, plan: Plan, blocks: ReadonlyMap<Arrow, Block[
     const each = inRow[at]!.map((i) => {
       const [{ from, to }, its] = [wires[i]!, wordsAt(i, at)];
       const [begins, ends] = [Math.abs(from - at) === 1, Math.abs(to - at) === 1];
-      return Math.max((begins ? NUMBER.first + MARK + 5 : 6) + (its ? 2 * MARK : 0) + (ends ? 18 : 6), its ? its.h + AIR.above + AIR.below : 0);
+      const atItsEnd = markBack(wires[i]!.arrow) - MARK + 5;
+      return Math.max((begins ? NUMBER.first + MARK + 5 : 6) + (its ? 2 * MARK : 0) + (ends ? atItsEnd : 6), its ? its.h + air(at).above + air(at).below : 0);
     });
     return Math.max(own, ...each);
+  };
+  /** Around the words in a gap. They stand beside the sign of the next arrow, where that one ends there. */
+  const air = (at: number): typeof AIR => {
+    const hasSign = (row: number) => inRow[at]!.some((i) => wires[i]!.to === row && wires[i]!.arrow.sign);
+    return { above: hasSign(at - 1) ? FREE : AIR.above, below: hasSign(at + 1) ? FREE : AIR.below };
   };
 
   const [top, bottom]: [number[], number[]] = [[], []];
@@ -314,19 +328,25 @@ function drawnAs(picture: Picture, plan: Plan, blocks: ReadonlyMap<Arrow, Block[
       const [x, down] = [line.from[0], Math.sign(line.to[1] - line.from[1])];
       // the mark stands in the middle of the row, but behind the first number and before the head of the arrow. And the words stand beside it
       const [begin, end] = place.at % 2 ? [bottom[place.at - 1]!, top[place.at + 1]!] : [top[place.at]!, bottom[place.at]!];
-      const free = [line.from[1] + down * (NUMBER.first + 2 * MARK + 4), line.to[1] - down * (MARK + 13)].sort((a, b) => a - b) as [number, number];
+      const free = [line.from[1] + down * (NUMBER.first + 2 * MARK + 4), line.to[1] - down * markBack(arrow)].sort((a, b) => a - b) as [number, number];
       const mark = Math.min(Math.max((begin + end) / 2, free[0]), free[1]);
-      const upTo = Math.min(Math.max(mark - h / 2, begin + AIR.above), end - AIR.below - h);
+      const { above, below } = place.at % 2 ? air(place.at) : AIR;
+      const upTo = Math.min(Math.max(mark - h / 2, begin + above), end - below - h);
       const say = (look: Look, lines: string[], under: number): Words => ({ x: x + BESIDE, y: upTo + under + LOOKS[look].size * 0.8, look, lines });
+      const lines = wires.flatMap((w, i) => (w.arrow === arrow ? [lineOf(i)] : []));
+      const before = ({ from, to }: Line, by: number): number => to[1] - Math.sign(to[1] - from[1]) * by;
       return [{
         id: arrow.id,
-        lines: wires.flatMap((w, i) => (w.arrow === arrow ? [lineOf(i)] : [])),
+        lines,
+        signs: arrow.sign ? lines.map((its): Spot => [its.to[0] - SIGNED.aside, before(its, SIGNED.back)]) : [],
+        strokes: arrow.isLate ? lines.flatMap((its) => strokesAt(its, [its.to[0], before(its, strokesBack(arrow))])) : [],
         title: say("say", text.title, 0),
         note: text.note.length ? say("note", text.note, high(text.title, "say") + 7) : null,
         mark: [x, mark],
         steps: stepsOn(line, [...boxes.values(), frame]),
       }];
     }),
+    junctions: [],
   };
 }
 

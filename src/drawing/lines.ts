@@ -6,15 +6,27 @@ import { cross, FROM_A_CORNER, hit, isFlat, type Line, long, type Rect, type Spo
 const SIDE_BY_SIDE = 30;
 
 export type End = Rect & { id: string };
-type Wire = { arrow: string; a: End; b: End; line: Line; room: number; /** It is one of many between the same two, and has its place already. */ isSet?: true };
+export type Wire = {
+  arrow: string;
+  a: End;
+  b: End;
+  line: Line;
+  room: number;
+  /** Only those that say the same here may meet on their way. */
+  meets: string;
+  /** It is one of many between the same two, and has its place already. */
+  isSet?: true;
+  /** It ends where it meets others, and has no head there. */
+  isOpen?: true;
+};
 
 /** A line for every start of every arrow. Each looks for the cheapest one, and does it again when the others are known. "room" is what the words of an arrow need above its line, when there are many between the same two. */
-export function lay(arrows: readonly { id: string; from: readonly End[]; to: End; room: number }[], boxes: readonly End[], taken: readonly Rect[]): Map<string, Line[]> {
+export function lay(arrows: readonly { id: string; from: readonly End[]; to: End; room: number; meets: string }[], boxes: readonly End[], taken: readonly Rect[]): Wire[] {
   const wires: Wire[] = [];
-  for (const { id, from, to, room } of arrows)
+  for (const { id, from, to, room, meets } of arrows)
     for (const start of from) {
       const [first] = ways(start, to);
-      if (first) wires.push({ arrow: id, a: start, b: to, line: first, room });
+      if (first) wires.push({ arrow: id, a: start, b: to, line: first, room, meets });
     }
   const pairs = new Map<string, Wire[]>();
   for (const w of wires) {
@@ -28,9 +40,7 @@ export function lay(arrows: readonly { id: string; from: readonly End[]; to: End
       const others = wires.filter((_, j) => j !== i && (round > 0 || j < i));
       w.line = cheapest(ways(w.a, w.b), (line, least) => cost(line, w, others, boxes, taken, least));
     }
-  const out = new Map<string, Line[]>(arrows.map((a) => [a.id, []]));
-  for (const w of wires) out.get(w.arrow)!.push(w.line);
-  return out;
+  return wires;
 }
 
 /** "costs" is told what the best one so far costs, so it can stop as soon as it is over that. */
@@ -47,7 +57,8 @@ export function cheapest<T extends object>(all: readonly T[], costs: (one: T, le
   return best;
 }
 
-function cost(line: Line, { a, b, arrow }: Wire, others: readonly Wire[], boxes: readonly End[], taken: readonly Rect[], least: number): number {
+/** What it costs when a line goes here: through something, near to another one, or slanted. */
+export function cost(line: Line, { a, b, arrow }: Wire, others: readonly Wire[], boxes: readonly End[], taken: readonly Rect[], least: number): number {
   let sum = 80 + long(line) * 0.2; // slanted
   for (const i of [0, 1] as const) {
     if (line.from[i] !== line.to[i]) continue;

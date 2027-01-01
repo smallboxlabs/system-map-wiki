@@ -12,12 +12,12 @@ const AIR = 30; // between two boxes, one of which has become higher. So much th
 export const MORE_AIR = 70; // and so much there should be, or an arrow between them has no room for its words
 
 /** From one line to the next: as much as the words need that stand between them, and the mark on the line above. */
-export function roomFor({ title, note }: { title: string; note: string }): number {
+export function roomFor({ title, note, sign }: { title: string; note: string; sign: string }): number {
   const high = (words: string, look: "say" | "note", letters: number) => {
     const lines = broken(words, look, { letters, width: 300, lines: 6 }).length;
     return lines && (lines - 1) * LOOKS[look].line + LOOKS[look].size * 1.05;
   };
-  return Math.ceil(BESIDE + high(title, "say", 30) + (note ? 9 + high(note, "note", 34) : 0) + MARK + 6);
+  return Math.ceil(BESIDE + high(title, "say", 30) + (note ? 9 + high(note, "note", 34) : 0) + MARK + 6) + (sign ? 5 : 0); // it stands under the line
 }
 
 /** Two between which there are many arrows, by their names, and how high both have to be for that. One of them can be the frame. "downs" says how far down each line is then, in the order in which the arrows come. */

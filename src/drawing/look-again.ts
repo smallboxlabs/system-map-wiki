@@ -7,9 +7,10 @@ import { LOOKS, widthOf, type Words } from "./words.ts";
 type Rect = { x: number; y: number; w: number; h: number };
 type Spot = readonly [number, number];
 const MARK = 11;
+const [SIGN, SQUARE] = [5, 4]; // half as wide as what is seen of them
 
 const areaOf = (t: Words): Rect => ({ x: t.x, y: t.y - LOOKS[t.look].size * 0.8, w: Math.max(...t.lines.map((l) => widthOf(l, t.look))), h: (t.lines.length - 1) * LOOKS[t.look].line + LOOKS[t.look].size * 1.02 });
-const around = ([x, y]: Spot): Rect => ({ x: x - MARK, y: y - MARK, w: 2 * MARK, h: 2 * MARK });
+const around = ([x, y]: Spot, by = MARK): Rect => ({ x: x - by, y: y - by, w: 2 * by, h: 2 * by });
 const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const touch = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 2 * MARK; // two marks, or the numbers of two steps: both are round
 const within = (a: Rect, b: Rect) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
@@ -73,7 +74,7 @@ export function wrongIn(d: Drawn): string[] {
     ...d.boxes.flatMap((b) => (b.note ? [{ of: b.id, text: b.note }] : [])),
     ...d.arrows.flatMap((a) => [a.title, a.note].filter((t) => t !== null).map((text) => ({ of: a.id, text }))),
   ].map(({ of, text }) => ({ of, text, says: `"${text.lines.join(" ")}"`, area: areaOf(text) }));
-  const lines = d.arrows.flatMap((a) => a.lines.map((l) => ({ ...l, of: a.id })));
+  const lines = [...d.arrows.flatMap((a) => a.lines.map((l) => ({ ...l, of: a.id }))), ...d.junctions.map((j) => ({ ...j.line, of: `what meets there: ${j.arrows.join(" and ")}` }))];
   const f = d.frame;
   const edges: { of: string; from: Spot; to: Spot }[] = ([[[f.x, f.y], [f.x + f.w, f.y]], [[f.x, f.y + f.h], [f.x + f.w, f.y + f.h]], [[f.x, f.y], [f.x, f.y + f.h]], [[f.x + f.w, f.y], [f.x + f.w, f.y + f.h]]] as const).map(([from, to]) => ({ of: "the frame", from, to }));
   const marks = [...d.arrows.map((a) => ({ of: a.id, at: a.mark })), ...d.boxes.map((b) => ({ of: b.id, at: b.mark })), { of: f.id, at: f.mark }];
@@ -95,5 +96,21 @@ export function wrongIn(d: Drawn): string[] {
     for (const o of d.arrows) if (o !== a && touch(number, o.steps[0]!)) out.push(`the numbers of ${a.id} and ${o.id} stand on each other`);
   }
   for (const [i, m] of marks.entries()) for (const o of marks.slice(i + 1)) if (hit(around(m.at), around(o.at))) out.push(`the marks of ${m.of} and ${o.of} stand on each other`);
+
+  // a sign stands beside its line, and strokes stand on it. A square stands where lines end
+  const small = [
+    ...d.arrows.flatMap((a) => a.signs.map((at) => ({ says: `the sign of ${a.id}`, area: around(at, SIGN), on: [] as string[] }))),
+    ...d.arrows.flatMap((a) => a.strokes.map(({ from, to }) => ({ says: `a stroke of ${a.id}`, area: { x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), w: Math.abs(from[0] - to[0]), h: Math.abs(from[1] - to[1]) }, on: [a.id] }))),
+    ...d.junctions.map((j) => ({ says: `the square of ${j.arrows.join(" and ")}`, area: around(j.at, SQUARE), on: [...j.arrows, `what meets there: ${j.arrows.join(" and ")}`] })),
+  ];
+  const numbers = d.arrows.map((a) => ({ of: a.id, area: around(a.steps[0]!) }));
+  for (const [i, s] of small.entries()) {
+    for (const b of d.boxes) if (hit(s.area, b)) out.push(`${s.says} stands on ${b.id}`);
+    for (const w of words) if (hit(s.area, w.area)) out.push(`${s.says} stands on ${w.says}`);
+    for (const l of [...lines, ...edges]) if (!s.on.includes(l.of) && through(l.from, l.to, s.area)) out.push(`${s.says} stands on the line of ${l.of}`);
+    for (const m of marks) if (hit(s.area, around(m.at))) out.push(`${s.says} stands on the mark of ${m.of}`);
+    for (const n of numbers) if (hit(s.area, n.area)) out.push(`${s.says} stands on the number of ${n.of}`);
+    for (const o of small.slice(i + 1)) if (hit(s.area, o.area) && o.says !== s.says) out.push(`${s.says} stands on ${o.says}`);
+  }
   return out;
 }

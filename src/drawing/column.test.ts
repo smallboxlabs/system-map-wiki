@@ -36,6 +36,19 @@ describe("in a window as narrow as a phone's [system-map: arrows/where-does-it-a
     expect(wrongIn(onAPhone(p))).toEqual([]);
   });
 
+  test("a sign stands on the left of its line, near the head, and strokes stand behind it. There is room for both, also beside the words of another arrow", () => {
+    const [plus, late] = [{ sign: "+" }, { sign: "−", isLate: true }];
+    const p = picture(inARow, [arrow("x", "a", "b", "More", "", 0, plus), arrow("y", "b", "a", "Less", "only on weekdays, and never in the evening", 1, late), arrow("z", "b", "c", "Now", "", 2, { isLate: true }), arrow("past", "c", "a", "Once more", "", 3, late)]);
+    const d = onAPhone(p);
+    for (const { id, lines: [line], signs, strokes } of d.arrows) {
+      const down = Math.sign(line!.to[1] - line!.from[1]);
+      expect([id, signs]).toEqual([id, id === "z" ? [] : [[line!.to[0] - 10, line!.to[1] - down * 18]]]);
+      expect([id, strokes.length, strokes.every(({ from, to }) => from[1] === to[1] && Math.abs(from[0] - to[0]) === 14)]).toEqual([id, id === "x" ? 0 : 2, true]);
+    }
+    expect(wrongIn(d)).toEqual([]);
+    expect(d.width).toBe(onAPhone({ ...p, arrows: p.arrows.map((a) => ({ ...a, sign: "", isLate: false })) }).width);
+  });
+
   test("a box that an arrow goes past makes room for it", () => {
     const p = picture(inARow, [...oneByOne, arrow("past", "a", "c", "The parcel is on its way")]);
     const [b, x] = [boxOf(p, "b"), lineOf(p, "past").from[0]];
