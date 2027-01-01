@@ -5,8 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
 import { command, copyOf, opened } from "../../tests/a-copy.ts";
-import { aHub, type Hub } from "../../tests/a-hub.ts";
+import { aHub, asBefore, type Hub } from "../../tests/a-hub.ts";
 import { askedIn, textsOf } from "../../tests/maps.ts";
+import { listName, theirs } from "../links/keys.ts";
+import { lock } from "../links/lock.ts";
 import { newKey, openLink, readKey, readLink, type Sent, textOfKey, whatIsMine } from "../links/index.ts";
 import { run } from "./run.ts";
 
@@ -61,7 +63,12 @@ async function opens(says: string): Promise<Sent> {
   return its.sent;
 }
 const mapsThere = () => [...hub.there.keys()].filter((k) => k.startsWith("maps/")).map((k) => k.slice(5));
-const loseTheList = () => [...hub.there.keys()].filter((k) => k.startsWith("lists/")).forEach((k) => hub.there.delete(k));
+let times = 0;
+/** As when another program with the same key has written it anew, and without the maps. When it is only gone, this computer brings back what it has seen there. */
+const loseTheList = async () => {
+  const { address, key } = await theirs(keyIn(home), "lists", await listName(keyIn(home)));
+  hub.there.set(`lists/${address}`, asBefore(Buffer.from(await lock(JSON.stringify({ is: "list", number: ++times * 1_000, maps: [] }), key))));
+};
 const linkFile = (folder: string) => path.join(folder, ".system-map-wiki", ".link");
 const addressIn = (folder: string) => readFileSync(linkFile(folder), "utf8").split("\n")[0];
 /** The line that somebody can type after the yes. */
@@ -214,7 +221,7 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     expect(says).not.toContain(keyIn(home));
     expect(mapsThere()).toEqual([linkIn(says).address]);
     expect(readFileSync(linkFile(folder), "utf8")).toBe(`${linkIn(says).address}\n1\n`);
-    expect([readdirSync(home).sort(), readdirSync(path.join(home, SENT)).sort()]).toEqual([[KEY_FILE, SENT], [".gitignore", `${linkIn(says).address}.json`]]);
+    expect([readdirSync(home).sort(), readdirSync(path.join(home, SENT)).filter((name) => !name.startsWith("list-")).sort()]).toEqual([[KEY_FILE, SENT], [".gitignore", `${linkIn(says).address}.json`]]); // and beside it their list
   });
 
   test("where no key of theirs stands yet, it says before the yes what hangs on it. Afterwards it says nothing of that [system-map: parts/commands]", async () => {
@@ -284,7 +291,7 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
       return folder;
     };
     for (const isLost of [false, true]) {
-      if (isLost) loseTheList();
+      if (isLost) await loseTheList();
       for (const letters of [7, 14, 21, 22]) {
         const folder = fromSomebodyElse(address.slice(0, letters));
         const [asks, back] = [await sayTo({}, folder, "link"), await sayTo({}, folder, "take-back", "--yes")];
@@ -590,7 +597,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     expect(mapsThere()).toHaveLength(1);
     const yes = await sayTo({ answers: true }, folder, "take-back");
     expect([yes.status, yes.says]).toEqual([0, expect.stringContaining("It is gone. What somebody has seen or copied by now, nobody can take back.")]);
-    expect([mapsThere(), existsSync(linkFile(folder)), readdirSync(path.join(home, SENT))]).toEqual([[], false, [".gitignore"]]);
+    expect([mapsThere(), existsSync(linkFile(folder)), readdirSync(path.join(home, SENT))]).toEqual([[], false, [".gitignore", expect.stringMatching(/^list-/)]]); // only the list that is empty now
     expect(await openLink(linkIn(sent.says))).toEqual({ cannot: expect.stringContaining("This link opens nothing any more.") });
     const again = await sayTo({}, folder, "link", "--yes");
     expect(linkIn(again.says).address).not.toBe(linkIn(sent.says).address); // what was taken back never opens anything again
@@ -627,7 +634,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const folder = copy();
     const sent = await sayTo({}, folder, "link", ...ours(), "--yes");
     const { address } = linkIn(sent.says);
-    loseTheList();
+    await loseTheList();
     const another = empty("another home");
     cpSync(path.join(home, KEY_FILE), path.join(another, KEY_FILE));
     expect((await sayTo({ at: another }, folder, "links")).says).toBe("You have sent nothing, or you have taken all of it back.");
@@ -641,7 +648,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const again = await sayTo({ today: "2027-01-04" }, folder, "link", "--yes");
     expect(again.says).toContain(`This takes the place of what you have sent before: ${NAME}, version 1, sent on 30 December 2026, and your list has lost it. Everybody who has a link to it sees this version from then on.`);
     expect([linkIn(again.says).address, (await them().all()).map((m) => m.day), mapsThere()]).toEqual([address, ["2027-01-04"], [address]]);
-    loseTheList();
+    await loseTheList();
     const there = hub.there.get(`maps/${address}`)!;
     hub.there.set(`maps/${address}`, { ...there, locked: Buffer.from("broken") });
     const [broken, back] = [await sayTo({}, folder, "link", "--yes"), await sayTo({}, folder, "take-back", "--yes")];
@@ -657,14 +664,14 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const { address } = linkIn(sent.says);
     const its = address.slice(0, 7);
     hub.there.clear();
-    expect((await sayTo({}, folder, "links")).says).toContain(`  ${its}  ${NAME}, version 1, sent on 30 December 2026, and your list has lost it, from this project\n           It isn't there now. Either it never arrived, or nobody has opened it for two years, or the hub has lost it. Send it again, or take it back, and it goes from this list.\n`);
+    expect((await sayTo({}, folder, "links")).says).toContain(`  ${its}  ${NAME}, version 1, sent on 30 December 2026, from this project\n           It isn't there now. Either it never arrived, or nobody has opened it for two years, or the hub has lost it. Send it again, or take it back, and it goes from this list.\n`);
     const project = empty("a new project");
     const asks = await sayTo({}, project, "fetch", its);
     expect([asks.status, asks.says, readdirSync(project)]).toEqual([1, "The hub hasn't got this map any more. Here is the last version that this computer has seen there, of 30 December 2026.", []]);
     expect((await sayTo({}, project, "fetch", its, "--yes")).says).toContain(`"${NAME}" stands in this folder now, in system-map, in the version of 30 December 2026.`);
     expect(textsOf(project)).toEqual(shownIn(folder));
     const again = await sayTo({ today: "2027-01-04" }, folder, "link", "--yes");
-    expect(again.says).toContain(`What you have sent before isn't there now: ${NAME}, version 1, sent on 30 December 2026, and your list has lost it. Either it never arrived, or nobody has opened it for two years, or the hub has lost it. This goes to the same address, and opens again for everybody who has a link to it.`);
+    expect(again.says).toContain(`What you have sent before isn't there now: ${NAME}, version 1, sent on 30 December 2026. Either it never arrived, or nobody has opened it for two years, or the hub has lost it. This goes to the same address, and opens again for everybody who has a link to it.`);
     expect([again.status, linkIn(again.says), (await opens(sent.says)).number]).toEqual([0, linkIn(sent.says), 2]);
     expect((await sayTo({}, folder, "links")).says).not.toContain("lost");
   });

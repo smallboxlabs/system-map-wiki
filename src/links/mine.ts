@@ -7,7 +7,7 @@ import { guardAt, type Key, newName, SHORT, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { type Link, linkForThem, linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
-import { addWay, asItIs, type At, atTheirPlace, type Copy, copyOf, hasCome, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
+import { addWay, asItIs, type At, atTheirPlace, type Copy, copyOf, hasCome, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, mapsIn, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
 import { ownList } from "./own-list.ts";
 import { ALL, ASKING, EMPTY, type Kept, type List, MAY, readMap, type Sent, textOfMap, tooLong, type Waiting, withItsNumber } from "./packets.ts";
 import { askForLogin, change, giveTo, invite, type Invites, isOnIt, peopleOf, readInvitation, sayYesTo, type Somebody } from "./people.ts";
@@ -20,16 +20,17 @@ export type Found = Kept & { isLost?: true };
 /**
  * What stands in the hub for a map of somebody: what they have sent last or something newer, something older, or nothing. That can also be because we have taken
  * it away. "no way in": somebody else has sent it, and they don't get in there any more, because they were taken off its list or the map was taken back. "asks for
- * login": they have to sign in at the login of a company first, and until then the hub says nothing of it.
+ * login": they have to sign in at the login of a company first, and until then the hub says nothing of it. "silent": it stands at another hub than their own, and
+ * that one doesn't answer. Somebody can have shut it down, and then everything else goes on all the same.
  */
-export type Stands = "as sent" | "something else" | "nothing" | "taken away" | "no way in" | "asks for login";
+export type Stands = "as sent" | "something else" | "nothing" | "taken away" | "no way in" | "asks for login" | "silent";
 /**
  * "number": which version that is, when the hub says it. "may": what they may do there, when it has a list that says so. "asked": what people ask there, or null
  * when nobody can yet. "isBack": the hub had lost something, and this computer has just brought it there again. "isForgotten": nothing stands there, and this
  * computer doesn't know who got in, so the next version has other links. "waits": another spare key of theirs counts there from this day on, in days since 1970.
- * "signIn": the server at which they sign in.
+ * "signIn": the server at which they sign in. "silent": the hub that doesn't answer.
  */
-export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true; waits?: number; signIn?: string };
+export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true; waits?: number; signIn?: string; silent?: string };
 
 /** Who is on the list of a map, as this one sees it. "isAll": they look after it, and see everybody. Everybody else sees only themselves and whom they have let in. "me" is what they may do there. "login" is the one for which the map asks: only whoever looks after the list hears that. */
 export type People = { login?: Login | null | undefined; all: (Omit<Somebody, "secret"> & { /** Of an invitation that is still open. */ link?: string })[]; isAll: boolean; me: { is: "owner" | "person"; may: number } };
@@ -100,8 +101,8 @@ export type Mine = {
   signedIn(address: string, forAll: string): Promise<void>;
   /** Says yes to an invitation. "but" says why the map isn't on their own list. Then only this computer knows it. */
   sayYes(link: Link): Promise<{ address: string; called: string; name: string; may: number; but: string | null }>;
-  /** They don't want to be on the list of this map any more. What they have sent and said there stays. */
-  leave(address: string): Promise<void>;
+  /** They don't want to be on the list of this map any more. What they have sent and said there stays. "but" says why another hub couldn't be told. Then it goes only from their own list. */
+  leave(address: string): Promise<{ but: string | null }>;
 
   /** The browsers that they have connected, such as the one on their phone. Whatever they do with their maps, those come along. */
   browsers: Omit<Browsers, "inStep">;
@@ -110,6 +111,7 @@ export type Mine = {
 export type Went = { link: string | null } & ({ number: number } | { number: null; version: string });
 
 const A_WEEK = 7;
+const A_MOMENT = 10_000; // for all maps at other hubs together. Their own hub has more time
 /** What the window may do in which somebody opens a map of their own: it can also delete what was asked, when they can. */
 const IN_A_WINDOW = ASKING | MAY.clear;
 
@@ -123,7 +125,7 @@ const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * they do with it, this can come up on the way. "signer" is the known half of their spare key, when they have one.
  */
 export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () => new Date().toISOString().slice(0, 10), hears = () => {}, signer }: { signer?: string | undefined; memory?: Memory; day?: () => string; hears?: (address: string, news: readonly News[]) => void } = {}): Mine {
-  const list = ownList(own, hub);
+  const list = ownList(own, hub, memory);
   /** "next" is another spare key that waits. Only a place that is new needs it, and gets it with the same day as all others. */
   const placeAt = async (address: string, itsHub = hub, next?: Waiting): Promise<At> => ({ ...(await itsPlace({ own, signer, next }, itsHub, address)), hears: (news) => hears(address, news) });
   /** At which hub they know this address. One that was made with their key stands at their own, and a map of somebody else can stand in another one. What this computer remembers says which, or their list does. Null: they don't know it. */
@@ -133,11 +135,12 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     return copy || kept ? copy?.hub || kept?.hub || hub.address : null;
   }
   /** The pass is only for their own hub. */
-  async function at(address: string): Promise<At> {
+  async function at(address: string, until?: AbortSignal): Promise<At> {
     const its = await knownAt(address, () => list.read());
     if (!its) throw new Error(`${address} isn't an address of yours.`); // nobody has let them in there
-    return placeAt(address, its === hub.address ? hub : { address: its });
+    return placeAt(address, its === hub.address ? hub : { address: its, until });
   }
+  const isElsewhere = ({ place }: At) => place.hub.address !== hub.address;
   const browsers = browsersOf({ list, hub, memory, at, day });
   /** What stands there for their phone follows what they have done. When that doesn't work now, the next look does it. */
   const theirBrowsers = (looks: [address: string, may: number | null][] = [], its: { isNew?: boolean; all?: List | null } = {}) => browsers.inStep(new Map(looks), its).catch(() => {});
@@ -155,7 +158,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   /** The maps that this computer remembers, and their list doesn't. What was taken back on another computer it forgets here, too, and so it does with a map at which they don't get in any more. */
   async function lostBy(maps: readonly Kept[]): Promise<Found[]> {
     const lost: Found[] = [];
-    for (const address of (await memory.all().catch(() => [])).filter((its) => !maps.some((m) => m.address === its))) {
+    for (const address of (await mapsIn(memory)).filter((its) => !maps.some((m) => m.address === its))) {
       const [its, copy] = [await at(address).catch(() => null), await copyOf(memory, address)];
       const seen = its && copy && (await openList(address, copy, its.own)); // what was sent with another key isn't theirs
       if (!its || !copy || !seen) continue;
@@ -198,8 +201,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
 
   /* ---------- what stands there ---------- */
 
-  async function lookAfter(kept: Kept, next: Waiting | null | undefined): Promise<Looked> {
-    const its = await at(kept.address);
+  async function lookAfter(its: At, kept: Kept, next: Waiting | null | undefined): Promise<Looked> {
     const copy = await copyOf(memory, kept.address);
     const isAllOfIt = copy !== null && copy.number >= (kept.number ?? 0) && copy.lock >= (kept.lock ?? 0); // or another computer has done something since
     const { isDue, waits, ...stands } = await seeing(its, kept, copy);
@@ -289,10 +291,14 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     addressOf: async (name) => (await theirs(own, "maps", name)).address,
 
     async look(maps) {
-      const [stands, all] = [new Map<string, Looked>(), await list.whole().catch(() => null)];
-      await sideBySide(maps, async (one) => void stands.set(one.address, await lookAfter(one, all ? (all.next ?? null) : undefined)));
+      const [stands, all, until] = [new Map<string, Looked>(), await list.whole().catch(() => null), AbortSignal.timeout(A_MOMENT)];
+      await sideBySide(maps, async (one) => {
+        const its = await at(one.address, until);
+        const isSilent = (e: unknown): Looked | Promise<never> => (isElsewhere(its) ? { is: "silent", number: null, asked: null, silent: its.place.hub.address } : Promise.reject(e as Error));
+        stands.set(one.address, await lookAfter(its, one, all ? (all.next ?? null) : undefined).catch(isSilent));
+      });
       await whoseTheyAre(maps, stands).catch(() => {}); // the next time it is seen again
-      const seen = [...stands].filter(([, { is }]) => is !== "asks for login"); // what their phone shows of such a one stays there
+      const seen = [...stands].filter(([, { is }]) => is !== "asks for login" && is !== "silent"); // what their phone shows of such a one stays there
       await theirBrowsers(seen.map(([address, { is, may = ALL }]) => [address, is === "as sent" || is === "something else" ? may : null]), { all });
       return stands;
     },
@@ -471,12 +477,18 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     },
 
     async leave(address) {
-      const its = await at(address);
-      const state = await atTheirPlace(its, memory);
+      const its = await at(address, AbortSignal.timeout(A_MOMENT));
+      let but: string | null = null;
+      const state = await atTheirPlace(its, memory).catch((e: unknown) => {
+        if (!isElsewhere(its)) throw e;
+        but = whyIn(e);
+        return null;
+      });
       if (state?.me.kind === "owner") throw new Error("This map is yours. Take it back, or give it to somebody else first.");
       if (state) await endWay(its.place, its.own.proof, state.me.way, false);
       await forget(address);
       await theirBrowsers();
+      return { but };
     },
 
     browsers,

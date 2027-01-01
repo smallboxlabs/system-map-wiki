@@ -84,7 +84,8 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
   }
 
   async function end(key: string): Promise<{ but: string | null }> {
-    await forgetIts(key, hub); // first. So the page there knows, and when something breaks off after this, the next look sees that it has to go on
+    await list.isLeaving(key); // first. So when something breaks off after this, the next look goes on with it, whatever the hub says by then
+    await forgetIts(key, hub); // and now the page there knows it
     let but: string | null = null;
     await sideBySide((await list.whole())?.maps ?? [], async ({ address, name }) => {
       await at(address).then((its) => endAt(its, key)).catch((e: unknown) => void (but ??= `It still gets in at "${name}". ${whyIn(e)}`));
@@ -98,7 +99,7 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
     if (!all?.browsers.length) return;
     const here: { browser: Connected; its: Its }[] = [];
     for (const browser of all.browsers) {
-      const its = await itsList(browser.key, hub);
+      const its = browser.isLeaving ? null : await itsList(browser.key, hub);
       if (its && its.came >= today() - STAYS) here.push({ browser, its });
       else await end(browser.key); // somebody has disconnected it there, or it hasn't come for thirty days
     }
@@ -133,7 +134,7 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
   return {
     async all() {
       await inStep(new Map());
-      return Promise.all(((await list.whole())?.browsers ?? []).map(async (one) => ({ id: await idOf(one), name: one.name, day: one.day, came: (await itsList(one.key, hub))?.came ?? null })));
+      return Promise.all(((await list.whole())?.browsers ?? []).map(async (one) => ({ id: await idOf(one), name: one.name, day: one.day, came: one.isLeaving ? null : ((await itsList(one.key, hub))?.came ?? null) })));
     },
     isFull,
     async connect(browser) {

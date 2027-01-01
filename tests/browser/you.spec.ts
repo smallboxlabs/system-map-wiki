@@ -256,6 +256,23 @@ test("a map that can't be reached waits, and stands there by its name until it i
   expect((await ends).status).toBe(0);
 });
 
+test("whoever has found the computer has changed the list of their maps. They read what was taken off it, and only the first names of what was written there [system-map: parts/commands, parts/links]", async ({ page, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const { key, hub: its } = readKey(patrick.fileOf()) as OwnKey;
+  const nowhere = (nth: number) => ({ address: String(nth + 1).padStart(22, "x"), name: `Nowhere ${nth}`, day: "2026-12-30" });
+  await ownList(key, its).change(() => Array.from({ length: 12 }, (_, nth) => nowhere(nth + 1)));
+  const { ends } = patrick.types(["me"], { page });
+  await page.getByRole("heading", { name: "I have lost a computer" }).click();
+  await press(page, "Lock all others out");
+  await expect(news(page)).toContainText(`${ALL_OUT} One map has a new key.`);
+  await expect(news(page)).toContainText(`Somebody has changed the list of your maps, and that needs a key of yours. This one is on it again as before: "${NAME}".`);
+  await expect(news(page)).toContainText(/These aren't on your list any more: "Nowhere 1", .*"Nowhere 10" and 2 more\. You don't get in there/);
+  await seesNothingWrong(page, "after somebody has changed the list");
+  await page.close();
+  expect((await ends).status).toBe(0);
+});
+
 test("on a new computer the spare key brings everything back, on a phone's width as well [system-map: parts/commands, parts/browser]", async ({ page, hub, context, watched, aComputer, sends }) => {
   const patrick = aComputer();
   await sends(patrick);

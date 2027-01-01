@@ -57,6 +57,7 @@ export const NO_KEY = "This link isn't complete. The key is missing, which stand
 
 /** Safe from others on its way. On one's own computer there is no way. */
 const IS_SAFE = /^(?:https:\/\/[^/]+|http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)$/;
+export const isHub = (address: string): boolean => IS_SAFE.test(address) && URL.canParse(address);
 
 /**
  * A link, wherever it stands in what somebody has pasted. Mails and chats change one on its way: they put a slash or "?from=chat" in front of the #, or

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
 import { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere } from "./in-a-browser.ts";
 import { atTheLink, fromPaper, type Memory, type News, openLink, readLink, type Sent, signerOf, whatIsMine } from "./index.ts";
-import { ownAt } from "./keys.ts";
+import { takeAway } from "./hub.ts";
+import { listName, ownAt, theirs } from "./keys.ts";
 import { MAY, withAllOfIt } from "./packets.ts";
 import { ownList } from "./own-list.ts";
 import { newSpare, onPaper, ownFrom } from "./spare.ts";
@@ -142,6 +143,20 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
     expect([then.waits, then.its.moving]).toEqual([[], undefined]);
     expect(await goOnThere(then.its, here(), DAY)).toEqual(then);
     expect((await mapsOf(then.its)).map(([, , is]) => is)).toEqual(["as sent", "as sent"]);
+  });
+
+  test("whoever has the phone takes their list away, or writes another hub beside a map. The spare key locks it out all the same, and the page asks only its own hub", async () => {
+    const phone = await saysYes("Marta");
+    const { address, proof } = await theirs(phone.own, "lists", await listName(phone.own));
+    await isWrittenDown(phone, paperOf(phone).slice(-4), here());
+    await ownList(phone.own, here()).change((maps) => [...maps.map((one) => ({ ...one, hub: "https://strange.example" })), { address: "x".repeat(22), name: "Nowhere", day: DAY, hub: "https://strange.example" }]);
+    await takeAway({ hub: here(), kind: "lists", address }, proof);
+    await expect(letIn(paperOf(phone), here())).rejects.toThrow("The list of your maps was ended, although this spare key still gets in at them.");
+    const ready = await lockOthersOut(paperOf(phone), null, here());
+    expect(Object.keys(ready.moving!.signs).sort()).toEqual([at, "x".repeat(22)].sort());
+    const { its, waits } = await goOnThere(ready, here(), DAY);
+    expect([waits, its.moving, (await mapsOf(its))[0]]).toEqual([[], undefined, [at, "Marta", "as sent"]]);
+    await expect(mapsOf(phone)).rejects.toThrow("locked out");
   });
 
   test("a page on the internet is no place for the spare key of a computer, so it takes none", async () => {

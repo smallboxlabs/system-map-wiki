@@ -5,6 +5,7 @@
 import { aLogin, AsksForLogin, type Hub, type Listed, type Login, type OnTheList, type PartOfIt, type Place, putWay, putWhole, type Signed, TakenAway, whatStandsAt, whoGetsIn } from "./hub.ts";
 import { type Key, type Own, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
+import { isAddress } from "./link.ts";
 import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
 import { ALL, type Box, isNumber, MAY, parsed, type Waiting } from "./packets.ts";
 import { firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, stillHolds, type WayIn } from "./ways.ts";
@@ -15,6 +16,8 @@ import { firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, st
  */
 export type Memory = { all(): Promise<string[]>; read(address: string): Promise<string | null>; keep(address: string, text: string | null): Promise<void> };
 export const NO_MEMORY: Memory = { all: async () => [], read: async () => null, keep: async () => {} };
+/** The addresses of these maps. Their own list lies beside them, under a name that is none. */
+export const mapsIn = async (memory: Memory): Promise<string[]> => (await memory.all().catch(() => [])).filter(isAddress);
 
 const A_DAY = 86_400_000;
 /** In days since 1970, as the hub counts them. */

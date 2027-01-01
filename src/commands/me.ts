@@ -4,7 +4,7 @@
 
 import { dayInWords } from "../core/index.ts";
 import { keyFileIn, rememberedIn } from "../files/index.ts";
-import { aMeeting, changedKey, type Comes, dayOn, fromPaper, getReady, goOn, hasCome, type Hub, HUB, isGoodHere, isOnPaper, type KeysHere, keysIn, letItWait, linkToConnect, type List, type Meeting, type Moved, newestFrom, newKey, newSpare, nextFrom, nobodyWaits, onPaper, type OwnKey, ownList, readKey, SHORT, signerOf, textOfKey, whatIsMine, whereItWaits, whoHasCome, whyItIsOver } from "../links/index.ts";
+import { aMeeting, changedKey, type Comes, dayOn, fromPaper, getReady, goOn, hasCome, type Hub, HUB, isGoodHere, isOnPaper, type KeysHere, keysIn, letItWait, linkToConnect, type List, type Meeting, type Moved, newestFrom, newKey, newSpare, nextFrom, nobodyWaits, onPaper, type OwnKey, ownList, readKey, SHORT, signerOf, textOfKey, whatIsMine, whereItWaits, whoHasCome, whyItIsOver, SOMEBODY_ENDED_IT, stillWaits } from "../links/index.ts";
 import { type AtOneMap, type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
 import type { Around } from "./around.ts";
 
@@ -163,11 +163,11 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
     if (!its) return { is: "new", waits: [] };
     const list = await ownList(its.key, its.hub).whole().catch(() => null); // without the hub the spare key can still be written down
     if (list?.over) return { is: "out", day: dayInWords(list.over), waits: [] };
-    const nameOf = (address: string) => list?.maps.find((m) => m.address === address)?.name || address.slice(0, SHORT);
+    const nameOf = (address: string) => [...(list?.maps ?? []), ...(its.moving?.older ?? [])].find((m) => m.address === address)?.name || address.slice(0, SHORT);
     const [browsers, next] = [await browsersOf(its).all().catch(() => null), list?.next];
     return {
       is: its.spare ? "here" : its.signer ? "paper" : "none",
-      waits: Object.keys(its.moving?.signs ?? {}).map(nameOf),
+      waits: (its.moving ? stillWaits(its.moving) : []).map(nameOf),
       browsers: browsers && browsers.map(({ id, name, day, came }) => ({ id, name, since: dayInWords(day), isLeaving: came === null })),
       ...(next && { next: { ...itsDay(next.from), isHere: (await nextHere(its, list)) !== null } }),
     };
@@ -188,7 +188,7 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
     return its;
   };
 
-  const whyNothing = async (spare: string, hub: Hub) => new Error((await whyItIsOver(spare, hub)) ?? NOTHING_WITH_IT);
+  const whyNothing = async (spare: string, hub: Hub) => new Error((await whyItIsOver(spare, hub, memory)) ?? NOTHING_WITH_IT);
 
   /**
    * All places of theirs go from one key to the next. The new one stands on this computer before anything changes elsewhere, so it can break off anywhere. A new
@@ -280,9 +280,10 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
       const { text, its } = await here(around);
       const isOut = !its || (await ownList(its.key, its.hub).whole())?.over;
       const [spare, hub] = [await read(typed, isOut ? undefined : its), hubOf(its)]; // it can be a newer one than what lies on a computer that was locked out
-      const newest = await newestFrom(spare, hub);
-      if (newest && (await ownList(newest.own, hub).whole())?.isInABrowser) return { ...(await move(spare)), tookOver: true } satisfies HowItWent;
-      const now: KeysHere<string> | undefined = newest ? { ...newest, signer: await signerOf(spare) } : (await whereItWaits(spare, { hub, memory }))?.now;
+      const newest = await newestFrom(spare, hub, memory);
+      if (newest?.list.isInABrowser) return { ...(await move(spare)), tookOver: true } satisfies HowItWent;
+      if (newest?.isEnded) throw new Error(SOMEBODY_ENDED_IT);
+      const now: KeysHere<string> | undefined = newest ? { own: newest.own, nth: newest.nth, signer: await signerOf(spare) } : (await whereItWaits(spare, { hub, memory }))?.now;
       if (!now) throw await whyNothing(spare, hub);
       await keep(around, text, changedKey(text ?? textOfKey(now.own, named(hub)), inTheFile(now, its)));
       return { you: await look(), maps: [] } satisfies HowItWent;
@@ -324,6 +325,7 @@ const atOneMap = (one: Moved): AtOneMap => ({
   name: one.name || one.address.slice(0, SHORT),
   short: one.address.slice(0, SHORT),
   is: one.is,
+  ...(one.wasOff && { wasOff: true }),
   ...(one.is === "not yet" && { but: one.but }),
   ...(one.is === "moved" ? { ...one.since, knows: one.knows.length } : { links: [], people: [], knows: 0 }),
 });

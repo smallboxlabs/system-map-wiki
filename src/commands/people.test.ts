@@ -281,6 +281,25 @@ describe("what somebody can do, and who goes [system-map: parts/commands]", () =
   });
 });
 
+describe("a map at another hub than their own one [system-map: parts/commands]", () => {
+  test("that hub is shut down. It is said at this map alone, everything else goes on, and they can still take it off their list", async () => {
+    const own = await aHub();
+    const mine = new URL(linkIn(await works(aProject(), ["link", "--hub", own.address, "--yes"], marta!))).pathname.slice(1, 8);
+    const { short } = await sent();
+    await letsIn(short, "Marta", marta!);
+    hub.break("before", Infinity);
+    const isSilent = `It stands at ${new URL(hub.address).host}, and that hub doesn't answer now. When it never does, take the map off your list: npx system-map-wiki people ${short} --leave`;
+    const all = await works(nowhere(), ["links"], marta!);
+    expect([all.includes(`You have sent 1 map:\n\n  ${mine}  ${SENT_ON}`), all.includes(`You are "Marta" there\n           ${isSilent}`)]).toEqual([true, true]);
+    for (const args of [["links", short], ["fetch", short], ["questions", "--of", short]]) expect([args, await complains(args, marta!)]).toEqual([args, expect.stringContaining(isSilent)]);
+    const read = await type(nowhere(), ["people", short, "--leave"], marta!);
+    expect(read.says).toContain(`${new URL(hub.address).host} doesn't answer now. So this only goes from your own list, and you still stand on the one of the map:\n\n  ${SENT_ON}`);
+    expect(await works(nowhere(), lineIn(read.complains), marta!)).toContain("\nIt is gone from yours. What you have fetched stays in your folders. You still stand on the list of the map, because that couldn't be told.");
+    expect(await works(nowhere(), ["links"], marta!)).not.toContain("Others have let you in");
+    await own.close();
+  }, 60_000);
+});
+
 describe("to whom a map belongs [system-map: parts/commands]", () => {
   test("whoever was offered it, and has lost their key, gets their place back without it", async () => {
     const { short } = await sent();

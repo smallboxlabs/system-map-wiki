@@ -391,6 +391,52 @@ describe("a browser goes [system-map: parts/links]", () => {
     await looks(anna!);
     expect([linesAt(first), await anna!.mine.browsers.all()]).toEqual([[], []]);
   });
+
+  /** All lists as they stand in the hub now. What comes back puts them there again, as a hub could do that is on the side of whoever has the browser. */
+  const listsOfNow = () => {
+    const now = [...hub.there].filter(([name]) => name.startsWith("lists/")).map(([name, its]) => [name, { ...its }] as const);
+    return () => now.forEach(([name, its]) => hub.there.set(name, { ...its }));
+  };
+
+  test("and it doesn't come in again when the hub shows their list from before. This computer remembers the newest one that it has seen, and puts it there", async () => {
+    const at = await aMap(anna!);
+    const phone = await connects(anna!);
+    const before = listsOfNow();
+    expect(await anna!.mine.browsers.disconnect(await listName(phone.letters))).toEqual({ but: null });
+    before();
+    await looks(anna!);
+    expect([linesAt(at), await anna!.mine.browsers.all()]).toEqual([[], []]);
+    before();
+    expect([await anna!.mine.browsers.all(), (await somebody(anna!.own).mine.all()).length]).toEqual([[], 1]); // so another computer of theirs reads the newer one, too
+  });
+
+  test("when it broke off in the middle, the next look goes on with it, also when the hub says that the browser was never ended", async () => {
+    const at = await aMap(anna!);
+    const phone = await connects(anna!);
+    const before = listsOfNow();
+    const mend = hub.break("before", Infinity, (method, path) => method === "DELETE" && path.startsWith(`/api/maps/${at}/`));
+    expect((await anna!.mine.browsers.disconnect(await listName(phone.letters))).but).toContain("It still gets in");
+    mend();
+    before();
+    expect(linesAt(at)).toHaveLength(1);
+    await looks(anna!);
+    expect([linesAt(at), await anna!.mine.browsers.all()]).toEqual([[], []]);
+  });
+
+  test("when only the page of that browser is there again, it stays on its way out", async () => {
+    const at = await aMap(anna!);
+    const phone = await connects(anna!);
+    const [page, before] = [`lists/${(await theirs(phone.letters, "lists", await listName(phone.letters))).address}`, listsOfNow()];
+    const mend = hub.break("before", Infinity, (method, path) => method === "DELETE" && path.startsWith(`/api/maps/${at}/`));
+    await anna!.mine.browsers.disconnect(await listName(phone.letters));
+    const theList = new Map([...hub.there].filter(([name]) => name.startsWith("lists/") && name !== page));
+    before();
+    for (const [name, its] of theList) hub.there.set(name, its);
+    expect([hub.there.has(page), (await anna!.mine.browsers.all())[0]]).toEqual([true, expect.objectContaining({ came: null })]);
+    mend();
+    await looks(somebody(anna!.own)); // another computer of theirs
+    expect([linesAt(at), await anna!.mine.browsers.all()]).toEqual([[], []]);
+  });
 });
 
 describe("when something goes wrong on the way", () => {

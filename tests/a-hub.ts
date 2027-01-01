@@ -21,6 +21,8 @@ type Said = { nth: number; at: string; way: string; lock: number; locked: Buffer
 /** What stands at an address. "why" stands there when somebody has reported it, and it was taken away. A map without any "changes" was sent before there were lists. */
 export type There = {
   locked: Buffer; opened: number; why?: string; number: number; lock: number; changes: number; isDue: boolean; last: number;
+  /** Somebody's own list that has said that the ones before are kept. */
+  keeps?: boolean;
   ways: OnTheList[]; said: Said[];
   /** The names of people on the list. One stays as long as something stands there that they have said. */
   names: { way: string; lock: number; name: string }[];
@@ -37,6 +39,8 @@ export type Hub = {
   there: Map<string, There>;
   /** The maps that were taken back, and what their last owner has shown. Nothing can stand at their addresses any more. */
   gone: Map<string, string>;
+  /** What stood on somebody's own list before, by its address, and on which day something else has taken its place. */
+  older: Map<string, { day: number; locked: Buffer }[]>;
   /** Every request, in the order in which it came. */
   heard: { method: string; path: string; /** As it came, with everything behind the path. */ url: string; headers: IncomingMessage["headers"]; body: Buffer; /** The number that it has answered with. */ said?: number }[];
   /** The next requests that "which" is true for break off like this. What comes back ends it before that. */
@@ -224,6 +228,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (!kind || !address || (older && (kind === "questions" || !["", "/opened"].includes(more)))) return no(404, "There is no map here. The address of one has 22 letters, and behind it stands a # with 22 more.");
     const [at, proof, isTheirs] = [`${kind === "lists" ? "lists" : "maps"}/${address}`, proofIn(headers), fits(address, proofIn(headers) ?? "")];
     const is = hub.there.get(at);
+    if (kind === "lists" && more) return olderAt(method, at, more, { proof, isTheirs });
     if (kind === "lists" || (older && !more)) return atAPacket(method, at, { proof, isTheirs, headers, body });
     if (is?.why) return no(410, is.why);
     const who = is ? whoComes(is, proof) : null;
@@ -243,6 +248,19 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     return more ? no(404, "There is nothing here.") : atAMap(method, its);
   }
 
+  /** What stood on somebody's own list in the last thirty days. Nobody can take it away. */
+  function olderAt(method: string, at: string, more: string, { proof, isTheirs }: { proof: string | undefined; isTheirs: boolean }): Says {
+    const [, day] = /^\/older(?:\/(\d+))?$/.exec(more) ?? [null, null];
+    if (day === null || older) return no(404, "Nobody opens a list.");
+    if (method !== "GET") return NOBODY_HERE;
+    if (!proof) return NO_PROOF;
+    if (!isTheirs) return NOT_THEIRS;
+    const all = (hub.older.get(at) ?? []).filter((one) => one.day >= today() - 30);
+    return yes(day === undefined ? { days: [...new Set(all.map((one) => one.day))] } : { older: all.filter((one) => one.day === Number(day)).map(({ locked }) => locked.toString("base64")) });
+  }
+  /** It keeps what stands at such a list before something else takes its place, when somebody has said so once. */
+  const keepIt = (at: string, is: There | undefined, keeps: boolean | undefined) => void (is && keeps && hub.older.set(at, [...(hub.older.get(at) ?? []), { day: today(), locked: is.locked }]));
+
   /** The locked list of somebody's own maps, and a map in a hub that knows no lists. */
   function atAPacket(method: string, at: string, { proof, isTheirs, headers, body }: { proof: string | undefined; isTheirs: boolean; headers: Headers; body: Buffer }): Says {
     const is = hub.there.get(at);
@@ -250,13 +268,15 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (method === "GET" || method === "HEAD") return is ? [200, is.locked, { ETag: etagOf(is.locked) }] : NOTHING;
     if (!proof) return NO_PROOF;
     if (!isTheirs) return NOT_THEIRS;
-    if (method === "DELETE") return hub.there.delete(at) ? yes() : NOTHING;
+    if (method === "DELETE") return keepIt(at, is, is?.keeps), hub.there.delete(at) ? yes() : NOTHING;
     if (at.startsWith("maps/") && hasNoPass(headers)) return NO_PASS; // whoever was invited has a list of their own, too, and no pass
     if (body.length > MOST) return TOO_LARGE;
     if (is?.locked.equals(body)) return yes({}, { ETag: etagOf(body) });
     const [instead, onlyNew] = [headers["if-match"], headers["if-none-match"] === "*"];
     if ((instead && (!is || instead !== etagOf(is.locked))) || (onlyNew && is)) return NEWER;
-    hub.there.set(at, { ...asBefore(body), opened: is?.opened ?? 0 });
+    const keeps = is?.keeps || (headers["hub-older"] === "keep" && at.startsWith("lists/"));
+    keepIt(at, is, keeps);
+    hub.there.set(at, { ...asBefore(body), opened: is?.opened ?? 0, ...(keeps && { keeps }) });
     return yes({ room: 99 }, { ETag: etagOf(body) });
   }
 
@@ -517,6 +537,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     there: new Map(),
     gone: new Map(),
+    older: new Map(),
     heard: [],
     break(how, times, which = () => true) {
       const its = { how, left: times, which };

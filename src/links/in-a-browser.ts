@@ -1,10 +1,10 @@
 // Somebody who has only a browser. They say yes to an invitation there, and their own key lies there from then on, so that the page can use it and nobody can take
 // it out. But that page comes from the hub. So with a yes from there somebody reads and asks, and never more, and the page takes no spare key of a computer.
 
-import { getReady, goOn, type Moving, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
+import { getReady, goOn, type Moving, type Newest, newestFrom, nextFrom, SOMEBODY_ENDED_IT, whereItWaits, whyItIsOver } from "./another-key.ts";
 import type { Hub } from "./hub.ts";
 import { type Hidden, hidden } from "./keys.ts";
-import type { Link } from "./link.ts";
+import { isAddress, type Link } from "./link.ts";
 import { type Mine, whatIsMine } from "./mine.ts";
 import { NO_MEMORY } from "./one-map.ts";
 import { dayWhenOver, ownList } from "./own-list.ts";
@@ -46,7 +46,7 @@ const NOBODY = "Nobody has said yes to an invitation with this spare key. So the
 const OF_A_COMPUTER = "This spare key belongs to a computer with System Map Wiki. Type it only there, and into no page on the internet. To see your maps here, connect this browser. Type this on that computer: npx system-map-wiki me";
 
 /** The spare key that they have typed, and the last one of the keys that it has made. It has to be one from a browser. */
-async function read(typed: string, hub: Hub): Promise<{ spare: string; newest: { nth: number; own: string } }> {
+async function read(typed: string, hub: Hub): Promise<{ spare: string; newest: Newest }> {
   const spare = await fromPaper(typed);
   if (typeof spare !== "string") throw new Error(spare.cannot);
   const newest = await newestFrom(spare, hub);
@@ -54,13 +54,14 @@ async function read(typed: string, hub: Hub): Promise<{ spare: string; newest: {
     if (await whereItWaits(spare, { hub, memory: NO_MEMORY })) throw new Error(OF_A_COMPUTER);
     throw new Error((await whyItIsOver(spare, hub)) ?? NOBODY);
   }
-  if (!(await ownList(newest.own, hub).whole())?.isInABrowser) throw new Error(OF_A_COMPUTER);
+  if (!newest.list.isInABrowser) throw new Error(OF_A_COMPUTER);
   return { spare, newest };
 }
 
 /** The same key in one more browser, or in one that has forgotten it. Nobody goes out by that. */
 export async function letIn(typed: string, hub: Hub): Promise<InABrowser> {
   const { spare, newest } = await read(typed, hub);
+  if (newest.isEnded) throw new Error(SOMEBODY_ENDED_IT);
   return { own: await hidden(newest.own), nth: newest.nth, signer: await signerOf(spare) };
 }
 
@@ -72,10 +73,11 @@ export async function lockOthersOut(typed: string, its: InABrowser | null, hub: 
   const { spare } = await read(typed, hub);
   const { from, to, fresh } = await nextFrom(spare, its && { own: its.own, nth: its.nth, signer: its.signer, hasSpare: its.spare !== undefined }, hub);
   if (!from) throw new Error(NOBODY);
-  const { signs } = await getReady(from, to, spare, { hub, memory: NO_MEMORY });
+  const { from: _, signs, ...moving } = await getReady(from, to, spare, { hub, memory: NO_MEMORY });
+  const here = Object.entries(signs).filter(([place]) => isAddress(place)); // and at no other hub: a page can ask only its own one, so nobody has said yes here to a map that stands elsewhere
   await ownList(to.own, hub).inABrowser();
   const before = typeof from.own === "string" ? await hidden(from.own) : from.own;
-  return { own: await hidden(to.own), nth: to.nth, signer: to.signer, ...(fresh && { spare: await onPaper(fresh) }), moving: { from: { own: before, signer: from.signer }, signs } };
+  return { own: await hidden(to.own), nth: to.nth, signer: to.signer, ...(fresh && { spare: await onPaper(fresh) }), moving: { from: { own: before, signer: from.signer }, signs: Object.fromEntries(here), ...moving } };
 }
 
 /** Goes from one map to the next, and gives what lies there from then on. "waits" are the maps that couldn't be reached. The lost one still gets in at these. */

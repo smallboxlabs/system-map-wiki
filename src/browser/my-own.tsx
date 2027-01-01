@@ -319,7 +319,7 @@ function TheirMap({ its: { name }, there, opens, leaves }: { its: Found; there: 
   if (!there || OPENS.includes(there.is)) return <OneMap name={name} asked={there?.asked} signIn={there?.signIn} opens={opens} />;
   return (
     <ClosedMap name={name}>
-      <span>You don't get in there any more. Somebody has taken you off its list, or the map is gone.</span>
+      <span>{there.is === "silent" ? "It stands at another hub, and a page like this one can't ask there." : "You don't get in there any more. Somebody has taken you off its list, or the map is gone."}</span>
       <Does does="Take it off this page" isQuiet ask={leaves} then={() => {}} />
     </ClosedMap>
   );

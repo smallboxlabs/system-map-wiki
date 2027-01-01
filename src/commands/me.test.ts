@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { aProject, type By, empty, linkIn, type, works } from "../../tests/a-terminal.ts";
 import { dayIn, inDays } from "../../tests/days.ts";
-import { aNewBrowser, firstKey, forgetIts, isStillThere, type Link, myMaps, newKey, newSpare, onPaper, openLink, type OwnKey, readKey, readLink, sayYesThere, textOfKey, toConnect, whenOver } from "../links/index.ts";
+import { aNewBrowser, firstKey, forgetIts, isStillThere, type Link, myMaps, newKey, newSpare, onPaper, openLink, type OwnKey, ownList, readKey, readLink, sayYesThere, textOfKey, toConnect, whenOver } from "../links/index.ts";
 import type { HowItWent, You } from "../server/index.ts";
 
 const NAME = "An example: booking a meeting room";
@@ -224,6 +224,43 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     });
     expect([textAt(patrick), hub.heard.slice(heard).filter(({ method }) => method !== "GET" && method !== "HEAD")]).toEqual([before, []]);
   });
+
+  test("whoever has found it takes their list away, or a map off it. Then the spare key lets nobody in at first, and it locks out the lost one at every map", async () => {
+    const [one, two] = [await sends(patrick), await sends(patrick)];
+    const spare = await writesItDown(patrick);
+    const laptop = sameOn("the laptop that is lost", patrick);
+    const { key } = keyAt(laptop);
+    await ownList(key, { address: hub.address }).change((maps) => maps.filter(({ address }) => address === one.address));
+    await ownList(key, { address: hub.address }).end("2026-12-30");
+    const fresh: By = { home: empty("a new computer") };
+    const heal = hub.break("before", Infinity, (_, to) => to.startsWith(`/api/maps/${two.address}`));
+    const { got } = await inTheWindow(fresh, async (does) => [await does<No>("let-in", { spare }), existsSync(fileOf(fresh)), await does<HowItWent>("lock-out", { spare })] as const, itsOwn());
+    expect(got.slice(0, 2)).toEqual([{ cannot: expect.stringMatching(/^The list of your maps was ended, although this spare key still gets in at them\..+So lock all others out with it, and everything is back\.$/) }, false]);
+    expect([got[2].you.waits, got[2].maps.map(({ short, is, wasOff }) => [short, is, wasOff])]).toEqual([[NAME], [[one.short, "moved", undefined], [two.short, "not yet", undefined]]]);
+    heal();
+    const then = await inTheWindow(fresh, async (does) => [(await does("look")).waits, await does<HowItWent>("go-on")] as const);
+    expect([then.got[0], then.got[1].you.waits, then.got[1].maps.map(({ short, is, wasOff }) => [short, is, wasOff])]).toEqual([[NAME], [], [[two.short, "moved", true]]]);
+    expect(await works(nowhere(), ["links"], fresh)).toContain("You have sent 2 maps");
+    expect(await complains(["links", two.short], laptop)).toContain("This computer was locked out on");
+  });
+
+  test("a hub that they have written there, and that never answers, makes nobody wait for long", async () => {
+    await sends(patrick);
+    const [spare, strange] = [await writesItDown(patrick), await aHub()];
+    await ownList(keyAt(patrick).key, { address: hub.address }).change((maps) => [...maps, { address: "x".repeat(22), name: "Nowhere", day: "2026-12-30", hub: strange.address }]);
+    const goesOn = strange.break("before", Infinity);
+    await inTheWindow(patrick, (does) => does("lock-out", { spare }));
+    goesOn();
+    strange.before = () => new Promise(() => {});
+    const began = Date.now();
+    expect(await complains(["links"], patrick)).toContain('The computer that you have locked out still gets in at "Nowhere". The next command tries it once more.');
+    expect(Date.now() - began).toBeLessThan(20_000); // five seconds for that, ten to look at it, and no half a minute for each
+    const its = JSON.parse(textAt(patrick)) as { moving: { since: number } };
+    writeFileSync(fileOf(patrick), JSON.stringify({ ...its, moving: { ...its.moving, since: its.moving.since - 30 } }));
+    expect(await complains(["links"], patrick)).toBe(`"Nowhere" isn't on your list any more: you don't get in there, or its hub hasn't answered for thirty days.`);
+    expect([keyAt(patrick).moving, await works(nowhere(), ["links"], patrick)]).toEqual([undefined, expect.stringMatching(/^You have sent 1 map:/)]);
+    await strange.close();
+  }, 60_000);
 
   test("where a map can't be reached, it says so, and the next command goes on without the spare key", async () => {
     const [one, two] = [await sends(patrick), await sends(patrick)];

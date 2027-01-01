@@ -120,7 +120,7 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
 
   test.skipIf(!spare)("what is on paper is still good: their spare key locks out a computer, and another one waits for its day", () => onThatDay(kept, async () => {
     const [hub, signer] = [{ address: HUB }, await signerOf(spare!)];
-    expect(await newestFrom(spare!, hub)).toEqual({ nth: 1, own });
+    expect(await newestFrom(spare!, hub)).toMatchObject({ nth: 1, own, isEnded: false });
     expect(await whereItWaits(another!.spare, { hub, memory: NO_MEMORY })).toEqual({ now: { own, nth: 1, signer }, from: another!.counts });
     const { from, to, fresh } = await nextFrom(spare!, null, hub);
     expect([from, to.nth, to.signer, fresh]).toEqual([{ own, signer }, 2, signer, null]);

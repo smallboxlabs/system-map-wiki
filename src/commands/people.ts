@@ -208,15 +208,15 @@ export async function leaveOne(around: Around, name: string, isYes: boolean): Pr
     return false;
   }
   const one = await oneOf(me, await me.all(), name);
-  const { is, may } = (await me.look([one])).get(one.address)!;
+  const { is, may, silent } = (await me.look([one])).get(one.address)!;
   const how = `npx system-map-wiki people ${short(one)}`;
   if (may === undefined ? !one.as : may === ALL) throw new Error(`This map is yours, so you can't leave its list. To take it back: npx system-map-wiki take-back ${short(one)}\nTo give it to somebody on the list: ${how} --give-to "Marta"`);
   const isOut = is === "no way in";
-  around.say(`${isOut ? "You don't get in there any more, so this only goes from your own list" : "You would get in there no more, and somebody would have to invite you again. What you have asked and sent there stays"}:\n\n  ${sentOn(one)}`);
-  const agreed = await isAgreed(around, isYes, isOut ? "\nTake it off your list?" : "\nTake yourself off the list?", { no: "Nothing has changed.", toDoIt: `${how} --leave --yes` });
+  around.say(`${isOut ? "You don't get in there any more, so this only goes from your own list" : silent ? `${hostOf(silent)} doesn't answer now. So this only goes from your own list, and you still stand on the one of the map` : "You would get in there no more, and somebody would have to invite you again. What you have asked and sent there stays"}:\n\n  ${sentOn(one)}`);
+  const agreed = await isAgreed(around, isYes, isOut || silent ? "\nTake it off your list?" : "\nTake yourself off the list?", { no: "Nothing has changed.", toDoIt: `${how} --leave --yes` });
   if (agreed !== "yes") return agreed === "no";
-  await me.leave(one.address);
-  around.say(`\n${isOut ? "It" : "You are off the list, and the map"} is gone from yours. What you have fetched stays in your folders.`);
+  const { but } = await me.leave(one.address);
+  around.say(`\n${isOut || but ? "It" : "You are off the list, and the map"} is gone from yours. What you have fetched stays in your folders.${but ? ` You still stand on the list of the map, because that couldn't be told.` : ""}`);
   return true;
 }
 

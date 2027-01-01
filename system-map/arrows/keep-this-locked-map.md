@@ -20,6 +20,8 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - With one yes an invitation becomes a person on the list. When two come with the same one, only the first gets in, and the second hears that somebody was there.
 - Whoever says yes can take less than the invitation allows, and never more.
 - When the hub says that it has a map, it can be opened from everywhere.
+- Somebody's own list, with all of their maps, stands there, too. What stood on it in the last thirty days stays beside it, and nobody can take that away, also not with the key that belongs to it.
+  - Why: whoever has found their computer could delete it. With the spare key they still find all of their maps.
 - Every version has a number. When something newer stands there than somebody has read, they hear that, and nothing is written over.
 - Each link and each person stands on the list alone: what they may do, and until when. One more comes, or one ends, and nothing happens to the others. There is room for two hundred.
 - A browser of somebody, such as the one on their phone, has a line of its own there as well. It can read and ask, and never more. It ends when they end it, when they go themselves, or when it hasn't come for thirty days.

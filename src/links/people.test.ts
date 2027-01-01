@@ -484,7 +484,7 @@ describe("somebody goes", () => {
     await letIn(maria!, "Maria", LINKS);
     await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null }); // nobody else has looked since
     await maria!.mine.leave(at);
-    expect([await maria!.mine.all(), maria!.files.size]).toEqual([[], 0]);
+    expect([await maria!.mine.all(), maria!.files.has(at)]).toEqual([[], false]);
     expect(await newsOf(anna!)).toEqual([{ gone: "Maria", knew: ["For the guests"] }]);
     expect(await newsOf(anna!)).toEqual([]);
     await expect(anna!.mine.leave(at)).rejects.toThrow("This map is yours.");

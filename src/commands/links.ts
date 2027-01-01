@@ -43,22 +43,31 @@ export async function whoSends(around: Around, { remembers = true } = {}) {
   return text === null ? null : sender(around, file.place, text, remembers);
 }
 
+const AT_MOST = 5_000; // for other hubs than their own. Somebody who has typed a command doesn't wait for one that is silent
 /** What lies on this computer. When somebody has locked out another one, and that couldn't be done at every map, it goes on first. */
 export async function keyHere({ home, today, complain }: Around): Promise<string | null> {
   const file = keyFileIn(home);
   const text = await file.read();
   const its = text === null ? null : readKey(text);
   if (text === null || !its || "cannot" in its || !its.moving) return text;
-  const { left, maps } = await goOn(its.moving, keysIn(its), { hub: its.hub, memory: rememberedIn(home), day: today() });
+  const { left, maps } = await goOn(its.moving, keysIn(its), { hub: its.hub, memory: rememberedIn(home), day: today(), atMost: AT_MOST });
   const next = changedKey(text, { moving: left });
   await file.replace(text, next);
-  for (const one of maps) if (one.is === "not yet") complain(stillIn(one));
+  for (const one of maps) if (one.is !== "moved") complain(one.is === "not yet" ? stillIn(one) : hasGone(one));
   return next;
 }
+const hasGone = ({ name, address }: { name: string; address: string }) => `${name ? `"${name}"` : `The map ${address.slice(0, SHORT)}`} isn't on your list any more: you don't get in there, or its hub hasn't answered for thirty days.`;
 export const stillIn = ({ name, address, but }: { name: string; address: string; but: string }) =>
   `The computer that you have locked out still gets in at ${name ? `"${name}"` : `the map ${address.slice(0, SHORT)}`}. The next command tries it once more. ${but}`;
 
 export type Them = NonNullable<Awaited<ReturnType<typeof whoSends>>>;
+
+/** One of theirs, for whoever goes on with what stands there. When another hub than their own doesn't answer, that ends here. */
+export async function asItIsNow(me: Mine, one: Found): Promise<Looked> {
+  const stands = (await me.look([one])).get(one.address)!;
+  if (stands.is === "silent") throw new Error(whatIsWrong(stands, one));
+  return stands;
+}
 
 /* ---------- which one ---------- */
 
@@ -142,7 +151,7 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   if (hub !== undefined && me.hub.address !== hub.replace(/\/$/, "")) throw new Error(`Your key is for ${me.hub.address}, so your maps go there. Another hub needs a key of its own. Yours stands in ${file.place}`);
   const all = itsKey === null ? [] : await me.all();
   const before = itsKey === null ? null : insteadOf === undefined ? await ofThisProject(files, me, all) : await oneOf(me, all, insteadOf);
-  const stands = before && (await me.look([before])).get(before.address)!;
+  const stands = before && (await asItIsNow(me, before));
   const its = before && before.address === (await files.address()) ? (after === undefined ? await files.version() : `${after}`) : null; // the version that this folder has
   if (before && stands?.is === "taken away") {
     complain(`The hub has taken away what stood at the link to this map, because somebody has reported it, and nothing can stand there any more. Take it back first, and the next one gets a link of its own: npx system-map-wiki take-back ${short(before)}`);
@@ -275,14 +284,16 @@ export const NOTHING_YET = "Nobody has sent a map from this computer yet. To do 
 const NEVER_CAME = "Either it never arrived, or nobody has opened it for two years, or the hub has lost it.";
 const CAME_BACK = "The hub had lost your last version, and it stands there again now, with all its links.";
 /** "number" is the one that the hub says, and an older hub says none. */
-const SAYS = ({ number, signIn }: Pick<Looked, "number" | "signIn">, one: Pick<Kept, "address">) => ({
+const SAYS = ({ number, signIn, silent }: Looked, one: Pick<Kept, "address" | "as">) => ({
   "as sent": "",
   "something else": number === null ? "What stands there isn't what you have sent last. Perhaps your last version didn't arrive, so send it again." : "What stands there is older than what you have sent last, so the hub has lost something. Send the map again, and look at its links then: one that you have ended can be good again.",
   nothing: `It isn't there now. ${NEVER_CAME} Send it again, or take it back, and it goes from this list.`,
   "taken away": "The hub has taken it away, because somebody has reported it. Take it back, and it goes from this list.",
   "no way in": "You don't get in there any more. Somebody has taken you off its list, or the map was taken back.",
   "asks for login": `It asks for the login of a company. Open it in your browser, and sign in at ${signIn} there. That counts for twelve hours: npx system-map-wiki links ${short(one)} --open`,
+  silent: silent ? `It stands at ${hostOf(silent)}, and that hub doesn't answer now.${one.as === undefined ? "" : ` When it never does, take the map off your list: npx system-map-wiki people ${short(one)} --leave`}` : "",
 });
+
 /** What is new on the list of a map: who has said yes, who has gone, and who takes it. Whoever asks says it, because it is heard only once. */
 export function newsOf({ heard }: Around, one: Pick<Kept, "address">): string[] {
   const its = heard?.get(one.address) ?? [];
@@ -313,7 +324,7 @@ export function whatTheyKnow(knew: readonly string[], one: Pick<Kept, "address">
 }
 
 /** What is wrong with a map as it stands there, or nothing. */
-export const whatIsWrong = (stands: Looked, one: Pick<Kept, "address">): string => (stands.isBack ? CAME_BACK : SAYS(stands, one)[stands.is]);
+export const whatIsWrong = (stands: Looked, one: Pick<Kept, "address" | "as">): string => (stands.isBack ? CAME_BACK : SAYS(stands, one)[stands.is]);
 
 const talkOf = (asked: Asked | null) => (asked?.questions || asked?.fresh ? `${some(asked.questions, "question")} ${asked.questions === 1 ? "is" : "are"} open there.${asked.fresh ? ` ${some(asked.fresh, "thing")} ${asked.fresh === 1 ? "is" : "are"} new since you have opened it last.` : ""}` : "");
 
@@ -369,7 +380,7 @@ export async function oneThatOpens(around: Around, name: string): Promise<{ me: 
     return null;
   }
   const one = await oneOf(me, await me.all(), name);
-  const stands = (await me.look([one])).get(one.address)!;
+  const stands = await asItIsNow(me, one);
   const called = one.name ? `"${one.name}"` : "";
   const wrong = whatIsWrong(stands, one);
   if (stands.is === "nothing" || stands.is === "taken away" || stands.is === "no way in") {
@@ -424,7 +435,7 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
     return false;
   }
   const its = await oneOf(me, await me.all(), name).catch((e: Error) => Promise.reject(new Error(`${e.message}\n${FROM_OTHERS}`)));
-  const stands = (await me.look([its])).get(its.address)!;
+  const stands = await asItIsNow(me, its);
   const sent = await me.get(its.address);
   if (settingsOf(sent).isNewer) {
     around.complain(NEWER + short(its));

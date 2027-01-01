@@ -74,10 +74,13 @@ async function theList(): Promise<Record<string, unknown> & { maps: Record<strin
   if ("cannot" in its) throw new Error(its.cannot);
   return JSON.parse(its.text);
 }
-async function writeTheList(list: unknown, its = hub) {
+/** As another computer with the same key writes it. So it is newer than all that this one has seen, unless it says a number itself. */
+async function writeTheList(list: object, its = hub) {
   const { address, key } = await listOf(own);
-  its.there.set(`lists/${address}`, asBefore(Buffer.from(await lock(JSON.stringify(list), key))));
+  its.there.set(`lists/${address}`, asBefore(Buffer.from(await lock(JSON.stringify({ number: 99, ...list }), key))));
 }
+/** The maps that a computer remembers. Their own list lies beside them. */
+const remembered = ({ files }: { files: Map<string, string> }) => [...files.keys()].filter((name) => !name.startsWith("list-"));
 /** A map as it was sent before there were numbers, and lists of who gets in: with the key of the map in its only link. */
 async function fromBefore(its = hub) {
   const { address, key } = await theirs(own, "maps", newName());
@@ -603,8 +606,8 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
   test("has nothing any more, and the next version opens with all links that they had given out", async () => {
     const { at, link, ended, guests } = await setBack();
     hub.there.clear();
-    const lost = await mine.all();
-    expect([lost, await opens(link)]).toEqual([[{ address: at, name: "", day: "", number: 2, lock: 2, isLost: true }], NOTHING_HERE]);
+    const lost = await mine.all(); // their list is there again, because this computer has seen it, too
+    expect([lost, await opens(link), await elsewhere().all()]).toEqual([[{ address: at, name: "Payments", day: later.day, number: 2, lock: 2 }], NOTHING_HERE, lost]);
     expect([(await mine.look(lost)).get(at), await mine.get(at)]).toEqual([{ is: "nothing", number: null, asked: null }, { ...later, number: 2 }]); // the map is still here, as this computer has seen it there last
     expect(await mine.send(at, "Payments", later, { instead: null })).toEqual({ link, number: 3 });
     for (const its of [link, guests]) expect(await opens(its)).toEqual({ ...later, number: 3 });
@@ -614,7 +617,7 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
   test("what another computer of theirs has taken back is no loss, and this one forgets it, too", async () => {
     const { at } = await sends();
     expect(await elsewhere().takeBack([at])).toEqual({ gone: [at], but: null });
-    expect([await mine.all(), home.files.size]).toEqual([[], 0]);
+    expect([await mine.all(), remembered(home)]).toEqual([[], []]);
   });
 
   test("when only their list was lost, the map stands among theirs all the same, and the next version brings it back onto the list", async () => {
@@ -626,9 +629,9 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
   });
 
   test("what this computer remembers of another key isn't theirs, and stays for that one", async () => {
-    await sends();
+    const { at } = await sends();
     const other = whatIsMine(newKey(), { address: hub.address }, home);
-    expect([await other.all(), home.files.size]).toEqual([[], 1]);
+    expect([await other.all(), remembered(home)]).toEqual([[], [at]]);
   });
 
   test("when only the map ran out, its next version goes on with the numbers", async () => {
@@ -667,7 +670,7 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     expect(text).toContain("It is locked, and only your own key opens it.");
     for (const secret of [own, map, list!, linkIn(link).secret, linkIn(guests).secret, "Payments", "desk", "guests"]) expect(text).not.toContain(secret);
     await mine.takeBack([at]);
-    expect(home.files.size).toBe(0);
+    expect(remembered(home)).toEqual([]);
   });
 
   test("a window is remembered as everything else on the list, and nobody finds its secret there. When the hub has lost something, it is there again", async () => {
@@ -708,7 +711,7 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
       await mine.send(at, "Payments", later, { instead: 1 });
     };
     expect(await elsewhere(hub, second).links(at)).toHaveLength(1);
-    expect([hub.before, second.files.size]).toEqual([null, 0]);
+    expect([hub.before, remembered(second)]).toEqual([null, []]);
     await elsewhere(hub, second).links(at);
     const { number, version, locked } = JSON.parse(second.files.get(at)!) as { number: number; version: string; locked: string };
     expect([number, version]).toEqual([2, await versionOf(fromBase64(locked))]);
@@ -856,7 +859,7 @@ describe("the list of what somebody has sent [system-map: parts/links]", () => {
     const rooms = await sends("Rooms");
     await mine.send(at, "Payments, new", later, { instead: 1 });
     await mine.takeBack([rooms.at]);
-    expect(await theList()).toEqual({ is: "list", more: { from: "a newer version" }, maps: [strange, { address: at, name: "Payments, new", day: "2027-01-04", colour: "red", number: 2, lock: 1 }] });
+    expect(await theList()).toEqual({ is: "list", number: expect.any(Number), more: { from: "a newer version" }, maps: [strange, { address: at, name: "Payments, new", day: "2027-01-04", colour: "red", number: 2, lock: 1 }] });
   });
   test("can be gone: the key and a short name still lead to the map, and take it back, also from a computer that remembers nothing", async () => {
     const { at, link } = await sends();

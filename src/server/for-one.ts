@@ -29,7 +29,7 @@ export type You = {
   only?: { title: string; says: string; does: string };
 };
 /** How it has gone at one map, when all of their places got another key. "links" and "people" have come there in their name since this computer has looked last. */
-export type AtOneMap = { name: string; /** Its short name, for a command. */ short: string; is: "moved" | "no way in" | "not yet"; but?: string; links: string[]; people: string[]; knows: number };
+export type AtOneMap = { name: string; /** Its short name, for a command. */ short: string; is: "moved" | "no way in" | "not yet"; but?: string; /** Somebody had taken it off their list, or had written another hub beside it. */ wasOff?: true; links: string[]; people: string[]; knows: number };
 /** "tookOver": until now they had only a browser, and that one is out. */
 export type HowItWent = { you: You; maps: AtOneMap[]; tookOver?: true };
 

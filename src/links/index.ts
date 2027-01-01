@@ -1,6 +1,6 @@
 // The door of links: the only part that sends something to the hub, or gets something from it. What goes is locked before it goes.
 
-export { getReady, goOn, isGoodHere, isOnPaper, type KeysHere, letItWait, type Moved, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
+export { getReady, goOn, isGoodHere, isOnPaper, type KeysHere, letItWait, type Moved, newestFrom, nextFrom, SOMEBODY_ENDED_IT, stillWaits, whereItWaits, whyItIsOver } from "./another-key.ts";
 export { codeToScan } from "./code-to-scan.ts";
 export { AsksForLogin, type Asked, type Hub, type Login } from "./hub.ts";
 export { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere, whenOver } from "./in-a-browser.ts";

@@ -14,6 +14,8 @@ export type Hub = {
   door?: string | undefined;
   /** At a map that asks for a login, a sign-in counts for one browser. This is what that one shows, with a link and in a window, made by chance for this map alone. */
   browser?: string | undefined;
+  /** From then on nobody asks it any more, and what is on its way ends. */
+  until?: AbortSignal | undefined;
 };
 
 /** A map stands in the hub for two years after somebody has opened it last. The list of what somebody has sent stays longer. What people ask at a map stands at its address, too. */
@@ -67,12 +69,12 @@ async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, ki
   for (let round = 1; ; round++) {
     let ms = 300 * round;
     try {
-      const answer = await fetch(`${hub.door ?? hub.address}/api/${kind}/${address}${more}`, { ...init, signal: AbortSignal.timeout(PATIENCE) });
+      const answer = await fetch(`${hub.door ?? hub.address}/api/${kind}/${address}${more}`, { ...init, signal: hub.until ? AbortSignal.any([hub.until, AbortSignal.timeout(PATIENCE)]) : AbortSignal.timeout(PATIENCE) });
       const waits = isAHiccup(answer.status) ? ms : waitsFor(answer);
       if (waits === null || round === TRIES) return answer;
       ms = waits;
     } catch (cause) {
-      if (round === TRIES) throw new Error(SILENT, { cause });
+      if (round === TRIES || hub.until?.aborted) throw new Error(SILENT, { cause });
     }
     await pause(ms);
   }
@@ -186,11 +188,30 @@ export async function lookAt(place: Place, proof: string): Promise<Seen | { vers
   throw await whyNot(await ask("GET", place, { proof }), place); // such an answer has no words in it, so the hub says it once more
 }
 
-/** Puts a packet there: the locked list of somebody's own maps, or a map in a hub that knows no lists of who gets in. "instead" is the version that somebody has read, and null when nothing may stand there yet. False: another one stands there by now, so nothing was written. */
-export async function keep(place: Place, proof: string, locked: Uint8Array<ArrayBuffer>, instead?: string | null): Promise<boolean> {
-  const headers: Record<string, string> = instead ? { "If-Match": `"${instead}"` } : instead === null ? { "If-None-Match": "*" } : {};
+/**
+ * Puts a packet there: the locked list of somebody's own maps, or a map in a hub that knows no lists of who gets in. "instead" is the version that somebody has read,
+ * and null when nothing may stand there yet. "keepsOlder": from now on the hub keeps what stood at this list for thirty days, and nobody can take that away.
+ * False: another one stands there by now, so nothing was written.
+ */
+export async function keep(place: Place, proof: string, locked: Uint8Array<ArrayBuffer>, instead?: string | null, { keepsOlder = false } = {}): Promise<boolean> {
+  const headers: Record<string, string> = { ...(instead ? { "If-Match": `"${instead}"` } : instead === null && { "If-None-Match": "*" }), ...(keepsOlder && { "Hub-Older": "keep" }) };
   return isWritten(await ask("PUT", place, { proof, body: locked, headers }), place);
 }
+
+const [MOST_DAYS, MOST_OF_A_DAY] = [31, 1_000_000];
+/** What stood at somebody's own list in the last thirty days, the oldest first. A hub that doesn't keep it knows nothing of this. */
+export async function olderAt(place: Place, proof: string): Promise<Uint8Array<ArrayBuffer>[]> {
+  const asks = async (more: string): Promise<Record<string, unknown>> => {
+    const answer = await ask("GET", place, { proof }, more);
+    if (answer.status === 404) return {};
+    if (!answer.ok) throw await whyNot(answer, place);
+    return jsonIn(answer, MOST_OF_A_DAY);
+  };
+  const all = new Map<unknown, unknown[]>((listIn((await asks("/older")).days).filter(Number.isSafeInteger)).slice(-MOST_DAYS).map((day) => [day, []]));
+  await sideBySide([...all.keys()], async (day) => void all.set(day, listIn((await asks(`/older/${String(day)}`)).older)));
+  return [...all.values()].flat().flatMap((locked) => (typeof locked === "string" ? [fromBase64(locked)] : []));
+}
+const listIn = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 
 async function isWritten(answer: Response, place: Place): Promise<boolean> {
   if (!answer.ok && answer.status !== 412) throw await whyNot(answer, place);

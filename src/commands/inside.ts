@@ -39,6 +39,7 @@ async function statesOf(files: Files, around: Around, boxes: readonly Box[]): Pr
   const one = all.find((m) => m.address === address);
   const theirs = boxes.map((box) => all.find((m) => `${hubOf(m)}/${m.address}` === box.itsMap.at) ?? null);
   const looked = await me.look([one ?? null, ...theirs].filter((m) => m !== null));
+  if (one && looked.get(address)!.is === "silent") throw new Error(whatIsWrong(looked.get(address)!, one));
   const number = one ? looked.get(address)!.number : null;
   const sent = number === null ? null : await me.asItStands(address);
   const states: State[] = [];
