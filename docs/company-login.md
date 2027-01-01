@@ -95,7 +95,11 @@ With `--only` behind it, that login also has to say something about somebody, su
 
 ## Try it before you tell the others
 
-Whoever owns the map doesn't have to sign in, so you see nothing of all this in your own browser. Open one of the links in a private window, and sign in there. When it doesn't work, this line takes the login away again, and everything is as it was:
+Whoever owns the map doesn't have to sign in, so you see nothing of all this in your own browser. Open one of the links in a private window, and sign in there.
+
+We have tried it ourselves with a Keycloak that we set up with the steps above, and with a public login for trials, in Chrome, in Firefox and with the engine of Safari on a phone. For Microsoft Entra ID and Google Workspace we follow their own pages, and nobody has told us yet how it went there. When you try it, [tell us](https://github.com/smallboxlabs/system-map-wiki/issues), also when it works.
+
+When it doesn't work, this line takes the login away again, and everything is as it was:
 
 ```
 npx system-map-wiki people 6Tn4GkB --no-company-login
