@@ -50,6 +50,8 @@ It names the three files that Claude needs, all of them in the folder `.claude/s
 /update-map
 ```
 
+**With Codex** it goes in the same way. `npx system-map-wiki init --codex` puts the same files where Codex looks for them, into `.agents/skills/update-map`, and there you type `$update-map`. A team can have both.
+
 There is no map yet, so Claude draws a first one. It reads what your team has written down, and then the code. It asks you once for what it can't find out, and draws the whole system that you are building, so that one picture tells what it does. Then it opens the wiki, and tells you where to look at the map. So far we have only tried this with made-up projects, the largest with 31 small services, and there it took between five and thirteen minutes.
 
 You don't have to know which kind of map you need. Claude suggests one of these, and says why:
@@ -58,9 +60,9 @@ You don't have to know which kind of map you need. Claude suggests one of these,
 - **The system as it works today.** This fits when you have taken it over, and nobody can say any more what was meant.
 - **Both, side by side.** This fits when something new is to take the place of something old. [The example online](https://smallboxlabs.me/system-map-wiki/example) is one of these.
 
-**At the end, Claude offers to write two lines into your project,** into its `CLAUDE.md` or a file of their own. Every new conversation begins with them. They tell Claude to read the map before it changes a part, and to ask first when the map says something different from what it is told to build. When we tried it without them, a new Claude found the map, built the opposite all the same, and said so only at the end.
+**At the end, Claude offers to write two lines into your project,** into its `CLAUDE.md` or a file of their own, and with Codex into `AGENTS.md`. Every new conversation begins with them. They tell Claude to read the map before it changes a part, and to ask first when the map says something different from what it is told to build. When we tried it without them, a new Claude found the map, built the opposite all the same, and said so only at the end.
 
-Only whoever makes or updates the map needs Claude. To read it, and to ask, the wiki is enough.
+Only whoever makes or updates the map needs Claude or Codex. To read it, and to ask, the wiki is enough.
 
 **A map is as good as what its maker knows.** When your team has written down what the system is for, how it is divided, and why, Claude can draw a good map from that. When hardly anything is written down, begin small. The map will have more questions then, and every answer is a piece of what was missing.
 
@@ -129,15 +131,17 @@ With `--to-ask` behind the first line they can also ask, and with `--until 2027-
 
 ## A small map of one thing
 
-To explain one thing, or to understand it, nobody needs a map of the whole system. The add-on for Claude Code makes a small one. Type this in a terminal, or in Claude Code with a `!` in front of it:
+To explain one thing, or to understand it, nobody needs a map of the whole system. The add-on for Claude Code and Codex makes a small one. Type this in a terminal:
 
 ```
 npx system-map-wiki add-on
 ```
 
+That is for Claude Code. For Codex, type `--codex` behind it.
+
 Then there are two ways:
 
-- **You want to explain something to somebody who can't ask you.** "Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Claude makes the map alone. Then it tries it on a second Claude that has nothing else, and gives you a link when you want one.
+- **You want to explain something to somebody who can't ask you.** "Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Your AI makes the map alone. Then it tries it on a second one that has nothing else, and gives you a link when you want one.
 - **You want to understand something yourself.** "I don't really understand how our payments work. Let's explore that together." The map begins with a few boxes, and stands open beside your talk. It changes with every answer, and what nobody knows stands on it as a question.
 
 [The add-on's own page](add-on/README.md) says what it brings, and what leaves your computer. [What makes a small map a good one](docs/making-a-map.md) is written for everybody, so you can also make one with another AI, or by yourself.
@@ -191,7 +195,9 @@ You can change your mind at any time: stop the wiki, and start it the other way.
 - When somebody asks you to share the wiki with their team, tell them that there are [two ways](#with-a-login-or-without-one-you-choose), and let them choose.
 - To work on the app itself, read [the next part](#work-on-the-app) first.
 
-**If you are another AI,** nearly all of this is for you too: a map is a folder of text files, and its format belongs to no program. Only `init`, `add-on` and `/update-map` are made for Claude Code.
+**If you are Codex,** type `init --codex`, and read `.agents/skills/update-map/SKILL.md`. It is the same page, and says at the top what is different for you. Sign as Codex.
+
+**If you are another AI,** all of this is for you too: a map is a folder of text files, and its format belongs to no program. Only the add-on's menu is made for Claude Code alone.
 
 ## Work on the app
 

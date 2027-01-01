@@ -8,7 +8,7 @@ aside: yes
 ---
 # Ask for a map of one thing
 
-"Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Or: "I don't really understand how our payments work. Let's explore that together." Claude Code can do both in every project, once it has the add-on. The map gets a folder of its own, and the map of the whole system stays as it is.
+"Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Or: "I don't really understand how our payments work. Let's explore that together." Claude Code and Codex can do both in every project, once they have the add-on. The map gets a folder of its own, and the map of the whole system stays as it is.
 
 ## What people can count on
 
@@ -20,7 +20,7 @@ aside: yes
   - Why: a wrong picture that somebody can correct brings more to light than an empty page and ten questions.
 - Claude says what this doesn't show. A map can be clear, and still be wrong about the system. Only somebody who knows the system can tell.
 - Nothing is sent before they have seen what would go, and what in it may not be for others, and have said yes.
-- Every map that they send stands on a list of their own by itself. In a terminal, `/maps` opens that list as a menu, and the map that they choose opens in their browser. The right arrow leads to what else can be done with it: copy its link to read, or the one with which people can also ask, make one more with a name, end one, or delete the map. Claude isn't asked for any of that, and nobody has to write a link down to find a map again.
+- Every map that they send stands on a list of their own by itself. With Claude Code in a terminal, `/maps` opens that list as a menu, and the map that they choose opens in their browser. The right arrow leads to what else can be done with it: copy its link to read, or the one with which people can also ask, make one more with a name, end one, or delete the map. Claude isn't asked for any of that, and nobody has to write a link down to find a map again.
 - That list also says at which map somebody has asked something, and whether it is new. And it says when another spare key of theirs waits, because somebody else can have asked for it.
 - Before the menu deletes a map or ends a link, it asks once more, and says what goes with it. No link to a deleted map opens anything any more, for nobody. The files of the map stay in their folder.
 - In plain words they can also ask Claude which maps they have sent, send a new version to the same link, or take a map back.

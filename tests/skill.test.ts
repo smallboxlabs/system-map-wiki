@@ -43,6 +43,15 @@ test("it is called what people type, and says when it is meant", () => {
   expect(facts.description!.length).toBeLessThan(1024);
 });
 
+test("Codex gets the same page, and reads at once what is different for it [system-map: parts/claude-code]", () => {
+  const [before, after] = skill.split("\n## 1. Look\n") as [string, string];
+  const [its] = /^\*\*When you aren't Claude Code,.*$/m.exec(before)!;
+  for (const what of ["your own name", "`.agents/skills/update-map`", "`AGENTS.md`"]) expect(its).toContain(what);
+  // what it says differently there stands further down for Claude Code, and nowhere else
+  expect([...after.matchAll(/`(CLAUDE\.md|\.claude\/[^`]*)`/g)].map((m) => m[1])).toEqual(["CLAUDE.md", ".claude/rules/system-map.md", ".claude/skills/update-map/SKILL.md"]);
+  expect(after.match(/[Ss]ign as Claude/g)).toHaveLength(1);
+});
+
 test("the two lines that it offers to every project stand in this one too [system-map: parts/claude-code]", () => {
   const [, lines] = /^```markdown\n([^]*?)^```$/m.exec(skill)!;
   expect(textOf(".claude/rules/system-map.md")).toBe(lines);

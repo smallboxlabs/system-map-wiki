@@ -21,6 +21,8 @@ Somebody wants to understand one thing, and nobody is there whom they could ask.
 
 What was typed behind the command: "$ARGUMENTS"
 
+**When you aren't Claude Code,** read [what stands for what](../../elsewhere.md) first.
+
 **Read [how to make a map that explains something](making-a-map.md) and [the format](format.md) first, both in one step.** They say what makes a map a good one, and how its files are written. Where they say `npx system-map-wiki`, type `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0`, letter by letter: then it is the version that belongs to this add-on, also when the project has another one, and nobody is asked about the lines that only look, or write questions beside a map. Here stands how it goes in Claude Code, one heading of that page after the other.
 
 1. **What is it for?** When you have heard for whom it is and what they should be able to work out, say in one sentence how you understand it, and go on. When you haven't, ask that, and nothing else yet.

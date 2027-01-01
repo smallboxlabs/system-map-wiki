@@ -1,4 +1,5 @@
-// The add-on for Claude Code is text, one small program and a menu. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
+// The add-on is text, one small program and a menu. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
+// Codex gets the same folder. The program and the menu are only for Claude Code, and one page says what stands for what.
 // What the menu does when somebody chooses a map is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
 
 import { spawnSync } from "node:child_process";
@@ -21,13 +22,14 @@ const SKILLS = ["make", "together", "link"];
 const CODE = ["without-asking.mjs", "hooks/menu.tsx", "hooks/pages.ts"];
 const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
 const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
+const ELSEWHERE = "add-on/elsewhere.md";
 const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
 const its = jsonOf("add-on/.claude-plugin/plugin.json");
 const { version } = jsonOf("package.json");
 
 test("it has three skills, a reader and a menu, and the pages for everybody as the app itself has them [system-map: parts/claude-code]", () => {
-  expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", ...SKILLS.map((skill) => `add-on/skills/${skill}/SKILL.md`), ...Object.keys(COPIES)].sort());
-  const around = [".claude-plugin/plugin.json", "hooks/hooks.json", "types/index.d.ts", "tests/menu.test.tsx"];
+  expect(pages.sort()).toEqual(["add-on/README.md", "add-on/agents/reader.md", ELSEWHERE, ...SKILLS.map((skill) => `add-on/skills/${skill}/SKILL.md`), ...Object.keys(COPIES)].sort());
+  const around = [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "hooks/hooks.json", "types/index.d.ts", "tests/menu.test.tsx"];
   expect(all.filter((f) => !f.endsWith(".md") && path.posix.extname(f)).sort()).toEqual([...CODE, ...around].map((f) => `add-on/${f}`).sort()); // no more code than its page says
   for (const f of CODE) expect(textOf("add-on/README.md")).toContain(`\`${f}\``);
   for (const [copy, its] of Object.entries(COPIES)) expect([copy, textOf(copy)]).toEqual([copy, textOf(its)]);
@@ -58,11 +60,53 @@ test("whoever types its name in Claude Code gets it from this repository, in the
   }
 });
 
+describe("in Codex [system-map: parts/claude-code]", () => {
+  test("whoever types its name there gets the same skills, and nothing that only Claude Code can start", () => {
+    const { skills, hooks, interface: shown, ...rest } = jsonOf("add-on/.codex-plugin/plugin.json");
+    const { displayName, network: _, types: __, ...same } = its;
+    expect(rest).toEqual({ ...same, description: same.description.replace(/^Claude /, "Codex ") });
+    expect([skills, shown.displayName]).toEqual(["./skills/", displayName]);
+    expect(hooks).toEqual({}); // otherwise it reads hooks/hooks.json, and says at every start that it doesn't understand it. An empty list doesn't keep 0.147.0 from that
+    for (const line of ["codex plugin marketplace add smallboxlabs/system-map-wiki", `codex plugin add ${its.name}@${jsonOf(".claude-plugin/marketplace.json").name}`]) {
+      expect(textOf("add-on/README.md")).toContain(`\n${line}\n`);
+      expect(textOf("src/commands/add-on.test.ts")).toContain(line); // the command types the same ones
+    }
+  });
+
+  /** What only Claude Code understands: what it fills in, what somebody types there, its agent, its keys, and its name. */
+  const onlyThere = (text: string) => new Set([...text.replace(/^---\n[^]*?\n---\n/, "").matchAll(/\$\{?[A-Z_]+\}?|(?<=`)\/[a-z-]+(?::[a-z-]+)?(?=`)|(?<=`)system-map:[a-z-]+(?=`)|Shift\+Tab|"accept edits"|sign(?:ed)? as Claude/g)].map(([it]) => it.replace("signed", "sign")));
+
+  test("what only Claude Code understands is explained on one page, and nothing else is", () => {
+    const inSkills = new Set(SKILLS.flatMap((skill) => [`/${its.name}:${skill}`, ...onlyThere(textOf(`add-on/skills/${skill}/SKILL.md`))]));
+    expect(inSkills.size).toBe(11);
+    const [, explained] = /^## What stands for what\n([^]*?)^## /m.exec(textOf(ELSEWHERE))!;
+    const inBold = [...explained!.matchAll(/^- \*\*(.*?)\*\*/gm)].map((m) => m[1]!).join(" ");
+    expect([...onlyThere(inBold)].sort()).toEqual([...inSkills].sort());
+  });
+
+  test("each skill sends everybody else there before it names the first command", () => {
+    for (const skill of SKILLS) {
+      const [, text] = textOf(`add-on/skills/${skill}/SKILL.md`).split(/^---\n[^]*?\n---\n/);
+      const [before] = text!.split("](../../elsewhere.md)");
+      expect([skill, before!.length < text!.length, before!.includes("npx"), before!.includes("When you aren't Claude Code")]).toEqual([skill, true, false, true]);
+    }
+  });
+
+  test("that page says of every command what it needs, and lets nobody say yes once for all that is sent", () => {
+    const [, needs] = /^## What our commands need\n([^]*)$/m.exec(textOf(ELSEWHERE))!;
+    const inThem = new Set(SKILLS.flatMap((skill) => [...textOf(`add-on/skills/${skill}/SKILL.md`).matchAll(/system-map-wiki@[\d.]+ ([a-z-]+)/g)].map((m) => m[1]!)));
+    inThem.delete("init"); // it writes into the project, like every other file
+    inThem.delete("open"); // people type it themselves, and "save" with it
+    for (const command of inThem) expect([command, needs!.includes(`\`${command}\``) || command === "save"]).toEqual([command, true]);
+    expect(needs).toMatch(/for good, offer that for `check` only/);
+  });
+});
+
 test("every command in it is one that this version knows, with this number [system-map: parts/commands]", async () => {
-  const GET_IT = "npx system-map-wiki add-on"; // the one line without a number: it always gets the newest. It isn't tried here, because it would really start Claude Code
-  expect(textOf("add-on/README.md").split(GET_IT)).toHaveLength(2);
-  const withoutThose = (text: string) => text.replace(GET_IT, "").replace("Where they say `npx system-map-wiki`, type", "");
-  const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?(--prefix "\$\{CLAUDE_PLUGIN_ROOT\}" )?system-map-wiki(@[\d.]+)?((?: (?:[\w<>=-]+|"[^"\n]*"))*)/g)].map((m) => ({ file, isClaudes: Boolean(m[1]), number: m[2], behind: (m[3] ?? "").trim() })));
+  const GET_IT = "npx system-map-wiki add-on"; // the two lines without a number: they always get the newest. They aren't tried here, because they would really start Claude Code and Codex
+  expect(textOf("add-on/README.md").split("\n").filter((line) => line.includes(GET_IT))).toEqual([GET_IT, `${GET_IT} --codex`]);
+  const withoutThose = (text: string) => text.replaceAll(GET_IT, "").replace("Where they say `npx system-map-wiki`, type", "");
+  const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?(--prefix "(?:\$\{CLAUDE_PLUGIN_ROOT\}|<that folder>)" )?system-map-wiki(@[\d.]+)?((?: (?:[\w<>=-]+|"[^"\n]*"))*)/g)].map((m) => ({ file, isClaudes: Boolean(m[1]), number: m[2], behind: (m[3] ?? "").trim() })));
   expect(told.length).toBeGreaterThan(12);
   expect(told.filter((t) => t.number !== `@${version}` || t.behind.startsWith("add-on"))).toEqual([]);
   expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "me", "inside <box> --with-a-link", "open", "fetch"]); // these ask for a link or show a key, so somebody types them in a terminal of their own. Claude types all others

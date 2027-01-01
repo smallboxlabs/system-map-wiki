@@ -9,7 +9,7 @@ import { makeReady, QUESTION } from "./keep.ts";
 import { type Texts, textsIn } from "./texts.ts";
 
 const APP = fileURLToPath(new URL("../../", import.meta.url)); // the same from src/files and from dist/files
-const FOR_A_PROJECT = ".claude/skills/update-map";
+const FOR_A_PROJECT = ".claude/skills/update-map"; // where it stands in the app
 
 /** Which version of the app this is: "0.2.0". */
 export const whichVersion = (): string => (JSON.parse(readFileSync(path.join(APP, "package.json"), "utf8")) as { version: string }).version;
@@ -54,10 +54,10 @@ export function bringMap(to: string, folders: Folders): void {
 /** A file that a project gets, and what stands at its place now. */
 export type Brought = { place: string; stands: "nothing" | "the same" | "something else" };
 
-/** What a project gets. "write" writes only where nothing stands. */
-export function forAProject(project: string): { files: Brought[]; write: () => void } {
+/** What a project gets, and into which of its folders. "write" writes only where nothing stands. */
+export function forAProject(project: string, folder: string): { files: Brought[]; write: () => void } {
   const files = Object.entries(textsIn(path.join(APP, FOR_A_PROJECT))).map(([file, text]) => {
-    const place = path.join(project, FOR_A_PROJECT, file);
+    const place = path.join(project, folder, file);
     return { place, text, stands: whatStands(place, text) };
   });
   const write = () => {

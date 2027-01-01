@@ -196,8 +196,24 @@ describe("init [system-map: parts/commands, parts/claude-code, parts/files]", ()
     expect(says).not.toContain("Shall I");
   });
 
+  test("with --codex the same files go to where Codex looks for them, and it says how somebody begins there", async () => {
+    const [folder, its] = [nowhere(), ".agents/skills/update-map"];
+    const { status, says, complains } = await sayTo(true, folder, "init", "--codex");
+    expect([status, complains]).toEqual([0, ""]);
+    for (const file of ours) expect(says.split("Shall I write them?")[0]).toContain(path.join(folder, its, file));
+    expect(says).toMatch(/^To make a map of this project, Codex needs these files here:/);
+    expect(says).toMatch(/Written\. Now open Codex in this folder, and type \$update-map$/);
+    expect(all(folder)).toEqual([".agents", ".agents/skills", its, ...ours.map((f) => `${its}/${f}`)]);
+    for (const file of ours) expect(readFileSync(path.join(folder, its, file), "utf8")).toBe(textOf(root, file));
+    expect((await sayTo(true, folder, "init", "--codex")).says).toBe("All of it is here already. Now open Codex in this folder, and type $update-map");
+    await sayTo(true, folder, "init"); // a team can have both
+    expect(all(folder).filter((f) => f.endsWith("SKILL.md"))).toEqual([`${its}/SKILL.md`, `${SKILL}/SKILL.md`]);
+    const nobody = await command(nowhere(), ["init", "--codex"]);
+    expect([nobody.status, nobody.complains]).toEqual([1, expect.stringContaining("npx system-map-wiki init --codex --yes")]);
+  });
+
   test("a yes belongs to init, and to nothing else", async () => {
-    for (const args of [["--yes"], ["check", "--yes"], ["share", "127.0.0.1:0", "--yes"], ["init", "x"], ["init", "--names-from", "X-User"]]) expect([args, (await say(copy(), ...args)).status]).toEqual([args, 2]);
+    for (const args of [["--yes"], ["check", "--yes"], ["share", "127.0.0.1:0", "--yes"], ["init", "x"], ["init", "--names-from", "X-User"], ["check", "--codex"], ["--codex"]]) expect([args, (await say(copy(), ...args)).status]).toEqual([args, 2]);
   });
 });
 

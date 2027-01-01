@@ -11,6 +11,8 @@ the wiki, and not in these files.
 
 Behind the command they have typed: "$ARGUMENTS"
 
+**When you aren't Claude Code, but Codex or another AI,** all of this is for you, too. Where it says Claude it means you, and you sign with your own name. What they have typed behind the command stands in their message. This page lies in another folder then, such as `.agents/skills/update-map`. So at the end of the first map, the two lines go into the project's `AGENTS.md`, with that folder in them. When your commands run in a sandbox: the first one gets the app from npm, and the wiki is a small server on this computer.
+
 **Read `system-map/instructions.md` first.** It says what belongs on the map and how it changes, and this team may have changed it. When there is
 no map yet, go to [the first map](#the-first-map).
 

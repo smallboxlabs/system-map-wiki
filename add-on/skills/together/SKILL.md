@@ -21,6 +21,8 @@ Somebody wants to understand something, and to think about it with you. The map 
 
 What was typed behind the command: "$ARGUMENTS"
 
+**When you aren't Claude Code,** read [what stands for what](../../elsewhere.md) first.
+
 **Read [how to make a map that explains something](../make/making-a-map.md) and [the format](../make/format.md) first, both in one step.** What stands there under "Together" is how you do this. Where they say `npx system-map-wiki`, type `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0`, letter by letter: then it is the version that belongs to this add-on, also when the project has another one, and nobody is asked about the lines that only look, or write questions beside a map. Here stands how it goes in Claude Code.
 
 ## Begin

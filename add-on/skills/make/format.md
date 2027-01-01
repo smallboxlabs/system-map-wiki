@@ -274,8 +274,8 @@ thing its open questions belong, also for a colleague who gets it through git. T
 
 What is sent is JSON, and says so: `Content-Type: application/json`. When something can't be done, the answer says why, under `cannot`.
 
-**When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. Sign as Claude all the same: then it says for whom,
-`Claude, for Anna`, and doesn't look as if Anna had written it.
+**When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. An AI signs all the same, as Claude or as Codex: then it
+says for whom, `Claude, for Anna`, and doesn't look as if Anna had written it.
 
 ### In a terminal
 

@@ -23,6 +23,8 @@ The map is locked on this computer, and then it goes to a server. Whoever has th
 
 What was typed behind the command: "$ARGUMENTS"
 
+**When you aren't Claude Code,** read [what stands for what](../../elsewhere.md) first.
+
 ## Send a map
 
 1. **Which one?** The folder that has `system-map` in it. When there are several, and nobody has said which, ask.

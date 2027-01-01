@@ -1,6 +1,6 @@
-# The add-on for Claude Code
+# The add-on for Claude Code and Codex
 
-**Claude makes a small map that explains one thing, and gives you a link to it.** There are two ways.
+**Claude makes a small map that explains one thing, and gives you a link to it.** So does [Codex](#with-codex), with the same pages. There are two ways.
 
 **You want to explain something to somebody who can't ask you:**
 
@@ -42,14 +42,33 @@ It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newe
 
 It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with, also in a project that has another one. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
 
+## With Codex
+
+Type this in a terminal:
+
+```
+npx system-map-wiki add-on --codex
+```
+
+Or do what that line does, with Codex's own commands:
+
+```
+codex plugin marketplace add smallboxlabs/system-map-wiki
+codex plugin add system-map@system-map-wiki
+```
+
+Then begin a new conversation in Codex, and type `$system-map:make`, `$system-map:together` or `$system-map:link`. They do what stands above, and Codex signs as Codex. Three things are different there, and [a page for every other AI](elsewhere.md) says how it does them: there is no menu, no reader comes along, so Codex starts an agent of its own for that, and Codex asks you as its own settings say. Its commands often run in a sandbox without the internet. So it asks you when it gets the app for the first time, when it opens a map, and for everything about links.
+
+We have tried it with Codex in a terminal, 0.147.0 and 0.180.0.
+
 ## What you are asked
 
-Claude Code asks you before it changes a file or runs a command, unless you have told it otherwise. A map has many small files. So press Shift+Tab until it says "accept edits", and it won't ask about each of them. Then nothing waits for you while you do something else.
+This is about Claude Code. It asks you before it changes a file or runs a command, unless you have told it otherwise. A map has many small files. So press Shift+Tab until it says "accept edits", and it won't ask about each of them. Then nothing waits for you while you do something else.
 
 For six commands of this add-on it never asks, or it would in every round of a talk: they look at a map, open it, say what a link would send, and write questions beside the map. A small program in this folder, `without-asking.mjs`, says which six, and does nothing else. The only other one here is the menu, `hooks/menu.tsx`, with its words in `hooks/pages.ts`. It runs the app, and only when you open it or choose something there: it gets your list, and the names of the links to a map and of the people on its list. It opens a map, copies a link, makes one more or ends one, invites somebody, changes what they can do or takes them off, or deletes the map. It never sees your key, a link or an invitation.
 
 ## What leaves your computer
 
-Your Claude reads and thinks as in all your work with it. Besides that, nothing goes anywhere before you say yes to a link. Then the map goes to systemmapwiki.me, and your code doesn't. The questions on it go along, and not who has asked them or what people have answered, unless you say so. The map is locked on your computer first, and the key stands only in your link. So whoever has the link can read the map, and we can't. What people ask at a link to ask is locked in the same way. [What stands behind a link](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md) says exactly how, and what somebody could see.
+Your Claude or your Codex reads and thinks as in all your work with it. Besides that, nothing goes anywhere before you say yes to a link. Then the map goes to systemmapwiki.me, and your code doesn't. The questions on it go along, and not who has asked them or what people have answered, unless you say so. The map is locked on your computer first, and the key stands only in your link. So whoever has the link can read the map, and we can't. What people ask at a link to ask is locked in the same way. [What stands behind a link](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/links.md) says exactly how, and what somebody could see.
 
 A map can be clear and still be wrong. So let somebody who knows your system look at it before you send it.

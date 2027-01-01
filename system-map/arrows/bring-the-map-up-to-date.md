@@ -7,7 +7,7 @@ note: with /update-map
 ---
 # Tell Claude to update the map
 
-A developer types `/update-map`, and Claude looks at what has been asked and answered. Behind it they can write what else belongs on the map: `/update-map we decided today that a room is kept for fifteen minutes`.
+A developer types `/update-map`, or `$update-map` in Codex, and Claude looks at what has been asked and answered. Behind it they can write what else belongs on the map: `/update-map we decided today that a room is kept for fifteen minutes`.
 
 ## What people can count on
 

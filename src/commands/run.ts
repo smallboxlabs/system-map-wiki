@@ -30,6 +30,8 @@ const HOW = `How it goes:
   npx system-map-wiki link    gives you a link to the map, for somebody who can't open your wiki
   npx system-map-wiki add-on  ${WHAT_IT_GIVES}
 
+If you work with Codex, type --codex behind "init" and "add-on". Then Codex gets the same.
+
 A link shows what would go, and nothing goes before a yes. The map is locked on this computer first, and only the link opens it. The next time, the
 same link gets the new version. What you type behind it says how it goes:
 
@@ -177,8 +179,8 @@ async function does(args: string[], around: Around): Promise<number> {
 
   try {
     const told = { ...around, say, complain };
-    if (word === "init") return (await init(told, isYes)) ? FINE : WRONG;
-    if (word === "add-on") return addOn(told) ? FINE : WRONG;
+    if (word === "init") return (await init(told, isYes, options.codex === true)) ? FINE : WRONG;
+    if (word === "add-on") return addOn(told, options.codex === true) ? FINE : WRONG;
     if (word === "open") return (await open(told, behind[0], (link) => sayYes(told, link, isYes))) ? FINE : WRONG;
     if (word === "me") return (await (options.open ? openMine : me)(told, options.hub)) ? FINE : WRONG;
     if (word === "people") return (await onAList(told, behind[0]!, options)) ? FINE : WRONG;
@@ -293,7 +295,7 @@ const OPTIONS = {
   "instead-of": { type: "string" }, hub: { type: "string" }, open: { type: "boolean" }, copy: { type: "boolean" }, called: { type: "string" }, json: { type: "boolean" }, "to-ask": { type: "boolean" },
   new: { type: "string" }, until: { type: "string" }, end: { type: "string" }, "with-questions": { type: "boolean" }, "at-the-link": { type: "boolean" }, of: { type: "string" },
   after: { type: "string" }, invite: { type: "string" }, again: { type: "string" }, change: { type: "string" }, may: { type: "string" }, from: { type: "string" }, "give-to": { type: "string" }, take: { type: "boolean" }, leave: { type: "boolean" },
-  "to-read": { type: "boolean" }, "with-a-link": { type: "boolean" }, "without-a-link": { type: "boolean" },
+  "to-read": { type: "boolean" }, "with-a-link": { type: "boolean" }, "without-a-link": { type: "boolean" }, codex: { type: "boolean" },
 } as const;
 type Options = { [Name in keyof typeof OPTIONS]?: (typeof OPTIONS)[Name]["type"] extends "string" ? string : boolean };
 type Typed = { word: string; behind: string[]; options: Options };
@@ -301,8 +303,8 @@ type Typed = { word: string; behind: string[]; options: Options };
 /** What can stand behind each word: how many more words, at least and at most, and which options. */
 const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options)[] }> = {
   "": {},
-  init: { options: ["yes"] },
-  "add-on": {},
+  init: { options: ["yes", "codex"] },
+  "add-on": { options: ["codex"] },
   share: { words: [0, 1], options: ["names-from"] },
   check: {},
   questions: { words: [0, 2], options: ["at-the-link", "of", "yes"] },

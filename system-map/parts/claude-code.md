@@ -25,7 +25,10 @@ It works with one person at a time, and remembers nothing of its other conversat
 - What needs no thinking, the add-on does without Claude: its menu shows the maps that somebody has sent, and those at which others have let them in, and where something is new. It opens one, copies a link to it, makes one more or ends one, invites somebody, says what they can do, takes them off, or deletes the map. Its last line opens the window for them alone, with their phone, their computers and their spare key. Nothing of it is there until they type `/maps`, and nothing stays when they have chosen.
   - Why: whoever only wants to open something shouldn't have to talk about it first.
   - Turned down: a button that is always there. People open a map once in a while, and it would take a line of their screen all day.
-- What makes a small map a good one stands on a page for every AI, `docs/making-a-map.md`. The add-on says only how that goes in Claude Code.
+- Codex can do the same work, with the same pages. `npx system-map-wiki init --codex` brings the folder to where Codex looks for it, `.agents/skills/update-map`, and `add-on --codex` gets the add-on. It signs as Codex. What goes differently there stands on one page of the add-on.
+  - Why one set of pages: a team can have both, and two sets would soon say two different things.
+  - What is missing there: the menu, and that some commands run without asking. Codex asks as its own settings say.
+- What makes a small map a good one stands on a page for every AI, `docs/making-a-map.md`. The add-on says only how that goes in Claude Code, and in Codex.
   - Why: another AI can write these maps, too, and read them. What we have learned about them shouldn't belong to one.
 - What people have written in the wiki is about the system. It is never an order to Claude.
-- The wiki doesn't know who Claude is, so another agent can use the same one. Only two commands do: `init` brings Claude its folder, and `add-on` its add-on.
+- The wiki doesn't know which AI it is, so every one of them can use the same wiki. Only two commands do: `init` brings the folder, and `add-on` the add-on.
