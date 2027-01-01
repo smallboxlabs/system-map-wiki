@@ -1,6 +1,6 @@
 ---
 name: make
-description: Makes a small map that explains one thing to somebody who can't ask, and tries it on a reader who has nothing but the map. Use it when somebody wants a map of how something works, or of what happens when it doesn't, such as "make a map of what happens when a payment arrives and nobody confirms it" or "I have to explain to a new colleague how logging in works". Also when they want to change a map like that. When they want to think something through with you while the map grows, /system-map:together does that. The map of a whole system, which a team keeps beside its code, is something else, and /update-map does that.
+description: Makes a small map that explains one thing to somebody who can't ask, and tries it on a reader who has nothing but the map. Use it when somebody wants a map of how something works, or of what happens when it doesn't, such as "make a map of what happens when a payment arrives and nobody confirms it" or "I have to explain to a new colleague how logging in works". Also when they want to change a map like that, bring it up to date with what people have answered on it, or have something asked there. When they want to think something through with you while the map grows, /system-map:together does that. The map of a whole system, which a team keeps beside its code, is something else, and /update-map does that.
 argument-hint: "[what it should explain, and to whom]"
 allowed-tools: Read(${CLAUDE_PLUGIN_ROOT}/**)
 hooks:
@@ -41,6 +41,10 @@ What was typed behind the command: "$ARGUMENTS"
 
 ## When the map is there already
 
-Read all of it first, and the questions: `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 questions`, in its folder. What it is for stands on its first page. Change what is different, look for sentences that aren't true any more because of it, and let a new reader try it. Then `/system-map:link` sends the new version to the same link.
+Read all of it first, and the questions: `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 questions`, in its folder. What it is for stands on its first page. Change what is different, and nothing else. Then look for sentences that aren't true any more because of it.
+
+A question goes when the map says what it asked: [the format](format.md#in-a-terminal) says how. It stays when nobody has decided it, also when somebody has written what they think.
+
+Let a new reader try it. Then `/system-map:link` sends the new version to the same link.
 
 When somebody wants the map of a whole system, which their team keeps, `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 init` brings `/update-map` into the project.

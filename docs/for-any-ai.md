@@ -27,7 +27,7 @@ Boxes, arrows between them, and a page behind each of them.
 
 ## The file
 
-This is a whole map, a small one. Yours looks the same, with other words.
+This is a whole map, a small one. Yours has the same form, and none of its pages.
 
 ```text
 ---
@@ -194,7 +194,7 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 **What stands on a page**
 
 - One title, `# ...`. Read the title of an arrow aloud from the one box to the other: "Can they have this room?", or "Brings the bread". It is short, because it stands on the picture.
-- On an arrow, `## What the page can count on` names one of its two ends, by the title or the file name of that box. It is the side that counts on something. Under it every point is one promise, and `  - Why: ...` can stand below it, when somebody has said why. When it is known that nothing can be counted on, that is worth a point, too: "It can come late, or never." But "nobody has said it" is no promise. Then leave out the heading as well, and write a question.
+- On an arrow, `## What the page can count on` names one of its two ends, by the title or the file name of that box, and never by the name of whoever works there. It is the side that counts on something. What somebody else can count on stands at an arrow of theirs. Under it every point is one promise, and `  - Why: ...` can stand below it, when somebody has said why. When it is known that nothing can be counted on, that is worth a point, too: "It can come late, or never." But "nobody has said it" is no promise. Then leave out the heading as well, and write a question.
 - `## When it goes wrong` says what happens then, and who notices.
 - On the first page the steps are a numbered list, and stand in front of any heading. Say also what the map leaves out, and from when it is.
 - A link to another page is `[the bookings](../parts/bookings.md)`. In the same folder it is `[the bookings](bookings.md)`.
@@ -202,7 +202,7 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 
 **`words.md`** has the words that people use only there, and what they mean. Leave the file out when there are none.
 
-**`.system-map-wiki/`** stands beside `system-map/`, and not in it. It has one file for every open question. `at` is the page that it is about, and `who` is your own name. `words` are the case first, as somebody would meet it, and then what nobody has said.
+**`.system-map-wiki/`** stands beside `system-map/`, and not in it. It has one file for every open question. `at` is the page that it is about, and `who` is your own name. `words` are the case first, as somebody would meet it, and then what nobody has said. An answer to it stands in `answers`: `{ "who": "ChatGPT", "day": "2026-12-31", "words": "No, not before nine." }`. What others have asked and answered stays there word for word, until the map says it.
 
 **Where the boxes stand** is nothing for you to say. That page finds a good place for each of them.
 
@@ -213,4 +213,6 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 - **They bring the whole file again,** and in front of it stands what that page can't read, and what people stumble over on the picture. Mend that.
 - **Their questions stand in `.system-map-wiki/`.** When you know the answer, let the map say it, and take the question out. Ask them about the others.
 - **`places.json` says where the boxes stand now.** Leave it as it is, so they find everything where it was. A new box needs no line there. Change it only when they want a box somewhere else: the two numbers say how far to the right its upper left corner is, and how far down.
+- **Change what is different now, and nothing else.** Every other sentence stays word for word as it is. Somebody has read it, and counts on it.
+- **Then look for every sentence that isn't true any more because of it.** Mostly there is one on another page, too: at another arrow, on the first page or among the words.
 - **Always give them the whole file again,** and never only what is different.
