@@ -10,7 +10,7 @@ export {
   around, named, pageAt, partNamed, partsIn, placeOf,
 } from "./map.ts";
 export { findPage } from "./names.ts";
-export { fromOneFile, HOW_TO_MAKE_ONE, type InOneFile, inOneFile, nameOfOneFile, NO_FILE, OPENS_AT, type OutOfOneFile } from "./one-file.ts";
+export { fromOneFile, HOW_TO_MAKE_ONE, type InOneFile, inOneFile, nameOfOneFile, NO_FILE, OPENS_AT, type OutOfOneFile, withItsDay } from "./one-file.ts";
 export { type Paper, paperOf } from "./paper.ts";
 export { pictureOf } from "./picture.ts";
 export { type Answer, answer, ask, type By, type Deed, fileOf, inShort, nameIn, NEWER, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whatComesOf, whoKnows, whoWrites } from "./questions.ts";

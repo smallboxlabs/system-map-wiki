@@ -1,6 +1,8 @@
 # How to make a system map in a chat
 
-This page is for an AI that somebody talks with in a browser or on a phone, such as ChatGPT, Gemini, Copilot or Claude. It says how you make a map of how something works. You write all of it as one file of plain text, and they open that file at https://systemmapwiki.me/open. They install nothing and need no account, and that page sends the map to nobody.
+This page is for an AI that somebody talks with in a browser or on a phone, such as ChatGPT, Gemini, Copilot or Claude. It says how you make them a map of how something works.
+
+**The map is a file, and you write all of it.** It is plain text, in the form that stands below. They open it at https://systemmapwiki.me/open, and there it becomes boxes and arrows that they can click. A picture made of letters, or a list in the chat, is no map: nothing can open it. They install nothing and need no account, and that page sends the map to nobody.
 
 **If you are a person:** copy this whole page into a chat with your AI, or give it this address: https://systemmapwiki.me/make. Then say what the map should explain, and to whom.
 
@@ -148,7 +150,6 @@ gets: a list of the day
 {
   "at": "arrows/i-need-a-room-at-ten",
   "who": "ChatGPT",
-  "day": "2026-12-31",
   "words": "Somebody has booked room 4 and doesn't come. After how long can others have it? Nobody has said it.",
   "answers": []
 }
@@ -156,7 +157,6 @@ gets: a list of the day
 {
   "at": "arrows/who-had-which-room",
   "who": "ChatGPT",
-  "day": "2026-12-31",
   "words": "A room was booked, and stayed empty. Does the office manager's list show that? It matters for whether we need another room, and nobody has said it.",
   "answers": []
 }
@@ -167,7 +167,7 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 
 **The whole**
 
-- On top stand four facts about the file. `day` is today.
+- On top stand these facts about the file. `day` is today. When you don't know the date, leave that line out.
 - Each file stands behind a line with five `=` and its name. After the last one stands `===== end`, so everybody notices when something got lost on the way.
 - A file has small letters, digits and hyphens in its name: `parts/van-driver.md`. That name is what other files call it, and the title is what people see.
 - No file is called claude, agents or gemini.
@@ -202,7 +202,7 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 
 **`words.md`** has the words that people use only there, and what they mean. Leave the file out when there are none.
 
-**`.system-map-wiki/`** has one file for every open question. `at` is the page that it is about, and `who` is your own name. `words` are the case first, as somebody would meet it, and then what nobody has said.
+**`.system-map-wiki/`** stands beside `system-map/`, and not in it. It has one file for every open question. `at` is the page that it is about, and `who` is your own name. `words` are the case first, as somebody would meet it, and then what nobody has said.
 
 **Where the boxes stand** is nothing for you to say. That page finds a good place for each of them.
 

@@ -32,7 +32,7 @@ function ItsMap({ its }: { its: Opened }) {
 
 const IN_A_CHAT = "In a chat, copy it with the button at its block, and not with the mouse. When there is no block, ask your AI to write the whole file in one.";
 const MOST_BYTES = 60_000_000; // no map is that large, and somebody can choose a film
-const SAY = `Read ${HOW_TO_MAKE_ONE} and make me a map of `;
+const SAY = `Read ${HOW_TO_MAKE_ONE} and make me a map the way it says, of `;
 
 /** The name of the map in a text that was open here. */
 function nameOf({ text }: Opened): string {
@@ -160,7 +160,7 @@ function LetOneBeMade() {
           Copy this
         </button>
         {how && (
-          <button type="button" className="or" onClick={() => void copies(`${how}\n\nNow make me a map of `)}>
+          <button type="button" className="or" onClick={() => void copies(`${how}\n\nNow make me a map the way it says, of `)}>
             Copy the whole instructions
           </button>
         )}

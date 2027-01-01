@@ -330,6 +330,7 @@ files begin with: =====
 ```
 
 - On top stands the number of this form, and the day. With `version: 14` it also says which version of a sent map it is.
+- An AI in a chat doesn't always know the date. Then it leaves the day out, in front and at its questions. The app takes the day in front for a question, and without that one the day on which somebody opens the file.
 - Each file stands behind a line with its name. In front of that name stands what the line `files begin with` says. When a page of the map has such a line itself, there are more of these signs, so nobody takes it for a file.
 - What stands between the facts and the first file is only for people and AIs who have never seen a map. A program passes it over. It also passes over the words that stand around the whole in a chat, and the marks of a block there.
 - The last line says `end`. When it is missing, something got lost on the way. The map opens all the same, and says what the last file is that came. But no command brings it into a project then.

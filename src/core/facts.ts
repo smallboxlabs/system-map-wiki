@@ -39,6 +39,15 @@ export function onlyFacts(kind: Kind, page: string): string {
   return ["---", ...anew, "---", ""].join("\n");
 }
 
+/** The page with quotes around the words of a fact that nobody can read without them: "gets: one thing: a yes". It stays as it is when that doesn't help. */
+export function withQuotes(page: string): string {
+  const { facts } = splitPage(page);
+  const isRead = (yaml: string) => (({ errors, warnings }) => !errors.length && !warnings.length)(parseDocument(yaml, { schema: "failsafe", prettyErrors: false }));
+  if (isRead(facts)) return page;
+  const quoted = facts.replace(/^([a-z][a-z ]*):[^\S\r\n]+(\S[^\r\n]*)/gm, (line: string, name: string, words: string) => (isRead(line) ? line : `${name}: ${JSON.stringify(words.trim())}`));
+  return isRead(quoted) ? page.replace(facts, () => quoted) : page;
+}
+
 /** The page without remarks among its facts. What stands there behind a # is only for whoever opens the file, and no page shows it. */
 function withoutRemarks(page: string): string {
   const { facts } = splitPage(page);

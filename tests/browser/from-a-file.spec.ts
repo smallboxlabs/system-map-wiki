@@ -80,10 +80,10 @@ test.describe("at the hub", () => {
     await page.goto(`${hub.address}/open`);
     await button(page, "Copy this").click();
     await expect(page.getByRole("status")).toHaveText("Copied. Paste it into the chat, and say what the map should be about.");
-    expect(await clipboard(page)).toBe("Read https://systemmapwiki.me/make and make me a map of ");
+    expect(await clipboard(page)).toBe("Read https://systemmapwiki.me/make and make me a map the way it says, of ");
     await button(page, "Copy the whole instructions").click();
     const how = readFileSync(path.join(root, "docs/for-any-ai.md"), "utf8").replace(/\r\n/g, "\n");
-    await expect.poll(() => clipboard(page)).toBe(`${how}\n\nNow make me a map of `);
+    await expect.poll(() => clipboard(page)).toBe(`${how}\n\nNow make me a map the way it says, of `);
   });
 
   test("a file is chosen or dropped, and one that is no map says so", async ({ page, hub }) => {
@@ -229,12 +229,15 @@ test.describe("at the hub", () => {
 
   test("an AI can leave out the day, and then it is the map of today. And a file that is no page goes back to it, too", async ({ page, hub }) => {
     const withMore = { ...roomBooking, "arrows/can-they-have-this-room.md.end": "The end.\n" }; // an AI has really written one like that
-    await opens(page, hub.address, written(withMore, rooms, { day: "" }));
+    const without = Object.fromEntries(Object.entries(rooms).map(([file, text]) => [file, JSON.stringify({ ...(JSON.parse(text) as object), day: undefined, answers: [] })]));
+    await opens(page, hub.address, written(withMore, without, { day: "" }));
     await page.locator(".mistakes").getByRole("button", { name: "Copy the map for your AI" }).click();
     await expect(page.locator(".mistakes").getByRole("status")).toHaveText(COPIED);
     expect(itsMap(await clipboard(page)).map).toEqual(withMore);
     const today = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
     await expect(page.getByRole("article")).toContainText(`This map came in a file, as it was on ${today}.`);
+    await page.goto(`${hub.address}/open#map/arrows/which-rooms-are-free`);
+    await expect(page.getByRole("article")).toContainText(today); // and so are the questions on it
   });
 
   test("when its end is missing, that stands there, also after it was loaded again", async ({ page, hub }) => {

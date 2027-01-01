@@ -149,7 +149,7 @@ Then there are two ways:
 **With any other AI,** also one in your browser or on your phone, you install nothing. Say this to it, with your own words at the end:
 
 ```
-Read https://systemmapwiki.me/make and make me a map of what happens when a payment arrives and nobody confirms it
+Read https://systemmapwiki.me/make and make me a map the way it says, of what happens when a payment arrives and nobody confirms it
 ```
 
 It writes the whole map as one file. Open [systemmapwiki.me/open](https://systemmapwiki.me/open), and paste it there. It stays in your browser, and nothing of it is sent. You can ask on that map, too. Then "Copy the map for your AI" brings everything back into your chat: your questions, and what that page can't read. When your AI can't open a page on the internet, copy [the instructions](docs/for-any-ai.md) into the chat.

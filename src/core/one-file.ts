@@ -2,9 +2,9 @@
 // under the names that they have in a project. What is written here is read here again. Anybody can have written such a file, so nothing is taken for granted.
 
 import { HOW_TO_READ, NOT_WHOLE } from "./explanation.ts";
-import { dayInWords } from "./facts.ts";
+import { dayInWords, withQuotes } from "./facts.ts";
 import type { Texts } from "./map.ts";
-import { nameFrom, nameIn } from "./questions.ts";
+import { nameFrom, nameIn, parsed } from "./questions.ts";
 import { read } from "./read.ts";
 
 /** The files of a map and the questions at it, how it stood on this day, and which version that was, when somebody has counted. */
@@ -43,6 +43,7 @@ export function inOneFile({ day, number, toTry, map, questions }: InOneFile, { i
   return `---\n${facts.join("\n")}\n---\n${front.join("\n\n")}\n\n${files.map(([file, text]) => `${next} ${file}\n${text}${text.endsWith("\n") ? "" : "\n"}`).join("")}${next} ${END}\n`;
 }
 
+const A_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const NO_FILE = "This isn't a map in one file, or something in it was changed.";
 const TOO_NEW = "A newer version of System Map Wiki has made this file. The newest one opens it.";
 
@@ -57,10 +58,10 @@ export function fromOneFile(pasted: string): OutOfOneFile | { cannot: string } {
   const [front, facts] = /^\uFEFF?\s*---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(all) ?? [];
   if (front === undefined || facts === undefined) return { cannot: NO_FILE };
   const says = new Map(facts.split(/\r?\n/).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
-  const [format, day = "", number, next] = [says.get(WHAT), says.get("day"), says.get("version"), says.get("files begin with")];
+  const [format, day = "", number, next = "====="] = [says.get(WHAT), says.get("day"), says.get("version"), says.get("files begin with")];
   if (!format || !/^\d{1,9}$/.test(format)) return { cannot: NO_FILE };
   if (Number(format) > FORMAT) return { cannot: TOO_NEW };
-  if ((number !== undefined && !/^\d{1,9}$/.test(number)) || !next || !/^={5,}$/.test(next)) return { cannot: NO_FILE };
+  if ((number !== undefined && !/^\d{1,9}$/.test(number)) || !/^={5,}$/.test(next)) return { cannot: NO_FILE };
 
   const line = (what: string) => new RegExp(`(?<=\\n)${what}[^\\S\\n]*(?:\\n|$)`);
   const end = all.search(line(`${next} ${END}`));
@@ -74,13 +75,35 @@ export function fromOneFile(pasted: string): OutOfOneFile | { cannot: string } {
     if (files.length) files.at(-1)!.to = at;
     files.push({ name: m[1]!, from: at + m[0].length, to: text.length });
   }
-  const those = (folder: string) => files.filter(({ name }) => name.startsWith(folder)).map(({ name, from, to }) => [name.slice(folder.length), text.slice(from, to)] as const);
-  const [map, questions] = [those(MAP), those(QUESTIONS)];
-  if (!files.length || map.length + questions.length !== files.length || ![...map, ...questions].every(([name]) => staysHere(name))) return { cannot: NO_FILE };
+  // An AI writes it nearly right now and then. What can mean only one thing is taken for that: a folder with another name, the questions in that folder, and an empty file that is no page
+  const folder = files.map(({ name }) => /^(|.*\/)map\.json$/.exec(name)?.[1]).find((its) => its !== undefined) ?? MAP;
+  const map: [string, string][] = [];
+  const questions: [string, string][] = [];
+  for (const { name, from, to } of files) {
+    const [words, its] = [text.slice(from, to), name.startsWith(folder) ? name.slice(folder.length) : name];
+    if (!staysHere(name) || (its === name && folder !== "" && !its.startsWith(QUESTIONS))) return { cannot: NO_FILE };
+    if (its.startsWith(QUESTIONS)) questions.push([its.slice(QUESTIONS.length), words]);
+    else if (words.trim() || /\.(?:md|json)$/.test(its)) map.push([its, its.endsWith(".md") ? withQuotes(words) : words]);
+  }
+  if (!files.length) return { cannot: NO_FILE };
   return {
-    day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "", ...(number !== undefined && { number: Number(number) }), ...(says.get("to try") === "yes" && { toTry: true }), ...(end < 0 && { cutIn: files.at(-1)!.name }),
+    day: A_DAY.test(day) ? day : "", ...(number !== undefined && { number: Number(number) }), ...(says.get("to try") === "yes" && { toTry: true }), ...(end < 0 && { cutIn: files.at(-1)!.name }),
     map: Object.fromEntries(map), questions: Object.fromEntries(questions),
   };
+}
+
+/** An AI in a chat doesn't always know which day it is, and leaves it out. Then a question is of the day in front, and without that one all of it is of today. */
+export function withItsDay(its: OutOfOneFile, today: string): OutOfOneFile {
+  const day = its.day || today;
+  return { ...its, day, questions: Object.fromEntries(Object.entries(its.questions).map(([file, text]) => [file, dated(text, day)])) };
+}
+
+function dated(text: string, day: string): string {
+  const said = parsed(text);
+  const withOne = (its: unknown) => (typeof its === "object" && its !== null && !Array.isArray(its) && !("day" in its && A_DAY.test(String(its.day))) ? { ...its, day } : its);
+  const all = withOne(said);
+  const its = typeof all === "object" && all !== null && "answers" in all && Array.isArray(all.answers) ? { ...all, answers: all.answers.map(withOne) } : all;
+  return JSON.stringify(its) === JSON.stringify(said) ? text : `${JSON.stringify(its, null, 2)}\n`;
 }
 
 /** A name that leads nowhere else than into its folder. */

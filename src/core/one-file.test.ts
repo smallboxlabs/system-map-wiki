@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { askedIn, newspaper, oldAndNew, ownMap, roomBooking, tiny, withWindowsLineEnds } from "../../tests/maps.ts";
-import { fromOneFile, inOneFile, nameOfOneFile, read, readQuestions, type Texts } from "./index.ts";
+import { fromOneFile, inOneFile, nameOfOneFile, read, readQuestions, type Texts, withItsDay } from "./index.ts";
 
 const DAY = "2026-12-31";
 /** Every file ends its last line there, also one that didn't before. */
@@ -84,6 +84,65 @@ describe("a whole map in one file [system-map: arrows/what-does-this-map-mean]",
 
   test("a day that isn't there, or that nobody can read, is none. The rest opens all the same", () => {
     for (const day of ["", "day: yesterday\n", "day: 1 January 2027\n"]) expect(fromOneFile(file(tiny).replace(`day: ${DAY}\n`, day))).toEqual({ day: "", map: ended(tiny), questions: {} });
+  });
+
+  describe("what an AI has written nearly right is read all the same, when it can mean only one thing", () => {
+    const asked = askedIn("examples/room-booking");
+    const its = file(roomBooking, asked);
+    const whole = { day: DAY, map: ended(roomBooking), questions: asked };
+
+    test("the questions stand in a folder inside the map's", () => {
+      const inside = its.replaceAll(" .system-map-wiki/", " system-map/.system-map-wiki/");
+      expect(inside).toContain("===== system-map/.system-map-wiki/");
+      expect(fromOneFile(inside)).toEqual(whole);
+    });
+
+    test("the map's folder has another name, or none", () => {
+      for (const folder of ["our-rooms/", "maps/our rooms/", ""]) {
+        expect([folder, fromOneFile(its.replaceAll(" system-map/", ` ${folder}`))]).toEqual([folder, whole]);
+        expect([folder, fromOneFile(its.replaceAll(" system-map/", ` ${folder}`).replaceAll(" .system-map-wiki/", ` ${folder}.system-map-wiki/`))]).toEqual([folder, whole]);
+      }
+      for (const folder of ["../", "our/../rooms/", "C:\\", "/etc/"]) expect([folder, fromOneFile(its.replaceAll(" system-map/", ` ${folder}`))]).toEqual([folder, { cannot: expect.stringContaining("isn't a map in one file") }]);
+    });
+
+    test("nothing says how its files begin", () => {
+      expect(fromOneFile(its.replace("files begin with: =====\n", ""))).toEqual(whole);
+    });
+
+    test("there is an empty file in it that no map has. One in which something stands is still said", () => {
+      const with_ = (name: string, text = "") => fromOneFile(its.replace("===== end", `===== ${name}\n${text}===== end`));
+      for (const name of ["system-map/words.md.end", "system-map/arrows/can-they-have-this-room.md.note"]) {
+        expect([name, with_(name), with_(name, "\n")]).toEqual([name, whole, whole]);
+        expect(with_(name, "Here it ends.\n")).toEqual({ ...whole, map: { ...whole.map, [name.slice("system-map/".length)]: "Here it ends.\n" } });
+      }
+      expect(with_("system-map/parts/cleaner.md")).toEqual({ ...whole, map: { ...whole.map, "parts/cleaner.md": "" } }); // a page that says nothing is a mistake, and its box is there
+    });
+
+    test("the words of a fact lack their quotes", () => {
+      const page = (facts: string, end = "\n") => ["---", facts, "---", "# The desk", "", "A note: it stands \"here\".", ""].join("\n").replaceAll("\n", end);
+      const [bare, quoted] = ['inside: system\nresponsible for: the keys: nobody has said whose\nnote: "ready" can be wrong', 'inside: system\nresponsible for: "the keys: nobody has said whose"\nnote: "\\"ready\\" can be wrong"'];
+      const comes = (text: string) => (fromOneFile(file({ ...tiny, "parts/desk.md": text })) as { map: Texts }).map["parts/desk.md"];
+      for (const end of ["\n", "\r\n"]) expect(comes(page(bare, end))).toBe(page(quoted, end));
+      expect(read({ ...tiny, "parts/desk.md": comes(page(bare))! }).map.parts.find((p) => p.name === "desk")).toMatchObject({ responsibleFor: "the keys: nobody has said whose", note: '"ready" can be wrong' });
+      for (const same of [page(quoted), page("inside: system\ninside: system\nresponsible for: a: b"), page("no fact at all\n: x"), "# No facts\n", "---\nresponsible for: a: b\n"]) expect(comes(same)).toBe(same); // what it can't mend stays as it is, and is said
+    });
+  });
+
+  test("whoever doesn't know which day it is leaves it out. Then a question is of the day in front, and without that one all of it is of today", () => {
+    const said = (day: object, answers: object[] = []) => `${JSON.stringify({ at: "parts/desk", who: "An AI", ...day, words: "Who pays?", answers })}\n`;
+    const asked = { "a-1.json": said({}), "b-2.json": said({ day: "2026-12-24" }, [{ who: "Anna", day: "2026-12-25", words: "We do." }]), "c-3.json": said({ day: "today" }, [{ who: "Ben", words: "I do." }]), "d-4.json": "no question\n", "e-5.json": "[1]\n" };
+    const dated = (text: string) => {
+      const its = fromOneFile(text);
+      if ("cannot" in its) throw new Error(its.cannot);
+      return withItsDay(its, "2027-01-02");
+    };
+    const daysIn = (questions: Texts) => readQuestions(questions).questions.map((q) => [q.id, q.day, ...q.answers.map((a) => a.day)]);
+
+    const its = dated(file(tiny, asked));
+    expect([its.day, its.map, daysIn(its.questions)]).toEqual([DAY, ended(tiny), [["b-2", "2026-12-24", "2026-12-25"], ["a-1", DAY], ["c-3", DAY, DAY]]]);
+    for (const same of ["b-2.json", "d-4.json", "e-5.json"] as const) expect(its.questions[same]).toBe(asked[same]); // word by word, as it was written
+    const without = dated(file(tiny, asked).replace(`day: ${DAY}\n`, ""));
+    expect([without.day, daysIn(without.questions)]).toEqual(["2027-01-02", [["b-2", "2026-12-24", "2026-12-25"], ["a-1", "2027-01-02"], ["c-3", "2027-01-02", "2027-01-02"]]]);
   });
 
   test("what is no such file isn't taken for one, and it says so", () => {
