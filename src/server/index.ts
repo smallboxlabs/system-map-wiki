@@ -10,7 +10,7 @@ import { createAdaptorServer } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { type Deed, forOthers, inOneFile, nameIn, nameOfOneFile, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
+import { type Deed, forOthers, forPrograms, inOneFile, nameIn, nameOfOneFile, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
 import type { Files } from "../files/index.ts";
 import { HERE, keepsToItself, NOT_BUILT, PAGE, THIS_COMPUTER } from "./this-computer.ts";
 
@@ -207,7 +207,7 @@ function readingWhenNew(files: Files, shared: boolean): () => Promise<Now> {
     const wrong = [...inFolder("system-map", onMap.wrong), ...inFolder(".system-map-wiki", asked.wrong)];
     const all: Everything = { map: onMap.map, wrong, questions: asked.questions, shared, you: "" };
     const everything = JSON.stringify(all);
-    return (last = { stamp, tag: tagOf(everything), everything, all, asked: `${JSON.stringify({ map: all.map.name, questions: all.questions }, null, 2)}\n` });
+    return (last = { stamp, tag: tagOf(everything), everything, all, asked: `${forPrograms(all.map.name, all.questions)}\n` });
   };
 
   return async () => {

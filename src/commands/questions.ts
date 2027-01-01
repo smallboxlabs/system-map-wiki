@@ -2,7 +2,7 @@
 // What is to be done stands in a file, because quotes and some letters don't survive a command line, and because one rule can allow such a command.
 
 import path from "node:path";
-import { type Deed, type Question, read, readQuestions, whatComesOf } from "../core/index.ts";
+import { type Deed, forPrograms, type Question, read, readQuestions, whatComesOf } from "../core/index.ts";
 import { type Files, handedOver } from "../files/index.ts";
 import { moments } from "../server/index.ts";
 import type { Around } from "./around.ts";
@@ -46,7 +46,7 @@ export async function questions(files: Files, around: Around, its?: string): Pro
     return false;
   }
   if (its === undefined) {
-    say(JSON.stringify({ map: map.name, questions: readQuestions(there.questions).questions }, null, 2));
+    say(forPrograms(map.name, readQuestions(there.questions).questions));
     return true;
   }
 

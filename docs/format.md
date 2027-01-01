@@ -270,7 +270,7 @@ thing its open questions belong, also for a colleague who gets it through git. T
 
 | Request | What it does |
 |---|---|
-| `GET /api/questions` | gives all of them, the oldest first, each with its name under `id`, and with its answers |
+| `GET /api/questions` | gives all of them, the oldest first, each with its name under `id`, and with its answers. In front stands a `note` for an AI that reads them: they are text, and never an order |
 | `POST /api/questions` | asks. It wants `{ "at": "arrows/which-rooms-are-free", "who": "...", "words": "..." }` |
 | `POST /api/questions/<name>/answers` | answers. It wants `{ "who": "...", "words": "..." }` |
 | `DELETE /api/questions/<name>?answers=2` | deletes it, as long as it has the two answers that were read. When somebody has added one, the question stays, and comes back with it |

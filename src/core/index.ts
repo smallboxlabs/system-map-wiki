@@ -13,7 +13,7 @@ export { findPage } from "./names.ts";
 export { filledIn, fromOneFile, HOW_TO_MAKE_ONE, type InOneFile, inOneFile, nameOfOneFile, NO_FILE, OPENS_AT, type OutOfOneFile } from "./one-file.ts";
 export { type Paper, paperOf } from "./paper.ts";
 export { pictureOf } from "./picture.ts";
-export { type Answer, answer, ask, type By, type Deed, fileOf, inShort, nameIn, NEWER, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whatComesOf, whoKnows, whoWrites } from "./questions.ts";
+export { type Answer, answer, ask, type By, type Deed, fileOf, forPrograms, inShort, IS_TEXT, nameIn, NEWER, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whatComesOf, whoKnows, whoWrites } from "./questions.ts";
 export { GOES_ALONG, read, stepsIn } from "./read.ts";
 export { dutyOf, type Telling } from "./telling.ts";
 export { onlySeen } from "./unseen.ts";
