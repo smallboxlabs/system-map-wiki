@@ -238,11 +238,11 @@ test("somebody else's map asks for the login of their company from now on, and t
   await connects(page, phone, link);
   const one = phone.getByRole("listitem").filter({ hasText: NAME });
   await expect(one).toBeVisible(GOES_BY);
-  await expect(one).not.toContainText("Sign in");
+  await expect(one).not.toContainText("login");
   const company = aLogin();
   hub.logins.set(company.issuer, company);
   expect((await anna.types(["people", short, "--company-login", company.issuer, "--client", CLIENT, "--yes"]).ends).status).toBe(0);
-  await expect(one).toContainText("Sign in at login.example.com", GOES_BY);
+  await expect(one).toContainText("Asks for the login at login.example.com", GOES_BY);
   await seesNothingWrong(phone, "a map that asks for a login");
   await page.close();
   await ends;

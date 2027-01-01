@@ -19,8 +19,8 @@ export type Around = {
   browse?: (address: string) => Promise<void>;
   /** Starts the app once more, with these words behind it, and hears the first thing that the other one says. That one goes on when this command is over. */
   beside?: (args: readonly string[]) => Promise<Said>;
-  /** How long a window for them alone waits for its page, and after that has gone, in thousandths of a second. */
-  window?: { patience?: number; grace?: number };
+  /** How long a window for them alone waits for its page, and after that has gone, in thousandths of a second. "signsIn": how long somebody has to sign in at the login of a company. */
+  window?: { patience?: number; grace?: number; signsIn?: number };
   /** Puts something into their clipboard. */
   copy?: (text: string) => Promise<void>;
   /** What this command has heard of the lists of their maps, by the address of the map, and hasn't said yet. */

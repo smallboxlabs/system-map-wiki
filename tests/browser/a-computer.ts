@@ -14,8 +14,8 @@ import { watching } from "./open.ts";
 const KEY = ".system-map-wiki-key.json";
 export const NAME = "An example: booking a meeting room";
 
-/** "types" is one command there, and with a page the window opens in that one. "ends" says how it has ended, and everything that the terminal has said. */
-export type Computer = { fileOf: () => string; types: (args: string[], how?: { page?: Page; folder?: string; pastes?: string }) => { ends: Promise<{ status: number; said: string }> } };
+/** "types" is one command there, and with a page the window opens in that one. "signsIn" is how long it waits until somebody has signed in there. "ends" says how it has ended, and everything that the terminal has said. */
+export type Computer = { fileOf: () => string; types: (args: string[], how?: { page?: Page; folder?: string; pastes?: string; signsIn?: number }) => { ends: Promise<{ status: number; said: string }> } };
 
 export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Computer) => Computer; sends: (by: Computer, map?: Record<string, string>) => Promise<string>; watched: (page: Page) => void }>({
   hub: async ({}, use) => {
@@ -32,11 +32,11 @@ export const test = plain.extend<{ hub: Hub; aComputer: (withTheFileOf?: Compute
       if (other) writeFileSync(file, other.fileOf());
       return {
         fileOf: () => readFileSync(file, "utf8"),
-        types: (args, { page, folder = home, pastes = "" } = {}) => {
+        types: (args, { page, folder = home, pastes = "", signsIn } = {}) => {
           const said: string[] = [];
           const say = (text: string) => void said.push(text);
           const browse = page && { browse: async (address: string) => void (await page.goto(address)) };
-          return { ends: run(args, { folder, home, today: () => "2026-12-31", say, complain: say, paste: async () => pastes, window: { grace: 50 }, ...browse }).then((status) => ({ status, said: said.join("\n") })) };
+          return { ends: run(args, { folder, home, today: () => "2026-12-31", say, complain: say, paste: async () => pastes, window: { grace: 50, ...(signsIn && { signsIn }) }, ...browse }).then((status) => ({ status, said: said.join("\n") })) };
         },
       };
     });

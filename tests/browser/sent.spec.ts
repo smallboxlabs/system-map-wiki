@@ -328,6 +328,21 @@ test("an address that is no link at all says so, and the page doesn't ask again 
   }
 });
 
+test("an address with another link somewhere in it opens none, and leads nobody to another place [system-map: arrows/open-this-link, parts/browser]", async ({ page, hub, send }) => {
+  const link = await send();
+  const [elsewhere, led]: [string, string[]] = ["https://www.example.com", []];
+  await page.route(`${elsewhere}/**`, (route) => (led.push(route.request().url()), route.fulfill({ body: "another place" })));
+  const invitation = "BZbvhDSVJyPQpWmEnqhKyQT6rAGsWcTdbYhHgVf9Jm7K"; // whoever comes with one of these is led on to the page with their own maps
+  for (const its of [`x?${elsewhere}/${await nowhere()}#${invitation}`, `?${elsewhere}/${await nowhere()}#${invitation}`, `${elsewhere}/${await nowhere()}#${keyIn(link)}`, `x?${link}`]) {
+    await page.goto("about:blank");
+    await page.goto(`${hub.address}/${its}`);
+    await expect(page.locator(".wait")).toContainText("There is no map here.");
+  }
+  expect(led).toEqual([]);
+  await page.goto(link.replace("#", `?from=${elsewhere}/#`)); // what a program has written behind its own link does no harm
+  await expect(page).toHaveTitle(NAME);
+});
+
 test("another link in the same window opens that one, also when only its key is different", async ({ page, send }) => {
   page.removeAllListeners("console"); // the browser says there that the hub says no
   const [link, other] = [await send(), await send({ map: oldAndNew, questions: {} })];

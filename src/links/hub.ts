@@ -12,7 +12,7 @@ export type Hub = {
   pass?: string | undefined;
   /** Where somebody asks it, when that is elsewhere. The page with all maps of somebody stands at another address of the same hub, and a page may ask only where it comes from. */
   door?: string | undefined;
-  /** With a link to a map that asks for a login, a sign-in counts for one browser. This is what that one shows, made by chance for this map alone. */
+  /** At a map that asks for a login, a sign-in counts for one browser. This is what that one shows, with a link and in a window, made by chance for this map alone. */
   browser?: string | undefined;
 };
 
@@ -103,7 +103,7 @@ const loginIn = ({ status, headers }: Response): string | null => (status === 40
 export class AsksForLogin extends Error {
   readonly signIn: string;
   constructor(signIn: string, address: string) {
-    super(`This map asks for the login of a company, and you haven't signed in there in the last twelve hours. This opens the map in your browser, and there you sign in at ${signIn}: npx system-map-wiki links ${address.slice(0, SHORT)} --open\nAfter that, do this here once more.`);
+    super(`This map asks for the login of a company, and you haven't signed in there for this computer in the last twelve hours. This opens the map in your browser, and there you sign in at ${signIn}: npx system-map-wiki links ${address.slice(0, SHORT)} --open\nAfter that, do this here once more.`);
     this.signIn = signIn;
   }
 }
@@ -356,9 +356,19 @@ export async function whereToSignIn(place: Place, proof: string): Promise<WhereT
   };
 }
 
-/** Gives the hub what the login has said about somebody. It checks that, and throws it away. */
-export async function giveToken(place: Place, proof: string, token: string): Promise<void> {
+/**
+ * Gives the hub what the login has said about somebody. It checks that, and throws it away. For somebody on the list it gives back a few letters. With them this
+ * sign-in can count on their computers, too. Null: it does already, or they have come with a link.
+ */
+export async function giveToken(place: Place, proof: string, token: string): Promise<string | null> {
   const answer = await ask("POST", place, { proof, body: JSON.stringify({ token }) }, "/login");
+  if (!answer.ok) throw await whyNot(answer, place);
+  const { forAll } = await jsonIn(answer, 10_000);
+  return typeof forAll === "string" && /^[0-9a-f]{32}$/.test(forAll) ? forAll : null;
+}
+/** And a computer that has the key of their place brings them back. From then on each sign-in of theirs counts wherever they are. */
+export async function letComputersIn(place: Place, proof: string, forAll: string): Promise<void> {
+  const answer = await ask("POST", place, { proof, body: JSON.stringify({ forAll }) }, "/login");
   if (!answer.ok) throw await whyNot(answer, place);
 }
 

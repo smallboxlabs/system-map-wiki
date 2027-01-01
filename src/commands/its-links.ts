@@ -2,9 +2,10 @@
 // the map for whoever has it, so it is said only where somebody asks for it.
 
 import { dayInWords, nameIn } from "../core/index.ts";
-import type { Found, OneLink } from "../links/index.ts";
+import { type Found, linkAndBack, type OneLink, WAITS } from "../links/index.ts";
 import { leadOnce } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
+import type { Said } from "./beside.ts";
 import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
 import { hostOf, oneThatOpens, sentOn, short, type Them } from "./links.ts";
 
@@ -98,18 +99,27 @@ async function itsUsualLink(around: Around, me: Them, one: Found, mayAsk: boolea
 
 /** Opens one of theirs in their browser, so that they can also ask, answer and delete there. Nothing here says the link, because whoever reads along could open the map with it. */
 export async function openOne(around: Around, name: string): Promise<boolean> {
-  const { say, complain, browse } = around;
+  const { say, complain, browse, beside, window: { signsIn: waits = WAITS } = {} } = around;
   const its = await oneThatOpens(around, name);
   if (!its) return false;
-  const { link, signIn } = await its.me.linkToOpen(its.one.address);
-  const { address, came, close } = await leadOnce(link);
+  const { me, one, called, but, stands } = its;
+  if (stands.signIn && beside) return saidBy(await beside(["links", short(one), "--open"]), around);
+  const { link, signIn } = await me.linkToOpen(one.address);
+  const { address, came, over, close } = await leadOnce((back) => (back ? linkAndBack(link, back) : link), signIn ? { back: { waits, brings: (forAll) => me.signedIn(one.address, forAll) } } : {});
   await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
   if (!(await came)) {
-    complain(`No browser came for it. This shows its links, so you can open it yourself: npx system-map-wiki links ${short(its.one)}`);
+    complain(`No browser came for it${signIn ? `, and only a browser can sign in at ${signIn}. Do that on another computer of yours, and it counts here, too.` : `. This shows its links, so you can open it yourself: npx system-map-wiki links ${short(one)}`}`);
     return false;
   }
-  say(`${its.called || "The map"} is open in your browser.${signIn ? ` It asks for the login of a company. So before you see it, sign in at ${signIn} there. That counts for twelve hours, here too.` : its.but}`);
+  say(`${called || "The map"} is open in your browser.${signIn ? ` It asks for the login of a company. So before you see it, sign in at ${signIn} there. That counts for twelve hours. The first time, the page also asks whether it should count on this computer, and with a yes it does.` : but}`);
+  await over;
   return true;
+}
+/** What the other one has said, which goes on beside this command. */
+function saidBy(said: Said, { say, complain }: Around): boolean {
+  if ("says" in said) say(said.says);
+  else complain(said.complains);
+  return "says" in said;
 }
 
 export type Wanted = {

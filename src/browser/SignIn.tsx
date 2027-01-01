@@ -1,9 +1,11 @@
 // A map that asks for the login of a company. Here stands where somebody signs in, in the place of the map or above it, with a button that leads there. Afterwards
 // they come back to where they were.
 
+import { useEffect } from "react";
+import { nameIn } from "../core/index.ts";
 import { WhatItIs } from "./About.tsx";
 import { Does } from "./asking.tsx";
-import type { SignIn } from "./at-this-link.ts";
+import type { SignIn, TheirComputer } from "./at-this-link.ts";
 import { Back } from "./TakeItAlong.tsx";
 
 const toTheLogin = (goes: SignIn["goes"]) => <Does does="Sign in" ask={() => goes({ withAnother: false })} then={() => {}} />;
@@ -31,6 +33,29 @@ export const SignInFirst = ({ signIn, trouble }: { signIn: SignIn; trouble: stri
     </p>
   </main>
 );
+
+/** The map is open here, and the computer that has opened it can't get in yet. "onLeaves" hears that they go there now, and come back. */
+export function OnTheirComputer({ computer: { of, left, yes, no }, onLeaves }: { computer: TheirComputer; onLeaves: (isLeaving: boolean) => void }) {
+  useEffect(() => {
+    const nobodyWaits = window.setTimeout(no, left);
+    return () => clearTimeout(nobodyWaits);
+  }, []);
+  return (
+    <div className="trouble" role="alert">
+      <p>
+        This map was opened from the computer of <b>{nameIn(of)}</b>. Should your sign-in count there, too?
+      </p>
+      <div className="two">
+        <button className="do" onClick={() => (onLeaves(true), yes())}>
+          Yes, I am {nameIn(of)}
+        </button>
+        <button className="or" onClick={no}>
+          No, only here
+        </button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * The map is open. Since then the twelve hours have gone by, or its owner has just said that it asks for a login. What they see stays. "onLeaves" hears that they

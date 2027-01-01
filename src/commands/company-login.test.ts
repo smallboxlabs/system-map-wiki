@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aLogin, type ALogin, CLIENT, isOnline } from "../../tests/a-company-login.ts";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { aProject, type By, empty, lineIn, linkIn, type, works } from "../../tests/a-terminal.ts";
-import { comesBackTo, type Link, readLink, signIn, wayToSignIn, whatItSaid } from "../links/index.ts";
+import { comesBackTo, type Link, newKey, readLink, signIn, wayToSignIn, whatItSaid } from "../links/index.ts";
 
 const NAME = "An example: booking a meeting room";
 const WHERE = "login.example.com";
@@ -40,16 +40,21 @@ async function letsIn(name: string, by: By, ...more: string[]) {
   await works(nowhere(), ["open", "--yes"], { ...by, pastes: link });
   await works(nowhere(), ["people", short], anna!);
 }
-/** Somebody opens it in their browser, signs in at the company there, and the command says what has happened. */
-async function opensAndSignsIn(by: By, name: string): Promise<string> {
-  const went: string[] = [];
-  const says = await works(nowhere(), ["links", short, "--open"], { ...by, browse: async (address) => void went.push((await fetch(address, { redirect: "manual" })).headers.get("location")!) });
-  const link = readLink(went[0]!) as Link;
-  const way = (await wayToSignIn(link, { withAnother: false }))!;
-  const said = (await whatItSaid(company.signsIn(way.to, name), way.keeps)) as { token: string };
-  await signIn(link, said.token);
-  return says;
+/** Their browser. It is led to the map, they sign in at the company there, and say whether that counts on the computer that has opened it, too. Then it is led on once more, or shows why not. */
+function aBrowser(name: string, { saysYes = true, before = async () => {} } = {}) {
+  let goes!: Promise<{ link: Link; asked: boolean; home: Response | null }>;
+  const visits = async (address: string) => {
+    const link = { ...(readLink((await fetch(address, { redirect: "manual" })).headers.get("location")!) as Link), browser: newKey() };
+    const way = (await wayToSignIn(link, { withAnother: false }))!;
+    const said = (await whatItSaid(company.signsIn(way.to, name), way.keeps)) as { token: string };
+    const forAll = await signIn(link, said.token);
+    await before();
+    return { link, asked: forAll !== null, home: forAll && saysYes ? await fetch(`${link.back}?${forAll}`, { redirect: "manual" }) : null };
+  };
+  return { browse: async (address: string) => void (goes = visits(address)), window: { signsIn: 2_000 }, went: () => goes };
 }
+/** Somebody opens it in their browser, signs in there, and it counts on their computer, too. What comes back is what the command has said. */
+const opensAndSignsIn = (by: By, name: string): Promise<string> => works(nowhere(), ["links", short, "--open"], { ...by, ...aBrowser(name) });
 
 describe("the login of a company [system-map: parts/commands, arrows/give-me-a-link, arrows/keep-this-locked-map]", () => {
   test("its owner reads what changes for whom, and which address has to stand in that login. Nothing changes before a yes", async () => {
@@ -146,19 +151,58 @@ describe("somebody on the list of such a map [system-map: parts/commands, arrows
   test("sees in their list what is missing, signs in once in their browser, and then everything works on their computer", async () => {
     expect(await works(nowhere(), ["links"], marta!)).toContain(how());
     expect(JSON.parse(await works(nowhere(), ["links", "--json"], marta!))).toMatchObject({ maps: [{ name: NAME, wrong: how(), asked: null, can: ["read"] }] });
-    expect(await opensAndSignsIn(marta!, "Maria")).toBe(`"${NAME}" is open in your browser. It asks for the login of a company. So before you see it, sign in at ${WHERE} there. That counts for twelve hours, here too.`);
+    const its = aBrowser("Maria");
+    expect(await works(nowhere(), ["links", short, "--open"], { ...marta!, ...its })).toBe(OPEN);
+    const { link, asked, home } = await its.went();
+    expect([asked, home!.status, home!.headers.get("location")]).toEqual([true, 302, `${link.hub}/${link.address}#~${link.window}`]); // and they see the map again
     expect(await works(nowhere(), ["links"], marta!)).not.toContain("It asks for the login");
     expect(await opensAndSignsInAgain()).toBe(`"${NAME}" is open in your browser.`);
     hub.later(12);
     expect(await works(nowhere(), ["links"], marta!)).toContain(how());
+    const nextDay = { ...aBrowser("Maria"), window: { signsIn: 50 } };
+    expect(await works(nowhere(), ["links", short, "--open"], { ...marta!, ...nextDay })).toBe(OPEN);
+    expect([(await nextDay.went()).asked, await works(nowhere(), ["links"], marta!)]).toEqual([false, expect.not.stringContaining("It asks for the login")]); // they are asked only once
   });
-  const opensAndSignsInAgain = () => works(nowhere(), ["links", short, "--open"], { ...marta!, browse: async (address) => void (await fetch(address, { redirect: "manual" })) });
+  const OPEN = `"${NAME}" is open in your browser. It asks for the login of a company. So before you see it, sign in at ${WHERE} there. That counts for twelve hours. The first time, the page also asks whether it should count on this computer, and with a yes it does.`;
+
+  test("as long as they don't say yes to that in their browser, it counts only there", async () => {
+    const its = { ...aBrowser("Ben", { saysYes: false }), window: { signsIn: 50 } }; // a colleague who was sent this window, and reads whose computer it is
+    expect(await works(nowhere(), ["links", short, "--open"], { ...marta!, ...its })).toBe(OPEN);
+    expect((await its.went()).asked).toBe(true);
+    expect(await works(nowhere(), ["links"], marta!)).toContain(how());
+    await opensAndSignsIn(marta!, "Maria"); // and the place is still hers
+    expect(await works(nowhere(), ["links"], marta!)).not.toContain("It asks for the login");
+  });
+
+  test("when the hub says no to that, they read it in their browser", async () => {
+    const its = aBrowser("Maria", { before: async () => hub.later(12) });
+    await works(nowhere(), ["links", short, "--open"], { ...marta!, ...its });
+    const { home } = await its.went();
+    expect([home!.status, await home!.text()]).toEqual([200, expect.stringContaining(`${new URL(hub.address).host} says: That sign-in isn't one at your place, or it is over by now. Open the map from your computer once more, and sign in there.`)]);
+  });
+
+  test("a command never waits for that. Another one goes on beside it, and only when somebody has to sign in", async () => {
+    const started: (readonly string[])[] = [];
+    const beside = async (args: readonly string[]) => (started.push(args), started.length > 1 ? { complains: "No browser came." } : { says: "It is open." });
+    const by = { ...marta!, beside, browse: () => Promise.reject(new Error("this one opens nothing")) };
+    expect(await type(nowhere(), ["links", short, "--open"], by)).toEqual({ status: 0, says: "It is open.", complains: "" });
+    expect(await type(nowhere(), ["links", short, "--open"], by)).toEqual({ status: 1, says: "", complains: "No browser came." });
+    expect(started).toEqual([["links", short, "--open"], ["links", short, "--open"]]);
+    await opensAndSignsIn(marta!, "Maria");
+    expect([await opensAndSignsInAgain({ beside }), started.length]).toEqual([`"${NAME}" is open in your browser.`, 2]);
+  });
+
+  test("where no browser comes, they hear where else they can do it", async () => {
+    const { status, complains } = await type(nowhere(), ["links", short, "--open"], { ...marta!, browse: () => Promise.reject(new Error("there is none")) });
+    expect([status, complains]).toEqual([1, `No browser came for it, and only a browser can sign in at ${WHERE}. Do that on another computer of yours, and it counts here, too.`]);
+  });
+  const opensAndSignsInAgain = (more: Partial<By> = {}) => works(nowhere(), ["links", short, "--open"], { ...marta!, ...more, browse: async (address) => void (await fetch(address, { redirect: "manual" })) });
 
   test("sends nothing and asks nothing before that, and hears each time what to do", async () => {
     const office = nowhere();
     writeFileSync(path.join(office, "to-ask.json"), JSON.stringify([{ at: "parts/desk", who: "Marta", words: "Who tells the guest?" }]));
     const before = JSON.stringify(there());
-    const once = `This map asks for the login of a company, and you haven't signed in there in the last twelve hours. This opens the map in your browser, and there you sign in at ${WHERE}: npx system-map-wiki links ${short} --open\nAfter that, do this here once more.`;
+    const once = `This map asks for the login of a company, and you haven't signed in there for this computer in the last twelve hours. This opens the map in your browser, and there you sign in at ${WHERE}: npx system-map-wiki links ${short} --open\nAfter that, do this here once more.`;
     for (const [args, where, says] of [
       [["questions", "to-ask.json", "--of", short], office, `${how()}\nAfter that, type this once more.`],
       [["questions", "--of", short], nowhere(), `${how()}\nAfter that, type this once more.`],

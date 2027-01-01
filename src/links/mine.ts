@@ -2,7 +2,7 @@
 // that a place at a map is theirs, what opens it for them, and the place where their own list stands. Who else gets in at a map stands on the list of that map.
 
 import { type Browsers, browsersOf } from "./browsers.ts";
-import { type Asked, AsksForLogin, endWay, type Hub, keep, type Login, lookAt, putGuard, putNext, sayThatTheyTakeIt, type Seen, sideBySide, takeAway, wasTakenBack } from "./hub.ts";
+import { type Asked, AsksForLogin, endWay, type Hub, keep, letComputersIn, type Login, lookAt, putGuard, putNext, sayThatTheyTakeIt, type Seen, sideBySide, takeAway, wasTakenBack } from "./hub.ts";
 import { guardAt, type Key, newName, SHORT, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { type Link, linkForThem, linkTo } from "./link.ts";
@@ -96,6 +96,8 @@ export type Mine = {
   takeIt(address: string): Promise<void>;
   /** From now on everybody but the owner also signs in there before this map opens, and with null nobody does. Only the owner can say that. */
   askForLogin(address: string, login: Login | null): Promise<void>;
+  /** They have signed in there, in a window that this computer has opened, and "forAll" is what the page has heard for that. From now on each sign-in of theirs counts here, too. */
+  signedIn(address: string, forAll: string): Promise<void>;
   /** Says yes to an invitation. "but" says why the map isn't on their own list. Then only this computer knows it. */
   sayYes(link: Link): Promise<{ address: string; called: string; name: string; may: number; but: string | null }>;
   /** They don't want to be on the list of this map any more. What they have sent and said there stays. */
@@ -433,6 +435,11 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     },
     async askForLogin(address, login) {
       if (!(await askForLogin(await at(address), memory, login))) throw new Error("This hub has no list of who gets in at this map, so the map can't ask for a login.");
+    },
+
+    async signedIn(address, forAll) {
+      const { place, own: its } = await at(address);
+      await letComputersIn(place, its.proof, forAll);
     },
 
     async sayYes(link) {

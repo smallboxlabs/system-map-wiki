@@ -2,7 +2,7 @@
 // have come from. It is about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
 
 import type { Question, Texts } from "../core/index.ts";
-import { isKey, type Link, newKey, type OnTheWay } from "../links/index.ts";
+import { isKey, type Link, newKey, type OnTheWay, WAITS } from "../links/index.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
 export type Mine = Pick<Question, "id" | "at" | "words"> & { seen?: boolean };
@@ -87,15 +87,29 @@ export function windowHere({ address, secret }: Pick<Link, "address" | "secret">
 }
 export const keepWindow = ({ address, secret }: Link, window: string): void => keep(at("window", address), `${secret}~${window}`, here);
 
+/** Where the app waits on the computer that has opened this window, and until when. This window forgets it a minute earlier, and when they have said whether that computer is theirs. */
+type Waits = { to: string; until: number };
+export const keepBack = (address: string, to: string): void => keep(at("back", address), { to, until: Date.now() + WAITS - 60_000 } satisfies Waits, here);
+export const forgetBack = (address: string): void => void take(at("back", address));
+export function backHere(address: string): Waits | null {
+  const its = get(at("back", address), here) as Waits | null;
+  return its && its.until > Date.now() ? its : null;
+}
+
 /* ---------- at a map that asks for the login of a company ---------- */
 
 /**
- * With a link a sign-in counts for the browser in which somebody has done it, and this is what that one shows. It is made by chance for this one sign-in, so
- * nobody can tell from it who comes to two maps. Every window of this browser shows it, and where a browser keeps nothing for long, only this one. It is asked
- * for, and kept, before anybody knows whether the link is only to read.
+ * A sign-in counts for the browser in which somebody has done it. "browser" is what that one shows, made by chance for this one sign-in: so nobody can tell from
+ * it who comes to two maps, and whoever has seen an older one doesn't get in with a newer sign-in. With "forAll" it can count on their computers, too. Every window
+ * of this browser knows it, and where a browser keeps nothing for long, only this one. It is asked for, and kept, before anybody knows whether the link is only to
+ * read.
  */
-export const browserHere = (address: string): string | undefined => [always, here].map((from) => get(at("this browser", address), from)).find(isKey);
-export const keepBrowser = (address: string, secret: string): void => [always, here].forEach((to) => keep(at("this browser", address), secret, to));
+type SignedIn = { browser: string; forAll: string | null };
+/** Each link has its own, and so has somebody's place on the list, in whichever window they come. The first letters say which link it was, and open nothing. */
+const signedInWith = ({ address, secret, window }: Link) => at(`signed in ${window === undefined ? `with ${secret.slice(0, 4)}` : "from the list"}`, address);
+const isASignIn = (its: unknown): its is SignedIn => typeof its === "object" && its !== null && isKey((its as SignedIn).browser);
+export const signedInHere = (link: Link): SignedIn | undefined => [always, here].map((from) => get(signedInWith(link), from)).find(isASignIn);
+export const keepSignedIn = (link: Link, its: SignedIn): void => [always, here].forEach((to) => keep(signedInWith(link), its, to));
 
 /** It is good once, and then it is gone. */
 function take(what: string): unknown {
@@ -111,10 +125,10 @@ function take(what: string): unknown {
 /** Then nobody can come back from the login. */
 export const KEEPS_NOTHING = "This browser keeps nothing for this page, so nobody can sign in here. In another one it goes.";
 /**
- * Somebody is at the login. "to" is where they come back to: the address of the map, with everything in it. "asked" is with what the answer is checked, and with a
- * link also what this browser shows at that map from then on.
+ * Somebody is at the login. "to" is where they come back to: the address of the map, with everything in it. "asked" is with what the answer is checked, and what
+ * this browser shows at that map from then on.
  */
-type WhileAway = { to: string; asked: { its: OnTheWay; address: string; browser: string | undefined } | null };
+type WhileAway = { to: string; asked: { its: OnTheWay; address: string; browser: string } | null };
 const AWAY = "system-map-wiki: at the login of a company";
 /** False: this browser keeps nothing. */
 export const keepOnTheWay = (its: WhileAway): boolean => (keep(AWAY, its, here), get(AWAY, here) !== null);
@@ -127,7 +141,7 @@ export function takeOnTheWay(): WhileAway | null {
 }
 
 /** What the login has said, on its way to the page of the map. */
-type Answer = { token: string; browser?: string | undefined };
+type Answer = { token: string; browser: string };
 const ANSWER = "what a login has said";
 export const keepAnswer = (address: string, its: Answer): boolean => (keep(at(ANSWER, address), its, here), get(at(ANSWER, address), here) !== null);
 export const takeAnswer = (address: string): Answer | null => take(at(ANSWER, address)) as Answer | null;

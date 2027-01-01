@@ -14,7 +14,8 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 
 - Only the owner can do everything there: put a map there, replace it, say who gets in, and take it away. That holds also when it is gone again. The first owner is whoever has made the address. They show it with a proof, which fits this one address and no other.
 - Everybody else can do what stands at their place on the list, and nothing else. It is looked at each time, so a change counts from the next request on. And nobody gives more than they have.
-- Only the owner can say that their map asks for the login of a company, and take that away again. From then on everybody else gets in only when they have signed in there, too. That counts for twelve hours: for a person at their place, and so on all of their computers, and with a link in the browser in which they have done it.
+- Only the owner can say that their map asks for the login of a company, and take that away again. From then on everybody else gets in only when they have signed in there, too. That counts for twelve hours, in the browser in which they have done it. A person on the list can let their computers in with it, too, once, and from then on it counts wherever they are.
+  - Why: whoever gets a colleague to sign in for them has nothing of it.
 - Whoever hasn't signed in can still look after their own place: say yes to an invitation, connect a browser of theirs, lock out a lost computer, and go.
 - With one yes an invitation becomes a person on the list. When two come with the same one, only the first gets in, and the second hears that somebody was there.
 - Whoever says yes can take less than the invitation allows, and never more.

@@ -4,7 +4,7 @@
 import { atALink, type Deed, NEWER, type Question, stepsFor } from "../core/index.ts";
 import { AsksForLogin, atTheLink, type Link, newKey, openLink, type Piece, type Sent as SentMap, signIn, wasOpened, wayToSignIn } from "../links/index.ts";
 import type { No } from "./asking.tsx";
-import { browserHere, KEEPS_NOTHING, keepBrowser, keepOnTheWay, keepSeen, ownKeyHere, rememberNothing, seenHere, takeAnswer } from "./remembered.ts";
+import { backHere, forgetBack, KEEPS_NOTHING, keepOnTheWay, keepSeen, keepSignedIn, ownKeyHere, rememberNothing, seenHere, signedInHere, takeAnswer } from "./remembered.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
 import { today } from "./today.ts";
 
@@ -44,6 +44,12 @@ export type AtThisLink = {
 
 /** The map asks for the login of a company, and nobody has signed in there with what this page has, or not in the last twelve hours. "at" is the server where they do that, and "goes" leads there. */
 export type SignIn = { at: string; goes: (how: { withAnother: boolean }) => Promise<object | No> };
+/**
+ * The app on a computer has opened this window for somebody on the list, and waits there. "of" is the name of whoever that is, and "left" for how long it still
+ * waits. Whoever stands on a list can send others such a window, too. So only the one who has signed in here can say whether that computer is theirs: "yes" leads
+ * there, and back to the map.
+ */
+export type TheirComputer = { of: string; left: number; yes: () => void; no: () => void };
 
 /** Why nobody can ask here any more. */
 export const whyShut = ({ isOnTheList }: Pick<ItsLink, "isOnTheList">): string =>
@@ -70,6 +76,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   let opens = link; // what gets the map
   let there = atTheLink(link, ownKeyHere, () => canDelete);
   let asksAt: string | null = null; // where somebody has to sign in first
+  let forAll: string | null = null; // with this their sign-in counts on their computers, too
   let sent: Everything | null = null; // the map, with the questions that came along
   let isOld = false; // another version stands there by now, or may
   let newest = 0; // the number of the version that stood there when somebody asked last
@@ -85,8 +92,14 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
 
   let told = ""; // what the page knows already
   const login = (): SignIn | null => (asksAt === null ? null : { at: asksAt, goes });
+  const computer = (): TheirComputer | null => {
+    const waits = backHere(address);
+    if (!waits || !forAll || asksAt !== null) return null;
+    const said = () => (forgetBack(address), tell({ computer: null }));
+    return { of: me, left: waits.until - Date.now(), yes: () => (said(), window.location.assign(`${waits.to}?${forAll}`)), no: said };
+  };
   const show = (trouble: string) => {
-    if (!canAsk) return tell({ all: sent, trouble, signIn: null });
+    if (!canAsk) return tell({ all: sent, trouble, signIn: null, computer: computer() });
     const stands = JSON.stringify([sent!.number, me, canDelete, is, trouble, asksAt, pieces]);
     if (stands === told) return; // it looks every few seconds, and when nothing is new, nothing on the page moves
     told = stands;
@@ -97,12 +110,12 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       unread: unread.questions.reduce((n, q) => n + 1 + q.answers, unread.answers),
       last: Math.max(0, ...pieces.map(({ nth }) => nth).filter(Number.isFinite)),
     };
-    tell({ all: { ...sent!, questions, link: its, you: me, toTry: false }, trouble, signIn: login() }); // whoever has a link to ask doesn't only try it: others get what they write
+    tell({ all: { ...sent!, questions, link: its, you: me, toTry: false }, trouble, signIn: login(), computer: computer() }); // whoever has a link to ask doesn't only try it: others get what they write
   };
 
   /** They leave this page for the login, and come back to where they are now. */
   async function goes({ withAnother }: { withAnother: boolean }): Promise<object | No> {
-    const browser = isOnTheList ? undefined : newKey(); // at a place on the list it counts everywhere, and needs nothing of this
+    const browser = newKey();
     try {
       const way = await wayToSignIn({ ...opens, browser }, { withAnother });
       if (way && !keepOnTheWay({ to: window.location.href, asked: { its: way.keeps, address, browser } })) return { cannot: KEEPS_NOTHING };
@@ -118,8 +131,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     const said = takeAnswer(address);
     if (!said) return "";
     try {
-      await signIn({ ...opens, browser: said.browser }, said.token);
-      if (said.browser) keepBrowser(address, said.browser);
+      keepSignedIn(opens, { browser: said.browser, forAll: await signIn({ ...opens, browser: said.browser }, said.token) });
       return "";
     } catch (e) {
       return whyIn(e);
@@ -127,7 +139,9 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   }
   /** In another window of this browser somebody can have signed in since. */
   function asThisBrowser() {
-    const browser = isOnTheList ? undefined : browserHere(address);
+    const its = signedInHere(opens);
+    const browser = its?.browser;
+    forAll = its?.forAll ?? null;
     if (browser === opens.browser) return;
     opens = { ...opens, browser };
     there = atTheLink(opens, ownKeyHere, () => canDelete);

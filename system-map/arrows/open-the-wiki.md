@@ -15,6 +15,8 @@ aside: yes
 - When somebody looks inside a box that has a map of its own, the server asks them what opens that one. It doesn't know it itself.
 - When one of your maps has to open in your browser, the server leads the browser to its link. The command that starts the browser has only an address of this computer, made by chance and good for one visit.
   - Why: other programs on this computer can read what stands behind a command, and the key stands in the link.
+- When that map asks for the login of a company, the server also waits until the browser comes back from there. That is good once, and for twenty minutes, and only the page that was opened knows where.
+  - Why: only a browser can sign in, and only this computer has the key that stands on the list.
 - For what no terminal may show there is a window for one person. It opens on this computer only, for one visit, and what stands in it comes only to the browser that was led there. When that page is closed, the window is over.
   - Why: an AI can read what stands in a terminal, and somebody's spare key is for nobody else.
 - Whoever shares it hears who can get in, what they can do there, and how many questions from before are open to them.

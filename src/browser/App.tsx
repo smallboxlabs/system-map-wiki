@@ -6,7 +6,7 @@ import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
 import { answerAt, Asked, type Doing } from "./Asked.tsx";
-import { type ItsLink, type SignIn, whyShut } from "./at-this-link.ts";
+import { type ItsLink, type SignIn, type TheirComputer, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
 import { hasGoneAlong, waitsToGoAlong } from "./from-a-file.ts";
@@ -18,7 +18,7 @@ import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepName, keepTyped, nameHere, takeTyped } from "./remembered.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
-import { SignInAgain, SignInFirst } from "./SignIn.tsx";
+import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
 import { Start } from "./Start.tsx";
 import { Back, TakeItAlong } from "./TakeItAlong.tsx";
 import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
@@ -42,9 +42,9 @@ const TAKEN_BACK = "You have taken your question back.";
 export const App = () => <Shown {...useWiki()} />;
 
 /** The map, wherever it has come from. */
-export function Shown({ all, trouble, signIn = null, askNow, ways }: TheWiki) {
+export function Shown({ all, trouble, signIn = null, computer = null, askNow, ways }: TheWiki) {
   if (!all && signIn) return <SignInFirst signIn={signIn} trouble={trouble} />;
-  if (all) return <Wiki all={all} trouble={trouble} signIn={signIn} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
+  if (all) return <Wiki all={all} trouble={trouble} signIn={signIn} computer={computer} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
   return (
     <Instead>
       <p>{trouble || "Reading the map"}</p>
@@ -62,9 +62,9 @@ export const Instead = ({ children }: { children: ReactNode }) => (
   </main>
 );
 
-type It = { all: Everything; trouble: string; signIn: SignIn | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
+type It = { all: Everything; trouble: string; signIn: SignIn | null; computer: TheirComputer | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, computer, askNow, ways }: It) {
   const itsPlace = link?.address ?? (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -327,6 +327,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
         </header>
         <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
         {signIn && <SignInAgain signIn={signIn} onLeaves={leavesForTheLogin} />}
+        {computer && <OnTheirComputer computer={computer} onLeaves={leavesForTheLogin} />}
         {!isWhole && (
           <section aria-label="What can't be read on this map">
             <Mistakes of={wrong} />

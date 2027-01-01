@@ -1,12 +1,14 @@
 // A map that asks for the login of a company, in a real browser: somebody goes there, signs in, and comes back to where they were. The login isn't on the
 // internet, and its page has one link for each of its people.
 
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import type { BrowserContext, Page } from "@playwright/test";
-import { comesBackTo, type Login, newKey, whatIsMine } from "../../src/links/index.ts";
+import { comesBackTo, type Link, linkAndBack, type Login, newKey, readLink, whatIsMine } from "../../src/links/index.ts";
 import { aLogin, type ALogin, CLIENT } from "../a-company-login.ts";
 import type { Hub } from "../a-hub.ts";
 import { office, WITH_ITS_OWN } from "../inside.ts";
-import { fits, news, press, test as computers } from "./a-computer.ts";
+import { type Computer, fits, news, press, test as computers } from "./a-computer.ts";
 import { everythingHeard, NAME, test as plain } from "./a-link.ts";
 import { expect, seesNothingWrong, theField, theQuestion, within } from "./open.ts";
 
@@ -14,6 +16,9 @@ const WHERE = "login.example.com";
 const [FIRST, SIGN_IN, ANOTHER] = ["Sign in to open this map", "Sign in", "Use another account"];
 const PRIVACY = /^127\.0\.0\.1:\d+ only checks that you belong there\. It keeps neither your name nor your mail address\.$/;
 const WORDS = "And for a whole day?";
+const ASKS = "This map was opened from the computer of Marta. Should your sign-in count there, too?";
+const [YES, ONLY_HERE] = ["Yes, I am Marta", "No, only here"];
+const above = (page: Page) => page.locator(".trouble");
 
 /** In this browser the login of the company can be found. */
 const finds = (context: BrowserContext, company: ALogin) =>
@@ -182,6 +187,30 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     expect(company.heard).toEqual([]);
   });
 
+  test("a colleague who gets somebody else's window reads whose computer has opened it, and lets in nobody but themselves [system-map: arrows/keep-this-locked-map]", async ({ page, browser, hub, mine, sendsIt }) => {
+    const { address } = await sendsIt();
+    const marta = whatIsMine(newKey(), { address: hub.address });
+    await marta.sayYes(readLink((await mine.invite(address, { name: "Marta", may: 1, from: "Anna", called: NAME, place: null }))!) as Link);
+    await mine.people(address);
+    const heard: string[] = [];
+    const hers = createServer((asked, answer) => (heard.push(asked.url!), void answer.end())).listen(0, "127.0.0.1");
+    await new Promise((done) => hers.once("listening", done));
+    const { link } = await marta.linkToOpen(address);
+    await page.goto(linkAndBack(link, `http://127.0.0.1:${(hers.address() as AddressInfo).port}/${"a".repeat(22)}`));
+    await signsIn(page, "Ben");
+    await expect(page).toHaveTitle(NAME, within(15));
+    await expect(above(page).locator("p")).toHaveText(ASKS);
+    const herBrowser = await (await browser.newContext()).newPage();
+    await herBrowser.goto(link);
+    await expect(title(herBrowser)).toHaveText(FIRST);
+    await expect(marta.get(address)).rejects.toThrow("This map asks for the login of a company");
+    await press(page, ONLY_HERE);
+    await expect(above(page)).toHaveCount(0);
+    expect(heard).toEqual([]);
+    await herBrowser.context().close();
+    hers.close();
+  });
+
   test("a box leads to a map that asks for a login, and they sign in there, and come back to the first one", async ({ page, hub, mine, send, company }) => {
     const inner = await send();
     const address = new URL(inner).pathname.slice(1);
@@ -200,7 +229,8 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
 });
 
 computers.describe("on the list of the map [system-map: parts/browser, parts/commands, arrows/open-this-link]", () => {
-  computers("they sign in once in the window that their computer has opened, and it counts for their commands, too, on a phone", async ({ page, context, hub, aComputer, sends }) => {
+  /** Marta stands on the list of Anna's map, and it asks for the login. Nothing that Marta types gets anything of it yet. */
+  async function onItsList({ hub, context, aComputer, sends }: { hub: Hub; context: BrowserContext; aComputer: () => Computer; sends: (by: Computer) => Promise<string> }) {
     const company = aLogin();
     await finds(context, company);
     const [anna, marta] = [aComputer(), aComputer()];
@@ -210,23 +240,78 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     await anna.types(["people", short]).ends;
     const { issuer, client } = asksFor(hub, company);
     expect((await anna.types(["people", short, "--company-login", issuer, "--client", client, "--yes"]).ends).status).toBe(0);
-    expect((await marta.types(["questions", "--of", short]).ends).said).toContain(`It asks for the login of a company. Open it in your browser, and sign in at ${WHERE} there.`);
+    const opens = (page: Page, signsIn?: number) => marta.types(["links", short, "--open"], { page, ...(signsIn && { signsIn }) }).ends;
+    const isIn = async () => {
+      const { status, said } = await marta.types(["questions", "--of", short]).ends;
+      if (status) expect(said).toContain(`It asks for the login of a company. Open it in your browser, and sign in at ${WHERE} there.`);
+      return status === 0;
+    };
+    expect(await isIn()).toBe(false);
+    return { opens, isIn };
+  }
 
-    const opens = marta.types(["links", short, "--open"], { page });
-    expect((await opens.ends).said).toContain(`So before you see it, sign in at ${WHERE} there. That counts for twelve hours, here too.`);
+  computers("they sign in in the window that their computer has opened, and say once that it counts there, too. What they have typed by then stays, on a phone", async ({ page, context, hub, aComputer, sends }) => {
+    const { opens, isIn } = await onItsList({ hub, context, aComputer, sends });
+    const ends = opens(page);
     await expect(title(page)).toHaveText(FIRST);
+    expect(page.url()).not.toContain("~"); // neither what opens this window, nor where the computer waits
     await signsIn(page, "Maria");
     await expect(page).toHaveTitle(NAME, within(15));
+    await expect(above(page).locator("p")).toHaveText(ASKS);
     await expect(page.getByRole("article")).toContainText("You ask and answer here as Marta, and nobody else can use that name.");
-    expect((await marta.types(["questions", "--of", short]).ends).status).toBe(0);
+    await seesNothingWrong(page, "whether it counts there, too", ["skip-link"]);
+    await fits(page);
+    expect(await isIn()).toBe(false);
 
-    await page.evaluate(([at, its]) => localStorage.setItem(`system-map-wiki: this browser at ${at}`, JSON.stringify(its)), [new URL(page.url()).pathname.slice(1), newKey()]); // they have also signed in here with a link
+    await page.locator('.picture a[href$="/parts/desk"]').first().click();
+    await theField(page).fill(WORDS, within(15));
+    await press(page, YES);
+    expect(await ends).toEqual({ status: 0, said: expect.stringContaining(`sign in at ${WHERE} there. That counts for twelve hours.`) });
+    await expect(above(page)).toHaveCount(0, within(15));
+    await page.locator('.picture a[href$="/parts/desk"]').first().click();
+    await expect(theField(page)).toHaveValue(WORDS, within(15));
+    expect([await isIn(), page.url().includes("~")]).toEqual([true, false]);
+
     hub.later(12); // the next day, in the same window
+    await page.reload();
+    await signsIn(page, "Maria");
+    await expect(theField(page)).toBeVisible(within(15));
+    await expect(above(page)).toHaveCount(0);
+    expect(await isIn()).toBe(true);
+    hub.later(12);
     await page.reload();
     await signsIn(page, "Ben"); // somebody else of the same company sits there
     await expect(page.getByRole("alert")).toContainText("Somebody else has signed in for this place on the list before, so it belongs to them.", within(15));
     await expect(page.getByRole("button", { name: ANOTHER })).toBeVisible();
-    expect(hub.heard.filter(({ headers }) => headers["hub-browser"])).toEqual([]); // it counts for their place, and no browser has to say which one it is
+  });
+
+  computers("whoever has said that it counts only in this browser is asked once more when their computer opens the map again, and when that doesn't work they read why", async ({ page, context, hub, aComputer, sends }) => {
+    const { opens, isIn } = await onItsList({ hub, context, aComputer, sends });
+    const first = opens(page, 500);
+    await signsIn(page, "Maria");
+    await expect(page).toHaveTitle(NAME, within(15));
+    await press(page, ONLY_HERE);
+    await expect(above(page)).toHaveCount(0);
+    await page.reload();
+    await expect(page).toHaveTitle(NAME, within(15));
+    await expect(above(page)).toHaveCount(0);
+    expect([await isIn(), (await first).status]).toEqual([false, 0]);
+
+    for (const isBusy of [true, false]) {
+      const again = opens(page);
+      await expect(above(page).locator("p")).toHaveText(ASKS, within(15)); // in this browser they have signed in already
+      if (isBusy) hub.answers = { status: 409, type: "application/json", body: JSON.stringify({ cannot: "Not right now." }), to: (method, path) => method === "POST" && path.endsWith("/login") };
+      await press(page, YES);
+      await again;
+      if (isBusy) {
+        await expect(page.locator("body")).toHaveText(/^127\.0\.0\.1:\d+ says: Not right now\.\s+You come to the map again with the way back of your browser\.$/);
+        hub.answers = null;
+        await page.goBack();
+      }
+      await expect(page).toHaveTitle(NAME, within(15));
+      await expect(above(page)).toHaveCount(0);
+      expect(await isIn()).toBe(!isBusy);
+    }
   });
 
   computers("whoever owns the map doesn't sign in, and when their window is over, they read that, and nothing of a login", async ({ page, hub, aComputer, sends }) => {
@@ -256,13 +341,15 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     await mine.people(address);
     await page.goto(`${hub.address}/my`);
     const one = page.getByRole("listitem").filter({ hasText: NAME });
-    await expect(one).toContainText(`Sign in at ${WHERE}`, within(20));
+    await expect(one).toContainText(`Asks for the login at ${WHERE}`, within(20));
     await seesNothingWrong(page, "their maps");
     await one.getByRole("button").click();
     await signsIn(page, "Maria");
     await expect(page).toHaveTitle(NAME, within(15));
+    await expect(above(page)).toHaveCount(0); // no computer has opened it
     await page.goto(`${hub.address}/my`);
-    await expect(one).toBeVisible();
-    await expect(one).not.toContainText("Sign in", within(20));
+    await expect(one).toContainText(`Asks for the login at ${WHERE}`, within(20)); // here nobody knows that they have signed in
+    await one.getByRole("button").click();
+    await expect(page).toHaveTitle(NAME, within(15));
   });
 });

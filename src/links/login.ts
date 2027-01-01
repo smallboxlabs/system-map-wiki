@@ -67,5 +67,5 @@ export async function whatItSaid(address: string, kept: OnTheWay | null): Promis
   }
 }
 
-/** The hub gets it, checks it, and throws it away. From now on the map opens here, for twelve hours. */
-export const signIn = async (link: Link, token: string): Promise<void> => giveToken(placeOf(link), (await shownBy(link)).proof, token);
+/** The hub gets it, checks it, and throws it away. From now on the map opens in this browser, for twelve hours. What comes back lets their computers in, too, when one of them brings it to the hub. */
+export const signIn = async (link: Link, token: string): Promise<string | null> => giveToken(placeOf(link), (await shownBy(link)).proof, token);

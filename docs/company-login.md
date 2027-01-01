@@ -116,9 +116,9 @@ npx system-map-wiki people 6Tn4GkB --no-company-login
 
 ## What changes for people
 
-- **Whoever opens the map** sees a button in its place. They sign in at your company as usual, and come back to where they wanted to go. That counts for twelve hours.
-- **Whoever is on the list** signs in once, and it counts on their phone and for the app on their computer, too. With a link it counts in that one browser.
-- **An AI** gets in when the person for whom it works is on the list and has signed in. With a link alone it doesn't get in, because only a browser can sign in.
+- **Whoever opens the map** sees a button in its place. They sign in at your company as usual, and come back to where they wanted to go. That counts for twelve hours, in this browser.
+- **Whoever is on the list** can let their computer in, too. They open the map from there and sign in, and then the page asks whether that should count on their computer, too. They say yes once. From then on each sign-in of theirs counts everywhere, on their phone as well.
+- **An AI** gets in when the person for whom it works is on the list and has let their computer in like that. With a link alone it doesn't get in, because only a browser can sign in.
 - **Nobody gets in with the login alone.** They still need a link, or a place on the list.
 
 Three things stay with you:

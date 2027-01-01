@@ -616,9 +616,60 @@ describe("on a real network", () => {
   });
 
   test("when no browser comes, it says so after a while, and closes", async () => {
-    const { address, came } = await leadOnce("https://hub.example/x#y", 50);
+    const { address, came, over } = await leadOnce("https://hub.example/x#y", { patience: 50 });
     expect(await came).toBe(false);
+    await over;
     await expect(fetch(address)).rejects.toThrow();
+  });
+
+  describe("when somebody has to sign in there first [system-map: arrows/open-the-wiki]", () => {
+    const MAP = "https://hub.example/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT";
+    /** A browser is led there, and the page hears where it can come back to. */
+    async function led(brings: (what: string) => Promise<void>, waits = 10_000) {
+      let back = "";
+      const its = await leadOnce((where) => (where ? `${MAP}~${(back = where)}` : MAP), { back: { waits, brings } });
+      return { ...its, back: () => back, goes: (to: string | URL) => fetch(to, { redirect: "manual" }) };
+    }
+
+    test("the browser comes back once, and brings what it has got there. Nobody else knows where", async () => {
+      const heard: string[] = [];
+      const { address, came, over, back, goes } = await led(async (what) => void heard.push(what));
+      const went = await goes(address);
+      expect([went.status, went.headers.get("location"), await came]).toEqual([302, `${MAP}~${back()}`, true]);
+      expect(back()).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[\w-]{22}$/);
+      expect([new URL(back()).port, new URL(back()).pathname === new URL(address).pathname]).toEqual([new URL(address).port, false]); // what has started the browser can be read by others
+      for (const wrong of [address, `${address}?3f`, back(), `${back()}x?3f`, new URL("/?3f", back())]) expect([wrong, (await goes(wrong)).status]).toEqual([wrong, 404]);
+      expect((await fetch(`${back()}?3f`, { method: "POST", redirect: "manual" })).status).toBe(404);
+      const home = await goes(`${back()}?3f`);
+      expect([home.status, home.headers.get("location"), home.headers.get("cache-control"), heard]).toEqual([302, MAP, "no-store", ["3f"]]);
+      await over;
+      await expect(goes(`${back()}?3f`)).rejects.toThrow();
+    });
+
+    test("nobody comes back before somebody was there", async () => {
+      const heard: string[] = [];
+      const { address, back, goes, close, over } = await led(async (what) => void heard.push(what));
+      expect([back().startsWith(new URL(address).origin), (await goes(`${back()}?3f`)).status, heard]).toEqual([true, 404, []]);
+      close();
+      await over;
+    });
+
+    test("when that is good for nothing, they read why, and it is over", async () => {
+      const { address, over, back, goes } = await led(() => Promise.reject(new Error("The hub says: <b>That</b> is over by now.")));
+      await goes(address);
+      const home = await goes(`${back()}?3f`);
+      expect([home.headers.get("location"), home.headers.get("content-type"), home.headers.get("x-content-type-options")]).toEqual([null, "text/plain; charset=utf-8", "nosniff"]);
+      expect(await home.text()).toBe("The hub says: <b>That</b> is over by now.\n\nYou come to the map again with the way back of your browser.");
+      await over;
+    });
+
+    test("when nobody comes back, it is over after a while", async () => {
+      const { address, came, over, back, goes } = await led(async () => {}, 50);
+      await goes(address);
+      expect(await came).toBe(true);
+      await over;
+      await expect(goes(`${back()}?3f`)).rejects.toThrow();
+    });
   });
 
   test("when the port is taken, it takes the next free one, also after many", async () => {

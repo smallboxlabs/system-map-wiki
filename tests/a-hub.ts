@@ -24,9 +24,10 @@ export type There = {
   ways: OnTheList[]; said: Said[];
   /** The names of people on the list. One stays as long as something stands there that they have said. */
   names: { way: string; lock: number; name: string }[];
-  /** The login that it asks for, and who has signed in there: at which place, in which browser when it is a link, and for how many hours that still counts. */
-  login?: Login | null; signedIn?: { way: string; browser: string; who: string; hours: number }[];
+  /** The login that it asks for, and who has signed in there: at which place, in which browser, and for how many hours that still counts. Without a browser it counts for the whole place. */
+  login?: Login | null; signedIn?: SignedIn[];
 };
+type SignedIn = { way: string; browser: string; who: string; hours: number };
 /** Something that goes wrong on the way: before the hub has heard anything, or after it has done it and before anybody hears that. */
 export type Breaks = "before" | "after";
 
@@ -166,13 +167,15 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
   /** Who comes to a map, and what they may do there. Whoever isn't let in hears the same as where nothing stands. */
   const whoComes = (is: There, proof: string | undefined) => (is.changes ? whoShows(is.ways, sha256(proof ?? ""), today()) : EVERYBODY);
 
-  /** With a link it counts for the browser that shows this, and at a place on the list wherever they are. */
-  const browserOf = (who: Who, headers: Headers) => (who.kind === "link" ? String(headers["hub-browser"] ?? "") : "");
+  /** A sign-in counts for the browser that shows this. Whoever comes with a key shows nothing. */
+  const browserOf = (who: Who, headers: Headers) => (who.kind === "link" || who.kind === "window" ? String(headers["hub-browser"] ?? "") : "");
+  /** What the page hears after a sign-in at a place on the list, and the computer with the key of that place brings back. */
+  const forAll = (at: string, { way, browser, who }: SignedIn) => sha256(JSON.stringify(["for all", at, way, browser, who])).slice(0, 32);
   /** At a map that asks for a login everybody but the owner also signs in there. An invitation opens nothing anyway. */
   function notSignedIn(is: There, who: Who, headers: Headers): Says | null {
     if (!is.login || who.kind === "invitation" || is.ways.find((w) => w.way === who.belongs)?.kind === "owner") return null;
     const browser = browserOf(who, headers);
-    if (is.signedIn?.some((s) => s.way === who.belongs && s.browser === browser && s.hours > 0) && (browser || who.kind !== "link")) return null;
+    if (is.signedIn?.some((s) => s.way === who.belongs && ["", browser].includes(s.browser) && s.hours > 0)) return null;
     const signIn = signInAt(is.login);
     return [401, { cannot: `This map asks for the login of a company. Open it in a browser, and sign in at ${signIn}.`, signIn }, { "Hub-Sign-In": signIn, ...(who.its?.waits && { "Hub-Waits": `${who.its.counts} ${who.its.waits}` }) }];
   }
@@ -183,8 +186,19 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (who.kind === "invitation") return cannot(who, "");
     if (!is.login) return no(404, "This map asks for no login.");
     if (is.ways.find((w) => w.way === who.belongs)?.kind === "owner") return no(409, "Whoever owns a map doesn't have to sign in there.");
+    const isSomebodyElses = () => no(403, "Somebody else has signed in for this place on the list before, so it belongs to them. When that was you with another account, ask whoever looks after the list for a new invitation to your place.");
+    const place = is.signedIn?.find((s) => s.way === who.belongs && !s.browser);
+    if (method === "POST" && who.kind === "person") {
+      const shown = (JSON.parse(body.toString()) as { forAll?: unknown }).forAll;
+      if (typeof shown !== "string" || !/^[0-9a-f]{32}$/.test(shown)) return no(400, "This is nothing that the hub has said after a sign-in.");
+      const one = is.signedIn?.find((s) => s.way === who.way && s.browser && s.hours > 0 && forAll(at, s) === shown);
+      if (!one) return no(403, "That sign-in isn't one at your place, or it is over by now. Open the map from your computer once more, and sign in there.");
+      if (place && place.who !== one.who) return isSomebodyElses();
+      is.signedIn = [...is.signedIn!.filter((s) => s !== place), { ...one, browser: "", hours: Math.max(one.hours, place?.hours ?? 0) }];
+      return yes({ until: new Date(Date.now() + one.hours * 3_600_000).toISOString() });
+    }
     const [browser, login, its] = [browserOf(who, headers), hub.logins.get(is.login.issuer), is.login];
-    if (who.kind === "link" && !browser) return no(400, "With a link, this counts for one browser. So it has to show something that it has made for this map.");
+    if (!browser) return no(400, "A sign-in counts for one browser. So it has to show something there that it has made for this map.");
     if (!login || login.isSilent) return no(502, `${signInAt(its)} doesn't say right now how somebody signs in there.`);
     const nonce = sha256(JSON.stringify([at, who.belongs, browser, its]));
     if (method === "GET") return yes({ signIn: signInAt(its), issuer: its.issuer, ...login.where, client: its.client, scope: its.scope, type: its.type, mode: its.type === "id_token" ? "fragment" : login.mode, another: login.another, nonce });
@@ -192,10 +206,11 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (said?.iss !== its.issuer || said.aud !== CLIENT || its.client !== CLIENT || said.nonce !== nonce) return no(403, "This isn't what the login of this map has said. Sign in once more.");
     const not = Object.entries(its.only).find(([claim, value]) => String(said[claim]) !== value);
     if (not) return no(403, `This map is only for people of whom the login says ${not.join(" = ")}, and it doesn't say that of you.`);
-    const before = is.signedIn?.find((s) => s.way === who.belongs && s.browser === browser);
-    if (!browser && before && before.who !== said.sub) return no(403, "Somebody else has signed in for this place on the list before, so it belongs to them. When that was you with another account, ask whoever looks after the list for a new invitation to your place.");
-    is.signedIn = [...(is.signedIn ?? []).filter((s) => s !== before), { way: who.belongs, browser, who: String(said.sub), hours: 12 }];
-    return yes({ until: new Date(Date.now() + 12 * 3_600_000).toISOString() });
+    if (place && place.who !== said.sub) return isSomebodyElses();
+    const now: SignedIn = { way: who.belongs, browser, who: String(said.sub), hours: 12 };
+    is.signedIn = [...(is.signedIn ?? []).filter((s) => s.way !== now.way || s.browser !== browser), now];
+    if (place) place.hours = 12;
+    return yes({ until: new Date(Date.now() + 12 * 3_600_000).toISOString(), ...(!place && who.kind === "window" && { forAll: forAll(at, now) }) });
   }
 
   function act(method: string, where: string, headers: Headers, body: Buffer): Says {

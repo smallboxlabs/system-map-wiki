@@ -8,7 +8,7 @@ export { NOTHING_HERE } from "./hub.ts";
 export { amongYourMaps, goAlong, type Inside, type Leads, linkInside, wantedThere, whereItStands } from "./inside.ts";
 export { forgetIts, lookAtEach, myMaps } from "./its-list.ts";
 export { type Hidden, isInvitation, SHORT } from "./keys.ts";
-export { HUB, hubOfPage, isAddress, type Link, linkTo, linkToConnect, linkToSayYes, NO_KEY, readLink, toConnect } from "./link.ts";
+export { HUB, hubOfPage, isAddress, type Link, linkAndBack, linkHere, linkTo, linkToConnect, linkToSayYes, NO_KEY, readLink, toConnect, WAITS } from "./link.ts";
 export { markOf, type No } from "./lock.ts";
 export { comesBackTo, type OnTheWay, signIn, wayToSignIn, whatItSaid } from "./login.ts";
 export { type Found, type Gone, type Looked, type Mine, type OneLink, type People, type Stands, type Went, whatIsMine } from "./mine.ts";

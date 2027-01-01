@@ -5,10 +5,10 @@ import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, answersFor, asBefore, type Hub, sha256 } from "../../tests/a-hub.ts";
-import { atTheLink, type Memory, type Mine, newKey, openLink, readInvitation, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
+import { atTheLink, linkHere, type Memory, type Mine, newKey, openLink, readInvitation, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
 import { listName, madeOf, newName, opensCards, ownAt, theirs } from "./keys.ts";
 import { byChance, fromBase64, inBase64, inBytes, KEY, OWN } from "./letters.ts";
-import { HUB, linkTo } from "./link.ts";
+import { HUB, linkAndBack, linkForThem, linkTo } from "./link.ts";
 import { A_PIECE, lock, unlock, versionOf } from "./lock.ts";
 import { ALL, MAY, textOfCard, textOfMap } from "./packets.ts";
 import { aLink, linesOf, openBox, openList } from "./ways.ts";
@@ -1092,6 +1092,29 @@ describe("a link as somebody pastes it", () => {
       `"${its}"`, `(${its})`, `[the map](${its})`, `Here it is: ${its}`, `Here it is:\r\n\r\n${its}\r\n\r\nAnna`, `https://www.example.com/url?q=${as("%23")}&sa=D&source=editors`,
     ])
       expect([pasted, readLink(pasted)]).toEqual([pasted, good]);
+  });
+  test("where somebody has to sign in first, it also says where the app waits for them on their computer, and only with a window [system-map: parts/links, arrows/open-this-link]", () => {
+  const [hub, address, secret, window] = ["https://hub.example", "6Tn4GkBybTYQUi2Vr2ZREa", "4hA3gDjHv5HPTZp6xE1aLT", "9hA3gDjHv5HPTZp6xE1aLT"];
+  const waits = "http://127.0.0.1:51234/Ab-3_gDjHv5HPTZp6xE1aL";
+  for (const its of [secret, ""]) {
+    const link = linkForThem({ hub, address, secret: its, window });
+    expect(linkAndBack(link, waits)).toBe(`${link}~51234.Ab-3_gDjHv5HPTZp6xE1aL`);
+    expect(readLink(linkAndBack(link, waits))).toEqual({ hub, address, secret: its, window, back: waits });
+    for (const odd of ["~512345.Ab-3_gDjHv5HPTZp6xE1aL", "~51234.Ab-3_gDjHv5HPTZp6xE1a", "~51234.Ab-3_gDjHv5HPTZp6xE1aLx", "~99999.Ab-3_gDjHv5HPTZp6xE1aL", "~evil.example.Ab-3_gDjHv5HPTZp6xE1aL"])
+      expect([odd, readLink(link + odd)]).toEqual([odd, { hub, address, secret: its, window }]);
+  }
+  expect(readLink(`${hub}/${address}#${secret}~51234.Ab-3_gDjHv5HPTZp6xE1aL`)).toEqual({ hub, address, secret });
+});
+
+test("and a page opens only the one that its own address is. Otherwise whoever sends an address leads people anywhere with our name", () => {
+    for (const here of [its, `${its}/arrows/save-this`, as("%23"), as("/#"), as("?x=1%23", "&y=2"), as("?from=https://www.example.com/#")]) expect([here, linkHere(new URL(here))]).toEqual([here, good]);
+    const [there, invitation] = ["https://www.example.com", "BZbvhDSVJyPQpWmEnqhKyQT6rAGsWcTdbYhHgVf9Jm7K"];
+    const maps = "https://my.systemmapwiki.me"; // the key of a browser lies at that address, so no map opens there
+    for (const one of [
+      `${HUB}/x?${there}/${address}#${invitation}`, `${HUB}/?${there}/${address}#${secret}`, `${HUB}/${there}/${address}#${invitation}`, `${HUB}/x#${there}/${address}#${secret}`, `${HUB}/x?${its}`,
+      `${maps}/assets/x?${maps}/${address}#${secret}`, `${maps}/${address}#${secret}`, `${maps}/x?${its}`,
+    ])
+      expect([one, linkHere(new URL(one))]).toEqual([one, { cannot: expect.stringContaining("This is no link to a map.") }]);
   });
   test("and when a part of it is missing, it says which", () => {
     for (const half of [`${HUB}/${address}`, `${HUB}/${address}/`, `${HUB}/${address}?x=y`, `${HUB}/${address}#`, `${HUB}/${address}#${secret.slice(1)}`, `${its}x`, `${HUB}/${address}#0${secret.slice(1)}`]) expect([half, readLink(half)]).toEqual([half, { cannot: expect.stringContaining("The key is missing") }]);

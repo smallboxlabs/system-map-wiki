@@ -3,7 +3,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { networkInterfaces } from "node:os";
 import { createAdaptorServer } from "@hono/node-server";
@@ -245,29 +245,59 @@ export async function openDoor({ port = FIRST_PORT, host = THIS_COMPUTER, ...beh
     }
 }
 
+/** How a browser comes back from where it was led: "waits" is for how long it can, in thousandths of a second, and "brings" gets what it has with it. When that is good for nothing, somebody reads why. */
+type Back = { waits: number; brings: (what: string) => Promise<void> };
+const ONCE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", Connection: "close" };
+
 /**
  * Leads one browser to an address with a key in it, such as the link to a map. Other programs on this computer can read what stands behind a command. So the
  * browser is started with an address of this computer, made by chance and good for one visit, and the key goes to it from here. "came" says whether one came.
+ * With "back" it can also come back once, to an address that only the page there hears, as a part of "to". Then it is led to the same page again. "over" is
+ * when nobody can come any more.
  */
-export async function leadOnce(to: string, patience = 20_000): Promise<{ address: string; came: Promise<boolean>; close: () => void }> {
-  const way = `/${randomBytes(16).toString("base64url")}`;
+export async function leadOnce(to: string | ((back: string) => string), { patience = 20_000, back }: { patience?: number; back?: Back } = {}): Promise<{ address: string; came: Promise<boolean>; over: Promise<void>; close: () => void }> {
+  const [there, home] = [aWay(), aWay()];
+  let next: "there" | "home" | "nowhere" = "there";
+  const leads = (answer: ServerResponse, where: string) => void answer.writeHead(302, { Location: where, ...ONCE }).end();
   const leading = createServer((asked, answer) => {
-    if (asked.method !== "GET" || asked.url !== way) return void answer.writeHead(404, { Connection: "close" }).end();
-    answer.once("close", () => over(true)); // the browser has it, or it has gone away
-    answer.writeHead(302, { Location: to, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", Connection: "close" }).end();
-    leading.close(); // whoever comes now is too late
+    const url = asked.method === "GET" ? asked.url! : "";
+    if (next === "there" && url === there) {
+      next = back ? "home" : "nowhere"; // whoever comes now is too late
+      answer.once("close", () => hasCome(true)); // the browser has it, or it has gone away
+      return leads(answer, first);
+    }
+    if (back && next === "home" && url.startsWith(`${home}?`)) {
+      next = "nowhere";
+      clearTimeout(waiting);
+      answer.once("close", end);
+      const why = (e: unknown) => void answer.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", ...ONCE }).end(`${e instanceof Error ? e.message : String(e)}\n\nYou come to the map again with the way back of your browser.`);
+      return void back.brings(url.slice(home.length + 1)).then(() => leads(answer, whereTo("")), why);
+    }
+    answer.writeHead(404, { Connection: "close" }).end();
   });
-  let over!: (hasCome: boolean) => void;
-  const came = new Promise<boolean>((done) => (over = done)).finally(() => {
+  let hasCome!: (is: boolean) => void;
+  let isOver!: () => void;
+  const over = new Promise<void>((done) => (isOver = done));
+  const end = () => {
     clearTimeout(waiting);
     leading.close();
     leading.closeAllConnections(); // a browser can hold one more open, just in case
+    isOver();
+  };
+  const came = new Promise<boolean>((done) => (hasCome = done)).then((is) => {
+    if (!is || !back) end();
+    else waiting = (clearTimeout(waiting), setTimeout(end, back.waits));
+    return is;
   });
-  const waiting = setTimeout(() => over(false), patience);
+  let waiting = setTimeout(() => hasCome(false), patience);
   leading.listen(0, THIS_COMPUTER);
   await once(leading, "listening");
-  return { address: `http://${THIS_COMPUTER}:${(leading.address() as AddressInfo).port}${way}`, came, close: () => over(false) };
+  const here = `http://${THIS_COMPUTER}:${(leading.address() as AddressInfo).port}`;
+  const whereTo = (waits: string) => (typeof to === "string" ? to : to(waits));
+  const first = whereTo(back ? here + home : "");
+  return { address: here + there, came, over, close: () => (hasCome(false), end()) };
 }
+const aWay = () => `/${randomBytes(16).toString("base64url")}`;
 
 /** Under which numbers others find this computer. There can be several, one for each network. */
 function inTheNetwork(): string[] {

@@ -44,6 +44,6 @@ const paste = (question: string) =>
 const tellsTheFirst = toTheFirst();
 
 process.exitCode = await run(process.argv.slice(2), {
-  folder: process.cwd(), home: homedir(), today, paste, browse: inTheirBrowser, beside: startBeside, copy: toTheClipboard,
+  folder: process.cwd(), home: homedir(), today, paste, browse: inTheirBrowser, copy: toTheClipboard, ...(!tellsTheFirst && { beside: startBeside }),
   say: (says) => (tellsTheFirst ? tellsTheFirst({ says }) : console.log(says)), complain: (complains) => (tellsTheFirst ? tellsTheFirst({ complains }) : console.error(complains)), ...(isSomebodyThere && { ask }),
 });

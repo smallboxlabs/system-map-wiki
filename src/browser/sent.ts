@@ -2,11 +2,11 @@
 // browser. The secret stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { isAddress, isInvitation, type Link, linkToSayYes, NO_KEY, readLink } from "../links/index.ts";
+import { isAddress, isInvitation, type Link, linkHere, linkToSayYes, NO_KEY } from "../links/index.ts";
 import { atThisLink } from "./at-this-link.ts";
 import type { Beside, Opens } from "./beside.ts";
 import { whileInSight } from "./in-sight.ts";
-import { keepWindow, windowHere } from "./remembered.ts";
+import { keepBack, keepWindow, windowHere } from "./remembered.ts";
 import type { Now, Wiki } from "./server.ts";
 import { useThisPage } from "./this-page.ts";
 
@@ -31,18 +31,19 @@ export const IS_AMONG_THEIRS: boolean = link?.window !== undefined;
 export const BEFORE = `#${link ? link.secret : ""}`;
 
 /** Whoever is on the list of a map, and knows no link to it, has opened it with this window alone. When the page is loaded again, only this window knows that. */
-function whatStandsThere(): ReturnType<typeof readLink> {
-  const read = readLink(window.location.href);
+function whatStandsThere(): ReturnType<typeof linkHere> {
+  const read = linkHere(window.location);
   const address = window.location.pathname.split("/")[1] ?? "";
   const opened = "cannot" in read && isAddress(address) ? windowHere({ address, secret: "" }) : undefined;
   return opened ? { hub: window.location.origin, address, secret: "", window: opened } : read;
 }
 
-/** Whoever opens a map from their own list comes with one more secret. It goes out of the address at once, so nobody passes it on, and only this window remembers it. */
+/** Whoever opens a map from their own list comes with one more secret, and when they have to sign in first, with where their computer waits for that. Both go out of the address at once, so nobody passes them on, and only this window remembers them. */
 function inThisWindow(its: Link): Link {
   if (its.window) {
     keepWindow(its, its.window);
-    window.history.replaceState(window.history.state, "", window.location.href.replace(`~${its.window}`, ""));
+    if (its.back) keepBack(its.address, its.back);
+    window.history.replaceState(window.history.state, "", window.location.href.replace(new RegExp(`~${its.window}(?:~\\d+\\.[\\w-]+)?`), ""));
     return its;
   }
   const opened = windowHere(its);

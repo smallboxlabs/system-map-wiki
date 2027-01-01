@@ -66,11 +66,18 @@ async function goes(link: Link, name?: string, withAnother = false) {
   const way = (await wayToSignIn(link, { withAnother }))!;
   return { way, back: company.signsIn(way.to, name) };
 }
-async function signsIn(link: Link, name: string) {
+/** And the hub gets what the login has said. What comes back lets their computers in, too. */
+async function signsIn(link: Link, name: string): Promise<string | null> {
   const { way, back } = await goes(link, name);
   const said = await whatItSaid(back, way.keeps);
   if ("cannot" in said) throw new Error(said.cannot);
-  await signIn(link, said.token);
+  return signIn(link, said.token);
+}
+const aWindow = async (who: Somebody) => (await who.mine.linkToOpen(at)).link;
+/** They sign in in a window that their computer has opened, and say there that it counts on that one, too. */
+async function isIn(who: Somebody, name: string) {
+  const forAll = await signsIn(inABrowser(await aWindow(who)), name);
+  if (forAll) await who.mine.signedIn(at, forAll);
 }
 const isOpen = async (link: Link) => "sent" in (await openLink(link));
 const FIRST = { cannot: `This map asks for the login of a company. Open its link in a browser, and sign in at ${WHERE} there.`, signIn: WHERE };
@@ -84,7 +91,7 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     const [{ link, signIn }, before] = [await maria!.mine.linkToOpen(at), JSON.stringify(there())];
     expect([signIn, await openLink(linkIn(link))]).toEqual([WHERE, FIRST]);
     expect(await maria!.mine.look(await maria!.mine.all())).toEqual(new Map([[at, { is: "asks for login", number: null, asked: null, signIn: WHERE }]]));
-    const how = `This map asks for the login of a company, and you haven't signed in there in the last twelve hours. This opens the map in your browser, and there you sign in at ${WHERE}: npx system-map-wiki links ${at.slice(0, 7)} --open\nAfter that, do this here once more.`;
+    const how = `This map asks for the login of a company, and you haven't signed in there for this computer in the last twelve hours. This opens the map in your browser, and there you sign in at ${WHERE}: npx system-map-wiki links ${at.slice(0, 7)} --open\nAfter that, do this here once more.`;
     const wants = [maria!.mine.people(at), maria!.mine.links(at), maria!.mine.send(at, "Room booking", later, { instead: 1 }), maria!.mine.usualLink(at, false), maria!.mine.invite(at, { name: "Ben", may: ASK, from: "Maria", called: "Room booking", place: null }), maria!.mine.askForLogin(at, null), (await maria!.mine.questionsAt(at)).read(), maria!.mine.get(at), maria!.mine.asItStands(at)];
     for (const one of await Promise.allSettled(wants)) expect(one).toMatchObject({ status: "rejected", reason: { name: "Error", message: how, signIn: WHERE } });
     expect(JSON.stringify(there())).toBe(before);
@@ -104,12 +111,24 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     expect(await isOpen(one)).toBe(true);
   });
 
-  test("whoever is on the list does it once, in any window of theirs, and it counts for their computers and their phone", async () => {
+  test("in a window of somebody on the list it counts for that browser, too. So whoever gets a colleague to sign in there for them has nothing of it", async () => {
+    await letIn(maria!, "Maria", MANAGES);
+    await askFor();
+    const window = await aWindow(maria!);
+    const [bens, hers] = [inABrowser(window), inABrowser(window)];
+    expect(await signsIn(bens, "Ben")).toMatch(/^[0-9a-f]{32}$/);
+    expect([await isOpen(bens), await isOpen(hers), await isOpen(linkIn(window))]).toEqual([true, false, false]);
+    await expect(maria!.mine.get(at)).rejects.toThrow("This map asks for the login of a company");
+    await signsIn(hers, "Maria"); // and her place hasn't become Ben's
+    expect([await isOpen(hers), await isOpen(bens)]).toEqual([true, true]);
+  });
+
+  test("whoever is on the list lets their computers in with it, once. From then on it counts for all that is theirs, and only for them", async () => {
     await letIn(maria!, "Maria", MANAGES);
     const phone = byChance(OWN);
     await maria!.mine.browsers.connect({ key: phone, name: "iPhone", day: DAY });
     await askFor();
-    const [window, tablet] = [linkIn((await maria!.mine.linkToOpen(at)).link), somebody(maria!.own)];
+    const [window, tablet] = [inABrowser(await aWindow(maria!)), somebody(maria!.own)];
     const theirs = async () => {
       const its = (await myMaps(await hidden(phone), here()))!;
       const heard: (string | null | undefined)[] = [];
@@ -117,14 +136,34 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
       return [await isOpen(linkIn(its.maps[0]!.link!)), ...heard];
     };
     expect(await theirs()).toEqual([false, WHERE]);
-    await signsIn(window, "Maria");
-    expect([await isOpen(window), await theirs(), (await maria!.mine.get(at)).number, (await tablet.mine.people(at))!.isAll]).toEqual([true, [true, null], 1, true]);
+    const forAll = (await signsIn(window, "Maria"))!;
+    expect([await isOpen(window), await theirs(), (await maria!.mine.look(await maria!.mine.all())).get(at)!.is]).toEqual([true, [false, WHERE], "asks for login"]);
+    await maria!.mine.signedIn(at, forAll);
+    expect([await theirs(), (await maria!.mine.get(at)).number, (await tablet.mine.people(at))!.isAll]).toEqual([[true, null], 1, true]);
     expect((await maria!.mine.linkToOpen(at)).signIn).toBeUndefined();
     expect(await maria!.mine.send(at, "Room booking", later, { instead: 1 })).toMatchObject({ number: 2 });
     hub.later(12);
     await expect(maria!.mine.get(at)).rejects.toThrow("This map asks for the login of a company");
     expect([await theirs(), (await maria!.mine.look(await maria!.mine.all())).get(at)!.is]).toEqual([[false, WHERE], "asks for login"]);
     expect(await theirs()).toEqual([false, WHERE]); // and it still stands on their phone
+
+    const another = inABrowser(await aWindow(maria!));
+    await expect(signsIn(another, "Ben")).rejects.toThrow("Somebody else has signed in for this place on the list before, so it belongs to them.");
+    expect(await signsIn(another, "Maria")).toBeNull(); // they have said yes to it before, and are asked only once
+    expect([await theirs(), (await tablet.mine.get(at)).number]).toEqual([[true, null], 2]);
+  });
+
+  test("nobody lets a computer in with a sign-in at another place, or with one that is over", async () => {
+    const ben = somebody();
+    for (const [who, name] of [[maria!, "Maria"], [ben, "Ben"]] as const) await letIn(who, name, ASK);
+    await askFor();
+    const forAll = (await signsIn(inABrowser(await aWindow(maria!)), "Maria"))!;
+    const not = "That sign-in isn't one at your place, or it is over by now. Open the map from your computer once more, and sign in there.";
+    await expect(ben.mine.signedIn(at, forAll)).rejects.toThrow(not);
+    await expect(anna!.mine.signedIn(at, forAll)).rejects.toThrow("Whoever owns a map doesn't have to sign in there.");
+    hub.later(12);
+    await expect(maria!.mine.signedIn(at, forAll)).rejects.toThrow(not);
+    await expect(maria!.mine.get(at)).rejects.toThrow("This map asks for the login of a company");
   });
 
   test("their own place they look after without it: a yes to an invitation, a browser more, a lost computer, and going", async () => {
@@ -180,15 +219,16 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     await anna!.mine.people(at);
     const { link, signIn } = await its.linkToOpen(at);
     expect(signIn).toBe(WHERE);
-    await signsIn(linkIn(link), "Ben");
-    expect([await isOpen(linkIn(link)), await its.get(at)]).toEqual([true, { ...rooms, number: 1 }]);
+    const window = inABrowser(link);
+    await signsIn(window, "Ben");
+    expect([await isOpen(window), (await its.look(await its.all())).get(at)!.is]).toEqual([true, "asks for login"]); // what shows them their maps stands at another address, and doesn't know that
   });
 
   test("the login stays when the map changes, when it gets another key, and when a hub has lost it. Only its owner changes it", async () => {
     const before = hub.asItIs();
     await letIn(maria!, "Maria", MANAGES);
     await askFor();
-    await signsIn(linkIn((await maria!.mine.linkToOpen(at)).link), "Maria");
+    await isIn(maria!, "Maria");
     const [ben] = (await maria!.mine.people(at))!.all.filter(({ name }) => name === "Maria");
     await expect(maria!.mine.askForLogin(at, null)).rejects.toThrow("Only whoever the map belongs to can say for which login it asks.");
     await anna!.mine.send(at, "Room booking", later, { instead: 1 });
