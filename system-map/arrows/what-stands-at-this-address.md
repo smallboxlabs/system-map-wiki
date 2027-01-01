@@ -11,6 +11,7 @@ aside: yes
 
 - They get the map as it was sent, or hear that nothing stands there. It is the same sentence when the map is gone, when their link has ended, when they are off its list, and when there was never one.
   - Why: so nobody learns from the hub which of these it is, or whether a map stands there at all.
+- When the map asks for the login of a company, they get nothing of it before somebody has signed in there. They hear which login it is, and what they need for it. After twelve hours they hear that again.
 - With a link to ask they also get everything that people have asked and answered, in the order in which it came. The number of the newest version comes along, so a page that stands open can say that there is a newer one.
 - Whoever looks again says what they have seen last. When nothing is new since, they hear only that.
   - Why: an open page looks every few seconds, and everything that people have said can be larger than the map itself.

@@ -20,5 +20,6 @@
 - **your key**: one file in your home folder. With it you change what you have sent, and take it back, and get in where others have invited you. Whoever has only a browser has it there. It isn't what stands in a link: that only opens one map.
 - **spare key**: 28 letters and digits for paper, or for the place where you keep your passwords. Your own key is made from it. With it you get in on a new computer, and lock out one that you have lost.
 - **connected browser**: one that shows all of your maps, such as the one on your phone, because your computer has let it in. It can read and ask there, and never more.
+- **login**: where people sign in at their company, such as Microsoft Entra ID. The owner of a map can say that it asks for that. It says who somebody is, and opens no map by itself.
 - **main branch**: the version of the files that everybody in a team shares. What somebody is still working on isn't in it.
 - **build**: what a team's computers do by themselves whenever that version changes, such as testing it and putting it on a server.

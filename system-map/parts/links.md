@@ -25,6 +25,12 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why: what one person may do belongs to that person, and isn't passed on with a link.
   - Turned down: give them your own key. Then they would be you, at all of your maps.
 - The locks keep the hub out, and the hub keeps the people apart. Beside each map it has a list of who gets in, and what each of them may do. What links and people are called is locked, so only those can read it who may.
+- The owner of a map can say that it asks for the login of their company, such as Microsoft Entra ID. Then a link, or a place on the list, opens it only for somebody who has signed in there, too. That counts for twelve hours.
+  - Why: whoever leaves the company gets in no more within twelve hours, and nobody has to think of it.
+  - Why not the owner themselves: they could also take it away. And when that login doesn't work any more, somebody has to be able to.
+  - The page leads people there and back. That login hears that somebody wants to use our page, and not which map it is for. And it never gets what opens the map.
+  - Turned down: let the login alone open a map. The hub hasn't got the key, so there would have to be somebody else who has all of them.
+  - Turned down: a server of ours between the two. Then we would have a secret of that company, and would see who works there.
 - Whoever has a place on the list opens the map in their browser with a window of their own. It is good for a week, and reads, asks, and takes questions away as far as they may. It stays when the map gets a new key, and is over when they go, when they may do less, or when their own key changes.
   - Why a window: the page in it comes from the hub. So the key on their computer never gets there.
 - Whoever has only a browser says yes to an invitation there, and installs nothing. Their own key is made in that browser then, and a spare key with it. With that one they read and ask, whatever else the invitation allows, and never more.

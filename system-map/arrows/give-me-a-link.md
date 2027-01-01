@@ -19,6 +19,7 @@ aside: yes
 - The usual link to read stays the same one until you end it, and so does the usual link to ask. The next one is another then. Besides these two there can be more, each with a name that only you see, and with a last day when you want that.
 - When they hear that a link has ended, it opens nothing any more, for nobody. All others open the map as before. What was asked with it stays, or it goes along when they have said so.
 - Somebody whom they let in has one place on the list of a map, and a name that nobody else has there. What they may do can change at any time, and counts from then on. Nobody gives more than they have themselves.
+- They can say that a map asks for the login of a company, or take that away. When it is no login that the hub can reach, they hear that, and nothing has changed.
 - They hear once who has said yes to an invitation, and who has gone.
 - When they hear that somebody is off the list, that one gets in no more, and what comes later stays closed to them. Everybody else gets in as before.
 - A map belongs to one person. It goes to somebody else only when both have said so.
