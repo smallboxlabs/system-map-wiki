@@ -188,7 +188,7 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   const from = itsKey === null ? sender(around, file.place, await file.make(key)) : me;
   const address = before?.address ?? (await from.newAddress());
   await files.keepAddress(address, its); // first, so a line that breaks leads to the same address the next time
-  const went = await from.send(address, name, goes, { instead: stands?.number ?? null });
+  const went = await from.send(address, name, goes, { instead: stands?.number ?? null, isOlder: stands?.is === "something else" });
   await files.keepAddress(address, went.number === null ? went.version : `${went.number}`);
   say(`\n${itStands(went, address, before && stands, before?.as !== undefined)}`);
   for (const says of await theyLeave(from, leaves)) say(`\n${says}`);

@@ -596,7 +596,7 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     await writeTheList(list); // only the map is older
     const other = elsewhere();
     expect(await standsFor(at, other)).toBe("something else");
-    expect(await other.send(at, "Payments", { ...later, day: "2027-02-01" }, { instead: 1 })).toEqual({ link, number: 3 });
+    expect(await other.send(at, "Payments", { ...later, day: "2027-02-01" }, { instead: 1, isOlder: true })).toEqual({ link, number: 3 });
     expect(await standsFor(at, other)).toBe("as sent");
   });
 

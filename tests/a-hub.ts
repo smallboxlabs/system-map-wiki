@@ -45,6 +45,8 @@ export type Hub = {
   before: ((method: string, path: string) => Promise<void> | void) | null;
   /** What it says to everybody, whatever they ask, as when something else answers in its place. Or only to those requests that "to" is true for. */
   answers: { status: number; body: string; type: string; /** What it says besides, such as after how many seconds somebody may come again. */ more?: Record<string, string>; to?: (method: string, path: string) => boolean } | null;
+  /** What it says in place of the truth. It gets what would go out, and says what goes out. */
+  lies: ((method: string, path: string, says: Says) => Says) | null;
   /** The logins of companies that it can reach, by their address. */
   logins: Map<string, ALogin>;
   /** So many hours later. */
@@ -102,8 +104,11 @@ function isSigned(guard: string, signed: Signed | null | undefined, what: string
   return verify(null, Buffer.from([`system-map-wiki: ${what}`, ...its].join("\n")), key, Buffer.from(signed.sign, "base64"));
 }
 
+/** A lie: no map ever needs a new key. */
+export const nothingIsDue: NonNullable<Hub["lies"]> = (_, path, [status, what, headers = {}]) => [status, path.endsWith("/ways") && "isDue" in what ? { ...what, isDue: false } : what, { ...headers, ...("Hub-Due" in headers && { "Hub-Due": "0" }) }];
+
 type Headers = IncomingMessage["headers"];
-type Says = [status: number, what: object | Buffer, headers?: Record<string, string>];
+export type Says = [status: number, what: object | Buffer, headers?: Record<string, string>];
 const no = (status: number, cannot: string): Says => [status, { cannot }];
 const yes = (what: object = {}, headers: Record<string, string> = {}): Says => [200, what, headers];
 const NOTHING = no(404, "Nothing stands here.");
@@ -144,7 +149,8 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       if (hub.answers && (hub.answers.to?.(method, at) ?? true)) return void answer.writeHead(hub.answers.status, { "Content-Type": hub.answers.type, ...hub.answers.more }).end(hub.answers.body);
       if (page && !at.startsWith("/api/")) return void give(at, answer);
       await hub.before?.(method, at);
-      const [status, says, more] = act(method, at, request.headers, body);
+      const truth = act(method, at, request.headers, body);
+      const [status, says, more] = hub.lies?.(method, at, truth) ?? truth;
       heard.said = status;
       if (broken) return void request.socket.destroy();
       if (status === 304) return void answer.writeHead(status, more).end();
@@ -519,6 +525,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     },
     before: null,
     answers: null,
+    lies: null,
     logins: new Map(),
     later: (hours) => void [...hub.there.values()].flatMap(({ signedIn = [] }) => signedIn).forEach((s) => void (s.hours -= hours)),
     asItIs() {

@@ -67,9 +67,9 @@ export type Mine = {
   /**
    * Locks a map, sends it, and says which version it is now. "instead" is the number of the one that they have seen there, and null when nothing stood there.
    * When something else stands there by now, nothing goes. "link" is the usual link to read, or null when somebody has ended it. An older hub has no numbers,
-   * and there "version" says which one it is: the SHA-256 of what was locked.
+   * and there "version" says which one it is: the SHA-256 of what was locked. "isOlder": they know that the hub shows an older state than they have seen.
    */
-  send(address: string, name: string, sent: Sent, how: { instead: number | null }): Promise<Went>;
+  send(address: string, name: string, sent: Sent, how: { instead: number | null; isOlder?: boolean }): Promise<Went>;
   /** Their links open nothing any more, and they go from the list. "but" says why it didn't get any further, and "gone" are the ones that are gone all the same. */
   takeBack(addresses: readonly string[]): Promise<{ gone: string[]; but: string | null }>;
   /** A map of theirs as it stands in the hub. When nothing stands there any more, it is the last version that this computer has seen there. */
@@ -114,6 +114,7 @@ const A_WEEK = 7;
 const IN_A_WINDOW = ASKING | MAY.clear;
 
 const NEWER = "Something else stands there by now than what you have seen, so nothing was sent. Do it once more, and you see what it is.";
+const OLDER = "The hub shows an older state of this map than you have seen on another computer, so nothing was sent. As soon as you look at your maps there, the newer one comes back.";
 const NOT_ALLOWED = (what: string) => `You can't ${what}. Whoever looks after the list of this map can allow it.`;
 const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -185,7 +186,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   async function afterwards(its: At, way: string): Promise<{ but: string | null }> {
     let state: State | null;
     try {
-      state = await inOrder(its, memory, way);
+      state = await inOrder(its, memory, { without: way });
       const nth = state?.lock ?? 0;
       await list.change((maps) => maps.map((m) => (m.address === its.address && (m.lock ?? 0) < nth ? { ...m, lock: nth } : m)));
     } catch (e) {
@@ -341,7 +342,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
       return whatIsSaid({ ...place, kind: "questions" }, Promise.resolve(me), { isOnTheList: true, ownKey: () => own });
     },
 
-    async send(address, name, sent, { instead }) {
+    async send(address, name, sent, { instead, isOlder = false }) {
       if (!readMap(textOfMap(sent))) throw new Error(tooLong(sent) || TOO_LARGE); // nobody could open it
       await lock(textOfMap(sent), byChance(KEY)); // and it isn't too large when it is packed. So whatever is said no to here has gone nowhere
       const [its, { maps, next }] = [await at(address), await list.now()];
@@ -353,6 +354,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
       }
       if (!(state.me.may & MAY.change)) throw new Error(`${NOT_ALLOWED("change this map")} Nothing was sent, and what you have changed stays in your folder.`);
       if (state.number !== instead) throw new Error(NEWER);
+      if (state.lock < (kept?.lock ?? 0) && !isOlder) throw new Error(OLDER); // whoever has gone since then knows that key
       const number = Math.max(state.number, kept?.number ?? 0) + 1; // a number never stands for two versions, also when the hub has lost the last one
       const locked = await lock(textOfMap({ ...sent, number }), state.keys.map);
       if (!(await putNext(its.place, its.own.proof, { locked, number, instead: state.version }))) throw new Error(NEWER);

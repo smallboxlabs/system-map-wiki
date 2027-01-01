@@ -1,12 +1,12 @@
 // What somebody can count on who lets others in at a map, and who is let in: each with a key of their own, and with the hub between them, which can be wrong or lie.
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
+import { aHub, type Hub, nothingIsDue, type Says, sha256 } from "../../tests/a-hub.ts";
 import { atTheLink, type Memory, type Mine, type News, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
 import { hidden, itsOwn, madeOf, ownAt, saysItsMine } from "./keys.ts";
 import { byChance, fromBase64, inBase64, KEY, OWN } from "./letters.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
-import { type Card, MAY, textOfCard, withAllOfIt } from "./packets.ts";
+import { type Card, MAY, textOfCard, textOfMap, withAllOfIt } from "./packets.ts";
 import { anInvitation, lineOf as lineFor, openBox, openList, type WayIn } from "./ways.ts";
 
 const rooms: Sent = { day: "2026-12-31", map: { "map.json": `{ "name": "Room booking" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: {} };
@@ -721,5 +721,176 @@ describe("the hub is wrong, or lies", () => {
     await anna!.mine.people(at);
     expect(await namesOf(anna!.mine)).toEqual(["owner", "person Maria", "person Ben"]);
     for (const who of [maria!, ben!]) expect(await who.mine.get(at)).toEqual({ ...rooms, number: 1 });
+  });
+});
+
+describe("the hub is on the side of whoever has gone [system-map: parts/links]", () => {
+  const isTheList = (method: string, path: string) => method === "GET" && path === `/api/maps/${at}/ways`;
+  const isTheMap = (method: string, path: string) => method === "GET" && path === `/api/maps/${at}`;
+  /** What the hub says to somebody right now, so that it can say the same again later. */
+  async function saysNow(who: Somebody, more = ""): Promise<Says> {
+    const { proof } = await ownAt(who.own, hub.address, at);
+    const answer = await fetch(`${hub.address}/api/maps/${at}${more}`, { headers: { Authorization: `Bearer ${proof}` } });
+    const its = Buffer.from(await answer.arrayBuffer());
+    return [answer.status, more ? (JSON.parse(its.toString()) as object) : its, Object.fromEntries([...answer.headers].filter(([name]) => name === "etag" || name.startsWith("hub-")))];
+  }
+  /** It never says that the map needs a new key. */
+  const saysThatNothingIsDue = () => (hub.lies = nothingIsDue);
+  /** Everything that somebody can open the map with right now. What comes back says whether it still does. */
+  async function keeps(who: Somebody): Promise<() => Promise<boolean>> {
+    const { keys } = (await openList(at, there() as never, await ownAt(who.own, hub.address, at)))!;
+    return async () => "text" in (await unlock(new Uint8Array(there().locked), keys.map));
+  }
+
+  test("it says that no new key is due. The map gets one all the same when somebody is taken off or a link ends, and only one", async () => {
+    await letIn(ben!, "Ben", ASK);
+    await anna!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
+    saysThatNothingIsDue();
+    for (const ends of [async () => anna!.mine.takeOff(at, await lineOf("Ben"), { withQuestions: false }), async () => anna!.mine.endLink(at, (await anna!.mine.links(at)).at(-1)!.way, { withQuestions: false })]) {
+      const nth = there().lock;
+      expect(await ends()).toMatchObject({ but: null });
+      expect(there().lock).toBe(nth + 1);
+      await anna!.mine.people(at);
+      expect(there().lock).toBe(nth + 1);
+    }
+  });
+
+  test("somebody has gone by themselves, or somebody else has ended a link, and it doesn't say so. Whoever looks after the list has seen them there, and gives the map a new key before anything new goes there", async () => {
+    await letIn(maria!, "Maria", LINKS);
+    await letIn(ben!, "Ben", ASK);
+    await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
+    await anna!.mine.people(at);
+    saysThatNothingIsDue();
+    const opens = await keeps(ben!);
+    await ben!.mine.leave(at);
+    await anna!.mine.send(at, "Room booking", later, { instead: 1 });
+    expect([await opens(), await anna!.mine.get(at), anna!.heard.splice(0)]).toEqual([false, { ...later, number: 2 }, [{ gone: "Ben", knew: [] }]]);
+    const nth = there().lock;
+    await maria!.mine.endLink(at, (await maria!.mine.links(at))[0]!.way, { withQuestions: false });
+    expect(there().lock).toBe(nth);
+    await anna!.mine.send(at, "Room booking", rooms, { instead: 2 });
+    expect(there().lock).toBe(nth + 1);
+  });
+
+  test("a window that has ended brings no new key, because nobody else had it", async () => {
+    await anna!.mine.linkToOpen(at);
+    const [nth, window] = [there().lock, there().ways.at(-1)!];
+    expect(window.kind).toBe("window");
+    there().ways.pop();
+    there().changes++;
+    await anna!.mine.people(at);
+    expect(there().lock).toBe(nth);
+  });
+
+  test("somebody has said yes, and it doesn't say that there is something to do. They are taken in all the same", async () => {
+    await maria!.mine.sayYes(linkIn(await invites(anna!.mine, "Maria", ASK)));
+    saysThatNothingIsDue();
+    const nth = there().lock;
+    expect([await newsOf(anna!), await newsOf(anna!)]).toEqual([[{ came: "Maria", may: ASK }], []]);
+    expect([there().lock, there().ways.at(-1)!.answer ?? null]).toEqual([nth + 1, null]);
+  });
+
+  test("it shows the owner an older list, and hides that it isn't all of it. Nothing goes there then, and her computer forgets nothing", async () => {
+    await letIn(ben!, "Ben", CHANGE);
+    const [[, older], opens] = [await saysNow(anna!, "/ways"), await keeps(ben!)];
+    await anna!.mine.takeOff(at, await lineOf("Ben"), { withQuestions: false });
+    const stands = there().locked;
+    const asSomebodyElse = (ways: Record<string, unknown>[]) => ways.map((way) => (way["kind"] === "owner" ? { ...way, kind: "person", may: CHANGE } : way));
+    for (const makes of [(ways: Record<string, unknown>[]) => ways, asSomebodyElse]) {
+      hub.lies = (method, path, truth) => (isTheList(method, path) ? [200, { ...older, version: sha256(stands), ways: makes((older as { ways: Record<string, unknown>[] }).ways), locks: undefined }] : truth);
+      await expect(anna!.mine.send(at, "Room booking", later, { instead: 1 })).rejects.toThrow("The hub doesn't show you all of the list of this map, although you look after it. So nothing changes there from here.");
+      expect(there().locked).toBe(stands);
+    }
+    hub.lies = null;
+    await anna!.mine.send(at, "Room booking", later, { instead: 1 });
+    expect([await opens(), await namesOf(anna!.mine)]).toEqual([false, ["owner"]]);
+  });
+
+  test("it shows an older state to somebody who doesn't look after the list. Nothing goes there from them, before the owner has brought the newer one back", async () => {
+    await letIn(ben!, "Ben", CHANGE);
+    const day = hub.asItIs();
+    await letIn(maria!, "Maria", ASK);
+    await anna!.mine.takeOff(at, await lineOf("Maria"), { withQuestions: false });
+    await ben!.mine.people(at);
+    day();
+    const stands = there().locked;
+    for (let i = 0; i < 2; i++) await expect(ben!.mine.send(at, "Room booking", later, { instead: 1 })).rejects.toThrow("The hub shows an older state of this map than this computer has seen.");
+    expect([there().locked, await namesOf(ben!.mine)]).toEqual([stands, ["person Ben"]]); // he still sees what stands there
+    await anna!.mine.people(at);
+    await ben!.mine.send(at, "Room booking", later, { instead: 1 });
+    expect(await anna!.mine.get(at)).toEqual({ ...later, number: 2 });
+  });
+
+  test("it gives an older version when the map gets a new key. The newest one stands there afterwards, because this computer has seen it", async () => {
+    await letIn(ben!, "Ben", ASK);
+    const [status, older, headers] = await saysNow(anna!);
+    await anna!.mine.send(at, "Room booking", later, { instead: 1 });
+    await anna!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
+    hub.lies = (method, path, truth) => (isTheMap(method, path) ? [status, older, { ...headers, "hub-number": "2" }] : truth);
+    for (const changes of [async () => anna!.mine.endLink(at, (await anna!.mine.links(at)).at(-1)!.way, { withQuestions: false }), async () => anna!.mine.change(at, await lineOf("Ben"), READ)]) {
+      const nth = there().lock;
+      await changes();
+      expect(there().lock).toBeGreaterThan(nth);
+    }
+    hub.lies = null;
+    expect([await ben!.mine.get(at), await somebody(anna!.own).mine.get(at)]).toEqual([{ ...later, number: 2 }, { ...later, number: 2 }]);
+  });
+
+  test("it gives an older version to a computer of hers that has never seen the newest, and that one makes a new key for it. The next one that has seen the newest brings it back, and only the owner's does", async () => {
+    await letIn(ben!, "Ben", CHANGE);
+    await letIn(maria!, "Maria", MANAGES);
+    const [status, older, headers] = await saysNow(anna!);
+    await anna!.mine.send(at, "Room booking", later, { instead: 1 });
+    for (const who of [ben!, maria!]) await who.mine.people(at);
+    hub.lies = (method, path, truth) => (isTheMap(method, path) ? [status, older, { ...headers, "hub-number": "2" }] : truth);
+    await somebody(anna!.own).mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
+    await somebody(anna!.own).mine.endLink(at, (await anna!.mine.links(at)).at(-1)!.way, { withQuestions: false });
+    hub.lies = null;
+    expect(await somebody(ben!.own).mine.get(at)).toEqual({ ...rooms, number: 1 }); // for a moment the older one stands there, and its own number says so
+    const stands = there().locked;
+    for (const who of [ben!, maria!]) await expect(who.mine.send(at, "Room booking", rooms, { instead: 2 })).rejects.toThrow("The hub shows an older state of this map than this computer has seen. Only the owner can bring the newer one back, so tell them.");
+    expect(there().locked).toBe(stands);
+    await anna!.mine.people(at);
+    for (const who of [ben!, maria!, anna!]) expect(await who.mine.get(at)).toEqual({ ...later, number: 2 });
+  });
+
+  test("nobody who may change the map makes their version the newest for good by the number that they write into it. Nor do they stop others with it", async () => {
+    await letIn(ben!, "Ben", CHANGE);
+    await anna!.mine.send(at, "Room booking", later, { instead: 1 });
+    await ben!.mine.people(at);
+    /** Ben's own program locks a map with another number inside than the one that the hub hears. */
+    async function writes(inside: number | undefined, instead: number) {
+      const { keys } = (await openList(at, there() as never, await ownAt(ben!.own, hub.address, at)))!;
+      const locked = await lock(textOfMap({ ...rooms, ...(inside && { number: inside }) }), keys.map);
+      const { proof } = await ownAt(ben!.own, hub.address, at);
+      const answer = await fetch(`${hub.address}/api/maps/${at}`, { method: "PUT", body: locked, headers: { Authorization: `Bearer ${proof}`, "If-Match": `"${sha256(there().locked)}"`, "Hub-Number": `${instead + 1}` } });
+      expect(answer.status).toBe(200);
+    }
+    await writes(999_999, 2);
+    await anna!.mine.people(at);
+    await anna!.mine.send(at, "Room booking", later, { instead: 3 });
+    await anna!.mine.people(at);
+    expect((await ben!.mine.get(at)).number).toBe(4);
+    for (const inside of [1, undefined]) {
+      const { number } = there();
+      await writes(inside, number);
+      await anna!.mine.takeOff(at, await lineOf("Ben"), { withQuestions: false });
+      expect(await anna!.mine.get(at)).toMatchObject({ map: later.map, number: 4 });
+      await letIn(ben!, "Ben", CHANGE);
+    }
+    await anna!.mine.send(at, "Room booking", rooms, { instead: there().number });
+    expect(await ben!.mine.get(at)).toEqual({ ...rooms, number: 7 });
+  });
+
+  test("a computer that has never seen the map knows from her own list that the hub shows an older one, and she hears it before anything goes there", async () => {
+    await letIn(ben!, "Ben", CHANGE);
+    const [older, opens] = [await saysNow(anna!, "/ways"), await keeps(ben!)];
+    await anna!.mine.takeOff(at, await lineOf("Ben"), { withQuestions: false });
+    hub.lies = (method, path, truth) => (isTheList(method, path) ? [200, { ...older[1], version: sha256(there().locked) }, older[2]!] : truth);
+    const [elsewhere, stands] = [somebody(anna!.own), there().locked];
+    await expect(elsewhere.mine.send(at, "Room booking", later, { instead: 1 })).rejects.toThrow("The hub shows an older state of this map than you have seen on another computer, so nothing was sent. As soon as you look at your maps there, the newer one comes back.");
+    expect([there().locked, await opens()]).toEqual([stands, false]);
+    await elsewhere.mine.send(at, "Room booking", later, { instead: 1, isOlder: true }); // when she knows it, and has no other computer any more
+    expect((await elsewhere.mine.look(await elsewhere.mine.all())).get(at)).toMatchObject({ number: 2 });
   });
 });

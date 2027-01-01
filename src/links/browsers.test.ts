@@ -2,7 +2,7 @@
 // read and ask, and nothing else, and it is out again when they say so, when they go, or when it hasn't come for a month.
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
+import { aHub, type Hub, nothingIsDue, sha256 } from "../../tests/a-hub.ts";
 import { type Comes, type Memory, newKey, openLink, ownList, readLink, type Sent, whatIsMine } from "./index.ts";
 import { keep, takeAway } from "./hub.ts";
 import { changeIts, forgetIts, itsList, lookAtEach, myMaps } from "./its-list.ts";
@@ -350,6 +350,22 @@ describe("a browser goes [system-map: parts/links]", () => {
     expect((await maria!.mine.browsers.all()).map(({ name }) => name)).toEqual(["Chrome on a tablet"]);
     for (const address of [at, own]) expect(await opens(tablet, address)).toMatchObject({ canAsk: true });
     expect(await maria!.mine.browsers.disconnect("nobody")).toEqual({ but: null });
+  });
+
+  test("the map gets a new key with that, also when the hub says that it needs none, or that this browser was never there", async () => {
+    const at = await aMap(anna!);
+    const { lock } = hub.there.get(`maps/${at}`)!;
+    const [first, second] = [await connects(anna!), await connects(anna!, "Chrome on a tablet")];
+    for (const [nth, its] of [first, second].entries()) {
+      const { proof } = linesAt(at)[0]!;
+      hub.lies = (method, path, says) => {
+        const [status, what, headers = {}] = nothingIsDue(method, path, says);
+        return [status, nth === 1 && "ways" in what ? { ...what, ways: (what.ways as { proof: string }[]).filter((line) => line.proof !== proof) } : what, headers];
+      };
+      expect(await anna!.mine.browsers.disconnect(await listName(its.letters))).toEqual({ but: null });
+      expect(hub.there.get(`maps/${at}`)!.lock).toBe(lock + 1 + nth);
+      expect(linesAt(at).map((line) => line.proof)).not.toContain(proof);
+    }
   });
 
   test("when somebody disconnects it there, or it hasn't come for a month: the next look at their maps ends it everywhere", async () => {

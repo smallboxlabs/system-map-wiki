@@ -1,7 +1,7 @@
 // Somebody loses a computer. With their spare key they lock it out: every place of theirs gets another key. Whoever has found that computer knows this app, too.
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { aHub, asBefore, type Hub } from "../../tests/a-hub.ts";
+import { aHub, asBefore, type Hub, nothingIsDue } from "../../tests/a-hub.ts";
 import { getReady, goOn, type KeysHere, isGoodHere, isOnPaper as isWrittenDown, letItWait, type Moving, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
 import { type Memory, type News, newKey, openLink, ownList, readLink, type Sent, whatIsMine } from "./index.ts";
 import { listName, ownAt, theirs } from "./keys.ts";
@@ -94,6 +94,16 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect([await newsOf(anna!.first, at), await newsOf(anna!.first, theirMap.at)]).toEqual([[{ moved: "" }], [{ moved: "Patrick" }]]);
     expect([await newsOf(anna!.first, at), await newsOf(anna!.first, theirMap.at)]).toEqual([[], []]);
     expect((await now.mine.get(theirMap.at)).map).toEqual(rooms.map); // also after the map has got another key
+  });
+
+  test("the map gets a new key with that, also when the hub says that it needs none, and on a computer that has never seen it", async () => {
+    const { at } = await aMap(patrick!.first);
+    hub.lies = nothingIsDue;
+    for (const sits of [patrick!.first, null]) {
+      const nth = there(at).lock;
+      await locksOut(patrick!.spare, sits);
+      expect(there(at).lock).toBe(nth + 1);
+    }
   });
 
   test("the finder is faster, and can't lock anybody out without the spare key. Not at a map, and not by giving it away", async () => {

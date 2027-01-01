@@ -247,9 +247,9 @@ async function atOneMap(from: At, to: At, { sign, signer, memory, day }: { sign:
   throw new Error("This map has changed again and again on another computer.");
 }
 
-/** They come with the new key now. When they look after the list, the map gets one, too, and otherwise the next one who does gives it that. */
+/** They come with the new key now. When they look after the list, the map gets one, too, whatever the hub says. Otherwise the next one who does gives it that. */
 async function done(to: At, memory: Memory, its: { since: Since; knows: string[] }): Promise<OneMap> {
-  await inOrder(to, memory).catch(() => null); // when that breaks off, the next look does it
+  await inOrder(to, memory, { isDue: true }).catch(() => null); // when that breaks off, the next look does it
   return { is: "moved", ...its };
 }
 

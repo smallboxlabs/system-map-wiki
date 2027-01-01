@@ -161,7 +161,7 @@ export async function saysTheirKey(address: string, nth: number, { way, box }: {
 
 /**
  * What somebody sees of the list who comes with their own key. Whoever looks after it sees all of it, and everybody else their own line and what they have
- * made. "me" is their own line, as the hub has it. "unread" are the names of people whose yes can't be opened, or whose other key, so they aren't on
+ * made. "me" is their own line, as the hub has it, but for the owner. "unread" are the names of people whose yes can't be opened, or whose other key, so they aren't on
  * the list any more.
  */
 export type Opened = { keys: Box; ways: WayIn[]; me: { way: string; kind: Listed["kind"]; may: number }; unread: string[] };
@@ -176,7 +176,8 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
   const proof = await versionOf(utf8(own.proof));
   const mine = ways.find((line) => line.proof === proof);
   const box = mine && (await openBox(address, mine.way, nth, fromBase64(mine.box), own.opens));
-  const manages = mine !== undefined && (mine.may & MAY.manage) !== 0;
+  const isTheirs = mine !== undefined && box?.owner === mine.way; // that is locked in their box, and the hub can't say anything else
+  const manages = mine !== undefined && (isTheirs || (mine.may & MAY.manage) !== 0);
   if (!box || (manages && !box.list)) return null;
   const keys: Box = manages ? box : { ...box, list: null, owner: null }; // whoever can't look after the list any more gets only a part of it, whatever still lies in their box
   const { list, owner } = keys;
@@ -258,5 +259,5 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
     const card = whose && "knows" in whose ? readCard((await opened(line.card, { closed: answers!, knows: await saysItsMine(whose.knows) }, placeOfCard(address, line.way))) ?? "") : null;
     if (card && isTheirOwn(card) && card.kind === line.kind) put(line, card);
   }
-  return { keys, ways: ways.flatMap(({ way }) => all.get(way) ?? []), me: { way: mine.way, kind: mine.kind, may: mine.may }, unread };
+  return { keys, ways: ways.flatMap(({ way }) => all.get(way) ?? []), me: { way: mine.way, kind: isTheirs ? "owner" : mine.kind, may: isTheirs ? ALL : mine.may }, unread };
 }

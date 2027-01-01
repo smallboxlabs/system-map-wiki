@@ -560,6 +560,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const folder = copy();
     const { address } = linkIn((await sayTo({}, folder, "link", ...ours(), "--yes")).says);
     const setBack = hub.asItIs(); // the hub is brought back to an earlier day
+    for (const its of [["--to-ask"], ["--end", "to ask", "--yes"]]) expect((await sayTo({}, folder, "links", address.slice(0, 7), ...its)).status).toBe(0); // and since then the map has another key
     await sayTo({ today: "2027-01-04" }, folder, "link", "--yes");
     const list = hub.there.get([...hub.there.keys()].find((at) => at.startsWith("lists/"))!)!;
     const again = () => (setBack(), hub.there.set([...hub.there.keys()].find((at) => at.startsWith("lists/"))!, list)); // and only the map is older there
@@ -568,7 +569,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     cpSync(path.join(home, KEY_FILE), path.join(there, KEY_FILE));
     const older = await sayTo({ at: there }, folder, "links");
     expect(older.says).toContain(", version 2, sent on 4 January 2027, from this project\n           What stands there is older than what you have sent last, so the hub has lost something. Send the map again, and look at its links then: one that you have ended can be good again.\n");
-    expect((await sayTo({ at: there }, folder, "link", "--yes")).says).toContain(`This takes the place of what stands there: ${NAME}, version 1, sent on 4 January 2027.`);
+    expect(await sayTo({ at: there }, folder, "link", "--yes")).toMatchObject({ status: 0, complains: "", says: expect.stringContaining(`This takes the place of what stands there: ${NAME}, version 1, sent on 4 January 2027.`) });
     again();
     expect((await sayTo({}, folder, "links")).says).toContain(", version 2, sent on 4 January 2027, from this project\n           The hub had lost your last version, and it stands there again now, with all its links.\n");
     expect([(await them().get(address)).number, (await sayTo({}, folder, "links")).says.includes("lost")]).toEqual([2, false]);

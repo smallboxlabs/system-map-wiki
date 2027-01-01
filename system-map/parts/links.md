@@ -72,6 +72,8 @@ It is the only part that sends something away from your computer. So whoever wan
 - The list of what you have sent stands in the hub too, and is locked like a map. So on another computer your key is enough, and you have all of them again. And should the list ever be gone, your key and a short name are still enough to take that map back.
 - Every version of a map has a number, and it only goes up. This computer remembers what it has seen at each of your maps last. When the hub shows something older, the newest goes there again, with everybody who got in, and a link that had ended stays ended. When a map is gone there, and from your list as well, this computer still knows it, and it can be sent to the same links again.
   - Why: a hub can lose a day, and then an ended link would open the map again, and nobody would notice.
+- What this app can see itself, it doesn't leave to the hub. When somebody has gone, or comes with another key, the map gets a new key, also when the hub says that it needs none. The number of a version stands inside the map, too, where no hub can change it. So an old version never goes there again as the newest one.
+  - Why: a hub can be wrong, or on the side of whoever has gone.
 - What a newer version of this app has written into the list stays there, also when an older one changes it.
   - Why: somebody can have both, on two computers, or in two projects.
 - What was locked once is opened by every later version of this app.

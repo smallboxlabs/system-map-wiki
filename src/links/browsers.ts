@@ -77,10 +77,10 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
     const { place, own } = its;
     const there = await whoGetsIn(place, own.proof).catch(async (e: unknown) => ((await lookAt(place, own.proof)).version === null ? null : Promise.reject(e as Error)));
     const { proof } = await shows(key, its);
-    const line = there?.ways.find((one) => one.proof === proof);
-    if (!line) return; // nor do they get in there any more, or it never did
-    await endWay(place, own.proof, line.way, false);
-    await inOrder(its, memory, line.way).catch(() => null); // the map gets a new key, when they look after its list. Otherwise the next one who does gives it that
+    if (!there) return; // nor do they get in there any more
+    const line = there.ways.find((one) => one.proof === proof);
+    if (line) await endWay(place, own.proof, line.way, false);
+    await inOrder(its, memory, { without: line?.way ?? "" }).catch(() => null); // the map gets a new key, when they look after its list. Otherwise the next one who does gives it that
   }
 
   async function end(key: string): Promise<{ but: string | null }> {
