@@ -49,6 +49,8 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     const d = met(picture([a, b, c, m, n], [arrow("x", "m", "system"), arrow("y", "n", "system")]));
     expect(d.junctions.map((j) => [j.arrows, j.line.to[1]])).toEqual([[["x", "y"], d.frame.y]]);
     expect(met(picture([a, b, c], [arrow("x", "system", "c"), arrow("y", "a", "c"), arrow("z", "a", "system"), arrow("w", "b", "system")])).junctions).toEqual([]);
+    const sideBySide = picture([a, box("b", [70, 70]), box("c", [24, 24]), box("d", [0, 30])], [arrow("x", "system", "c"), arrow("y", "d", "c")]); // both arrive at the left of it
+    expect(met(sideBySide)).toEqual(draw(sideBySide));
   });
 
   test("many arrows between the same two stay one under the other", () => {
@@ -63,6 +65,13 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     const [more, less] = [{ sign: "+" }, { sign: "−" }];
     const d = met(picture([box("a", [0, 20]), box("b", [70, 12]), box("c", [30, 40]), box("e", [28, 25])], [arrow("x", "a", "c", "More", "", null, more), arrow("y", "b", "c", "Less", "", null, less), arrow("z", "e", "c", "Here it is", "", null, { ...more, meets: "z" })]));
     expect([d.junctions.length, wrong(d)]).toEqual([1, []]);
+  });
+
+  test("where there is no room for everything, a square still stands on nothing: not on a mark, and not on the name of the open part", () => {
+    for (const n of [375, 451, 484]) expect([n, wrong(met(withSigns(madeUp(n, { isSmall: true })))).filter((w) => w.startsWith("the square"))]).toEqual([n, []]);
+    const [m, n] = [box("m", [-20, -30], { inside: false }), box("n", [16, -30], { inside: false })];
+    const p = picture([m, n, a, box("b", [40, 0]), box("c", [90, 0]), box("d", [64, 40])], [arrow("x", "m", "a"), arrow("y", "n", "a"), arrow("z", "b", "d"), arrow("w", "c", "d")]);
+    expect(met({ ...p, frame: { id: "system", title: "All that we do here" } }).junctions.map((j) => j.arrows)).toEqual([["w", "z"]]);
   });
 
   test("when a line would go through a box on its way to the square, they stay as they were", () => {
