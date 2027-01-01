@@ -202,6 +202,35 @@ describe("somebody on the list [system-map: parts/commands]", () => {
     expect(await complains(["link", "--yes"], marta!, theirs)).toContain("npx system-map-wiki link --after 3");
   });
 
+  test("whoever looks at their maps reads that somebody has sent a newer version, and how it comes to them when this folder hasn't got it", async () => {
+    const { folder, short } = await sent();
+    await letsIn(short, "Marta", marta!, "--from", "Anna", "--may", "change");
+    const theirs = nowhere();
+    await works(theirs, ["fetch", short], marta!);
+    const numberOf = async (by: By) => (JSON.parse(await works(nowhere(), ["links", "--json"], by)) as { maps: { number: number; wrong: string }[] }).maps.map(({ number, wrong }) => [number, wrong]);
+    const SINCE = "Somebody has sent version 2 since then.";
+    for (const args of [["links"], ["links", short], ["people", short]]) expect(await works(folder, args, anna!)).not.toContain("since then");
+    expect([await numberOf(anna!), await numberOf(marta!)]).toEqual([[[1, ""]], [[1, ""]]]);
+
+    change(theirs, "parts/desk.md", (text) => `${text}\nIt has a bell now.\n`);
+    await works(theirs, ["link", "--yes"], marta!);
+    const getsIt = `${SINCE} This folder has an older one. To get the newest, type this in an empty folder: npx system-map-wiki fetch ${short}`;
+    expect(await works(folder, ["links"], anna!)).toContain(`  ${short}  ${SENT_ON}, from this project\n           ${getsIt}\n`);
+    expect(await works(nowhere(), ["links"], anna!)).toContain(`  ${short}  ${SENT_ON}\n           ${SINCE}\n`);
+    expect(await works(nowhere(), ["links", short], anna!)).toContain(`${SENT_ON}. ${SINCE} Whoever has one of these can open it:`);
+    expect(await works(nowhere(), ["people", short], anna!)).toContain(`${SENT_ON}. ${SINCE}\n`);
+    expect([await numberOf(anna!), await numberOf(marta!)]).toEqual([[[2, ""]], [[2, ""]]]);
+    for (const args of [["links"], ["links", short]]) expect(await works(theirs, args, marta!)).not.toContain("since then"); // it is from her
+
+    const now = nowhere();
+    expect(await works(now, ["fetch", short], anna!)).toContain(`"${NAME}" stands in this folder now, in system-map, as it was sent on 31 December 2026.`);
+    expect(await works(now, ["links"], anna!)).toContain(`${SENT_ON}, from this project\n           ${SINCE}\n`);
+    await works(now, ["link", "--yes"], anna!);
+    expect(await works(now, ["links"], anna!)).not.toContain("since then");
+    const older = await works(theirs, ["links"], marta!);
+    expect(older).toContain("Somebody has sent version 3 since then. This folder has an older one.");
+  });
+
   test("can't do what nobody has allowed, reads who can, and keeps what they have changed", async () => {
     const { short } = await sent();
     await letsIn(short, "Marta", marta!, "--from", "Anna");

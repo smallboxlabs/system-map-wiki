@@ -293,6 +293,9 @@ const SAYS = ({ number, signIn, silent }: Looked, one: Pick<Kept, "address" | "a
 /** What is wrong with a map as it stands there, or nothing. */
 export const whatIsWrong = (stands: Looked, one: Pick<Kept, "address" | "as">): string => (stands.isBack ? CAME_BACK : SAYS(stands, one)[stands.is]);
 
+/** Whoever may change a map can have sent one since. Their own list doesn't know that, because it says only what they have sent or brought themselves. */
+export const cameSince = ({ is, number }: Looked, one: Pick<Kept, "number">): string => (is === "as sent" && number !== null && one.number !== undefined && number > one.number ? `Somebody has sent version ${number} since then.` : "");
+
 const talkOf = (asked: Asked | null) => (asked?.questions || asked?.fresh ? `${some(asked.questions, "question")} ${asked.questions === 1 ? "is" : "are"} open there.${asked.fresh ? ` ${some(asked.fresh, "thing")} ${asked.fresh === 1 ? "is" : "are"} new since you have opened it last.` : ""}` : "");
 
 /** Another spare key of theirs, when one waits at any of their maps: the first day on which it counts. */
@@ -317,9 +320,11 @@ export async function links(files: Files | null, around: Around): Promise<boolea
     say(me ? "You have sent nothing, or you have taken all of it back." : NOTHING_YET);
     return true;
   }
-  const [stands, itsOwn] = [await me.look(all), await files?.address()];
+  const [stands, itsOwn, its] = [await me.look(all), await files?.address(), await files?.version()];
   const next = theNext(stands);
-  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, `${whatIsWrong(stands.get(m.address)!, m)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
+  const isOlder = (m: Found) => m.address === itsOwn && typeof its === "string" && stands.get(m.address)!.is === "as sent" && isBefore(its, m, stands.get(m.address)!);
+  const newer = (m: Found) => `${cameSince(stands.get(m.address)!, m)}${isOlder(m) ? ` This folder has an older one. To get the newest, type this in an empty folder: npx system-map-wiki fetch ${short(m)}` : ""}`.trim();
+  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, newer(m), `${whatIsWrong(stands.get(m.address)!, m)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
   const first = short(all[0]!);
   const theName = all.length > 1 ? "the short name of each" : "its short name";
   const group = (these: readonly Found[], says: string) => (these.length ? [`${says} ${some(these.length, "map")}${these.length > 1 ? ", the last one first" : ""}:\n\n${linesOf(these).join("\n")}`] : []);
@@ -328,14 +333,14 @@ export async function links(files: Files | null, around: Around): Promise<boolea
   return true;
 }
 
-/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "address" is what a box says that has this map inside it. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
+/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "address" is what a box says that has this map inside it, and "number" the version that stands there. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
 export async function linksForAProgram(around: Around): Promise<boolean> {
   const me = await whoSends(around);
   const all = (await me?.all()) ?? [];
   const stands = await me?.look(all);
   const its = (m: Kept) => stands!.get(m.address)!;
   const talk = (asked: Asked | null) => asked && { questions: asked.questions, new: asked.fresh };
-  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m), m), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : its(m).signIn ? MAY.read : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: its(m).number ?? m.number ?? null, wrong: whatIsWrong(its(m), m), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : its(m).signIn ? MAY.read : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
   return true;
 }
 
@@ -354,7 +359,7 @@ export async function oneThatOpens(around: Around, name: string): Promise<{ me: 
     around.complain(`${called || "The map"} can't be opened. ${wrong}`);
     return null;
   }
-  return { me, one, called, but: wrong && ` ${wrong}`, stands, canAsk: stands.asked !== null || stands.signIn !== undefined };
+  return { me, one, called, but: [wrong, cameSince(stands, one)].filter(Boolean).map((says) => ` ${says}`).join(""), stands, canAsk: stands.asked !== null || stands.signIn !== undefined };
 }
 
 /** Without a name it is the map of this project. */
@@ -408,7 +413,7 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
     around.complain(NEWER + short(its));
     return false;
   }
-  const [isLast, itsDay] = [stands.is === "as sent" && !its.isLost, dayInWords(sent.day)];
+  const [isLast, itsDay, isTheirs] = [stands.is === "as sent" && !its.isLost, dayInWords(sent.day), its.as !== undefined || cameSince(stands, its) !== ""];
   if (!isLast) {
     const isGone = `The hub hasn't got this map any more. Here is the last version that this computer has seen there, of ${itsDay}.`;
     const isUnknown = `Your list doesn't say what you have sent last, so nobody can tell whether this is it. It is the version of ${itsDay}.`;
@@ -418,7 +423,7 @@ export async function fetchMap(around: Around, name: string, isYes: boolean): Pr
   }
   bring(around, sent);
   await openProject(around.folder).keepAddress(its.address, sent.number ? `${sent.number}` : (its.version ?? null));
-  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, ${!isLast ? "in the version of" : its.as ? "as it was sent on" : "as you have sent it on"} ${itsDay}.\nIts instructions and the address of its wiki are only where ${its.as ? "it was" : "you have"} sent ${its.as ? "" : "it "}from. So is everything else that ${its.as ? "wasn't sent" : "you didn't send"}, such as names and answers at the questions.\nTo look at it: npx system-map-wiki\nTo send a new version to the same links: npx system-map-wiki link`);
+  around.say(`"${nameIt(sent)}" stands in this folder now, in system-map, ${!isLast ? "in the version of" : isTheirs ? "as it was sent on" : "as you have sent it on"} ${itsDay}.\nIts instructions and the address of its wiki are only where ${isTheirs ? "it was" : "you have"} sent ${isTheirs ? "" : "it "}from. So is everything else that ${isTheirs ? "wasn't sent" : "you didn't send"}, such as names and answers at the questions.\nTo look at it: npx system-map-wiki\nTo send a new version to the same links: npx system-map-wiki link`);
   return true;
 }
 

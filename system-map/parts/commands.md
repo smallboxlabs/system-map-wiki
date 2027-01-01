@@ -32,6 +32,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.
   - Why: whoever tries a map wants to see how one is made and kept, too.
 - `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
+  - When somebody has sent a newer version since you have sent yours, it says so, and how that one comes to you when this project has an older one.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - `links --open` and a short name opens that map in your browser, and `links --copy` puts a link to it into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links. It says at which address each map stands, and that opens nothing.
   - Why: a menu can do all of it with these, and never has a key in its hands.
