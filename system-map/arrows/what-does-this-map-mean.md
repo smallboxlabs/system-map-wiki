@@ -13,6 +13,8 @@ gets: the map, what is wrong with it, and what belongs to each box
 - Whatever it doesn't know comes back in the same way, and it says when a map was made for a newer version of this app than this one. So nothing is left out without a word.
   - Why: an older version can open a map that a newer one has made. What it leaves out may be just what somebody has to know, and they would never notice.
 - At a box with a map of its own, it says where that one stands, and which version somebody has read to draw the box. What is in there it can't know. A whole link there is a mistake, and nothing that is said about it repeats the key.
+- It says which groups a map has, in the order in which the map names them, and which parts belong to each. A group that nobody has named is a mistake.
+- It says how one thing changes another, when an arrow has a sign, and that it takes time, when it says so. It never guesses a sign.
 - What it has let through once, it lets through in every later version, as long as the format keeps its number. Whatever a newer version notices besides is only worth a look.
   - Why: a team's build gets the newest version by itself. It must never stop over a map that nobody has touched.
 - What somebody typed stays what they typed. It never becomes a heading or a rule.

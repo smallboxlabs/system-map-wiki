@@ -13,6 +13,7 @@ People who never open the code read the map here, and ask here. So it has to be 
 
 - Words are shown as words. They are never run.
 - Everything in the picture is also in a list, and everything works from the keyboard.
+- How somebody wants to see a map, they choose beside it, so the map stays in sight while they do. What they can't change on this map isn't offered.
 - The names above the picture say which picture somebody is in: the outermost box comes first, and this one last. Each of them leads to its own picture.
   - Turned down: the map's own name in front. It led to where the map opens, and that can be somewhere in the middle. So nobody saw that something wider stands around it.
 - What somebody copies for an AI of theirs, they see first, the picture and the words. Copying sends nothing to anybody.

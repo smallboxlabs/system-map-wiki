@@ -16,6 +16,11 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - Where somebody has written down how they know a sentence, its page says so, one click away: the file and its version, or the person and the day.
   - Why: months later somebody doubts it. Then they can look there, and don't have to begin again.
   - Turned down: show it right at the sentence. Most people never ask, and the picture and its words have to stay simple.
+- They can see the same map in another way: give a group a colour, let arrows meet at a small square that arrive at the same box, or see a minus as a dotted line, with the signs or in place of them. That is theirs alone. It stays in their browser, changes nothing on the map, and nobody else sees it.
+  - Until somebody does that, every map is plain. Nothing on a map can switch it on.
+  - What they copy for an AI, and what they print, looks as they see it, and says in words what the colours mean.
+- What a colour, a sign, a dotted line or two strokes across a line say stands in words, too: on the page of the box or the arrow, and in the list.
+  - Why: not everybody sees colours, and some hear the page.
 - The first page says how many questions have an answer. Whether the map has that answer already, the wiki can't know.
 - When a box is taken off the map, the questions that stood there stay, in a list of their own.
 - A mistake in one file doesn't hide the rest. The page shows everything else, and says which file and which line is wrong.

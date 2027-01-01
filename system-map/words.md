@@ -4,6 +4,10 @@
 - **wiki**: the page that shows the map, and the small server behind it. The questions stand there. Only what somebody asks at a link stands with that link.
 - **part**: something with a responsibility of its own. It is a box in the picture, and other parts can be inside it.
 - **arrow**: what one part asks another, or does with it. It begins at the one who asks or does something.
+- **group**: boxes that belong together in some way, wherever they stand. It has a name, and says nothing about who is responsible for whom. A box can belong to several.
+- **sign**: a plus or a minus at an arrow that says how one thing changes another. Plus: when the one goes up or down, the other goes the same way. Minus: it goes the other way. It doesn't say whether that is good. In the picture it is a + or a − near the arrow's head, or a minus is a dotted line, as somebody chooses.
+- **delay**: it takes time until an arrow shows what it does. In the picture that is two short strokes across its line.
+- **junction**: a small black square at which arrows meet that arrive at the same side of a box. It belongs to the picture, and never stands on the map.
 - **promise**: one line under "can count on". Somebody builds on it. So before it changes, Claude says who that is.
 - **event**: something that happens, step by step, on the same map.
 - **question**: something that somebody doesn't understand, or that nobody has decided yet. It stands at a box, an arrow or an event, and goes when the map answers it.
