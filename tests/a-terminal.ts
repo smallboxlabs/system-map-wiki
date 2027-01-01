@@ -23,12 +23,12 @@ export function aProject(from = "examples/room-booking"): string {
   return folder;
 }
 
-/** Who types it, by their home folder. "answers" is what they say when they are asked, and without it nobody is there. "pastes" is what they paste. */
-export type By = { home: string; answers?: boolean; pastes?: string; today?: string; copy?: (text: string) => Promise<void>; browse?: (address: string) => Promise<void>; beside?: (args: readonly string[]) => Promise<{ says: string } | { complains: string }>; window?: { grace?: number } };
+/** Who types it, by their home folder. "answers" is what they say when they are asked, or what they do first, with everything that stands there. Without it nobody is there. "pastes" is what they paste. */
+export type By = { home: string; answers?: boolean | ((says: string) => Promise<boolean>); pastes?: string; today?: string; copy?: (text: string) => Promise<void>; browse?: (address: string) => Promise<void>; beside?: (args: readonly string[]) => Promise<{ says: string } | { complains: string }>; window?: { grace?: number } };
 
 export async function type(folder: string, args: readonly string[], { home, answers, pastes = "", today = "2026-12-31", ...programs }: By) {
   const [says, complains]: [string[], string[]] = [[], []];
-  const ask = answers === undefined ? {} : { ask: async (question: string) => (says.push(question), answers) };
+  const ask = answers === undefined ? {} : { ask: async (question: string) => (says.push(question), typeof answers === "function" ? answers(says.join("\n")) : answers) };
   const status = await run([...args], { folder, home, today: () => today, say: (t) => says.push(t), complain: (t) => complains.push(t), paste: async () => pastes, ...ask, ...programs });
   return { status, says: says.join("\n"), complains: complains.join("\n") };
 }

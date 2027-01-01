@@ -2,7 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 import { nameIn } from "../core/index.ts";
-import { addressAlone, type Asked, hubOfPage, type InABrowser, isInvitation, type Link, mineThere, myMaps, type No, readLink, toConnect, whatItIs, whenOver } from "../links/index.ts";
+import { type Asked, hubOfPage, type InABrowser, isInvitation, type Link, linkTo, mineThere, myMaps, type No, readLink, toConnect, wantedThere, whatItIs, whenOver } from "../links/index.ts";
 import { Cannot } from "./Fields.tsx";
 import { type Connected, type Kept, keptHere } from "./kept.ts";
 import { today } from "./today.ts";
@@ -27,7 +27,7 @@ export const OnAnIPhone = ({ children }: { children: ReactNode }) => (/ on an iP
  */
 export type Now =
   | { is: "nothing yet" }
-  | { is: "out"; says?: string | undefined; wants?: string | null }
+  | { is: "out"; says?: string | undefined; wants?: string | undefined }
   | { is: "asked"; open: string }
   | { is: "invited"; link: Link; its: Kept | null; says?: string | undefined }
   | { is: "in"; its: Connected; isAgain?: boolean; says?: string | undefined }
@@ -54,12 +54,13 @@ export async function linkInto(address: string, its: Kept): Promise<string | nul
 /** By what lies in this browser, and by what stands in the address. "says" is what has just happened. */
 export async function whatStandsHere(says?: string): Promise<Now> {
   const { hash } = window.location;
-  const [its, open, link, wants] = [await keptHere(), toConnect(hash), theInvitationIn(hash), addressAlone(hash)];
+  const [its, open, link, wants] = [await keptHere(), toConnect(hash), theInvitationIn(hash), wantedThere(hash, HERE.address)];
   if (link) return "cannot" in link ? { is: "out", says: link.cannot } : { is: "invited", link, its, says };
-  if (!its) return open ? { is: "asked", open } : { is: "out", says: wants ? FOR_WHOEVER_HAS_A_PLACE : says, wants };
-  const opens = wants && (await linkInto(wants, its).catch(() => "")); // then their maps stand here, and say themselves what is wrong
+  const own = wants && its && (await linkInto(wants.address, its).catch(() => "")); // then their maps stand here, and say themselves what is wrong
+  const opens = own || (wants?.link && linkTo(wants.link)); // everybody else gets in with the link that came along
   if (opens) return window.location.replace(opens), { is: "nothing yet" }; // and the way back leads to where they have clicked
-  if (opens === null && wants) return clearAddress(), whatStandsHere(NOT_THEIRS);
+  if (!its) return open ? { is: "asked", open } : { is: "out", says: wants ? FOR_WHOEVER_HAS_A_PLACE : says, wants: wants?.address };
+  if (own === null && wants) return clearAddress(), whatStandsHere(NOT_THEIRS);
   if ("mine" in its) return open && (await whenOver(its.mine, HERE).catch(() => null)) ? { is: "asked", open } : { is: "mine", its: its.mine, says: open ? HAS_ITS_OWN : says };
   const isAnother = open !== null && its.waits !== undefined && its.waits.open !== open; // they have made a new code, and this browser still waits with the old one
   return isAnother ? { is: "asked", open } : { is: "in", its, isAgain: open !== null && !its.waits && !isOnTheHomeScreen, says };

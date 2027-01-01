@@ -25,6 +25,8 @@ if (isAnInvitation) window.location.replace(linkToSayYes(link));
 export const IS_SENT: boolean = link !== null || noLink === NO_KEY;
 /** Where this map stands in the hub. */
 export const ADDRESS: string = link?.address ?? "";
+/** Has somebody opened it from their own maps? Then they can have a place at those inside its boxes, too. */
+export const IS_AMONG_THEIRS: boolean = link?.window !== undefined;
 /** What every address on this page begins with. */
 export const BEFORE = `#${link ? link.secret : ""}`;
 

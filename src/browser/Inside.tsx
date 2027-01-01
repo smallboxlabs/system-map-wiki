@@ -7,7 +7,7 @@ import { type No, useAsking } from "./asking.tsx";
 import { Cannot } from "./Fields.tsx";
 import { useHere } from "./here.ts";
 import { keepWayBack, wayBackTo } from "./remembered.ts";
-import { ADDRESS, IS_SENT } from "./sent.ts";
+import { ADDRESS, IS_AMONG_THEIRS, IS_SENT } from "./sent.ts";
 import { whatIsInside } from "./server.ts";
 
 const HAS_ENDED = "It doesn't open from here any more. Whoever keeps that map has ended the link in this box, or has taken the map back. Ask them, or whoever has sent you this one.";
@@ -49,9 +49,13 @@ function Door<Its extends object>({ page, ask, then }: { page: string; ask: () =
   );
 }
 
-/** On the hub both maps have the same page, so the other one opens in the place of this one, and a way back stands above it. */
+/**
+ * On the hub both maps have the same page, so the other one opens in the place of this one, and a way back stands above it. Whoever has come from their own maps
+ * goes there over those, because only that page knows whether they have a place at the other one, too.
+ */
 function FromALink({ page, at }: { page: string; at: string }) {
   const { map, inside } = useHere();
+  const [hasEnded, setHasEnded] = useState(false);
   const { hub, address } = whereItStands(at);
   if (hub !== window.location.origin) return <p>It stands at {new URL(at).host}, and from here nobody gets there. Ask whoever keeps it for a link.</p>;
   const link = linkInside(inside, { box: page, at }, hub);
@@ -62,15 +66,21 @@ function FromALink({ page, at }: { page: string; at: string }) {
   /** It is asked for first. So when it doesn't open, nobody has left what they were reading. */
   const asks = async (link: Link) => {
     const its = await openLink(link);
-    return "cannot" in its ? { cannot: its.cannot === NOTHING_HERE ? HAS_ENDED : its.cannot } : {};
+    const isOver = "cannot" in its && its.cannot === NOTHING_HERE;
+    setHasEnded(isOver);
+    return "cannot" in its ? { cannot: isOver ? HAS_ENDED : its.cannot } : {};
   };
-  if (link) return <Door page={page} ask={() => asks(link)} then={() => leads(linkTo(link))} />;
   return (
     <>
-      <p>There is no link to it in this box. Whoever has a place at that map opens it from their own maps.</p>
-      <button type="button" className="or" onClick={() => leads(amongYourMaps(at))}>
-        Open it from my maps
-      </button>
+      {link && <Door page={page} ask={() => asks(link)} then={() => leads(IS_AMONG_THEIRS ? amongYourMaps(at, link) : linkTo(link))} />}
+      {(!link || hasEnded) && (
+        <>
+          <p>{!link && "There is no link to it in this box. "}Whoever has a place at that map opens it from their own maps.</p>
+          <button type="button" className="or" onClick={() => leads(amongYourMaps(at))}>
+            Open it from my maps
+          </button>
+        </>
+      )}
     </>
   );
 }

@@ -5,7 +5,8 @@ import type { Page } from "@playwright/test";
 import { openForOne } from "../../src/server/index.ts";
 import { ownList, type OwnKey, readKey } from "../../src/links/index.ts";
 import type { Hub } from "../a-hub.ts";
-import { type Computer, inDays, NAME, news, part, press, test } from "./a-computer.ts";
+import { inDays } from "../days.ts";
+import { type Computer, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong } from "./open.ts";
 
 const ON_PAPER = /(?:[0-9A-Z]{4}-){6}[0-9A-Z]{4}/;

@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
-import { goAlong, type Leads, linkInside, linkTo, newKey, openLink, readLink, type Sent, whatIsMine } from "./index.ts";
+import { amongYourMaps, goAlong, type Leads, type Link, linkInside, linkTo, newKey, openLink, readLink, type Sent, wantedThere, whatIsMine } from "./index.ts";
 import { byChance, KEY, OWN } from "./letters.ts";
 import { asSent, readMap, textOfMap } from "./packets.ts";
 
@@ -37,6 +37,15 @@ test("the box can name a map in another hub, and there no link counts, because n
   expect(linkInside({ "parts/payments": `${other.at}#${secret}` }, other, HUB)).toBeNull();
   expect(linkInside(undefined, box, HUB)).toBeNull();
   expect(linkInside({}, { ...box, box: "constructor" }, HUB)).toBeNull();
+});
+
+test("the page with somebody's own maps hears which one they want, and with which link it opens when it isn't among them. It can lead nowhere else [system-map: arrows/open-this-link]", () => {
+  const link: Link = { hub: HUB, address, secret };
+  const behind = (to: string) => wantedThere(new URL(to).hash, HUB);
+  expect(new URL(amongYourMaps(box.at)).origin).toBe("https://my.systemmapwiki.me");
+  expect(behind(amongYourMaps(box.at))).toEqual({ address, link: null });
+  expect(behind(amongYourMaps(box.at, link))).toEqual({ address, link });
+  for (const other of ["", `${address}x`, `https://a-stranger.example/${address}#${secret}`, `${linkTo(link)}~${window}`, `${HUB}/${address}#${byChance(OWN)}`, "javascript:alert(1)"]) expect([other, wantedThere(`#${other}`, HUB)]).toEqual([other, null]);
 });
 
 test("with the next version goes along what still leads where its box says [system-map: arrows/give-me-a-link]", () => {

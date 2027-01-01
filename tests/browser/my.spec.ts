@@ -2,9 +2,10 @@
 // and the one on their phone, with a page of the hub.
 
 import { type Browser, devices, type Page } from "@playwright/test";
-import { codeToScan } from "../../src/links/index.ts";
-import { office } from "../inside.ts";
-import { type Computer, fits, inDays, NAME, news, part, press, test } from "./a-computer.ts";
+import { codeToScan, readKey, whatIsMine } from "../../src/links/index.ts";
+import { inDays } from "../days.ts";
+import { office, WITH_ITS_OWN } from "../inside.ts";
+import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong, theField } from "./open.ts";
 
 const TITLE = "Your phone, and other browsers";
@@ -174,6 +175,54 @@ test("a box of somebody's map leads to one in which they have a place themselves
   await expect(say(phone)).toHaveText("That map isn't among yours. Whoever keeps it can invite you.");
   await expect(theirMaps(phone)).toHaveText([NAME]);
   expect(phone.url()).toBe(`${hub.address}/my`);
+  await phone.context().close();
+});
+
+test("whoever looks inside a box from one of their own maps gets in with their own place, and with the link in the box when they have none, on a phone [system-map: parts/browser]", async ({ page, browser, hub, watched, aComputer, sends }) => {
+  const [patrick, marta] = [aComputer(), aComputer()];
+  const linkIn = (said: string) => /http\S+#\S+/.exec(said)![0];
+  const invites = async (short: string) => {
+    const { said } = await marta.types(["people", short, "--invite", "Patrick", "--from", "Marta"]).ends;
+    await patrick.types(["open", "--yes"], { pastes: linkIn(said) }).ends;
+    await patrick.types(["links"]).ends; // and his phone has it, too
+  };
+  const rooms = await sends(marta);
+  const inner = linkIn((await marta.types(["links", rooms, "--new", "For the box"]).ends).said);
+  const outer = await sends(marta, office(`${inner.split("#")[0]}, version 1`));
+  const mine = whatIsMine((readKey(marta.fileOf()) as { key: string }).key, { address: hub.address });
+  const its = (await mine.all()).find(({ address }) => address.startsWith(outer))!;
+  await mine.send(its.address, its.name, { ...(await mine.get(its.address)), inside: { [WITH_ITS_OWN]: inner } }, { instead: 1 });
+  await invites(outer);
+  const { ends, link } = await showsACode(page, patrick);
+  const phone = await aPhone(browser, watched);
+  await connects(page, phone, link);
+  await page.close();
+  await ends;
+
+  await theirMaps(phone).tap();
+  await expect(phone).toHaveTitle("The office");
+  await phone.locator(".picture .door").tap();
+  await expect(phone).toHaveTitle(NAME);
+  expect(phone.url()).toBe(inner);
+  await phone.goto(`${inner}/parts/desk`);
+  await expect(phone.locator("#title")).toHaveText("Desk");
+  await expect(theField(phone)).toHaveCount(0); // that link is only to read
+  await press(phone, "Back to The office");
+  await expect(phone).toHaveTitle("The rooms · The office");
+
+  await invites(rooms);
+  await phone.locator(".picture .door").tap();
+  await expect(phone).toHaveTitle(NAME);
+  expect(phone.url()).not.toContain(inner.split("#")[1]!);
+  await phone.goto(`${phone.url()}/parts/desk`);
+  await expect(theField(phone)).toBeVisible();
+  await press(phone, "Back to The office");
+
+  await marta.types(["links", rooms, "--end", "For the box", "--yes"]).ends;
+  await phone.locator(".picture .door").tap();
+  await expect(phone.getByRole("alert").filter({ hasText: "It doesn't open from here any more." })).toBeInViewport();
+  await press(phone, "Open it from my maps");
+  await expect(phone).toHaveTitle(NAME);
   await phone.context().close();
 });
 

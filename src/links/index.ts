@@ -5,7 +5,7 @@ export { codeToScan } from "./code-to-scan.ts";
 export type { Asked, Hub } from "./hub.ts";
 export { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere, whenOver } from "./in-a-browser.ts";
 export { NOTHING_HERE } from "./hub.ts";
-export { addressAlone, amongYourMaps, goAlong, type Inside, type Leads, linkInside, whereItStands } from "./inside.ts";
+export { amongYourMaps, goAlong, type Inside, type Leads, linkInside, wantedThere, whereItStands } from "./inside.ts";
 export { forgetIts, lookAtEach, myMaps } from "./its-list.ts";
 export { type Hidden, isInvitation, SHORT } from "./keys.ts";
 export { HUB, hubOfPage, isAddress, type Link, linkTo, linkToConnect, linkToSayYes, NO_KEY, readLink, toConnect } from "./link.ts";

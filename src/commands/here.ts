@@ -23,7 +23,7 @@ export async function openHere(sent: Sent, around: Around, { hub, withOwn }: Whe
   const looksInside = async (page: string) => {
     const [box] = boxesThere(sent, [page]);
     if (!box) return NO_BOX;
-    const way = await wayInto(box, withOwn ? await whoSends(around, { remembers: false }) : null, hub === null ? null : { inside, hub }, { withOwn });
+    const way = await wayInto(box, await whoSends(around, { remembers: false }), hub === null ? null : { inside, hub }, { withOwn });
     if ("cannot" in way) return way;
     const next = await openHere(await withTheTalk(await way.sent(), await way.asked()), around, { hub: way.hub, withOwn });
     await beside.get(page)?.close(); // each time it is the map as it stands there now

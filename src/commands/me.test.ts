@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
 import { aProject, type By, empty, linkIn, type, works } from "../../tests/a-terminal.ts";
+import { dayIn, inDays } from "../../tests/days.ts";
 import { aNewBrowser, firstKey, forgetIts, isStillThere, type Link, myMaps, newKey, newSpare, onPaper, openLink, type OwnKey, readKey, readLink, sayYesThere, textOfKey, toConnect, whenOver } from "../links/index.ts";
 import type { HowItWent, You } from "../server/index.ts";
 
@@ -50,7 +51,8 @@ async function inTheWindow<T>(by: By, inIt: (does: Does) => Promise<T>, { args =
     const to = (await fetch(address, { redirect: "manual" })).headers.get("location")!;
     const headers = { Authorization: `Bearer ${new URL(to).hash.slice(1)}`, "Content-Type": "application/json" };
     const leaves = new AbortController();
-    await fetch(new URL("/you/here", to), { headers, signal: leaves.signal });
+    const here = await fetch(new URL("/you/here", to), { headers, signal: leaves.signal });
+    await here.body!.getReader().read(); // an answer that nobody reads is thrown away at some moment, and then the window believes that they have left
     const does = async (deed: string, said: object = {}) => (await fetch(new URL(`/you/${deed}`, to), { method: "POST", headers, body: JSON.stringify(said) })).json() as unknown;
     its = inIt(does as Does).finally(() => stays || leaves.abort());
     its.catch(() => {}); // it is awaited at the end
@@ -246,7 +248,6 @@ describe("somebody can't find their spare key [system-map: parts/commands, arrow
     const then = Date.now() + days * A_DAY;
     vi.spyOn(Date, "now").mockReturnValue(then);
   };
-  const inDays = (days: number) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(Date.now() + days * A_DAY);
   afterEach(() => void vi.restoreAllMocks());
   /** They make another one in the window, and write it down. */
   const asksForOne = async (by: By) => {
@@ -257,7 +258,7 @@ describe("somebody can't find their spare key [system-map: parts/commands, arrow
       return spare;
     })).got;
   };
-  const [iso, notYou] = [(days: number) => new Date(Date.now() + days * A_DAY).toISOString().slice(0, 10), "If you haven't asked for it, somebody else has your key. Then lock them out"];
+  const notYou = "If you haven't asked for it, somebody else has your key. Then lock them out";
 
   test("so they make another one, which lies there until they have written it down. It counts after thirty days, and until then whoever looks at the maps reads that", async () => {
     await sends(patrick);
@@ -276,7 +277,7 @@ describe("somebody can't find their spare key [system-map: parts/commands, arrow
     expect([got, got === first, textAt(patrick).includes(got)]).toEqual([expect.stringMatching(ON_PAPER), false, false]);
     for (const by of [patrick, office]) {
       expect(await works(nowhere(), ["links"], by)).toContain(`Another spare key of yours counts from ${next.from}. Until then only the one from before locks out a computer.\n${notYou} now, with the spare key that you have: npx system-map-wiki me`);
-      expect(JSON.parse(await works(nowhere(), ["links", "--json"], by))).toMatchObject({ next: { from: iso(30), counts: false } });
+      expect(JSON.parse(await works(nowhere(), ["links", "--json"], by))).toMatchObject({ next: { from: dayIn(30), counts: false } });
     }
     expect((await inTheWindow(office, (does) => does("look"))).got.next).toEqual({ ...next, isHere: false });
     expect((await inTheWindow(office, (does) => does<HowItWent>("lock-out", { spare: first }))).got.maps).toHaveLength(1); // and the one from before is as good as ever

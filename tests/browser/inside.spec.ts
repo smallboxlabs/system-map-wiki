@@ -94,7 +94,23 @@ inTwo("when the link in the box has ended, the page stays as it was, and says wh
   await expect(page.getByRole("alert").filter({ hasText: HAS_ENDED })).toBeInViewport();
   await expect(title(page)).toHaveText("The rooms");
   await expect(page.getByRole("article")).toContainText("Whoever books the rooms, in the front office.");
+  await expect(page.getByRole("article")).toContainText("Whoever has a place at that map opens it from their own maps."); // the link is over, and their place isn't
+  await expect(page.getByRole("button", { name: "Open it from my maps" })).toBeVisible();
   await seesNothingWrong(page, "a link that has ended", NO_SKIPPING);
+});
+
+inTwo("whoever has opened the outer map from their own list gets in with the link in the box when this browser knows none of their maps", async ({ page, mine, hub, two }) => {
+  const { inner } = await two();
+  const its = (await mine.all()).find(({ name }) => name === "The office")!;
+  await page.goto((await mine.linkToOpen(its.address)).link);
+  await expect(page).toHaveTitle("The office");
+  hub.heard.length = 0;
+  await theDoor(page).click();
+  await expect(page).toHaveTitle(NAME);
+  expect(page.url()).toBe(inner);
+  expect(hub.heard.map(({ path }) => path)).toContain("/my"); // it has asked there first
+  await theWayBack(page).click();
+  await expect(page).toHaveTitle("The rooms · The office");
 });
 
 inTwo("when only the line is broken, it says that, and a second click tries it once more", async ({ browser, hub, two }) => {
