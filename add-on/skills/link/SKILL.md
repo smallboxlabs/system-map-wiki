@@ -83,6 +83,10 @@ A link is for whoever has it. Somebody with whom they work can have a place on t
 - **When somebody goes,** it says which links they still know. Ask whether those should end, too.
 - **The strong rights** are "invite", "take back" and "people". Whoever has them can let others in, take the map away, or decide what everybody can do. Never suggest them, and when they ask for one, say what it means.
 
+**When only people of their company should get in,** the owner of a map can let it ask for the login of that company, too, such as Microsoft Entra ID. Don't bring this up by yourself. When they want it, read [how a company connects its login](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/company-login.md) first, and go through it with them, step by step. What has to be done at that login does whoever looks after it, and never you. Then `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 people <short name> --company-login <address> --client <number>` says what would change. Ask, and stop there. After the yes, type the line that it has printed. The owner gets in without signing in, so they try it in a private window. `--no-company-login` takes it away again.
+
+**When a command says that a map asks for the login of a company,** nobody can sign in for them. `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 links <short name> --open` leads them there in their browser. It counts for twelve hours, and then the same command works.
+
 When they were invited themselves, `links` shows that map, too, and says under which name they stand there. What you write there carries that name: "Claude, for Marta". They read it before you send it, as above.
 
 ## A map inside another one

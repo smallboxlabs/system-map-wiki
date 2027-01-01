@@ -234,6 +234,51 @@ There they read what the invitation is for, and nothing happens before a click. 
 
 **When they get System Map Wiki later,** they type the spare key on that computer. It takes the next own key, the browser is out, and nothing on their list says "in a browser" any more. From then on they can get more rights, and connect the browser as [any other one](#a-phone-or-another-browser).
 
+## The login of a company
+
+The owner of a map can say that it also asks for the login of their company, such as Microsoft Entra ID. Every login that speaks [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html) can be one. How a company connects its own, step by step, stands in [company-login.md](company-login.md).
+
+**Three things stay apart.** The login says who somebody is. The list says who gets in, and what they may do. And the key opens the map. So nobody gets in with a login alone, and at such a map a link or a place on the list alone isn't enough any more.
+
+For which login a map asks goes along with its list, as `login`:
+
+```json
+{ "issuer": "https://login.example.com/the-company", "client": "…", "scope": "openid", "type": "code", "only": { "groups": "…" } }
+```
+
+- `issuer` is the address of the login, letter by letter as that one writes it itself.
+- `client` is what the page of the hub is called there. There is no secret between the two.
+- `scope` is what the page asks for, and `openid` is always in it.
+- `type` says how this login answers a page: with a `code` that the page changes for the answer, or with the answer at once, the `id_token`.
+- `only` is what the login has to say about somebody, besides that it knows them: at most five claims, each with its value. Some logins say a claim as a list, such as the groups that somebody is in. Then the value has to be one of them.
+
+When a list comes without `login`, everything stays as it is. So a program that doesn't know it can't take it away by mistake. With `null` the map asks for none any more. Only the owner can change it or take it away. Where a map asks for none, whoever looks after the list can put one there, because their computer also [brings back what a hub has lost](#the-keys). The hub first asks that login what it says about itself. When it doesn't answer, nothing changes, because then nobody would get in any more.
+
+**The owner doesn't have to sign in,** and neither do their own windows and browsers. They could also take the login away, and when it doesn't work any more, somebody has to be able to.
+
+### How somebody signs in
+
+Only a browser can do that.
+
+1. The hub says no, with the number 401, and `Hub-Sign-In` names the server of the login. The page shows it with a button. Nothing happens before somebody clicks on it.
+2. The page asks the hub where to go. The hub reads what the login says about itself, at `/.well-known/openid-configuration` behind its address. It gives the page the addresses from there, and a `nonce`: a number that is good for this place on the list alone, or for this link in this browser, and for an hour or two.
+3. The page makes a `state` and a `code_verifier` by chance. It keeps both in this window, with the address to which it wants to come back. Then it goes to the login, with the `state`, the `nonce`, and the SHA-256 of the `code_verifier`.
+4. The login leads the browser back to `/login/` at the hub, and behind that stands the `issuer` without its `https://`. So every login has an address of its own there. Otherwise somebody who runs a login themselves could send people on to the one of your company, and would get what that one says about them. At this address stands a small page that never opens a map. It looks whether this sign-in began in this window and at this login. Then it changes the code for the answer, which is called an ID token. It is the only page of the hub that may ask another server for something.
+5. The browser goes back to the map. The page there gives the ID token to the hub, with the proof of whoever comes. The hub checks it, writes down until when it counts, and throws it away.
+
+**What the hub checks** is what [OpenID Connect wants](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation). The ID token is signed with one of the keys that this login gives out, as RS256, PS256 or ES256. It comes from this login, and was made for this page and no other one. It has the `nonce` of this sign-in. It isn't over, and no older than an hour. And it says what `only` wants. The clocks of the two can differ by five minutes.
+
+### For whom it counts, and how long
+
+- **For somebody on the list** it counts at their place, and so on all of their computers, in their windows and in the browsers that they have connected. The place belongs to the first one who signs in there, and nobody else can do that later. So a colleague can't keep a place open for somebody who has left. When somebody gets another account, whoever looks after the list [invites them to their own place](#saying-yes-to-an-invitation) once more.
+- **With a link** it counts for the one browser in which somebody has done it, and for this link. The browser shows something there that it has made by chance for this map. At one map a thousand browsers can have signed in at a time. When more come, those go first whose time is over first.
+
+**It counts for twelve hours** from when the login has said it. The hub writes down only the hour, so it can be a part of an hour less. In between it doesn't ask the login again. So whoever leaves the company gets in no more after twelve hours at the latest. When somebody shouldn't get in from this minute on, take them off the list, or end the link.
+
+When the map asks for another login, or for none, the hub forgets everybody who has signed in, and to whom the places belong.
+
+**Without a sign-in, whoever is on the list can look after their own place.** They can say yes to an invitation, see their own line, make and end windows and browsers of theirs, give their place another key or [another guard](#another-spare-key), and go. For everything else they hear 401, also when they want to take a map that its owner gives to them: from then on they wouldn't have to sign in any more. With a link they hear it for everything.
+
 ## What people ask at a link
 
 What people ask and answer stands in the hub beside the map, piece by piece. Every piece has a name of 22 letters by chance. A question stands under its own name, and an answer under the question's name and its own one: `<question>/<answer>`.
@@ -339,6 +384,8 @@ In a project, the file `.system-map-wiki/.link` has two lines: the address, and 
 
 Whoever comes shows their proof as `Authorization: Bearer <proof>`. Whoever isn't let in hears the same as where nothing stands: 404. So nobody learns from the hub whether a link has ended, was never one, or the map is gone. Two hear more, 410: whoever comes with an invitation that somebody has said yes to already, and the last owner of a map that was taken back, when they ask for its list. Then another computer of theirs knows that nothing was lost. Some hubs also want a pass, as `Hub-Pass`, from whoever sends a new map. Whoever was let in at a map needs none there.
 
+When a map asks for [the login of a company](#the-login-of-a-company), whoever comes with a link also shows what their browser has made for this map, 44 letters as `Hub-Browser`. Whoever hasn't signed in hears 401. `Hub-Sign-In` has the server where they can, and the answer says it too, as `"signIn"`.
+
 **A map** stands at `/api/maps/<address>`.
 
 | Request | What it does |
@@ -353,8 +400,8 @@ Whoever comes shows their proof as `Authorization: Bearer <proof>`. Whoever isn'
 
 | Request | What it does |
 |---|---|
-| `GET` | for whoever looks after the list, gives all of it: `{ "version": "…", "number": 3, "lock": 1, "way": "…", "may": 511, "isDue": false, "ways": [ … ], "locks": [1] }`. `version` is the SHA-256 of the locked map, and `way` and `may` are of whoever comes. `locks` are the numbers of the keys with which something is locked that people have asked, or a name. The `ETag` is the number of changes. A map from before there were lists has an empty one, and `"0"`. Every other person gets their own line and those that they have made, without `isDue`, `locks` and `ETag`. Whoever comes with an invitation gets its line, and in `"gets"` what they would be able to do: `{ "lock": 1, "gets": 3, "ways": [ … ] }` |
-| `PUT` | puts the map and its whole list there, all of it or nothing: `{ "number": 3, "lock": 2, "locked": "…", "ways": [ … ] }`, the locked map in base64, and of each line everything that somebody writes. One of them is the owner's. It is how the first version comes, with `If-None-Match: *`, and how a map gets a new key, with `If-Match` and the `ETag` of the list. The `lock` has to be higher then. What a line is stays as it was, also who has made it and what somebody shows there. When the map gets another owner, and the place of the one until now has a guard, it needs `"signed": { "open": "…", "salt": "…", "sign": "…" }`, and `open` and `sign` are in base64 |
+| `GET` | for whoever looks after the list, gives all of it: `{ "version": "…", "number": 3, "lock": 1, "way": "…", "may": 511, "isDue": false, "ways": [ … ], "locks": [1] }`. `version` is the SHA-256 of the locked map, and `way` and `may` are of whoever comes. `locks` are the numbers of the keys with which something is locked that people have asked, or a name. The `ETag` is the number of changes. A map from before there were lists has an empty one, and `"0"`. Every other person gets their own line and those that they have made, without `isDue`, `locks` and `ETag`. Whoever comes with an invitation gets its line, and in `"gets"` what they would be able to do: `{ "lock": 1, "gets": 3, "ways": [ … ] }`. When the map asks for the login of a company, whoever looks after the list gets that as `login`. An invitation has the server of it as `"signIn"`. So has the answer for somebody who hasn't signed in yet, and the only lines in it are their own one, their windows and their browsers |
+| `PUT` | puts the map and its whole list there, all of it or nothing: `{ "number": 3, "lock": 2, "locked": "…", "ways": [ … ] }`, the locked map in base64, and of each line everything that somebody writes. One of them is the owner's. It is how the first version comes, with `If-None-Match: *`, and how a map gets a new key, with `If-Match` and the `ETag` of the list. The `lock` has to be higher then. What a line is stays as it was, also who has made it and what somebody shows there. `"login"` says for which login the map asks from now on. When the map gets another owner, and the place of the one until now has a guard, it needs `"signed": { "open": "…", "salt": "…", "sign": "…" }`, and `open` and `sign` are in base64 |
 | `PUT …/ways/<way>` | puts one more line there, a link, an invitation, a window or a browser, with `"lock"`, the number of the key in its box. The last day of a window or an invitation is in eight days at the latest, and the one of a browser in 31. Each person can have five browsers there. The ten newest windows of each person stay, and when the list is full the oldest windows go, so that something else has room |
 | `DELETE …/ways/<way>` | ends one, at once, with the windows, the browsers and the invitations that belong to it. Then a new key is due. Whoever looks after the list can end everybody but the owner, and everybody else only themselves, and the links and invitations that they have made. With `Hub-With-Questions: yes` everything goes that was asked and answered this way, for whoever may delete that |
 
@@ -367,6 +414,13 @@ A list can have 200 lines. Somebody who doesn't look after it can let in twenty.
 **Another key for one's own place** goes to `/api/maps/<address>/keys`, as a `POST` with the proof until now: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1, "guard": "…", "signed": { … } }`. `signed` is needed when the place has a guard. A hub that takes nothing new takes this all the same. At most five of them fit at one place until the next list is written.
 
 **Another guard for one's own place** goes to `/api/maps/<address>/guard`, as a `POST` with one's own proof: `{ "guard": "…" }`. It waits for thirty days, and the hub gives the first day on which it counts: `{ "counts": 20848 }`. The same one sent again changes nothing, and another one begins anew. `null` takes it away, but not any more when it counts already. When another one comes then, the one that counts takes the place of the first. At a place without a guard it is the guard at once, and `counts` is `null`. The next key of the place takes away what waits there.
+
+**Signing in** goes to `/api/maps/<address>/login`, at a map that asks for the login of a company.
+
+| Request | What it does |
+|---|---|
+| `GET` | says where somebody signs in: `{ "signIn": "login.example.com", "issuer": "…", "authorize": "…", "token": "…", "client": "…", "scope": "openid", "type": "code", "mode": "fragment", "nonce": "…" }`. `authorize` and `token` are the two addresses at the login, for signing in and for changing a code. With the `mode` `fragment` that login can answer behind a #, and with `query` only behind a question mark |
+| `POST` | brings what the login has said: `{ "token": "…" }`. The hub says until when that counts: `{ "until": "2027-01-01T21:00:00.000Z" }` |
 
 **What people ask** stands at `/api/questions/<address>`, for whoever may ask. When the map goes, all of this goes with it, and a new version of the map changes nothing about it.
 
@@ -388,15 +442,16 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 
 | Number | When |
 |---|---|
-| 400 | something is missing, such as the number of a version, or it is no list that a hub could keep |
-| 401 | there is no proof, or not the pass that this hub wants |
-| 403 | with this proof somebody gets in, but may not do this. It is the same with an invitation before a yes, and when whoever has made it can't let anybody in any more. Or the proof doesn't fit the address, or the ticket doesn't fit the question. Or only the spare key can do this, and the day of another one hasn't come yet |
-| 404 | nothing stands there, nobody gets in this way, or the question is gone |
-| 409 | a hundred questions are open at this map, or there is no more room for what people say there, for one more way in, or for one more new key at this place. Also when something else has this name, or when somebody says yes who is on the list already, at another place |
+| 400 | something is missing, such as the number of a version, or it is no list that a hub could keep, or no login that a map could ask for |
+| 401 | there is no proof, or not the pass that this hub wants. Or the map asks for the login of a company, and whoever comes has to sign in there first |
+| 403 | with this proof somebody gets in, but may not do this. It is the same with an invitation before a yes, and when whoever has made it can't let anybody in any more. Or the proof doesn't fit the address, or the ticket doesn't fit the question. Or only the spare key can do this, and the day of another one hasn't come yet. Or this isn't what the login of the company has said for this sign-in, or the place belongs to somebody else there |
+| 404 | nothing stands there, nobody gets in this way, the question is gone, or the map asks for no login |
+| 409 | a hundred questions are open at this map, or there is no more room for what people say there, for one more way in, or for one more new key at this place. Also when something else has this name, or when somebody says yes who is on the list already, at another place. Or the owner of a map wants to sign in there, and doesn't have to |
 | 410 | we have taken it away, because somebody has reported it. Or the map was taken back, and its last owner asks who gets in there, or wants to put something there again. Or somebody has said yes to this invitation already |
-| 412 | something newer stands there, or the map has another key by now. Or the question has other answers by now, or one at all, when somebody wants to take it back |
+| 412 | something newer stands there, or the map has another key by now, or asks for another login. Or the question has other answers by now, or one at all, when somebody wants to take it back |
 | 413 | it is too large |
 | 429 | it was too much in a short time, or on this day. When it says `Retry-After`, everybody from this address can come again after so many seconds |
+| 502 | the login of the company doesn't say right now how somebody signs in there, or with which keys it signs |
 | 503 | the hub takes nothing now |
 | 507 | the hub is full |
 
@@ -415,7 +470,10 @@ A no comes with `{ "cannot": "…" }`, a sentence for whoever has asked:
 - **Whoever sees the code** with which you connect your phone can use it first. They get nothing by that, as long as you type only the number that your own phone shows.
 - **Whoever has only the front of a link** learns nothing from the hub, not even whether a map stands there. Only a map from before there were lists is given to them, locked.
 - **The hub** sees how large a locked map is, and when it was sent and opened. It sees how many ways in there are, what each of them may do and until when, and which of them somebody has come by. It sees which of them are people, or browsers of somebody, who has let in whom, and what each of them has said and when, but not what it was. It doesn't see their names. What somebody shows at one map is good for that one alone, so nothing that they show says that the same person is on two lists. Like every website, it sees from which address on the internet somebody comes. It doesn't get a key, and nobody tells it what the map is called, or whose it is. But when you send a map, take one back, or look at what you have sent, your computer asks for your list and for your maps right after each other. So whoever watches the hub in that moment could work out which maps belong together. The page on a connected phone does the same whenever it looks. It could give out an older version of a map, or none. Your own computer notices that when you look at your maps, and somebody with a link can only tell by the number and the day. A changed map can only come from somebody who has its key. Of what people ask, it sees how many questions there are, how long each piece is, when and by which link it came, and which answers belong to which question. No ticket says that two questions are from the same person, but the address on the internet from which they come can. It could leave a piece out, or show them in another order. It can't change one, or put an answer under another question. Who has said something it could say wrongly: that a piece is Marta's and not Ben's, or that it came with a link. For who is on the list and for what stands in a piece nobody needs its word, and for this they do.
-- **A hub that is on somebody's side** could let them in with a link that has ended. Then they read what they could read before. They could also read what was asked until then, and nothing that came after it.
+- **When a map asks for the login of a company,** the hub knows which login that is, and so mostly which company. In the moment in which it checks an ID token it sees everything that stands in it: the number that somebody has there, and with some logins more, such as a mail address. The hub keeps nothing of that. It writes down a SHA-256 of that number, of the login, of the address of the map, and of a secret of its own. So it notices at one map whether the same person signs in again. Whoever reads its tables doesn't learn who that is, nor that the same person is at two maps.
+- **The login of a company** hears that somebody wants to use the page of this hub, and when, as with every other page that people sign in to there. It doesn't hear which map they want to open, and it never gets what opens one.
+- **Whoever has left the company** has seen what was there until then. The login alone gives the map no new key. So take them off the list all the same, when you hear of it. Then nothing new opens for them, also not when they get hold of what the hub keeps.
+- **A hub that is on somebody's side** could let them in with a link that has ended. Then they read what they could read before. They could also read what was asked until then, and nothing that came after it. It could also let in somebody who has a link or a place on the list, and hasn't signed in at the company: the login is a door at the hub, and no second key.
 - **The company whose computers a hub runs on** may keep its own notes. For our hub that is Cloudflare. It keeps a part of all requests for at least a month: when something was asked for, at which address, and from where.
 - **A program that writes the # of a link as `%23`** makes the browser send the secret along, as a part of the address. The hub's page puts the # back at once, and the map opens. But then the secret has been where it should never be: in the hub's hands for that moment, and perhaps in those notes.
 - **Whoever can change the hub's page** could make it read the secret, because the page opens the map in the browser of whoever has the link. In a connected browser, and in one in which you have said yes, it could open all of your maps in that way. That is why such a browser never may do more than ask. The page could also read a spare key that somebody types there, or that still lies there. So the one of a computer belongs into no page, and whoever has only a browser risks nothing more with theirs than reading and asking. If you don't want to believe that page, `npx system-map-wiki open` opens a link on your computer without it.

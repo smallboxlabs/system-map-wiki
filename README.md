@@ -114,6 +114,8 @@ npx system-map-wiki links <short name> --end "For the accountant"
 
 With `--to-ask` behind the first line they can also ask, and with `--until 2027-01-31` that is its last day.
 
+**When only people of your company should open it,** the map can also ask for the login of your company, such as Microsoft Entra ID. Then a link in the wrong hands opens nothing, and whoever leaves the company gets in no more. [How you connect your login](docs/company-login.md) says it step by step.
+
 **When somebody else keeps a map of what is inside one of your boxes,** such as a team whose service you use, that box can lead to theirs. [Its page says where that map stands](docs/format.md#a-box-with-a-map-of-its-own), and a click on the box opens it for everybody who has a place there. `npx system-map-wiki inside` says which boxes have one, and how you let everybody look inside who can open your map.
 
 - **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without a link, not by us either: the map is locked on your computer first, and only its links and your own key open it. Nobody can take back what somebody has seen by the time you end one.
