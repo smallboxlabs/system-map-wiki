@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
+import { aLogin, CLIENT } from "../../tests/a-company-login.ts";
 import { opened } from "../../tests/a-copy.ts";
 import { aProject, type By, empty, lineIn, linkIn, type, works } from "../../tests/a-terminal.ts";
 import { office, WITH_ITS_OWN as BOX } from "../../tests/inside.ts";
@@ -377,6 +378,36 @@ describe("a click on the box in the wiki at home [system-map: parts/server, arro
     await works(empty("nowhere"), ["people", rooms.short, "--end", "Somebody", "--yes"], ben!);
     expect(await clicksIn(its.folder, anna!)).toEqual({ to: rooms.link });
   });
+
+  test("a map that asks for the login of a company opens in the browser, and says there where they sign in", async () => {
+    const company = aLogin();
+    hub.logins.set(company.issuer, company);
+    const asksFor = (short: string) => works(empty("nowhere"), ["people", short, "--company-login", company.issuer, "--client", CLIENT, "--yes"], ben!);
+    const rooms = await sends(aProject(), ben!);
+    const its = await sends(anOffice(rooms.at), anna!);
+    await withAYes(its.folder, ["inside", BOX, "--with-a-link"], { ...anna!, pastes: rooms.link });
+    await asksFor(rooms.short);
+    expect(await clicksIn(its.folder, anna!, true)).toEqual({ to: rooms.link });
+    expect(await works(its.folder, ["inside"], anna!)).toContain("    That map asks for the login of a company. Everybody who can open this map can look inside when they have signed in there.\n");
+    await letsIn(rooms.short, ben!, anna!);
+    expect(await comesIn(await clicksIn(its.folder, anna!))).toEqual(FIRST); // with her own place it is the same
+  });
+
+  test("when only the outer map asks for a login, whoever has a place at the other one looks inside without it", async () => {
+    const company = aLogin();
+    hub.logins.set(company.issuer, company);
+    const rooms = await sends(aProject(), anna!);
+    const its = await sends(anOffice(rooms.at), ben!);
+    await letsIn(its.short, ben!, anna!);
+    await works(empty("nowhere"), ["people", its.short], ben!);
+    const folder = empty("Anna's office");
+    await works(folder, ["fetch", its.short], anna!);
+    await works(empty("nowhere"), ["people", its.short, "--company-login", company.issuer, "--client", CLIENT, "--yes"], ben!);
+    expect(await comesTo(await clicksIn(folder, anna!))).toMatchObject({ at: rooms.at, isTheirWindow: true });
+    await expect(clicksIn(folder, { home: ben!.home })).resolves.toEqual(NO_PLACE); // he owns the outer one, and has no place at the other
+  });
+  const FIRST = { cannot: "This map asks for the login of a company. Open its link in a browser, and sign in at login.example.com there.", signIn: "login.example.com" };
+  const comesIn = (its: { to: string } | { cannot: string }) => ("cannot" in its ? its : openLink(readLink(its.to) as Link));
 
   test("what is new on a list isn't lost with it, because nobody reads it there", async () => {
     const { rooms, its } = await both();

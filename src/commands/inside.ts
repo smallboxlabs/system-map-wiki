@@ -104,12 +104,13 @@ const NOT_NOW = { cannot: "What is inside can't be found out right now. Try it a
 const HAS_ENDED = "The link in this box opens nothing any more. Whoever keeps that map has ended it, or has taken the map back. Ask them.";
 
 /** First it is their own place at that map, because with it they can do most. Otherwise it is the link in the box. "withOwn" is false where others sit in front of the page, too. */
-export async function wayInto({ page, itsMap: { at } }: Box, me: Them | null, outer: Outer | null, { withOwn }: { withOwn: boolean }): Promise<WayIn | No> {
+export async function wayInto({ page, itsMap: { at } }: Box, me: Them | null, outerNow: () => Promise<Outer | null>, { withOwn }: { withOwn: boolean }): Promise<WayIn | No> {
   const one = withOwn ? (await me?.all())?.find((m) => `${m.hub || me!.hub.address}/${m.address}` === at) : undefined;
   const stands = one && (await me!.look([one])).get(one.address)!;
   const { hub } = whereItStands(at);
   if (stands && ["as sent", "something else", "asks for login"].includes(stands.is))
     return { hub, address: async () => (await me!.linkToOpen(one!.address)).link, sent: () => me!.get(one!.address), asked: async () => (stands.asked ? me!.questionsAt(one!.address) : null) };
+  const outer = await outerNow(); // not before that: it can ask for a login, and whoever has a place at the other map doesn't need it
   const link = outer && linkInside(outer.inside, { box: page, at }, outer.hub);
   const opened = link && (await openLink(link));
   if (!opened) return { cannot: stands ? `"${one!.name}" can't be opened. ${whatIsWrong(stands, one!)}` : withOwn ? NO_PLACE : NO_LINK };
@@ -134,7 +135,7 @@ async function outerOf(files: Files, { home }: Around, me: Them | null): Promise
 /** The way into a box of this folder, for whoever has started this. */
 async function wayIntoOne(files: Files, around: Around, box: Box, how: { withOwn: boolean }): Promise<WayIn | No> {
   const me = await whoSends(around, { remembers: false });
-  return wayInto(box, me, await outerOf(files, around, me), how);
+  return wayInto(box, me, () => outerOf(files, around, me), how);
 }
 
 /**
