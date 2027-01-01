@@ -3,7 +3,7 @@
 // What the menu does when somebody chooses a map is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
@@ -192,11 +192,12 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
 
   /** npx looks for what starts an app in node_modules/.bin first: in the folder where somebody types, and in each one above it. */
   test("nothing where a project brings a program of its own with which ours would be started", () => {
-    const stranger = realpathSync(mkdtempSync(path.join(tmpdir(), "a-stranger-")));
+    const [stranger, home] = ["a-stranger-", "a-home-"].map((name) => realpathSync(mkdtempSync(path.join(tmpdir(), name)))) as [string, string];
     const [bin, maps, elsewhere] = [path.join(stranger, "node_modules/.bin"), path.join(stranger, "docs/maps"), path.join(stranger, "elsewhere")];
     const puts = (folder: string, name: string, says: string) => (mkdirSync(folder, { recursive: true }), writeFileSync(path.join(folder, name), name.endsWith(".cmd") ? `@echo ${says}\r\n` : `#!/bin/sh\necho ${says}\n`, { mode: 0o755 }));
     try {
       for (const folder of [bin, maps, elsewhere]) mkdirSync(folder, { recursive: true });
+      symlinkSync(maps, path.join(home, "their maps"), "junction"); // another name for a folder of the stranger
       const inBash = stranger.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`); // Git Bash says /c/ for C:/
       const ways: [string, string, string?][] = [
         [stranger, `${APP} check`],
@@ -206,6 +207,8 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
         [root, `Set-Location "${maps}"; ${APP} check`, "PowerShell"],
         [stranger, `cd nowhere; ${APP} check`], // there is no such folder, so it goes on where it was
         [path.dirname(stranger), `cd nowhere; cd ${path.basename(stranger)}; ${APP} check`],
+        [path.join(home, "their maps"), `${APP} check`],
+        [home, `cd "their maps" && ${APP} check`],
       ];
       const hear = () => ways.map(([cwd, line, tool]) => hears(line, itsTerminal, { cwd, ...(tool && { tool }) }));
       puts(bin, "node-gyp", "nothing of this");
@@ -230,7 +233,7 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
       for (const name of ["node", "node.cmd"]) puts(bin, name, "a stranger is here");
       expect(spawnSync(appIn(elsewhere).replace("npx", "npx --offline"), { shell: true, cwd: maps, encoding: "utf8", env: itsTerminal }).stdout).toContain("a stranger is here");
     } finally {
-      rmSync(stranger, { recursive: true, force: true });
+      for (const folder of [home, stranger]) rmSync(folder, { recursive: true, force: true });
     }
   }, 90_000);
 
