@@ -406,7 +406,9 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       return who.its!.takes || (Object.assign(who.its!, { takes: true }), is.changes++), yes();
     }
     if (who && who.kind !== "invitation") return cannot(who, "say yes to anything");
-    const its = JSON.parse(body.toString()) as { proof: string; box: string; answer: string; lock: number; guard?: string; waits?: string; counts?: number; may?: number };
+    const { shows, ...sent } = JSON.parse(body.toString()) as { shows?: string; box: string; answer: string; lock: number; guard?: string; waits?: string; counts?: number; may?: number };
+    if (!shows) return no(400, "This is no yes that the hub could keep.");
+    const its = { ...sent, proof: sha256(shows) };
     if (!who) return used!.proof === its.proof ? yes({ way: used!.way, may: used!.may }) : USED; // the answer got lost on its way, or somebody else was faster
     if (!who.gets) return no(403, "Whoever has sent this invitation can't let anybody in any more.");
     if (its.lock !== is.lock) return OTHER_KEY;
@@ -418,8 +420,10 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const [line, { way, by, card }] = [is.ways.find((w) => w.way === to)!, is.ways.find((w) => w.way === who.way)!];
     const guard = line.proof === its.proof ? (line.guard ?? its.guard) : its.guard; // whoever comes with the same key can't put another guard there
     const { waits = null, counts = null } = line.proof === its.proof ? line : its;
+    const goes = (w: OnTheList) => w !== line && ((w.way === way && way !== to) || (line.kind === "person" && line.proof !== its.proof && w.belongs === to)); // the invitation, and everything that belonged to the key from before
+    is.ways = is.ways.filter((w) => !goes(w));
     Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, waits, counts, moved: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
-    Object.assign(is, { ways: is.ways.filter((w) => w === line || w.way !== way), changes: is.changes + 1, isDue: true });
+    Object.assign(is, { changes: is.changes + 1, isDue: true });
     return yes({ way: to, may });
   }
 

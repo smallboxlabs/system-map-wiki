@@ -307,8 +307,8 @@ export async function whatIsOffered(place: Place, proof: string): Promise<{ lock
   return { lock, gets, line, signIn: typeof signIn === "string" && A_SERVER.test(signIn) ? signIn : null };
 }
 
-/** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on, and in "may" the most that they want to do there. It gives their line, and what they may do. Null: the map has another key by now. */
-export async function sayYes(place: Place, proof: string, yes: Partial<Guards> & { proof: string; box: string; answer: string; lock: number; may: number }): Promise<{ way: string; may: number } | null> {
+/** Says yes to an invitation, with the proof of that one. "yes" has what somebody shows from now on, and in "may" the most that they want to do there. It gives their line, and what they may do. Null: the map has another key by now. */
+export async function sayYes(place: Place, proof: string, yes: Partial<Guards> & { shows: string; box: string; answer: string; lock: number; may: number }): Promise<{ way: string; may: number } | null> {
   const answer = await ask("POST", place, { proof, body: JSON.stringify(yes) }, "/yes");
   if (!(await isWritten(answer, place))) return null;
   const { way, may } = await jsonIn(answer, 10_000);

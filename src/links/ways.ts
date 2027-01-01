@@ -129,12 +129,12 @@ const answerOf = async ({ proof, open, opens: { knows }, isInABrowser }: Own, da
  * The box that somebody makes for themselves when they say yes, and what they leave for whoever looks after the list. "before" is what lies in their box, when
  * they are on the list already with the same key, "to" is their line from now on, and "may" is what they take of the invitation. What opens more stays out.
  */
-export async function saysTheirYes(address: string, nth: number, { box, secret }: Invited, { to, before, own, day, may }: { to: string; before: Box | null; own: Own; day: string; may: number }): Promise<{ proof: string; box: string; answer: string } & Partial<Guards>> {
+export async function saysTheirYes(address: string, nth: number, { box, secret }: Invited, { to, before, own, day, may }: { to: string; before: Box | null; own: Own; day: string; may: number }): Promise<{ shows: string; box: string; answer: string } & Partial<Guards>> {
   const taken: Box = { ...box, ask: may & MAY.ask ? box.ask : {}, ...(!(may & MAY.manage) && box.list && { list: null, owner: null, cards: await opensCards(box.list, to) }) };
   const its: Box = before ? { ...taken, ask: { ...before.ask, ...taken.ask }, list: before.list ?? taken.list, owner: before.owner ?? taken.owner, cards: before.cards, name: before.name } : taken;
   const answer = await answerOf(own, day);
   return {
-    proof: answer.proof,
+    shows: own.proof,
     box: inBase64(await lock(textOfBox({ ...its, letter: null }), answer, placeOfBox(address, to, nth), A_PIECE)),
     answer: inBase64(await lock(textOfAnswer(answer), { open: box.half!, knows: await saysYes(secret) }, placeOfAnswer(address, to, nth), A_PIECE)),
     ...own.guard?.puts,

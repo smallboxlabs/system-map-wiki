@@ -81,4 +81,6 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why: anybody can send something to the hub, and nobody there can look at it first.
 - A link can lead to a hub of somebody else. That one can't send this computer on to another address, and what it says stands behind its name.
   - Why: whoever sends such a link chooses where it leads, and that can be a place that only this computer can reach.
+- An address stands at one hub, and never at two. So nobody says yes to an invitation that leads to a map of theirs at another hub than the one where they know it, and that hub gets nothing from them.
+  - Why: it would hear with what they come to this map at the right one.
 - It doesn't know what a map means. It gets the texts, and hands them on.

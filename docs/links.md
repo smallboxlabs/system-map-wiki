@@ -131,7 +131,7 @@ The hub gets `may` and `until` as well, because it has to say no to somebody. Bu
 
 Whoever opens an invitation gets its line and its box from the hub, and no map. So they read who invites them, to what, under which name and with which rights, before they say anything. An invitation can never do more than whoever has made it can at this moment, and it ends when that one goes.
 
-With their yes, their program sends three things: the SHA-256 of the proof that they show from now on, a box that it has made for them from what lay in the one of the invitation, and an answer. It can also take less than the invitation allows, and says that with `may`. In one step the line of the invitation becomes theirs, and the secret in the invitation opens nothing any more. The hub keeps the SHA-256 of its proof. So whoever comes with it later reads that somebody has used it, and knows that they should ask.
+With their yes, their program sends three things: the proof that they show from now on, a box that it has made for them from what lay in the one of the invitation, and an answer. Of the proof the hub keeps only the SHA-256. It wants the proof itself, because others can know that SHA-256 from the list, and would say yes in the place of somebody else. It can also take less than the invitation allows, and says that with `may`. In one step the line of the invitation becomes theirs, and the secret in the invitation opens nothing any more. The hub keeps the SHA-256 of its proof. So whoever comes with it later reads that somebody has used it, and knows that they should ask.
 
 The answer is for whoever looks after the list:
 
@@ -141,7 +141,9 @@ The answer is for whoever looks after the list:
 
 It is locked with the open half of the list, and with a shared secret that is made from the one in the invitation. The additional data has `<address>/<way>/<lock>/answer` behind the first byte. The next program that looks after the list opens it, writes a card for this person, and gives the map a new key. The `proof` in it has to be the one that the hub shows. When their key lies in a browser, the answer says that, too, with `"key": "in a browser"`. When an answer doesn't open, the line goes, and whoever looks after the list reads whom they have to invite again.
 
-**An invitation to a place that is there** gives somebody a new key who has lost theirs. They keep their name and what they have said, and may do what the invitation says. From then on their old key opens nothing. Only whoever looks after the list can make one, and there is none to the place of the owner. **Whoever is on the list already** and says yes with the same key keeps their line, and may do both.
+**An invitation to a place that is there** gives somebody a new key who has lost theirs. They keep their name and what they have said, and may do what the invitation says. From then on their old key opens nothing, and their windows, their connected browsers and the invitations of theirs that nobody has used go with it. Only whoever looks after the list can make one, and there is none to the place of the owner. **Whoever is on the list already** and says yes with the same key keeps their line, and may do both.
+
+**An address stands at one hub.** Somebody can get an invitation from another hub with the address of a map that they know: because they have sent it first, or because they are on its list. Their program doesn't say yes to that one, and shows nothing of theirs there. Otherwise a hub that somebody has made for this would hear the proof with which they come in at the right one.
 
 **The map gets another owner** in three steps. The owner gives a person the 128. That person says yes, with their own proof. Then the owner writes a list on which that line is the owner's, and their own is a person's. The hub takes such a list only when both have said so.
 
@@ -305,7 +307,7 @@ Somebody has one key of their own, 32 bytes, in the file `.system-map-wiki-key.j
 
 | Info | Bytes | What it is |
 |---|---|---|
-| `system-map-wiki: changes maps/6Tn4GkB` | 32 | the proof of whoever sends a map for the first time. Its address is made from it |
+| `system-map-wiki: changes maps/6Tn4GkB` | 32 | the proof of whoever sends a map for the first time. Its address is made from it. It names no hub, so they show it only at their own |
 | `system-map-wiki: opens maps/6Tn4GkB` | 16 | the key of a map from before there were lists, and the secret in its first link |
 | `system-map-wiki: the list` | 16 | its last 7 letters are the short name of their own list |
 
@@ -409,7 +411,7 @@ This is what somebody writes into a line: `{ "way": "…", "kind": "link", "belo
 
 A list can have 200 lines. Somebody who doesn't look after it can let in twenty. A box can have 4,000 letters, a card or an answer 2,000, and a name 400.
 
-**A yes** goes to `/api/maps/<address>/yes`, as a `POST` with the proof of the invitation: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1 }`. It gives `{ "way": "…", "may": 3 }`. With `"may"` in it, somebody takes only that much of what the invitation allows. Whoever the owner wants to give the map to sends one with their own proof, and with nothing in it. A yes can also have a `"guard"` for the place, and with it `"waits"` and `"counts"`.
+**A yes** goes to `/api/maps/<address>/yes`, as a `POST` with the proof of the invitation: `{ "shows": "…", "box": "…", "answer": "…", "lock": 1 }`. `shows` is the proof with which somebody comes from now on. It gives `{ "way": "…", "may": 3 }`. With `"may"` in it, somebody takes only that much of what the invitation allows. Whoever the owner wants to give the map to sends one with their own proof, and with nothing in it. A yes can also have a `"guard"` for the place, and with it `"waits"` and `"counts"`.
 
 **Another key for one's own place** goes to `/api/maps/<address>/keys`, as a `POST` with the proof until now: `{ "proof": "…", "box": "…", "answer": "…", "lock": 1, "guard": "…", "signed": { … } }`. `signed` is needed when the place has a guard. A hub that takes nothing new takes this all the same. At most five of them fit at one place until the next list is written.
 

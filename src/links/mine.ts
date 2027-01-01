@@ -125,14 +125,17 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   const list = ownList(own, hub);
   /** "next" is another spare key that waits. Only a place that is new needs it, and gets it with the same day as all others. */
   const placeAt = async (address: string, itsHub = hub, next?: Waiting): Promise<At> => ({ ...(await itsPlace({ own, signer, next }, itsHub, address)), hears: (news) => hears(address, news) });
-  /** A map of somebody else can stand in another hub than their own ones. What this computer remembers says which one, or their list does. The pass is only for their own. */
+  /** At which hub they know this address. One that was made with their key stands at their own, and a map of somebody else can stand in another one. What this computer remembers says which, or their list does. Null: they don't know it. */
+  async function knownAt(address: string, maps: () => Promise<readonly Kept[]>): Promise<string | null> {
+    if ((await theirs(own, "maps", address.slice(0, SHORT))).address === address) return hub.address;
+    const [copy, kept] = [await copyOf(memory, address), (await maps()).find((m) => m.address === address)];
+    return copy || kept ? copy?.hub || kept?.hub || hub.address : null;
+  }
+  /** The pass is only for their own hub. */
   async function at(address: string): Promise<At> {
-    const isOwn = (await theirs(own, "maps", address.slice(0, SHORT))).address === address;
-    if (isOwn) return placeAt(address);
-    const [copy, kept] = [await copyOf(memory, address), (await list.read()).find((m) => m.address === address)];
-    if (!copy && !kept) throw new Error(`${address} isn't an address of yours.`); // nobody has let them in there
-    const other = copy?.hub || kept?.hub || hub.address;
-    return placeAt(address, other === hub.address ? hub : { address: other });
+    const its = await knownAt(address, () => list.read());
+    if (!its) throw new Error(`${address} isn't an address of yours.`); // nobody has let them in there
+    return placeAt(address, its === hub.address ? hub : { address: its });
   }
   const browsers = browsersOf({ list, hub, memory, at, day });
   /** What stands there for their phone follows what they have done. When that doesn't work now, the next look does it. */
@@ -444,8 +447,11 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
 
     async sayYes(link) {
       const theirHub = link.hub === hub.address ? hub : { address: link.hub };
-      const [{ address }, { called, ...offered }] = [link, await readInvitation(link, theirHub)];
       const { maps, next } = await list.now().catch(() => EMPTY);
+      const known = await knownAt(link.address, async () => maps);
+      const [there, right] = [link.hub, known ?? link.hub].map((its) => new URL(its).host);
+      if (there !== right) throw new Error(`This invitation leads to ${there}, and you know this map at ${right}. A map stands only at one of them, so it wasn't made for yours, and nothing was sent. Ask whoever you have it from.`); // or that hub would hear with what they come in at the right one
+      const [{ address }, { called, ...offered }] = [link, await readInvitation(link, theirHub)];
       const [its, isKnown] = [await placeAt(address, theirHub), maps.some((m) => m.address === address)];
       const onTheirs = (more: Partial<Kept>) => onTheList({ address, name: called, day: day(), as: offered.name, ...more, ...(link.hub !== hub.address && { hub: link.hub }) }).then(() => null, whyIn);
       const why = await onTheirs({}); // first, so they find the map again when the line breaks right after their yes

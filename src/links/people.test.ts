@@ -568,6 +568,36 @@ describe("a map at another hub than their own one", () => {
     expect(own.heard.filter(({ path }) => path.includes(at))).toEqual([]);
     await own.close();
   });
+
+  test("nobody says yes to an invitation from there with the address of a map that they know at the right one, and that hub hears nothing of theirs", async () => {
+    await letIn(ben!, "Ben", CHANGE);
+    await letIn(maria!, "Maria", CHANGE);
+    const stranger = await aHub();
+    const shows = new Set<string>();
+    stranger.before = () => void stranger.heard.forEach(({ headers }) => shows.add(sha256(headers.authorization?.slice(7) ?? "")));
+    /** Whoever looks after the list has made it here, and takes all of it to a hub of their own. */
+    const from = async (name: string) => {
+      const link = linkIn(await invites(anna!.mine, name, READ));
+      stranger.there.set(`maps/${at}`, structuredClone(there()));
+      return { ...link, hub: stranger.address };
+    };
+    const invitation = await from("Somebody");
+    await anna!.mine.giveTo(at, await lineOf("Ben"), "Anna");
+    await ben!.mine.takeIt(at);
+    await anna!.mine.giveTo(at, await lineOf("Ben"), "Anna"); // so she has made this address, and is a person there now
+    expect((await people(anna!.mine)).me.is).toBe("person");
+    await anna!.mine.leave(at); // and here she isn't any more, so nothing but the address says that it was hers
+    for (const who of [anna!, ben!, maria!, somebody(maria!.own)]) {
+      const before = await who.mine.all();
+      await expect(who.mine.sayYes(invitation)).rejects.toThrow(`This invitation leads to ${new URL(stranger.address).host}, and you know this map at ${new URL(hub.address).host}.`);
+      expect(await who.mine.all()).toEqual(before);
+    }
+    for (const own of [anna!, ben!, maria!].map((who) => who.own)) for (const its of [hub, stranger]) expect(shows).not.toContain(sha256((await ownAt(own, its.address, at)).proof));
+    expect(stranger.heard.every(({ method }) => method === "GET")).toBe(true);
+    expect(await ben!.mine.get(at)).toEqual({ ...rooms, number: 1 });
+    await somebody().mine.sayYes(invitation); // whoever doesn't know this map can't tell
+    await stranger.close();
+  });
 });
 
 describe("the hub is wrong, or lies", () => {
