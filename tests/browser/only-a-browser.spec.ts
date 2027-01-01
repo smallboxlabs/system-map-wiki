@@ -3,7 +3,7 @@
 
 import { type Browser, devices, type Page } from "@playwright/test";
 import { fromPaper, newestFrom, ownList } from "../../src/links/index.ts";
-import { office } from "../inside.ts";
+import { itsMapOf, office } from "../inside.ts";
 import { type Computer, fits, keptIn, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong as andHearsNothingWrong, theField } from "./open.ts";
 
@@ -256,6 +256,25 @@ test("locking out goes on by itself when the page was closed in the middle of it
   goesOn();
   await expect(async () => (await phone.clock.fastForward(16_000), await expect(news(phone).first()).toHaveText(LOCKED, { timeout: 500 }))).toPass(GOES_BY); // so nobody has to wait until it looks again
   await expect(phone.locator(".waits")).toHaveCount(0);
+  await phone.context().close();
+});
+
+test("a map that says no to their new key waits for thirty days. Then the page says so, and what helps [system-map: parts/links]", async ({ browser, hub, aComputer, sends }) => {
+  const anna = aComputer();
+  const [first, second] = [await sends(anna), await sends(anna, office(itsMapOf("7Hc3mQkBybTYQUi2Vr2ZRE"), "The canteen"))];
+  const phone = await anew(browser, () => {}); // the browser itself says that somebody doesn't get in
+  await phone.clock.install();
+  for (const short of [first, second]) await saysYes(phone, await invites(anna, short, "Marta"));
+  const line = [...hub.there.entries()].find(([at]) => at.startsWith(`maps/${second}`))![1].ways.find(({ kind }) => kind === "person")!;
+  line.guard = "0".repeat(64); // no spare key fits there any more
+  await open(phone, LOST);
+  await press(phone, "Lock all others out");
+  await expect(phone.locator(".waits")).toContainText('still gets in at "The canteen"');
+  const went = `${LOCKED} For thirty days "The canteen" couldn't be given your new key, and isn't on this page any more. Tell whoever looks after it that they take you off the list, and invite you again.`;
+  await expect(async () => (await phone.clock.fastForward(31 * 24 * 60 * 60 * 1000), await expect(news(phone).first()).toHaveText(went, { timeout: 500 }))).toPass(GOES_BY);
+  await expect(theirMaps(phone)).toHaveText([NAME]);
+  await expect(phone.locator(".waits")).toHaveCount(0);
+  await fits(phone);
   await phone.context().close();
 });
 
