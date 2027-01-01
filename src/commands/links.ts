@@ -4,7 +4,7 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, filledIn, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
+import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, MAY, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { openHere } from "./here.ts";
 import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
@@ -148,6 +148,10 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
     complain(`The hub has taken away what stood at the link to this map, because somebody has reported it, and nothing can stand there any more. Take it back first, and the next one gets a link of its own: npx system-map-wiki take-back ${short(before)}`);
     return false;
   }
+  if (before && stands?.signIn) {
+    complain(`Nothing was sent. ${whatIsWrong(stands, before)}\nAfter that, type this once more.`);
+    return false;
+  }
 
   const there = stands?.number ?? 0;
   if (after !== undefined && after > there) {
@@ -196,11 +200,12 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
 }
 
 /** What somebody reads before they send a map again. "stands" is what the hub has there now. */
-function whatItReplaces(before: Found, { is, number, isBack, isForgotten }: Looked): string {
+function whatItReplaces(before: Found, stands: Looked): string {
+  const { is, number, isBack, isForgotten } = stands;
   const theLast = `What you have sent before isn't there now: ${sentOn(before)}. ${NEVER_CAME}`;
   if (isForgotten) return `${theLast} This computer doesn't know who has a link to it. So this gets a new one, and an older link opens nothing any more. When you have sent it from another computer, send it from there: that one still knows them.`;
   if (is === "nothing") return `${theLast} This goes to the same address, and opens again for everybody who has a link to it.`;
-  if (is === "something else") return `${SAYS(number)[is]} This takes the place of what stands there: ${sentOn({ ...before, ...(number && { number }) })}.`;
+  if (is === "something else") return `${whatIsWrong(stands, before)} This takes the place of what stands there: ${sentOn({ ...before, ...(number && { number }) })}.`;
   return `This takes the place of what ${before.as ? "stands there now" : "you have sent before"}: ${sentOn({ ...before, ...(before.as && number && { number }) })}. Everybody who has a link to it sees this version from then on.${isBack ? ` ${CAME_BACK}` : ""}`;
 }
 
@@ -270,12 +275,13 @@ export const NOTHING_YET = "Nobody has sent a map from this computer yet. To do 
 const NEVER_CAME = "Either it never arrived, or nobody has opened it for two years, or the hub has lost it.";
 const CAME_BACK = "The hub had lost your last version, and it stands there again now, with all its links.";
 /** "number" is the one that the hub says, and an older hub says none. */
-const SAYS = (number: number | null) => ({
+const SAYS = ({ number, signIn }: Pick<Looked, "number" | "signIn">, one: Pick<Kept, "address">) => ({
   "as sent": "",
   "something else": number === null ? "What stands there isn't what you have sent last. Perhaps your last version didn't arrive, so send it again." : "What stands there is older than what you have sent last, so the hub has lost something. Send the map again, and look at its links then: one that you have ended can be good again.",
   nothing: `It isn't there now. ${NEVER_CAME} Send it again, or take it back, and it goes from this list.`,
   "taken away": "The hub has taken it away, because somebody has reported it. Take it back, and it goes from this list.",
   "no way in": "You don't get in there any more. Somebody has taken you off its list, or the map was taken back.",
+  "asks for login": `It asks for the login of a company. Open it in your browser, and sign in at ${signIn} there. That counts for twelve hours: npx system-map-wiki links ${short(one)} --open`,
 });
 /** What is new on the list of a map: who has said yes, who has gone, and who takes it. Whoever asks says it, because it is heard only once. */
 export function newsOf({ heard }: Around, one: Pick<Kept, "address">): string[] {
@@ -307,7 +313,7 @@ export function whatTheyKnow(knew: readonly string[], one: Pick<Kept, "address">
 }
 
 /** What is wrong with a map as it stands there, or nothing. */
-export const whatIsWrong = ({ is, number, isBack }: Looked): string => (isBack ? CAME_BACK : SAYS(number)[is]);
+export const whatIsWrong = (stands: Looked, one: Pick<Kept, "address">): string => (stands.isBack ? CAME_BACK : SAYS(stands, one)[stands.is]);
 
 const talkOf = (asked: Asked | null) => (asked?.questions || asked?.fresh ? `${some(asked.questions, "question")} ${asked.questions === 1 ? "is" : "are"} open there.${asked.fresh ? ` ${some(asked.fresh, "thing")} ${asked.fresh === 1 ? "is" : "are"} new since you have opened it last.` : ""}` : "");
 
@@ -335,7 +341,7 @@ export async function links(files: Files | null, around: Around): Promise<boolea
   }
   const [stands, itsOwn] = [await me.look(all), await files?.address()];
   const next = theNext(stands);
-  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, `${whatIsWrong(stands.get(m.address)!)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
+  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, `${whatIsWrong(stands.get(m.address)!, m)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
   const first = short(all[0]!);
   const theName = all.length > 1 ? "the short name of each" : "its short name";
   const group = (these: readonly Found[], says: string) => (these.length ? [`${says} ${some(these.length, "map")}${these.length > 1 ? ", the last one first" : ""}:\n\n${linesOf(these).join("\n")}`] : []);
@@ -351,7 +357,7 @@ export async function linksForAProgram(around: Around): Promise<boolean> {
   const stands = await me?.look(all);
   const its = (m: Kept) => stands!.get(m.address)!;
   const talk = (asked: Asked | null) => asked && { questions: asked.questions, new: asked.fresh };
-  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m)), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: m.number ?? its(m).number, wrong: whatIsWrong(its(m), m), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : its(m).signIn ? MAY.read : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
   return true;
 }
 
@@ -365,12 +371,12 @@ export async function oneThatOpens(around: Around, name: string): Promise<{ me: 
   const one = await oneOf(me, await me.all(), name);
   const stands = (await me.look([one])).get(one.address)!;
   const called = one.name ? `"${one.name}"` : "";
-  const wrong = whatIsWrong(stands);
+  const wrong = whatIsWrong(stands, one);
   if (stands.is === "nothing" || stands.is === "taken away" || stands.is === "no way in") {
     around.complain(`${called || "The map"} can't be opened. ${wrong}`);
     return null;
   }
-  return { me, one, called, but: wrong && ` ${wrong}`, stands, canAsk: stands.asked !== null };
+  return { me, one, called, but: wrong && ` ${wrong}`, stands, canAsk: stands.asked !== null || stands.signIn !== undefined };
 }
 
 /** Without a name it is the map of this project. */

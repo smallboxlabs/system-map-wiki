@@ -135,7 +135,7 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, even
     const link = linkIn(await works(nowhere(), ["people", short, "--invite", "-", "--from", "Anna", "--may", "ask, change, links"], { ...anna!, pastes: "Marta" }));
     const says = await works(nowhere(), ["people", short, "--json"], anna!);
     expect(JSON.parse(says)).toEqual({
-      short, name: NAME, me: { is: "owner", name: "", can: ["read", "ask", "change", "links", "invite", "take back", "people"] }, isAll: true, from: "Anna", news: [],
+      short, name: NAME, login: null, me: { is: "owner", name: "", can: ["read", "ask", "change", "links", "invite", "take back", "people"] }, isAll: true, from: "Anna", news: [],
       people: [
         { id: expect.any(String), name: "", is: "owner", isMe: true, can: expect.any(Array), says: expect.any(String), day: expect.any(String), until: null, questions: 0, isInABrowser: false, takesIt: null },
         { id: expect.any(String), name: "Marta", is: "invitation", isMe: false, can: ["read", "ask", "change", "links"], says: "can read it, ask and answer, change it and make links to it", day: "2026-12-31", until: dayIn(7), questions: 0, isInABrowser: false, takesIt: null },

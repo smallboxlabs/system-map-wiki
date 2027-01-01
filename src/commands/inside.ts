@@ -29,7 +29,7 @@ async function boxesIn(files: Files, { complain }: Around, said: string | undefi
 /* ---------- which boxes do, and who can look inside ---------- */
 
 /** "mine" is there when they have a place at that map. "name" and "number" say what stands there now, and are empty when nobody here can tell. "link" is what everybody can do with the one in the box. */
-type State = { box: Box; mine: Found | null; name: string; number: number | null; link: "to read" | "to ask" | "ended" | null };
+type State = { box: Box; mine: Found | null; name: string; number: number | null; link: "to read" | "to ask" | "asks for login" | "ended" | null };
 
 async function statesOf(files: Files, around: Around, boxes: readonly Box[]): Promise<{ here: { short: string; number: number } | null; states: State[] }> {
   const me = await whoSends(around);
@@ -47,7 +47,7 @@ async function statesOf(files: Files, around: Around, boxes: readonly Box[]): Pr
     const link = sent && linkInside(sent.inside, { box: box.page, at: box.itsMap.at }, hubOf(one!));
     const opened = link && (await openLink(link));
     const its = opened && !("cannot" in opened) ? opened : null;
-    states.push({ box, mine, name: mine?.name || (its ? nameIt(its.sent) : ""), number: (mine && looked.get(mine.address)!.number) ?? its?.sent.number ?? null, link: its ? (its.canAsk ? "to ask" : "to read") : link ? "ended" : null });
+    states.push({ box, mine, name: mine?.name || (its ? nameIt(its.sent) : ""), number: (mine && looked.get(mine.address)!.number) ?? its?.sent.number ?? null, link: its ? (its.canAsk ? "to ask" : "to read") : opened && "signIn" in opened ? "asks for login" : link ? "ended" : null });
   }
   return { here: number === null ? null : { short: short({ address }), number }, states };
 }
@@ -55,6 +55,7 @@ async function statesOf(files: Files, around: Around, boxes: readonly Box[]): Pr
 const WHO = {
   "to read": "Everybody who can open this map can look inside and read.",
   "to ask": "Everybody who can open this map can look inside, read, and ask and answer there.",
+  "asks for login": "That map asks for the login of a company. Everybody who can open this map can look inside when they have signed in there.",
   ended: "The link in this box opens nothing any more, so only whoever has a place at that map can look inside.",
 };
 
@@ -107,12 +108,16 @@ export async function wayInto({ page, itsMap: { at } }: Box, me: Them | null, ou
   const one = withOwn ? (await me?.all())?.find((m) => `${m.hub || me!.hub.address}/${m.address}` === at) : undefined;
   const stands = one && (await me!.look([one])).get(one.address)!;
   const { hub } = whereItStands(at);
-  if (stands?.is === "as sent" || stands?.is === "something else")
+  if (stands && ["as sent", "something else", "asks for login"].includes(stands.is))
     return { hub, address: async () => (await me!.linkToOpen(one!.address)).link, sent: () => me!.get(one!.address), asked: async () => (stands.asked ? me!.questionsAt(one!.address) : null) };
   const link = outer && linkInside(outer.inside, { box: page, at }, outer.hub);
   const opened = link && (await openLink(link));
-  if (!opened) return { cannot: stands ? `"${one!.name}" can't be opened. ${whatIsWrong(stands)}` : withOwn ? NO_PLACE : NO_LINK };
-  if ("cannot" in opened) return { cannot: opened.cannot === NOTHING_HERE ? HAS_ENDED : opened.cannot };
+  if (!opened) return { cannot: stands ? `"${one!.name}" can't be opened. ${whatIsWrong(stands, one!)}` : withOwn ? NO_PLACE : NO_LINK };
+  if ("cannot" in opened) {
+    const cannot = opened.cannot === NOTHING_HERE ? HAS_ENDED : opened.cannot;
+    const none = () => Promise.reject(new Error(cannot)); // in a browser somebody can sign in there, and nowhere else
+    return opened.signIn ? { hub, address: async () => linkTo(link), sent: none, asked: none } : { cannot };
+  }
   return { hub, address: async () => linkTo(link), sent: async () => opened.sent, asked: async () => (opened.canAsk ? atTheLink(link) : null) };
 }
 

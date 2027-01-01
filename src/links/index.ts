@@ -2,7 +2,7 @@
 
 export { getReady, goOn, isGoodHere, isOnPaper, type KeysHere, letItWait, type Moved, newestFrom, nextFrom, whereItWaits, whyItIsOver } from "./another-key.ts";
 export { codeToScan } from "./code-to-scan.ts";
-export type { Asked, Hub } from "./hub.ts";
+export { AsksForLogin, type Asked, type Hub, type Login } from "./hub.ts";
 export { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere, whenOver } from "./in-a-browser.ts";
 export { NOTHING_HERE } from "./hub.ts";
 export { amongYourMaps, goAlong, type Inside, type Leads, linkInside, wantedThere, whereItStands } from "./inside.ts";
@@ -10,6 +10,7 @@ export { forgetIts, lookAtEach, myMaps } from "./its-list.ts";
 export { type Hidden, isInvitation, SHORT } from "./keys.ts";
 export { HUB, hubOfPage, isAddress, type Link, linkTo, linkToConnect, linkToSayYes, NO_KEY, readLink, toConnect } from "./link.ts";
 export { markOf, type No } from "./lock.ts";
+export { comesBackTo, type OnTheWay, signIn, wayToSignIn, whatItSaid } from "./login.ts";
 export { type Found, type Gone, type Looked, type Mine, type OneLink, type People, type Stands, type Went, whatIsMine } from "./mine.ts";
 export { aMeeting, aNewBrowser, type Comes, isStillThere, type Meeting, nobodyWaits, whatItIs, whoHasCome } from "./meeting.ts";
 export { dayOn, hasCome, type Memory, type News } from "./one-map.ts";

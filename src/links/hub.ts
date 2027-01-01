@@ -1,6 +1,6 @@
 // How somebody talks to the hub. It keeps locked packets at addresses, and for each map the list of who gets in. What it says no with is said on.
 
-import type { Guards, Kind } from "./keys.ts";
+import { type Guards, type Kind, SHORT } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { LARGER, MOST_BYTES, utf8, versionOf } from "./lock.ts";
 import type { Card } from "./packets.ts";
@@ -12,6 +12,8 @@ export type Hub = {
   pass?: string | undefined;
   /** Where somebody asks it, when that is elsewhere. The page with all maps of somebody stands at another address of the same hub, and a page may ask only where it comes from. */
   door?: string | undefined;
+  /** With a link to a map that asks for a login, a sign-in counts for one browser. This is what that one shows, made by chance for this map alone. */
+  browser?: string | undefined;
 };
 
 /** A map stands in the hub for two years after somebody has opened it last. The list of what somebody has sent stays longer. What people ask at a map stands at its address, too. */
@@ -56,7 +58,7 @@ type Asks = { proof?: string | undefined; body?: Uint8Array<ArrayBuffer> | strin
 async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, kind, address }: Place, { proof, body, headers }: Asks = {}, more = ""): Promise<Response> {
   const init: RequestInit = {
     method,
-    headers: { ...headers, ...(proof && { Authorization: `Bearer ${proof}` }), ...(proof && hub.pass && { "Hub-Pass": hub.pass }), ...(body !== undefined && { "Content-Type": typeof body === "string" ? "application/json" : LOCKED }) },
+    headers: { ...headers, ...(proof && { Authorization: `Bearer ${proof}` }), ...(proof && hub.pass && { "Hub-Pass": hub.pass }), ...(proof && hub.browser && { "Hub-Browser": hub.browser }), ...(body !== undefined && { "Content-Type": typeof body === "string" ? "application/json" : LOCKED }) },
     ...(body !== undefined && { body }),
     cache: "no-store",
     credentials: "omit",
@@ -93,8 +95,23 @@ async function upTo(most: number, answer: Response): Promise<Uint8Array<ArrayBuf
 /** What stood there was taken away by whoever keeps the hub, and nothing can stand there any more. It says why. */
 export class TakenAway extends Error {}
 
+const A_SERVER = /^[\w.-]{1,255}(?::\d{1,5})?$/;
+/** Where somebody has to sign in first, when the hub says that with its no. */
+const loginIn = ({ status, headers }: Response): string | null => (status === 401 && A_SERVER.test(headers.get("hub-sign-in") ?? "") ? headers.get("hub-sign-in") : null);
+
+/** The map asks for the login of a company, and whoever comes hasn't signed in there, or it was more than twelve hours ago. "signIn" is the server where somebody does that. Only a browser can. */
+export class AsksForLogin extends Error {
+  readonly signIn: string;
+  constructor(signIn: string, address: string) {
+    super(`This map asks for the login of a company, and you haven't signed in there in the last twelve hours. This opens the map in your browser, and there you sign in at ${signIn}: npx system-map-wiki links ${address.slice(0, SHORT)} --open\nAfter that, do this here once more.`);
+    this.signIn = signIn;
+  }
+}
+
 /** Why the hub says no: in its own words, on one line, and behind its name. Something else can answer in its place, such as a page that wants somebody to sign in to a network. */
-async function whyNot(answer: Response, { hub }: Place): Promise<Error> {
+async function whyNot(answer: Response, { hub, address }: Place): Promise<Error> {
+  const signIn = loginIn(answer);
+  if (signIn) return new AsksForLogin(signIn, address);
   const { cannot: why } = await jsonIn(answer, 10_000);
   if (typeof why !== "string") return new Error(answer.status === 429 ? TOO_MUCH : SOMETHING_ELSE(answer.status));
   const letters = [...why.replace(/[\s\p{C}]+/gu, " ").trim()];
@@ -152,8 +169,8 @@ export async function whatStandsAt(place: Place, proof?: string): Promise<There 
 
 /** How many questions are open at a map, and how much has come since whoever has sent it has looked. */
 export type Asked = { questions: number; fresh: number };
-/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, "changes" goes up with every change of the map or of its list, and "may" is what they may do there. "isDue": the map needs a new key. "waits" is the guard of another spare key at their place, and the first day on which it counts. */
-export type Seen = { version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null; waits: { guard: string; counts: number } | null };
+/** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, "changes" goes up with every change of the map or of its list, and "may" is what they may do there. "isDue": the map needs a new key. "waits" is the guard of another spare key at their place, and the first day on which it counts. "signIn": the map asks for a login, and they haven't signed in there. Then the hub says nothing of it but "waits". */
+export type Seen = { signIn: string | null; version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null; waits: { guard: string; counts: number } | null };
 const waitsIn = (headers: Headers): Seen["waits"] => {
   const [, counts, guard] = /^(\d{1,9}) ([0-9a-f]{64})$/.exec(headers.get("hub-waits") ?? "") ?? [];
   return guard ? { guard, counts: Number(counts) } : null;
@@ -163,8 +180,8 @@ const waitsIn = (headers: Headers): Seen["waits"] => {
 export async function lookAt(place: Place, proof: string): Promise<Seen | { version: null; isTaken: boolean }> {
   const answer = await ask("HEAD", place, { proof });
   const { headers } = answer;
-  const [questions, fresh] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new")];
-  if (answer.ok) return { version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 }, waits: waitsIn(headers) };
+  const [questions, fresh, signIn] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new"), loginIn(answer)];
+  if (answer.ok || signIn) return { signIn, version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 }, waits: waitsIn(headers) };
   if (answer.status === 404 || answer.status === 410) return { version: null, isTaken: answer.status === 410 };
   throw new Error(answer.status === 429 ? TOO_MUCH : SILENT);
 }
@@ -206,10 +223,21 @@ export type Line = Partial<Guards> & { way: string; kind: Card["kind"]; belongs:
  * have left with every other key since, one after the other. "takes": they want to be the owner.
  */
 export type Listed = Line & { questions: number; nameLock: number | null; answer: string | null; used: { way: string; by: string; card: string } | null; moved?: string[]; takes: boolean };
-/** What somebody gets of the list who doesn't look after it: their own line, and what they have made. */
-export type PartOfIt = { version: string; number: number; lock: number; ways: Listed[] };
-/** The whole list. "changes" is 0 for a map that has none yet. "locks" are the numbers of the keys that something is still locked with. */
-export type OnTheList = PartOfIt & { changes: number; isDue: boolean; locks: number[] };
+/** The login of a company that a map asks for: where it stands, what our page is called there, and what it has to say about somebody, besides that it knows them. Nothing of it is secret. "code" and "id_token" are the two ways in which a login can answer a page. */
+export type Login = { issuer: string; client: string; scope: string; type: "code" | "id_token"; only: Record<string, string> };
+/** Null: none. Nothing: this version can't tell, and then it doesn't change it either. */
+export function aLogin(x: unknown): Login | null | undefined {
+  if (x === null) return null;
+  const { issuer, client, scope, type, only } = (x ?? {}) as Record<string, unknown>;
+  const claims = typeof only === "object" && only !== null ? Object.values(only) : [null];
+  if (![issuer, client, scope, ...claims].every((its) => typeof its === "string") || (type !== "code" && type !== "id_token") || !URL.canParse(issuer as string)) return undefined;
+  return { issuer, client, scope, type, only } as Login;
+}
+
+/** What somebody gets of the list who doesn't look after it: their own line, and what they have made. With "signIn" they have to sign in there first, and until then it is only what belongs to themselves. */
+export type PartOfIt = { version: string; number: number; lock: number; ways: Listed[]; signIn?: string };
+/** The whole list. "changes" is 0 for a map that has none yet. "locks" are the numbers of the keys that something is still locked with, and "login" is the one that the map asks for. */
+export type OnTheList = Omit<PartOfIt, "signIn"> & { changes: number; isDue: boolean; locks: number[]; login: ReturnType<typeof aLogin> };
 
 const MOST_ON_A_LIST = 2_000_000;
 
@@ -222,10 +250,11 @@ export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList 
   if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
   const changes = /^(?:W\/)?"(\d{1,9})"$/.exec(answer.headers.get("etag") ?? "")?.[1];
-  const { version, number, lock, isDue, ways, locks } = await jsonIn(answer, MOST_ON_A_LIST);
+  const { version, number, lock, isDue, ways, locks, login, signIn } = await jsonIn(answer, MOST_ON_A_LIST);
   if (typeof version !== "string" || typeof number !== "number" || typeof lock !== "number" || !Array.isArray(ways) || (changes !== undefined) !== Array.isArray(locks)) throw new Error(SOMETHING_ELSE(answer.status));
-  const its: PartOfIt = { version, number, lock, ways: (ways as unknown[]).flatMap(aLine) };
-  return changes === undefined ? its : { ...its, changes: Number(changes), isDue: isDue === true, locks: (locks as unknown[]).filter((n): n is number => typeof n === "number") };
+  const its = { version, number, lock, ways: (ways as unknown[]).flatMap(aLine) };
+  if (changes === undefined) return { ...its, ...(typeof signIn === "string" && A_SERVER.test(signIn) && { signIn }) };
+  return { ...its, changes: Number(changes), isDue: isDue === true, login: aLogin(login), locks: (locks as unknown[]).filter((n): n is number => typeof n === "number") };
 }
 
 function aLine(x: unknown): Listed[] {
@@ -247,8 +276,8 @@ function aLine(x: unknown): Listed[] {
   }];
 }
 
-/** A map with everybody who gets in, and the key that it is locked with from now on. */
-export type Whole = { number: number; lock: number; locked: Uint8Array<ArrayBuffer>; ways: Line[] };
+/** A map with everybody who gets in, and the key that it is locked with from now on. Without a "login" the one stays that the map asks for, and null takes it away. */
+export type Whole = { number: number; lock: number; locked: Uint8Array<ArrayBuffer>; ways: Line[]; login?: Login | null | undefined };
 /** "instead" is the state that somebody has read, and null when nothing may stand there yet. "signed" is there when the map gets another owner. "no lists": this is an older hub. */
 export async function putWhole(place: Place, proof: string, { locked, ...its }: Whole & { signed?: Signed | undefined }, instead: number | null): Promise<"written" | "newer" | "no lists"> {
   const answer = await ask("PUT", place, { proof, body: JSON.stringify({ ...its, locked: inBase64(locked) }), headers: instead === null ? { "If-None-Match": "*" } : { "If-Match": `"${instead}"` } }, "/ways");
@@ -267,15 +296,15 @@ export async function endWay(place: Place, proof: string, way: string, withQuest
 
 /* ---------- saying yes ---------- */
 
-/** What an invitation offers: its line, and what somebody would be able to do with it right now. Null: it opens nothing any more. When somebody has said yes to it already, it says so. */
-export async function whatIsOffered(place: Place, proof: string): Promise<{ lock: number; gets: number; line: Listed } | null> {
+/** What an invitation offers: its line, and what somebody would be able to do with it right now. "signIn": the map asks for a login, and this is where. Null: it opens nothing any more. When somebody has said yes to it already, it says so. */
+export async function whatIsOffered(place: Place, proof: string): Promise<{ lock: number; gets: number; line: Listed; signIn: string | null } | null> {
   const answer = await ask("GET", place, { proof }, "/ways");
   if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
-  const { lock, gets, ways } = await jsonIn(answer, MOST_ON_A_LIST);
+  const { lock, gets, ways, signIn } = await jsonIn(answer, MOST_ON_A_LIST);
   const [line] = Array.isArray(ways) ? (ways as unknown[]).flatMap(aLine) : [];
   if (typeof lock !== "number" || typeof gets !== "number" || !line) throw new Error(SOMETHING_ELSE(answer.status));
-  return { lock, gets, line };
+  return { lock, gets, line, signIn: typeof signIn === "string" && A_SERVER.test(signIn) ? signIn : null };
 }
 
 /** Says yes to an invitation, with the proof of that one. "yes" has the hash of what somebody shows from now on, and in "may" the most that they want to do there. It gives their line, and what they may do. Null: the map has another key by now. */
@@ -305,6 +334,28 @@ export async function putGuard(place: Place, proof: string, guard: string | null
 /** Whoever the owner wants to give the map to says that they take it. */
 export async function sayThatTheyTakeIt(place: Place, proof: string): Promise<void> {
   const answer = await ask("POST", place, { proof }, "/yes");
+  if (!answer.ok) throw await whyNot(answer, place);
+}
+
+/* ---------- the login of a company ---------- */
+
+/** What somebody needs who goes to sign in. "nonce" is good for an hour or two, and only for whoever shows this proof. */
+export type WhereToSignIn = { signIn: string; issuer: string; authorize: string; token: string; client: string; scope: string; type: Login["type"]; mode: "fragment" | "query"; nonce: string };
+const WORDS = ["signIn", "issuer", "authorize", "token", "client", "scope", "nonce"];
+
+/** Null: nobody comes in with this any more, or the map asks for no login by now. */
+export async function whereToSignIn(place: Place, proof: string): Promise<WhereToSignIn | null> {
+  const answer = await ask("GET", place, { proof }, "/login");
+  if (answer.status === 404) return null;
+  if (!answer.ok) throw await whyNot(answer, place);
+  const its = await jsonIn(answer, 10_000);
+  if (!WORDS.every((word) => typeof its[word] === "string") || ![its["authorize"], its["token"]].every((one) => URL.canParse(one as string) && /^https?:$/.test(new URL(one as string).protocol))) throw new Error(SOMETHING_ELSE(answer.status));
+  return { ...(its as Omit<WhereToSignIn, "type" | "mode">), type: its["type"] === "id_token" ? "id_token" : "code", mode: its["mode"] === "query" ? "query" : "fragment" };
+}
+
+/** Gives the hub what the login has said about somebody. It checks that, and throws it away. */
+export async function giveToken(place: Place, proof: string, token: string): Promise<void> {
+  const answer = await ask("POST", place, { proof, body: JSON.stringify({ token }) }, "/login");
   if (!answer.ok) throw await whyNot(answer, place);
 }
 

@@ -15,7 +15,7 @@ import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLi
 import { fetchMap, fetchTheirs, leftUnsaid, link, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { lookAtThePictures } from "./look.ts";
 import { me, openMine } from "./me.ts";
-import { changeOne, copyInvitation, endPerson, giveOne, inviteAgain, inviteOne, leaveOne, peopleForAProgram, sayYes, showPeople, takeOne } from "./people.ts";
+import { askForLogin, askForNone, changeOne, copyInvitation, endPerson, giveOne, inviteAgain, inviteOne, leaveOne, peopleForAProgram, sayYes, showPeople, takeOne } from "./people.ts";
 import { questions, THE_VERSION, WHAT_A_FILE_SAYS } from "./questions.ts";
 import { save, saveWhatIsSent } from "./save.ts";
 
@@ -74,6 +74,9 @@ else can use there. "people <short name>" shows who is on it and what each of th
   --again "Marta"                they have lost their key, so this is an invitation to their own place. The old key opens nothing there afterwards
   --give-to "Marta"              offers them the map. They say that they take it with --take, and then you say this once more. You stay on the list
   --leave                        takes yourself off the list of somebody else's map
+  --company-login <address>      from now on nobody gets in who hasn't signed in at the login of your company, too, with a link or from the list.
+                                 --client <number> says what our page is called there, and --only hd=example.com what that login has to say about
+                                 somebody. What to do there first, step by step, stands in docs/company-login.md. --no-company-login ends it again
 
 A box can have a map of its own, which somebody else keeps. Then its page says at which address that one stands, and whoever has a place there opens it from
 their own maps. A link to it can lie in the box, too, and then everybody can look inside who can open your map:
@@ -283,6 +286,8 @@ async function onAList(told: Around, name: string, options: Options): Promise<bo
   if (options["give-to"] !== undefined) return giveOne(told, name, options["give-to"], { from, isYes });
   if (options.take) return takeOne(told, name, isYes);
   if (options.leave) return leaveOne(told, name, isYes);
+  if (options["company-login"] !== undefined) return askForLogin(told, name, { issuer: options["company-login"], client: options.client, only: options.only }, isYes);
+  if (options["no-company-login"]) return askForNone(told, name, isYes);
   if (options.copy) return copyInvitation(told, name, options.called ?? "");
   return options.json ? peopleForAProgram(told, name) : showPeople(told, name);
 }
@@ -297,6 +302,7 @@ const OPTIONS = {
   new: { type: "string" }, until: { type: "string" }, end: { type: "string" }, "with-questions": { type: "boolean" }, "at-the-link": { type: "boolean" }, of: { type: "string" },
   after: { type: "string" }, invite: { type: "string" }, again: { type: "string" }, change: { type: "string" }, may: { type: "string" }, from: { type: "string" }, "give-to": { type: "string" }, take: { type: "boolean" }, leave: { type: "boolean" },
   "to-read": { type: "boolean" }, "with-a-link": { type: "boolean" }, "without-a-link": { type: "boolean" }, codex: { type: "boolean" },
+  "company-login": { type: "string" }, client: { type: "string" }, only: { type: "string" }, "no-company-login": { type: "boolean" },
 } as const;
 type Options = { [Name in keyof typeof OPTIONS]?: (typeof OPTIONS)[Name]["type"] extends "string" ? string : boolean };
 type Typed = { word: string; behind: string[]; options: Options };
@@ -312,7 +318,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
   link: { words: [0, 1], options: ["yes", "look", "with-answers", "without-questions", "to-try", "instead-of", "hub", "after"] },
   links: { words: [0, 1000], options: ["open", "copy", "called", "json", "to-ask", "new", "until", "end", "with-questions", "yes"] },
   me: { options: ["hub", "open"] },
-  people: { words: [1, 1], options: ["json", "invite", "again", "change", "may", "from", "copy", "called", "end", "with-questions", "give-to", "take", "leave", "yes"] },
+  people: { words: [1, 1], options: ["json", "invite", "again", "change", "may", "from", "copy", "called", "end", "with-questions", "give-to", "take", "leave", "company-login", "client", "only", "no-company-login", "yes"] },
   inside: { words: [0, 2], options: ["json", "to-read", "to-ask", "with-a-link", "without-a-link", "yes"] },
   "take-back": { words: [0, 1000], options: ["yes"] },
   fetch: { words: [0, 1], options: ["yes"] },
@@ -322,7 +328,7 @@ const KNOWN: Record<string, { words?: [number, number]; options?: (keyof Options
 /** What can stand together behind "links <short name>", each of these alone or with some of the others. */
 const TOGETHER: (keyof Options)[][] = [["json"], ["open"], ["copy", "to-ask"], ["copy", "called"], ["new", "to-ask", "until", "copy"], ["end", "with-questions", "yes"]];
 /** The same behind "people <short name>". */
-const TOGETHER_THERE: (keyof Options)[][] = [["json"], ["invite", "may", "from", "copy"], ["again", "may", "from", "copy"], ["change", "may", "yes"], ["end", "with-questions", "yes"], ["give-to", "from", "yes"], ["take", "yes"], ["leave", "yes"], ["copy", "called"]];
+const TOGETHER_THERE: (keyof Options)[][] = [["json"], ["invite", "may", "from", "copy"], ["again", "may", "from", "copy"], ["change", "may", "yes"], ["end", "with-questions", "yes"], ["give-to", "from", "yes"], ["take", "yes"], ["leave", "yes"], ["company-login", "client", "only", "yes"], ["no-company-login", "yes"], ["copy", "called"]];
 /** And behind "inside <box>". */
 const TOGETHER_IN: (keyof Options)[][] = [["json"], ["to-read", "yes"], ["to-ask", "yes"], ["with-a-link", "yes"], ["without-a-link", "yes"]];
 const goTogether = (all: readonly (keyof Options)[][], said: readonly (keyof Options)[]) => all.some((these) => said.includes(these[0]!) && said.every((option) => these.includes(option)));

@@ -7,7 +7,7 @@ import { type Files, linkFileIn, ticketsFileIn } from "../files/index.ts";
 import { type AtTheLink, atTheLink, isAddress, isKey, markOf, MAY, newKey, openLink, readLink, type Sent, SHORT } from "../links/index.ts";
 import { moments } from "../server/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
-import { FEWEST, NOTHING_YET, ofThisProject, oneOf, short, whoSends } from "./links.ts";
+import { FEWEST, NOTHING_YET, ofThisProject, oneOf, short, whatIsWrong, whoSends } from "./links.ts";
 import { type ToDo, wasDone, whatToDo } from "./questions.ts";
 
 export type Which = {
@@ -118,6 +118,7 @@ async function whichMap(files: Files | null, around: Around, of: string | undefi
   const one = of === undefined ? await ofThisProject(files, me, all) : await oneOf(me, all, of);
   if (!one) throw new Error("The map of this folder has no link, so nobody can ask at one. All that you have sent: npx system-map-wiki links");
   const stands = (await me.look([one])).get(one.address)!;
+  if (stands.signIn) throw new Error(`${whatIsWrong(stands, one)}\nAfter that, type this once more.`);
   if (!stands.asked) throw new Error(one.as !== undefined ? `You can read this map, but not ask at it. Whoever looks after its list can allow it.` : `Nobody can ask at this map yet, because it has no link to ask. To get one: npx system-map-wiki links ${short(one)} --to-ask`);
   const canDelete = one.as === undefined || ((stands.may ?? 0) & MAY.clear) !== 0;
   return { address: one.address, link: one.as === undefined ? YOURS : ON_ITS_LIST(one.as, canDelete), canDelete, how, there: await me.questionsAt(one.address), sent: await me.get(one.address) };

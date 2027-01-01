@@ -1,7 +1,7 @@
 // The people on the list of a map: who lets in whom, what each of them may do, who goes, and to whom the map belongs. Whoever looks after the list writes it, and
 // everybody else can only add something and end what is theirs.
 
-import { type Hub, sayYes, whatIsOffered, whoGetsIn } from "./hub.ts";
+import { type Hub, type Login, sayYes, whatIsOffered, whoGetsIn } from "./hub.ts";
 import { madeOf, ownAt } from "./keys.ts";
 import { byChance, fromBase64, OWN } from "./letters.ts";
 import type { Link } from "./link.ts";
@@ -109,43 +109,51 @@ export async function giveTo(at: At, memory: Memory, way: string, name: string, 
       if (one.way === way && one.kind === "person") return { ...one, kind: "owner", may: ALL, until: null };
       return one.kind === "owner" ? { ...one, kind: "person", name, may: ALL & ~MAY.own } : one;
     });
-  }, signed);
+  }, { signs: signed });
   return is;
 }
 
+/** From now on everybody but the owner also has to sign in there before the map opens, and with null nobody has to. Null: this hub knows no lists. */
+export const askForLogin = (at: At, memory: Memory, login: Login | null): Promise<State | null> =>
+  changeList(at, memory, ({ me, ways }) => {
+    if (me.kind !== "owner") throw new Error("Only whoever the map belongs to can say for which login it asks.");
+    return ways;
+  }, { login });
+
 /* ---------- with an invitation in one's hands ---------- */
 
-/** What an invitation says. "may" is what somebody will be able to do, and "isTheirPlace" says that they are on the list already, and get a new key for their place. */
-export type Invitation = { called: string; from: string; name: string; may: number; until: number | null; isTheirPlace: boolean };
+/** What an invitation says. "may" is what somebody will be able to do, and "isTheirPlace" says that they are on the list already, and get a new key for their place. "signIn": the map asks for the login of a company, and this is the server where they sign in. */
+export type Invitation = { called: string; from: string; name: string; may: number; until: number | null; isTheirPlace: boolean; signIn: string | null };
 
 /** The same for people. Whoever shows it cleans the three names first, because somebody else has typed them. */
-export function invitationInWords({ called, from, name, may, isTheirPlace }: Invitation): string {
+export function invitationInWords({ called, from, name, may, isTheirPlace, signIn }: Invitation): string {
   const [last, ...others] = whatTheyCan(may).toReversed();
   const can = `can ${others.length ? `${others.toReversed().join(", ")} and ` : ""}${last}`;
-  return isTheirPlace
+  const login = signIn ? ` The map also asks for the login of a company. So before it opens, you sign in at ${signIn}, in a browser.` : "";
+  return (isTheirPlace
     ? `${from} gives you a new key for your place at the map "${called}". You stand there as "${name}", and ${can}. Your old key opens nothing there from then on.`
-    : `${from} invites you to the map "${called}", as "${name}". Then you ${can}, and nobody else there can use that name.`;
+    : `${from} invites you to the map "${called}", as "${name}". Then you ${can}, and nobody else there can use that name.`) + login;
 }
 
 const OPENS_NOTHING = "This invitation opens nothing any more. It was good for a week, or whoever has sent it has taken it back, or has gone themselves. Ask them for a new one.";
 const CANNOT_LET_IN = "Whoever has sent you this invitation can't let anybody in at this map any more. Ask somebody else there.";
 const MOST_TRIES = 5;
 
-async function offered({ address, secret }: Link, hub: Hub): Promise<{ proof: string; lock: number; gets: number; way: string; place: string | null; until: number | null; box: Box }> {
+async function offered({ address, secret }: Link, hub: Hub): Promise<{ proof: string; lock: number; gets: number; way: string; place: string | null; until: number | null; signIn: string | null; box: Box }> {
   const { proof, opens } = await madeOf(secret);
   const its = await whatIsOffered({ hub, kind: "maps", address }, proof);
   if (!its) throw new Error(OPENS_NOTHING);
-  const { lock, gets, line } = its;
+  const { lock, gets, line, signIn } = its;
   const box = await openBox(address, line.way, lock, fromBase64(line.box), opens);
   if (!box?.letter || !box.half) throw new Error(NO_MAP);
   if (!gets) throw new Error(CANNOT_LET_IN);
-  return { proof, lock, gets, way: line.way, place: line.place ?? null, until: line.until, box };
+  return { proof, lock, gets, way: line.way, place: line.place ?? null, until: line.until, signIn, box };
 }
 
 /** Whoever has got an invitation reads what it is before they say anything. Nobody hears of that. */
 export async function readInvitation(link: Link, hub: Hub = { address: link.hub }): Promise<Invitation> {
-  const { gets, place, until, box } = await offered(link, hub);
-  return { ...box.letter!, name: box.name ?? "", may: gets, until, isTheirPlace: place !== null };
+  const { gets, place, until, signIn, box } = await offered(link, hub);
+  return { ...box.letter!, name: box.name ?? "", may: gets, until, isTheirPlace: place !== null, signIn };
 }
 
 /**

@@ -1,9 +1,9 @@
 // The people on the list of a map. Each of them has a key of their own, and a name that nobody else can use there: who they are, inviting somebody, what each of
-// them can do, who goes, and to whom the map belongs. An invitation lets in whoever opens it first, so it is said only where somebody asks for one.
+// them can do, who goes, to whom the map belongs, and whether they also sign in at the login of their company. An invitation lets in whoever opens it first, so it is said only where somebody asks for one.
 
 import { dayInWords, inARow, nameIn } from "../core/index.ts";
 import { keyFileIn } from "../files/index.ts";
-import { ALL, ASKING, type Found, HUB, type Invitation, invitationInWords, type Link, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
+import { ALL, ASKING, comesBackTo, type Found, HUB, type Invitation, invitationInWords, type Link, type Login, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
@@ -54,15 +54,17 @@ export async function showPeople(around: Around, name: string): Promise<boolean>
   if (!its) return false;
   const { one, but, on, how } = its;
   const who = on.isAll ? "Who gets in with a key of their own:" : "You are on the list of this map. You see yourself there, and whom you have let in:";
-  around.say([`${sentOn(one)}.${but}${andNews(around, one)}`, `${who}\n\n${on.all.map((p) => `  ${about(p)}${p.link ? `\n    ${p.link}` : ""}`).join("\n")}`, whatElse(on, how)].join("\n\n"));
+  around.say([`${sentOn(one)}.${but}${andNews(around, one)}`, ...(on.login ? [`The map asks for the login at ${hostOf(on.login.issuer)}. ${onlyThose(on.login)}`] : []), `${who}\n\n${on.all.map((p) => `  ${about(p)}${p.link ? `\n    ${p.link}` : ""}`).join("\n")}`, whatElse(on, how)].join("\n\n"));
   return true;
 }
 
-function whatElse({ me: { is, may }, isAll }: People, how: string): string {
+function whatElse({ me: { is, may }, isAll, login }: People, how: string): string {
   const says = [
     may & MAY.invite && `To invite somebody: ${how} --invite "Marta"\nThey can read the map then, ask and answer. With --may you say it differently, such as --may "ask, change". There are: ${RIGHTS_IN_WORDS.join(", ")}.`,
     isAll && `To change that for somebody: ${how} --change "Marta" --may "read"\nTo take somebody off the list: ${how} --end "Marta"`,
     is === "person" && `To take yourself off it: ${how} --leave`,
+    is === "owner" && !login && `To let in only those who have signed in at your company, too: ${how} --company-login, and behind it what ${HOW_A_COMPANY_DOES_IT} says`,
+    is === "owner" && login && `To ask for no login any more: ${how} --no-company-login`,
   ];
   return says.filter(Boolean).join("\n");
 }
@@ -76,7 +78,7 @@ export async function peopleForAProgram(around: Around, name: string): Promise<b
   const people = on.all.map((p) => ({
     id: p.way, name: p.name, is: p.is, isMe: p.isMe, can: rightsInWords(p.may), says: can(p.may), day: p.day, until: p.until === null ? null : dayOf(p.until), questions: p.questions, isInABrowser: p.isInABrowser ?? false, takesIt: p.takesIt ?? null,
   }));
-  around.say(JSON.stringify({ short: short(one), name: one.name, me: { is: on.me.is, name: one.as ?? "", can: rightsInWords(on.me.may) }, isAll: on.isAll, from, news: newsOf(around, one), people }, null, 2));
+  around.say(JSON.stringify({ short: short(one), name: one.name, me: { is: on.me.is, name: one.as ?? "", can: rightsInWords(on.me.may) }, isAll: on.isAll, login: on.login ?? null, from, news: newsOf(around, one), people }, null, 2));
   return true;
 }
 
@@ -129,10 +131,10 @@ export async function inviteAgain(around: Around, name: string, which: string, {
 }
 
 async function invites(around: Around, its: There, { called, may, from: typed, isCopied, place }: { called: string; may: number; from: string | undefined; isCopied: boolean; place: string | null }): Promise<boolean> {
-  const { me, one, how } = its;
+  const { me, one, on, how } = its;
   const from = await nameOfWhoSays(around, its, typed);
   if (from === null) return false;
-  const also = alsoInside(await openBoxesAt(its));
+  const also = `${alsoInside(await openBoxesAt(its))}${on.login ? ` Before the map opens, they also sign in at ${hostOf(on.login.issuer)}.` : ""}`;
   const link = (await me.invite(one.address, { name: called, may, from, called: one.name, place }))!; // there is a list, so it takes one
   const after = `With a yes they ${can(may)}.${also} ${saysYesIn(may)}${place ? " Their old key opens nothing there from then on." : ""}`;
   const reads = `They read that "${from}" invites them. When that should be another name: --from`;
@@ -266,6 +268,77 @@ export async function takeOne(around: Around, name: string, isYes: boolean): Pro
   if (agreed !== "yes") return agreed === "no";
   await its.me.takeIt(its.one.address);
   around.say("\nYou have said that you take it. It is yours as soon as whoever has it now has confirmed it.");
+  return true;
+}
+
+/* ---------- the login of a company ---------- */
+
+const HOW_A_COMPANY_DOES_IT = "https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/company-login.md";
+/** Everybody can have an account there, so somebody has to say whose people are meant. And it gives a page no answer for a code, so there the page asks for the answer at once. */
+const GOOGLE = "https://accounts.google.com";
+const A_CLAIM = /^([^=\s]+)=(\S.*)$/;
+
+/** What the login has to say about somebody: "hd=example.com", and several with commas between them. Null: it can't be read. */
+function whatItSays(typed: string): Login["only"] | null {
+  const claims = typed.split(/,\s*(?=[^,=\s]+=)/).map((one) => A_CLAIM.exec(one.trim()));
+  return claims.some((one) => one === null) ? null : Object.fromEntries(claims.map((one) => [one![1]!, one![2]!]));
+}
+const claimsOf = ({ only }: Login) => Object.entries(only).map(([claim, value]) => `${claim}=${value}`);
+const onlyThose = (login: Login) => `Whoever gets in also has to sign in there, every twelve hours${claimsOf(login).length ? `, and only when it says ${inARow(claimsOf(login))} about them` : ""}. Only the owner doesn't have to.`;
+/** For whoever copies the whole line. */
+const asOneWord = (typed: string) => (/^[\w.:/@=~-]+$/.test(typed) ? typed : /^[\w.:/@=~, -]+$/.test(typed) ? `"${typed}"` : '"…"');
+
+export type WhichLogin = { issuer: string; client: string | undefined; only: string | undefined };
+
+/** From now on nobody but the owner gets in at this map who hasn't signed in there, too. */
+export async function askForLogin(around: Around, name: string, { issuer: typed, client, only: said }: WhichLogin, isYes: boolean): Promise<boolean> {
+  const [issuer, only, isGoogle] = [typed.trim(), said === undefined ? {} : whatItSays(said), typed.trim().replace(/\/$/, "") === GOOGLE];
+  const why = !/^https?:\/\/[^/\s]+/.test(issuer) || !URL.canParse(issuer) ? `"${typed}" is no address of a login. It begins with https://, such as https://login.microsoftonline.com/<number of your company>/v2.0`
+    : !client?.trim() ? "Say what our page is called at that login, too. Whoever registers it there gets a number or a name for it: --client <number>"
+    : only === null ? "Say it with the word that the login uses, such as --only hd=example.com"
+    : isGoogle && !only["hd"] ? "Everybody can have an account at Google. So say for whose people the map is: --only hd=example.com"
+    : null;
+  if (why !== null) {
+    around.complain(`${why}\nHow it goes, step by step: ${HOW_A_COMPANY_DOES_IT}`);
+    return false;
+  }
+  const its = await toChange(around, name);
+  if (!its) return false;
+  const { me, one: map, on, how } = its;
+  if (on.me.is !== "owner") throw new Error("Only whoever the map belongs to can say for which login it asks.");
+  const login: Login = { issuer: isGoogle ? GOOGLE : issuer, client: client!.trim(), scope: isGoogle ? "openid email" : "openid", type: isGoogle ? "id_token" : "code", only: only! };
+  const [host, back] = [hostOf(issuer), comesBackTo(map.hub || me.hub.address, login.issuer)];
+  around.say(
+    [
+      sentOn(map),
+      `From then on nobody but you gets in at this map who hasn't signed in at ${host}, too: with a link, from the list, on a phone and with an AI. ${onlyThose(login).replace(/ Only the owner.*/, "")} Who gets in at all, and what they can do, stays as it is.`,
+      `So whoever leaves your company gets in no more, twelve hours later at the most. You are different, because the map is yours. When you leave, give it to somebody else first.`,
+      `That login leads people back to this address, letter by letter. So it has to stand there first, for ${login.client}:\n\n  ${back}\n\nHow that goes, step by step: ${HOW_A_COMPANY_DOES_IT}`,
+    ].join("\n\n"),
+  );
+  const toDoIt = [how, "--company-login", asOneWord(login.issuer), "--client", asOneWord(login.client), ...(said === undefined ? [] : ["--only", asOneWord(said)]), "--yes"].join(" ");
+  const agreed = await isAgreed(around, isYes, "\nAsk for this login?", { no: "Nothing has changed.", toDoIt });
+  if (agreed !== "yes") return agreed === "no";
+  await me.askForLogin(map.address, login);
+  done(around, its, `The map asks for this login now. You see nothing of it yourself. So try it as somebody else would: open one of its links in a private window, and sign in there. When that doesn't work, this takes it away again: ${how} --no-company-login`);
+  return true;
+}
+
+/** And from now on it asks for none. */
+export async function askForNone(around: Around, name: string, isYes: boolean): Promise<boolean> {
+  const its = await toChange(around, name);
+  if (!its) return false;
+  const { me, one: map, on, how } = its;
+  if (on.me.is !== "owner") throw new Error("Only whoever the map belongs to can say for which login it asks.");
+  if (!on.login) {
+    around.say("This map asks for no login.");
+    return true;
+  }
+  around.say(`${sentOn(map)}\n\nEverybody who has a link to this map, or a place on its list, would get in again without signing in at ${hostOf(on.login.issuer)}. That holds for people who have left your company, too.`);
+  const agreed = await isAgreed(around, isYes, "\nAsk for no login any more?", { no: "Nothing has changed.", toDoIt: `${how} --no-company-login --yes` });
+  if (agreed !== "yes") return agreed === "no";
+  await me.askForLogin(map.address, null);
+  done(around, its, "The map asks for no login any more.");
   return true;
 }
 

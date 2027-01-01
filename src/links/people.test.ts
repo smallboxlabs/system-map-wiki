@@ -68,7 +68,7 @@ describe("an invitation [system-map: parts/links, events/somebody-is-let-in]", (
     expect(link).toMatch(new RegExp(`^${hub.address}/${at}#[1-9A-HJ-NP-Za-km-z]{44}$`));
     const now = JSON.stringify(there());
     expect(now).not.toBe(before);
-    expect(await readInvitation(linkIn(link))).toEqual({ called: "Room booking", from: "Anna", name: "Maria", may: ASK, until: TODAY + 7, isTheirPlace: false });
+    expect(await readInvitation(linkIn(link))).toEqual({ signIn: null, called: "Room booking", from: "Anna", name: "Maria", may: ASK, until: TODAY + 7, isTheirPlace: false });
     expect(await openLink(linkIn(link))).toEqual({ cannot: expect.stringContaining("This is an invitation.") });
     expect(JSON.stringify(there())).toBe(now); // reading it changes nothing
     expect(await namesOf(anna!.mine)).toEqual(["owner", "invitation Maria"]);

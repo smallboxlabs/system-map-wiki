@@ -101,13 +101,14 @@ export async function openOne(around: Around, name: string): Promise<boolean> {
   const { say, complain, browse } = around;
   const its = await oneThatOpens(around, name);
   if (!its) return false;
-  const { address, came, close } = await leadOnce((await its.me.linkToOpen(its.one.address)).link);
+  const { link, signIn } = await its.me.linkToOpen(its.one.address);
+  const { address, came, close } = await leadOnce(link);
   await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
   if (!(await came)) {
     complain(`No browser came for it. This shows its links, so you can open it yourself: npx system-map-wiki links ${short(its.one)}`);
     return false;
   }
-  say(`${its.called || "The map"} is open in your browser.${its.but}`);
+  say(`${its.called || "The map"} is open in your browser.${signIn ? ` It asks for the login of a company. So before you see it, sign in at ${signIn} there. That counts for twelve hours, here too.` : its.but}`);
   return true;
 }
 

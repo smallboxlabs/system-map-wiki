@@ -1,6 +1,7 @@
 // A link to a map: where the hub is, the address there, and behind the # the secret of this one link. Each link to a map has another secret, and only the
 // list at the map says what somebody may do there with it.
 
+import type { Hub } from "./hub.ts";
 import { isInvitation } from "./keys.ts";
 import { inBytes, KEY, LETTERS } from "./letters.ts";
 import type { No } from "./lock.ts";
@@ -15,7 +16,11 @@ export type Link = {
   secret: string;
   /** Only when somebody opens a map that they have sent themselves: the secret of a way in that is theirs alone, and that ends after a week. */
   window?: string;
+  /** What this browser shows at a map that asks for the login of a company. It never stands in the link. */
+  browser?: string;
 };
+/** Where somebody asks who has come with it. */
+export const hubOf = ({ hub, browser }: Link): Hub => ({ address: hub, browser });
 
 /** The page with all maps of somebody, for a browser that has a key. Ours stands at an address of its own: a browser keeps apart what two addresses have stored in it, and that key lies there. */
 export const yourMapsAt = (hub: string): string => (hub === HUB ? "https://my.systemmapwiki.me/" : `${hub}/my`);

@@ -7,7 +7,7 @@ import { changeIts, forgetIts, itsList } from "./its-list.ts";
 import { itsOwn, listName, secretAt } from "./keys.ts";
 import { linkForThem } from "./link.ts";
 import { utf8, versionOf } from "./lock.ts";
-import { addWay, type At, inOrder, type Memory, type State, today } from "./one-map.ts";
+import { addWay, type At, atTheirPlace, inOrder, type Memory, type State, today } from "./one-map.ts";
 import type { OwnList } from "./own-list.ts";
 import { ASKING, type Connected, type Its, type ItsMap, type Kept, type List } from "./packets.ts";
 import { aBrowser } from "./ways.ts";
@@ -52,7 +52,7 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
    */
   async function letIn(its: At, browsers: readonly Connected[]): Promise<{ may: number; links: (string | null)[] } | null> {
     const wanted = await Promise.all(browsers.map(({ key }) => shows(key, its)));
-    let state = await inOrder(its, memory);
+    let state = await atTheirPlace(its, memory); // a browser of theirs is their own, and a map that asks for a login asks it there
     if (!state) return null;
     const may = state.me.may & ASKING;
     const isRight = (line: Listed, of = wanted) => line.may === may && of.some(({ proof }) => proof === line.proof);
@@ -62,12 +62,12 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
       const known = await Promise.all(now.map(({ key }) => shows(key, its)));
       wrong = wrong.filter((line) => !isRight(line, known));
       for (const { way } of wrong) await endWay(its.place, its.own.proof, way, false);
-      if (wrong.length) state = (await inOrder(its, memory)) ?? state;
+      if (wrong.length) state = (await atTheirPlace(its, memory)) ?? state;
     }
     const links: (string | null)[] = [];
     for (const { secret, proof } of wanted) {
       const has = (there: State | null) => there !== null && mineIn(there).some((line) => line.proof === proof);
-      const isIn = has(state) || (await addWay(its, memory, state, await aBrowser({ by: state.me.way, may, until: today() + STAYS, day: day(), secret })).then(() => true, async () => has(await inOrder(its, memory).catch(() => null)))); // when another computer was faster, it is in as well
+      const isIn = has(state) || (await addWay(its, memory, state, await aBrowser({ by: state.me.way, may, until: today() + STAYS, day: day(), secret })).then(() => true, async () => has(await atTheirPlace(its, memory).catch(() => null)))); // when another computer was faster, it is in as well
       links.push(isIn ? linkForThem({ hub: its.place.hub.address, address: its.address, secret: "", window: secret }) : null);
     }
     return { may, links };

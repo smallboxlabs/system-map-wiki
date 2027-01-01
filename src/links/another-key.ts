@@ -238,7 +238,8 @@ async function atOneMap(from: At, to: At, { sign, signer, memory, day }: { sign:
     const box = line && (await openBox(address, line.way, there.lock, fromBase64(line.box), own.opens));
     if (!box) throw new Error("What stands there can't be opened with your key.");
     const before = copy && (await openList(address, copy, own));
-    is = { since: before ? whatIsNew(now.ways, before.ways, now.me.way) : is.since, knows: linksOf(now.me, now.ways).map(({ name }) => name) };
+    const { ways } = "signIn" in there ? (before ?? now) : now; // who hasn't signed in doesn't see them there, and this computer still knows them
+    is = { since: before ? whatIsNew(now.ways, before.ways, now.me.way) : is.since, knows: linksOf(now.me, ways).map(({ name }) => name) };
     const signed: Signed | undefined = own.guard && signer ? { open: signer, salt: own.guard.salt, sign } : undefined;
     const next = await saysTheirKey(address, there.lock, { way: line.way, box }, own, to.own, day);
     if ((await putKey(place, own.proof, { ...next, lock: there.lock, signed })) === "written") return done(to, memory, is);

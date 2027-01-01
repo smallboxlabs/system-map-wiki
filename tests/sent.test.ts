@@ -112,7 +112,7 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
     expect(its).toMatchObject({ name: phone!.name, day, maps: [{ address, name: says.name, may: 3 }] });
     isMap(((await openLink(here(its.maps[0]!.link!))) as Opened).sent);
     await lookAtEach(key, { address: HUB }, its, (...said) => void heard.push(said));
-    expect(heard).toEqual([[address, { number: 1, asked: { questions: 2, fresh: 1 }, waits: { guard: expect.any(String), counts: another!.counts } }]]); // so its page can say it, too
+    expect(heard).toEqual([[address, { number: 1, signIn: null, asked: { questions: 2, fresh: 1 }, waits: { guard: expect.any(String), counts: another!.counts } }]]); // so its page can say it, too
     const theirs = mineThere(await letIn(inABrowser!.spare, { address: HUB }), { address: HUB }, day);
     expect(await theirs.all()).toMatchObject([{ address, name: says.name, as: inABrowser!.name }]);
     isMap(await theirs.get(address));
