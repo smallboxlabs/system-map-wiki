@@ -3,7 +3,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { dayInWords, nameIn } from "../core/index.ts";
-import { ASKING, firstKey, type Found, goOnThere, type InABrowser, type Invitation, invitationInWords, isWrittenDown, letIn, type Link, linkTo, lockOthersOut, type Looked, type No, readInvitation, sayYesThere, SHORT, toConnect, whatTheyCan, whenOver } from "../links/index.ts";
+import { ASKING, firstKey, type Found, goOnThere, type InABrowser, type Invitation, invitationInWords, isWrittenDown, letIn, type Link, linkTo, lockOthersOut, type Looked, type Moved, type No, readInvitation, sayYesThere, SHORT, toConnect, whatTheyCan, whenOver } from "../links/index.ts";
 import { Does, Line, Part, Typed } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
 import { whileInSight } from "./in-sight.ts";
@@ -140,13 +140,27 @@ const Back = ({ goes }: { goes: Goes }) => <WithTheKey does="Go on" ask={(typed)
 const LOCKED = "Every other browser is locked out, also the one that you have lost.";
 const A_NEW_ONE = " You have a new spare key, too. The one from before opens nothing any more, so write down the new one now.";
 
+const MOST_NAMES = 10; // whoever has found a phone can have written thousands on a list
+const namesOf = (maps: readonly Moved[]) => `${maps.slice(0, MOST_NAMES).map(({ name, address }) => `"${nameIn(name) || address.slice(0, SHORT)}"`).join(", ")}${maps.length > MOST_NAMES ? ` and ${maps.length - MOST_NAMES} more` : ""}`;
+const stillIn = (maps: readonly Moved[]) => maps.filter(({ is }) => is === "not yet");
+
+/** What they have to know about single maps, when all of them have got a new key. Nothing, when all of them stand here as before. */
+function atSingleMaps(maps: readonly Moved[]): string {
+  const [gone, given] = [maps.filter(({ is }) => is === "no way in"), maps.filter(({ is }) => is === "given up")];
+  return [
+    ...(gone.length ? [` You don't get in any more at ${namesOf(gone)}. When you haven't left there yourself, somebody has done that with your key, or whoever looks after the map has taken you off. They can invite you again.`] : []),
+    ...(given.length ? [` For thirty days ${namesOf(given)} couldn't be given your new key, and isn't on this page any more. Tell whoever looks after it that they take you off the list, and invite you again.`] : []),
+    ...maps.flatMap((one) => (one.is === "moved" && one.but !== undefined ? [` Something isn't right at ${namesOf([one])}: ${one.but}`] : [])).slice(0, MOST_NAMES),
+  ].join("");
+}
+
 /** Nothing changes at the hub before what is needed to go on lies in this browser. */
 async function locksOut(typed: string, its: InABrowser | null): Promise<{ next: Now }> {
   const ready = await lockOthersOut(typed, its, HERE);
   await keepHere({ mine: ready });
-  const { its: now, waits } = await goOnThere(ready, HERE, today());
+  const { its: now, maps } = await goOnThere(ready, HERE, today());
   await keepHere({ mine: now });
-  return { next: await whatStandsHere(`${waits.length ? "The others get a new key now, as soon as they can be reached." : LOCKED}${ready.spare ? A_NEW_ONE : ""}`) };
+  return { next: await whatStandsHere(`${now.moving ? "The others get a new key now, as soon as they can be reached." : LOCKED}${ready.spare ? A_NEW_ONE : ""}${atSingleMaps(maps)}`) };
 }
 
 export function IsIt({ its, typed, goes }: { its: InABrowser; typed: string; goes: Goes }) {
@@ -218,7 +232,7 @@ async function whatIsLeft({ nth, signer }: InABrowser, day: string): Promise<Now
 export function Theirs({ its, says, goes }: { its: InABrowser; says: string | undefined; goes: Goes }) {
   const [all, setAll] = useState<readonly Found[] | null>(null);
   const [there, setThere] = useState<ReadonlyMap<string, Looked>>(new Map());
-  const [waits, setWaits] = useState<readonly string[]>([]);
+  const [waits, setWaits] = useState<readonly Moved[]>([]);
   const [trouble, setTrouble] = useState("");
   const looksOnce = useRef(async () => {});
   useEffect(() => {
@@ -226,9 +240,9 @@ export function Theirs({ its, says, goes }: { its: InABrowser; says: string | un
     let [from, isGone] = [0, false];
     const look = async () => {
       if (its.moving) {
-        const { its: now, waits } = await goOnThere(its, HERE, today());
-        if (!isGone) setWaits(waits);
-        if (!isGone && !now.moving) await keepHere({ mine: now }).then(() => goes({ is: "mine", its: now, says: LOCKED }));
+        const { its: now, maps } = await goOnThere(its, HERE, today());
+        if (!isGone) setWaits(stillIn(maps));
+        if (!isGone && !now.moving) await keepHere({ mine: now }).then(() => goes({ is: "mine", its: now, says: `${LOCKED}${atSingleMaps(maps)}` }));
       }
       const mine = mineWith(its);
       const maps = await mine.all();
@@ -269,7 +283,7 @@ export function Theirs({ its, says, goes }: { its: InABrowser; says: string | un
       <p role="status">{trouble}</p>
       {waits.length > 0 && (
         <p className="waits">
-          The browser that you have locked out still gets in at {waits.map((name) => `"${nameIn(name)}"`).join(", ")}, because that couldn't be reached. This page tries it again by itself.
+          The browser that you have locked out still gets in at {namesOf(waits)}, because that couldn't be reached. This page tries it again by itself.
         </p>
       )}
       {all && (all.length ? <ul className="maps">{all.map((one) => <TheirMap key={one.address} its={one} there={there.get(one.address)} opens={async () => (await mineWith(its).linkToOpen(one.address)).link} leaves={() => leaves(one.address)} />)}</ul> : <p>There is no map yet.</p>)}

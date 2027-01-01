@@ -56,7 +56,14 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why: so there is one thing to look after, and no account.
   - Turned down: send your own key along with every map. Then the hub would have what changes all of them.
 - Your spare key makes your own key. It is for paper, or for the place where you keep your passwords. When you have lost a computer, it makes the next one, and every place of yours gets that: at your own maps, and at those of others. The lost computer gets in nowhere any more, and all links that you have given away go on.
-  - It stays the same one when it has gone from your computers, and you have it on paper. Otherwise you get a new one with it, because whoever has the lost computer could have found the old one there.
+  - It stays the same one when you have said for thirty days that it is on paper, and lies on no computer. Otherwise you get a new one with it.
+    - Why: whoever has the lost computer could have found the old one there, and could have said that in your place.
+  - It always makes a new key, also when you have just done the same on another computer of yours. That one goes out then, too, and comes in again with the spare key.
+    - Why: nobody can tell this computer which of the others is the lost one. So it never says that all of them are out while one of them has the same key.
+  - When your place at a map can't be opened any more, it gets the new key all the same. Then your own map comes back as this computer has seen it last, with everybody who still gets in there in the same way. When this computer has never seen it, you take it back and send it again. At a map of somebody else they invite you once more.
+    - Why: whoever has your computer could break what lies there, and that would keep them in.
+  - Afterwards you read who gets in at your maps, what has come there in your name, who has gone or has another key by now, and at which maps you don't get in any more.
+    - Why: until then somebody could do all of that in your name, and only you can tell what was you.
   - You can make another one whenever you want, such as when somebody has seen it. When you type the one from before for it, the new one takes its place at once, and all your other computers go out, as when you have lost one.
   - When you can't find it, you make another one without it, and that one counts after thirty days. Until then the one from before can stop it. For as long as it waits, your computers and your phone say so whenever you look at your maps, and from which day it counts.
   - Why so long: whoever has found your computer could ask for one, too. So there is time in which you see it, and lock them out with the one from before.
@@ -70,14 +77,15 @@ It is the only part that sends something away from your computer. So whoever wan
   - Why: a link that somebody has taken back still stands in old documents, with its key. It must never open something of somebody else.
   - Turned down: the hub remembers who came first. When it loses that, or gets an older state back, whoever comes next has the address.
 - The list of what you have sent stands in the hub too, and is locked like a map. So on another computer your key is enough, and you have all of them again. And should the list ever be gone, your key and a short name are still enough to take that map back.
-- Whoever has found your computer can write on that list what they want, or delete it. So the hub keeps what stood there in the last thirty days, and nobody can take that away, also not with your key. When you lock that computer out, the app goes to every map that stood there in this time, and to each hub that was named for it.
+- Whoever has found your computer can write on that list what they want, or delete it. So the hub keeps what stood there in the last thirty days, and nobody can take that away, also not with your key. When you lock that computer out, the app goes to every map that stood there in this time, at your own hub and at the one that was named for it first.
   - Why: otherwise one of your maps could stay open for them, and you would read that it is gone. And with an empty list, your spare key would find nothing.
   - Why thirty days: another spare key counts after thirty days, too. So that is the time in which you lock out a lost computer.
-  - After that your list has only the maps in which you get in, and those that it still has to reach. A map at somebody else's hub that hasn't answered for thirty days goes from it, too.
+  - Why only the first hub: a map stands at one, and never moves. So a later one was written there by somebody, and could show you what they want.
+  - After that your list has only the maps in which you get in, and those that it still has to reach. One that couldn't be reached or changed for thirty days goes from it, too, and you read that.
 - This list has a number that only goes up, and this computer remembers the newest one that it has seen. So when the hub shows one from before, a browser that you have ended doesn't come in again from here.
 - Every version of a map has a number, and it only goes up. This computer remembers what it has seen at each of your maps last. When the hub shows something older, the newest goes there again, with everybody who got in, and a link that had ended stays ended. When a map is gone there, and from your list as well, this computer still knows it, and it can be sent to the same links again.
   - Why: a hub can lose a day, and then an ended link would open the map again, and nobody would notice.
-- What this app can see itself, it doesn't leave to the hub. When somebody has gone, or comes with another key, the map gets a new key, also when the hub says that it needs none. The number of a version stands inside the map, too, where no hub can change it. So an old version never goes there again as the newest one.
+- What this app can see itself, it doesn't leave to the hub. What lies at your own place is locked with what comes from your own key, whatever the hub shows for it. When somebody has gone, or comes with another key, the map gets a new key, also when the hub says that it needs none. The number of a version stands inside the map, too, where no hub can change it. So an old version never goes there again as the newest one.
   - Why: a hub can be wrong, or on the side of whoever has gone.
 - What a newer version of this app has written into the list stays there, also when an older one changes it.
   - Why: somebody can have both, on two computers, or in two projects.

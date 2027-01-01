@@ -2,9 +2,10 @@
 // say it: when somebody gets in at the map, when somebody goes, and when a link lies in its box no more.
 
 import { inARow, nameIn, type Part, read, type SystemMap } from "../core/index.ts";
-import { type Found, type Leads, type Link, linkInside, linkTo, type Sent } from "../links/index.ts";
+import { type Found, type Leads, type Link, linkInside, linkTo, LONGEST_NAME, type Sent } from "../links/index.ts";
 import { calledOf } from "./its-links.ts";
-import { LONGEST_NAME, short, type Them } from "./links.ts";
+import { short } from "./around.ts";
+import type { Them } from "./links.ts";
 
 export type Box = Part & { itsMap: NonNullable<Part["itsMap"]> };
 export const boxesOf = (map: SystemMap): Box[] => map.parts.filter((part): part is Box => part.itsMap !== null);

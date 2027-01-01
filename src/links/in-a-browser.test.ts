@@ -3,8 +3,9 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, sha256 } from "../../tests/a-hub.ts";
+import { writesOnTheList } from "../../tests/a-list.ts";
 import { firstKey, goOnThere, type InABrowser, isWrittenDown, letIn, lockOthersOut, mineThere, sayYesThere } from "./in-a-browser.ts";
-import { atTheLink, fromPaper, type Memory, type News, openLink, readLink, type Sent, signerOf, whatIsMine } from "./index.ts";
+import { atTheLink, fromPaper, type Memory, type Moved, type News, openLink, readLink, type Sent, signerOf, whatIsMine } from "./index.ts";
 import { takeAway } from "./hub.ts";
 import { listName, ownAt, theirs } from "./keys.ts";
 import { MAY, withAllOfIt } from "./packets.ts";
@@ -54,6 +55,7 @@ const mapsOf = async (its: InABrowser) => {
   const stands = await mine.look(all);
   return all.map(({ address, as }) => [address, as, stands.get(address)!.is]);
 };
+const waitsIn = (maps: readonly Moved[]) => maps.flatMap(({ is, name }) => (is === "not yet" ? [name] : []));
 /** As they have it on paper, and type it somewhere else. */
 const paperOf = (its: InABrowser) => its.spare!;
 const linesOf = (name: string) => anna.mine.people(at).then((on) => on!.all.filter((one) => one.name === name));
@@ -106,11 +108,12 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
   test("they have lost their phone. The spare key locks it out, together with every other browser of theirs, and all that they have said stays under their name", async () => {
     const phone = await saysYes("Marta");
     const laptop = await isWrittenDown(phone, paperOf(phone).slice(-4), here());
+    hub.listsAreOlder(31);
     await newsOfAnna();
     const ready = await lockOthersOut(paperOf(phone), laptop, here());
     expect([ready.nth, ready.spare, Object.keys(ready.moving!.signs)]).toEqual([2, undefined, [at]]);
-    const { its, waits } = await goOnThere(ready, here(), DAY);
-    expect([its.moving, waits]).toEqual([undefined, []]);
+    const { its, maps } = await goOnThere(ready, here(), DAY);
+    expect([its.moving, waitsIn(maps)]).toEqual([undefined, []]);
     expect(await linesOf("Marta")).toMatchObject([{ isInABrowser: true }]);
     expect(await mapsOf(its)).toEqual([[at, "Marta", "as sent"]]);
     await expect(mapsOf(phone)).rejects.toThrow("locked out");
@@ -136,12 +139,12 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
     const phone = await saysYes("Marta");
     await saysYes("Marta", ASK, phone, other);
     const heal = hub.break("before", Infinity, (_, path) => path.startsWith(`/api/maps/${at}`));
-    const { its, waits } = await goOnThere(await lockOthersOut(paperOf(phone), phone, here()), here(), DAY);
-    expect([waits, Object.keys(its.moving!.signs)]).toEqual([["Room booking"], [at]]);
+    const { its, maps } = await goOnThere(await lockOthersOut(paperOf(phone), phone, here()), here(), DAY);
+    expect([waitsIn(maps), Object.keys(its.moving!.signs)]).toEqual([["Room booking"], [at]]);
     heal();
     const then = await goOnThere(structuredClone(its), here(), DAY); // as a browser keeps it
-    expect([then.waits, then.its.moving]).toEqual([[], undefined]);
-    expect(await goOnThere(then.its, here(), DAY)).toEqual(then);
+    expect([waitsIn(then.maps), then.its.moving]).toEqual([[], undefined]);
+    expect(await goOnThere(then.its, here(), DAY)).toEqual({ its: then.its, maps: [] });
     expect((await mapsOf(then.its)).map(([, , is]) => is)).toEqual(["as sent", "as sent"]);
   });
 
@@ -154,9 +157,38 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
     await expect(letIn(paperOf(phone), here())).rejects.toThrow("The list of your maps was ended, although this spare key still gets in at them.");
     const ready = await lockOthersOut(paperOf(phone), null, here());
     expect(Object.keys(ready.moving!.signs).sort()).toEqual([at, "x".repeat(22)].sort());
-    const { its, waits } = await goOnThere(ready, here(), DAY);
-    expect([waits, its.moving, (await mapsOf(its))[0]]).toEqual([[], undefined, [at, "Marta", "as sent"]]);
+    const { its, maps } = await goOnThere(ready, here(), DAY);
+    expect([waitsIn(maps), its.moving, (await mapsOf(its))[0]]).toEqual([[], undefined, [at, "Marta", "as sent"]]);
     await expect(mapsOf(phone)).rejects.toThrow("locked out");
+  });
+
+  test("whoever has the phone takes away from their list what says that this key lies in a browser. For thirty days the page knows it all the same, and the spare key locks it out", async () => {
+    const phone = await saysYes("Marta");
+    await isWrittenDown(phone, paperOf(phone).slice(-4), here());
+    await writesOnTheList(hub, phone.own, ({ key: _, ...list }) => list);
+    for (const days of [0, 30]) {
+      hub.listsAreOlder(days);
+      expect([days, await mapsOf(await letIn(paperOf(phone), here()))]).toEqual([days, [[at, "Marta", "as sent"]]]);
+    }
+    const { its, maps } = await goOnThere(await lockOthersOut(paperOf(phone), null, here()), here(), DAY);
+    expect([maps.map(({ is }) => is), its.moving, await mapsOf(its)]).toEqual([["moved"], undefined, [[at, "Marta", "as sent"]]]);
+    await expect(mapsOf(phone)).rejects.toThrow("locked out");
+  });
+
+  test("two are lost, one after the other, and the map couldn't be reached in between. What lies in this browser leads from the first key to the last", async () => {
+    const phone = await saysYes("Marta");
+    await isWrittenDown(phone, paperOf(phone).slice(-4), here());
+    hub.listsAreOlder(31);
+    const heal = hub.break("before", Infinity, (_, path) => path.startsWith(`/api/maps/${at}`));
+    const [first, second] = [await goOnThere(await lockOthersOut(paperOf(phone), null, here()), here(), DAY), paperOf(phone)];
+    hub.listsAreOlder(31);
+    const ready = structuredClone(await lockOthersOut(second, first.its, here())); // as a browser keeps it
+    expect([ready.nth, ready.moving!.earlier!.map(({ from: { own } }) => own instanceof CryptoKey)]).toEqual([3, [true]]);
+    expect(waitsIn((await goOnThere(ready, here(), DAY)).maps)).toEqual(["Room booking"]);
+    heal();
+    const { its, maps } = await goOnThere(ready, here(), DAY);
+    expect([maps.map(({ is }) => is), its.moving, await mapsOf(its)]).toEqual([["moved"], undefined, [[at, "Marta", "as sent"]]]);
+    for (const lost of [phone, first.its]) await expect(mapsOf(lost)).rejects.toThrow("locked out");
   });
 
   test("a page on the internet is no place for the spare key of a computer, so it takes none", async () => {

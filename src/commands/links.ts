@@ -4,16 +4,15 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, filledIn, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, MAY, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
-import { type Around, isAgreed, some } from "./around.ts";
+import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, LONGEST_NAME, type Looked, markOf, type Mine, type No, MAY, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine } from "../links/index.ts";
+import { type Around, isAgreed, short, some } from "./around.ts";
 import { openHere } from "./here.ts";
 import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
 import { firstKeyHere, WRITE_IT_DOWN } from "./me.ts";
+import { andNews, newsOf, wentOn } from "./news.ts";
 
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
-export const LONGEST_NAME = 100;
 
-export const short = ({ address }: Pick<Kept, "address">) => address.slice(0, SHORT);
 export const hostOf = (hub: string) => new URL(hub).host;
 export const sentOn = ({ name, day, number, isLost }: Found) => (day ? `${name}${number ? `, version ${number}` : ""}, sent on ${dayInWords(day)}${isLost ? ", and your list has lost it" : ""}` : "a map that your list has lost");
 export const nameOf = (map: SystemMap) => [...nameIn(map.name)].slice(0, LONGEST_NAME).join("");
@@ -53,12 +52,9 @@ export async function keyHere({ home, today, complain }: Around): Promise<string
   const { left, maps } = await goOn(its.moving, keysIn(its), { hub: its.hub, memory: rememberedIn(home), day: today(), atMost: AT_MOST });
   const next = changedKey(text, { moving: left });
   await file.replace(text, next);
-  for (const one of maps) if (one.is !== "moved") complain(one.is === "not yet" ? stillIn(one) : hasGone(one));
+  wentOn(maps).forEach(complain);
   return next;
 }
-const hasGone = ({ name, address }: { name: string; address: string }) => `${name ? `"${name}"` : `The map ${address.slice(0, SHORT)}`} isn't on your list any more: you don't get in there, or its hub hasn't answered for thirty days.`;
-export const stillIn = ({ name, address, but }: { name: string; address: string; but: string }) =>
-  `The computer that you have locked out still gets in at ${name ? `"${name}"` : `the map ${address.slice(0, SHORT)}`}. The next command tries it once more. ${but}`;
 
 export type Them = NonNullable<Awaited<ReturnType<typeof whoSends>>>;
 
@@ -293,35 +289,6 @@ const SAYS = ({ number, signIn, silent }: Looked, one: Pick<Kept, "address" | "a
   "asks for login": `It asks for the login of a company. Open it in your browser, and sign in at ${signIn} there. That counts for twelve hours: npx system-map-wiki links ${short(one)} --open`,
   silent: silent ? `It stands at ${hostOf(silent)}, and that hub doesn't answer now.${one.as === undefined ? "" : ` When it never does, take the map off your list: npx system-map-wiki people ${short(one)} --leave`}` : "",
 });
-
-/** What is new on the list of a map: who has said yes, who has gone, and who takes it. Whoever asks says it, because it is heard only once. */
-export function newsOf({ heard }: Around, one: Pick<Kept, "address">): string[] {
-  const its = heard?.get(one.address) ?? [];
-  heard?.delete(one.address);
-  return its.map((its) => {
-    if ("came" in its && its.offered) return `${its.came} has said yes in a browser, and is on the list now. There they can ${inARow(whatTheyCan(its.may))}, and no more. When they have System Map Wiki on a computer, give them the rest: npx system-map-wiki people ${short(one)} --change ${asTyped(its.came)} --may "${rightsInWords(its.offered).join(", ")}"`;
-    if ("came" in its) return `${its.came} has said yes, and is on the list now.`;
-    if ("moved" in its) return `${its.moved} comes with another key now, and nobody gets in with the old one. That is what somebody does who has lost a computer, or who has System Map Wiki on one now and had only a browser before. When you don't expect it from them, ask them.`;
-    if ("unread" in its) return `Somebody has said yes to the invitation for ${its.unread}, but nobody can read it. So it is gone. Invite ${its.unread} again.`;
-    if ("takes" in its) return `${its.takes} takes this map. To give it to them, say it once more: npx system-map-wiki people ${short(one)} --give-to ${asTyped(its.takes)}`;
-    return `${its.gone} has gone from the list.${whatTheyKnow(its.knew, one)}`;
-  });
-}
-/** The same, behind another sentence. */
-export const andNews = (around: Around, one: Pick<Kept, "address">): string => newsOf(around, one).map((sentence) => ` ${sentence}`).join("");
-/** And for the end of a command that has said nothing of it. */
-export const leftUnsaid = (around: Around): string[] => [...(around.heard?.keys() ?? [])].map((address) => `New on the list of ${short({ address })}:${andNews(around, { address })}`);
-
-/** A name behind a command, for whoever copies the whole line. Somebody else can have made it so that a terminal does something with it. */
-export const asTyped = (name: string) => (/^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(name) ? `"${name}"` : '"…"');
-
-/** Whoever goes still knows the links that they have made. */
-export function whatTheyKnow(knew: readonly string[], one: Pick<Kept, "address">): string {
-  if (!knew.length) return "";
-  const usual = knew.includes("") ? ["the usual link"] : [];
-  const named = knew.filter(Boolean).map((name) => `"${name}"`);
-  return ` They still know ${inARow([...usual, ...named])}, so whoever has ${knew.length === 1 ? "it" : "one of these"} still gets in. To see and end links: npx system-map-wiki links ${short(one)}`;
-}
 
 /** What is wrong with a map as it stands there, or nothing. */
 export const whatIsWrong = (stands: Looked, one: Pick<Kept, "address" | "as">): string => (stands.isBack ? CAME_BACK : SAYS(stands, one)[stands.is]);

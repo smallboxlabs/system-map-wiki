@@ -143,16 +143,15 @@ export async function saysTheirYes(address: string, nth: number, { box, secret }
 
 /**
  * Somebody gives their own place another key. What lies in their box stays, and is locked for the new one. For whoever looks after the list they leave with
- * what others lock it from now on. That is locked with what stood on their card until then, so nobody else can have left it.
+ * what others lock it from now on. That is locked with what stood on their card until then, so nobody else can have left it. When nobody can read what lay there, the
+ * old key goes out all the same: then nothing lies there, and nobody can read what they leave. So whoever looks after the list hears that, and invites them again.
  */
-export async function saysTheirKey(address: string, nth: number, { way, box }: { way: string; box: Box }, from: Own, to: Own, day: string): Promise<{ proof: string; box: string; answer: string; guard?: string | undefined }> {
-  const half = await halfOf(box);
-  if (!half) throw new Error(NOT_YET);
-  const answer = await answerOf(to, day);
+export async function saysTheirKey(address: string, nth: number, { way, box }: { way: string; box: Box | null }, from: Own, to: Own, day: string): Promise<{ proof: string; box: string; answer: string; guard?: string | undefined }> {
+  const [answer, half] = [await answerOf(to, day), box && (await halfOf(box))];
   return {
     proof: answer.proof,
-    box: inBase64(await lock(textOfBox(box), answer, placeOfBox(address, way, nth), A_PIECE)),
-    answer: inBase64(await lock(textOfAnswer(answer), { open: half, knows: await saysAnotherKey(from.opens.knows) }, placeOfKey(address, way, nth), A_PIECE)),
+    box: inBase64(await lock(box ? textOfBox(box) : "", answer, placeOfBox(address, way, nth), A_PIECE)),
+    answer: inBase64(await lock(textOfAnswer(answer), { open: half ?? to.open, knows: await saysAnotherKey(from.opens.knows) }, placeOfKey(address, way, nth), A_PIECE)),
     guard: to.guard?.puts.guard, // another one that waits is over with that
   };
 }
@@ -171,7 +170,13 @@ const sooner = (a: number | null, b: number | null) => (a === null || b === null
 /** With what somebody's box is locked: it stands on their card, or in what they have left there. */
 type Locking = Omit<Answer, "day">;
 
-/** Null: their own box doesn't open. A line whose card doesn't open is none that an app has written, so nobody comes in there with a new key. */
+/** What the owner is, when nobody can read their card. What lies in their box says who it is. */
+const OWNER = { kind: "owner", may: ALL, until: null, name: "", day: "", open: "", knows: "" } as const;
+
+/**
+ * Null: their own box doesn't open. A line whose card doesn't open is none that an app has written, so nobody comes in there with a new key. What lies at their own
+ * place is locked with what comes from their own key, whatever the hub shows for it.
+ */
 export async function openList(address: string, { lock: nth, ways }: { lock: number; ways: readonly Listed[] }, own: Own): Promise<Opened | null> {
   const proof = await versionOf(utf8(own.proof));
   const mine = ways.find((line) => line.proof === proof);
@@ -189,10 +194,11 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
   const put = (line: Listed, card: Card) => {
     const { way, by, proof: shown, questions, takes, guard } = line;
     const most = "isInABrowser" in card ? ASKING : ALL; // whatever stands on the card, and whatever the hub says
-    all.set(way, { ...card, may: card.kind === "owner" ? ALL : card.may & line.may & most, until: sooner(card.until, line.until), way, by, proof: shown, questions, ...(takes && { takes }), ...(guard && { guard }) });
+    all.set(way, { ...card, ...(card.kind === "owner" ? { may: ALL, until: null } : { may: card.may & line.may & most, until: sooner(card.until, line.until) }), way, by, proof: shown, questions, ...(takes && { takes }), ...(guard && { guard }) });
   };
   /** With what the box of somebody is locked from now on, who has given their place another key, once or several times. Null: nobody can read that. */
   async function whatLocks({ way, moved, proof: shown }: Listed, first: Locking): Promise<Locking | null> {
+    if (way === mine!.way) return { proof, open: own.open, knows: own.opens.knows, ...(own.isInABrowser && { isInABrowser: true }) };
     let its = first;
     for (const answer of moved ?? []) {
       const says = readAnswer((await opened(answer, { closed: answers!, knows: await saysAnotherKey(its.knows) }, placeOfKey(address, way, nth))) ?? "");
@@ -208,17 +214,20 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
   const unread: string[] = [];
   for (const line of ways) {
     if (isSomebody(line) && !line.answer && theirKey) {
-      const card = await cardAt(line.way, line.card, theirKey);
-      if (!card || card.kind !== line.kind || !("open" in card) || (card.kind === "owner") !== (line.way === owner)) continue;
-      const locks = line.moved ? await whatLocks(line, { ...card, proof: "" }) : card;
+      const isMine = line.way === mine.way;
+      const its = await cardAt(line.way, line.card, theirKey);
+      const isOne = its !== null && "open" in its && its.kind === line.kind && (its.kind === "owner") === (line.way === owner);
+      const card = isOne ? its : isMine && isTheirs ? OWNER : null;
+      if (!card) continue;
+      const locks = line.moved || isMine ? await whatLocks(line, { ...card, proof: "" }) : card;
       if (!locks && card.kind === "owner") return null; // nobody goes on with a list without its owner
       if (!locks) {
         unread.push(card.name);
         continue;
       }
-      const { isInABrowser: _, ...its } = card; // it says so of the key that they had until now
-      put(line, { ...its, ...locked(locks) });
-      if (line.moved) all.set(line.way, { ...all.get(line.way)!, hasMoved: true });
+      const { isInABrowser: _, ...rest } = card as Extract<Card, { open: string }>; // it says so of the key that they had until now
+      put(line, { ...rest, ...locked(locks) });
+      if (line.moved || card.open !== locks.open || card.knows !== locks.knows) all.set(line.way, { ...all.get(line.way)!, hasMoved: true });
     } else if (isSomebody(line) && !theirKey) {
       const name = line.name && line.nameLock !== null ? await openName({ way: line.way, name: line.name, key: keys.ask[line.nameLock] }) : null;
       put(line, { kind: "person", may: line.may, until: line.until, name: name ?? "", day: "", open: "", knows: "" });

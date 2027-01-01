@@ -14,7 +14,7 @@ import { type Deed, forOthers, forPrograms, inOneFile, nameIn, nameOfOneFile, ty
 import type { Files } from "../files/index.ts";
 import { HERE, keepsToItself, NOT_BUILT, PAGE, THIS_COMPUTER } from "./this-computer.ts";
 
-export { type AtOneMap, type Deeds, type HowItWent, openForOne, type You } from "./for-one.ts";
+export { type AtOneMap, type Deeds, type HowItWent, openForOne, type Sentence, type You } from "./for-one.ts";
 export { THIS_COMPUTER } from "./this-computer.ts";
 
 /** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */

@@ -28,10 +28,15 @@ export type You = {
   /** Something that needs the spare key once, and for which this window was opened. Then nothing else stands in it. */
   only?: { title: string; says: string; does: string };
 };
-/** How it has gone at one map, when all of their places got another key. "links" and "people" have come there in their name since this computer has looked last. */
-export type AtOneMap = { name: string; /** Its short name, for a command. */ short: string; is: "moved" | "no way in" | "not yet"; but?: string; /** Somebody had taken it off their list, or had written another hub beside it. */ wasOff?: true; links: string[]; people: string[]; knows: number };
-/** "tookOver": until now they had only a browser, and that one is out. */
-export type HowItWent = { you: You; maps: AtOneMap[]; tookOver?: true };
+/** Something that they have to know, and what they can type then. */
+export type Sentence = { says: string; /** It stands behind "npx system-map-wiki". */ type?: string };
+/**
+ * How it has gone at one map, when all of their places got another key. "says" is what has come there since this computer has looked last, and what isn't right there.
+ * "people" are all others who get in there, and whoever has the lost computer "knows" so many links to it.
+ */
+export type AtOneMap = { name: string; /** Its short name, for a command. */ short: string; is: "moved" | "no way in" | "not yet" | "given up"; says: Sentence[]; people: string[]; knows: number };
+/** "says" is about all of it: which maps aren't on their list any more, and why one still waits. "tookOver": until now they had only a browser, and that one is out. */
+export type HowItWent = { you: You; maps: AtOneMap[]; says: string[]; tookOver?: true };
 
 /** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. When "isOver" stands in it, nothing is left to do there, and the window ends with that answer. */
 export type Deeds = Record<string, (said: Record<string, unknown>) => Promise<object>>;

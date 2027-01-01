@@ -1,9 +1,9 @@
 // Somebody who has only a browser. They say yes to an invitation there, and their own key lies there from then on, so that the page can use it and nobody can take
 // it out. But that page comes from the hub. So with a yes from there somebody reads and asks, and never more, and the page takes no spare key of a computer.
 
-import { getReady, goOn, type Moving, type Newest, newestFrom, nextFrom, SOMEBODY_ENDED_IT, whereItWaits, whyItIsOver } from "./another-key.ts";
+import { getReady, goOn, type Moved, type Moving, type Newest, newestFrom, nextFrom, SOMEBODY_ENDED_IT, type Step, whereItWaits, whyItIsOver } from "./another-key.ts";
 import type { Hub } from "./hub.ts";
-import { type Hidden, hidden } from "./keys.ts";
+import { type Hidden, hidden, type Key } from "./keys.ts";
 import { isAddress, type Link } from "./link.ts";
 import { type Mine, whatIsMine } from "./mine.ts";
 import { NO_MEMORY } from "./one-map.ts";
@@ -54,7 +54,7 @@ async function read(typed: string, hub: Hub): Promise<{ spare: string; newest: N
     if (await whereItWaits(spare, { hub, memory: NO_MEMORY })) throw new Error(OF_A_COMPUTER);
     throw new Error((await whyItIsOver(spare, hub)) ?? NOBODY);
   }
-  if (!newest.list.isInABrowser) throw new Error(OF_A_COMPUTER);
+  if (!newest.isInABrowser) throw new Error(OF_A_COMPUTER);
   return { spare, newest };
 }
 
@@ -71,21 +71,25 @@ export async function letIn(typed: string, hub: Hub): Promise<InABrowser> {
  */
 export async function lockOthersOut(typed: string, its: InABrowser | null, hub: Hub): Promise<InABrowser> {
   const { spare } = await read(typed, hub);
-  const { from, to, fresh } = await nextFrom(spare, its && { own: its.own, nth: its.nth, signer: its.signer, hasSpare: its.spare !== undefined }, hub);
-  if (!from) throw new Error(NOBODY);
-  const { from: _, signs, ...moving } = await getReady(from, to, spare, { hub, memory: NO_MEMORY });
-  const here = Object.entries(signs).filter(([place]) => isAddress(place)); // and at no other hub: a page can ask only its own one, so nobody has said yes here to a map that stands elsewhere
+  const next = await nextFrom(spare, its && { own: its.own, nth: its.nth, signer: its.signer, hasSpare: its.spare !== undefined }, hub, { before: its?.moving });
+  if (!next) throw new Error(NOBODY);
+  const { to, fresh } = next;
+  const { from, signs, earlier = [], ...moving } = await getReady(next, spare, { hub, memory: NO_MEMORY });
   await ownList(to.own, hub).inABrowser();
-  const before = typeof from.own === "string" ? await hidden(from.own) : from.own;
-  return { own: await hidden(to.own), nth: to.nth, signer: to.signer, ...(fresh && { spare: await onPaper(fresh) }), moving: { from: { own: before, signer: from.signer }, signs: Object.fromEntries(here), ...moving } };
+  const [last, before] = [await asItLiesHere({ from, signs }), await Promise.all(earlier.map(asItLiesHere))];
+  return { own: await hidden(to.own), nth: to.nth, signer: to.signer, ...(fresh && { spare: await onPaper(fresh) }), moving: { ...last, ...(before.length && { earlier: before }), ...moving } };
+}
+/** Nobody can take the key out, and it is good for no other hub: a page can ask only its own one, so nobody has said yes here to a map that stands elsewhere. */
+async function asItLiesHere({ from: { own, signer }, signs }: Step<Key>): Promise<Step<Hidden>> {
+  return { from: { own: typeof own === "string" ? await hidden(own) : own, signer }, signs: Object.fromEntries(Object.entries(signs).filter(([place]) => isAddress(place))) };
 }
 
-/** Goes from one map to the next, and gives what lies there from then on. "waits" are the maps that couldn't be reached. The lost one still gets in at these. */
-export async function goOnThere(its: InABrowser, hub: Hub, day: string): Promise<{ its: InABrowser; waits: string[] }> {
+/** Goes from one map to the next, and gives what lies there from then on, and how it has gone at each map. At one that is "not yet" the lost one still gets in. */
+export async function goOnThere(its: InABrowser, hub: Hub, day: string): Promise<{ its: InABrowser; maps: Moved[] }> {
   const { moving, ...rest } = its;
-  if (!moving) return { its, waits: [] };
+  if (!moving) return { its, maps: [] };
   const { left, maps } = await goOn(moving, rest, { hub, memory: NO_MEMORY, day });
-  return { its: { ...rest, ...(left && { moving: left }) }, waits: maps.flatMap(({ is, name }) => (is === "not yet" ? [name] : [])) };
+  return { its: { ...rest, ...(left && { moving: left }) }, maps };
 }
 
 /** The day on which this key was over, because their spare key was used elsewhere. Null: it isn't. */

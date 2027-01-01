@@ -478,6 +478,20 @@ describe("when something goes wrong on the way", () => {
     for (const its of [phone!, tablet!]) expect(await opens(its, at)).toMatchObject({ canAsk: true });
   });
 
+  test("at whatever moment another computer of theirs disconnects it, while this one lets it in at a new map, it gets in nowhere afterwards", async () => {
+    for (let [nth, isThere] = [0, true]; isThere; nth++) {
+      const home = somebody();
+      const [phone, office] = [await connects(home), somebody(home.own)];
+      let heard = 0;
+      hub.before = async () => void (heard++ === nth && (await office.mine.browsers.disconnect((await office.mine.browsers.all())[0]!.id)));
+      const at = await aMap(home);
+      hub.before = null;
+      isThere = heard > nth; // after the last request there is nothing left in which it can come
+      if (isThere) expect([nth, linesAt(at), await shown(phone), await home.mine.browsers.all()]).toEqual([nth, [], null, []]);
+      else expect(nth).toBeGreaterThan(5);
+    }
+  });
+
   test("when it breaks off right after it is connected, the next look brings its maps", async () => {
     const at = await aMap(anna!);
     const letters = byChance(OWN);

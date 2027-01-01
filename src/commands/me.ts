@@ -4,9 +4,10 @@
 
 import { dayInWords } from "../core/index.ts";
 import { keyFileIn, rememberedIn } from "../files/index.ts";
-import { aMeeting, changedKey, type Comes, dayOn, fromPaper, getReady, goOn, hasCome, type Hub, HUB, isGoodHere, isOnPaper, type KeysHere, keysIn, letItWait, linkToConnect, type List, type Meeting, type Moved, newestFrom, newKey, newSpare, nextFrom, nobodyWaits, onPaper, type OwnKey, ownList, readKey, SHORT, signerOf, textOfKey, whatIsMine, whereItWaits, whoHasCome, whyItIsOver, SOMEBODY_ENDED_IT, stillWaits } from "../links/index.ts";
-import { type AtOneMap, type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
+import { aMeeting, changedKey, type Comes, dayOn, fromPaper, getReady, goOn, hasCome, type Hub, HUB, isGoodHere, isLockedOut, isOnPaper, type KeysHere, keysIn, letItWait, linkToConnect, type List, type Meeting, newestFrom, newKey, newSpare, nextFrom, nobodyWaits, NOT_THIS_ONE, onPaper, type OwnKey, ownList, readKey, SHORT, signerOf, textOfKey, whatIsMine, whereItWaits, whoHasCome, whyItIsOver, SOMEBODY_ENDED_IT, stillWaits } from "../links/index.ts";
+import { type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
 import type { Around } from "./around.ts";
+import { howItWent } from "./news.ts";
 
 const AT_THE_SAME_TIME = "Another command has changed your key on this computer in the same moment. Try it once more.";
 const NO_BROWSER_HERE = "This needs a browser on this computer, and none came. A terminal is no place for a spare key.";
@@ -103,7 +104,7 @@ async function keep({ home }: Around, before: string | null, text: string): Prom
 async function read(typed: unknown, belongsTo?: Pick<OwnKey, "signer">): Promise<string> {
   const spare = await fromPaper(typeof typed === "string" ? typed : "");
   if (typeof spare !== "string") throw new Error(spare.cannot);
-  if (belongsTo?.signer && belongsTo.signer !== (await signerOf(spare))) throw new Error("This is a spare key, and not the one that belongs here.");
+  if (belongsTo?.signer && belongsTo.signer !== (await signerOf(spare))) throw new Error(NOT_THIS_ONE);
   return spare;
 }
 
@@ -197,9 +198,9 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
   const move = async (spare: string, { isNew = false, isAnother = false } = {}): Promise<HowItWent> => {
     const { text, its } = await here(around);
     const hub = hubOf(its);
-    const { from, to, fresh } = await nextFrom(spare, its && { ...keysIn(its), hasSpare: Boolean(its.spare) }, hub, { isAnother, memory });
-    if (!from) throw await whyNothing(spare, hub);
-    const moving = await getReady(from, to, spare, { hub, memory });
+    const next = await nextFrom(spare, its && { ...keysIn(its), hasSpare: Boolean(its.spare) }, hub, { isAnother, memory, before: its?.moving });
+    if (!next) throw await whyNothing(spare, hub);
+    const [{ to, fresh }, moving] = [next, await getReady(next, spare, { hub, memory })];
     const toWriteDown = fresh ?? (isNew ? spare : null);
     const kept = await keep(around, text, changedKey(text ?? textOfKey(to.own, named(hub)), { ...inTheFile(to, its), ...(toWriteDown && { spare: await onPaper(toWriteDown) }), moving }));
     return goOnWith(kept);
@@ -207,11 +208,12 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
 
   const goOnWith = async (text: string): Promise<HowItWent> => {
     const its = readKey(text) as OwnKey;
-    if (!its.moving) return { you: await look(), maps: [] };
+    if (!its.moving) return nothingToDo();
     const { left, maps } = await goOn(its.moving, keysIn(its), { hub: its.hub, memory, day: today() });
     await keep(around, text, changedKey(text, { moving: left }));
-    return { you: await look(), maps: maps.map(atOneMap) };
+    return { you: await look(), ...howItWent(maps) };
   };
+  const nothingToDo = async (): Promise<HowItWent> => ({ you: await look(), ...howItWent([]) });
 
   return {
     look,
@@ -238,7 +240,7 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
     /** For a key that is older than any spare one. */
     make: async () => {
       const { its } = await here(around);
-      if (!its || its.signer) return { you: await look(), maps: [] };
+      if (!its || its.signer) return nothingToDo();
       return move(newSpare(), { isNew: true });
     },
     /** Somebody has seen the one that they have, or can have. So they type it once more, and get another one for it. */
@@ -278,19 +280,20 @@ function deedsOf(around: Around, theirs: Hub, code: ReturnType<typeof aCode>): D
      */
     "let-in": async ({ spare: typed }) => {
       const { text, its } = await here(around);
-      const isOut = !its || (await ownList(its.key, its.hub).whole())?.over;
-      const [spare, hub] = [await read(typed, isOut ? undefined : its), hubOf(its)]; // it can be a newer one than what lies on a computer that was locked out
+      const [spare, hub] = [await read(typed), hubOf(its)];
       const newest = await newestFrom(spare, hub, memory);
-      if (newest?.list.isInABrowser) return { ...(await move(spare)), tookOver: true } satisfies HowItWent;
+      const isIts = !its?.signer || its.signer === (await signerOf(spare)); // on a computer that was locked out it can be a newer one
+      if (its && !isIts && !(await isLockedOut(keysIn(its), newest, { hub, memory }))) throw new Error(NOT_THIS_ONE);
+      if (newest?.isInABrowser) return { ...(await move(spare)), tookOver: true } satisfies HowItWent;
       if (newest?.isEnded) throw new Error(SOMEBODY_ENDED_IT);
       const now: KeysHere<string> | undefined = newest ? { own: newest.own, nth: newest.nth, signer: await signerOf(spare) } : (await whereItWaits(spare, { hub, memory }))?.now;
       if (!now) throw await whyNothing(spare, hub);
       await keep(around, text, changedKey(text ?? textOfKey(now.own, named(hub)), inTheFile(now, its)));
-      return { you: await look(), maps: [] } satisfies HowItWent;
+      return nothingToDo();
     },
     "go-on": async () => {
       const { text } = await here(around);
-      return text === null ? { you: await look(), maps: [] } : goOnWith(text);
+      return text === null ? nothingToDo() : goOnWith(text);
     },
 
     connect: async () => {
@@ -320,12 +323,3 @@ const LAST = 4;
 const inTheFile = ({ own, nth, signer }: KeysHere<string>, before: OwnKey | null) => ({ key: own, nth, signer, next: undefined, ...(signer !== before?.signer && { spare: undefined }) });
 /** The day on which another spare key counts, for whoever reads it. */
 const itsDay = (nth: number) => ({ from: dayInWords(dayOn(nth)), counts: hasCome(nth) });
-
-const atOneMap = (one: Moved): AtOneMap => ({
-  name: one.name || one.address.slice(0, SHORT),
-  short: one.address.slice(0, SHORT),
-  is: one.is,
-  ...(one.wasOff && { wasOff: true }),
-  ...(one.is === "not yet" && { but: one.but }),
-  ...(one.is === "moved" ? { ...one.since, knows: one.knows.length } : { links: [], people: [], knows: 0 }),
-});

@@ -2,7 +2,7 @@
 
 import type { Inside } from "./inside.ts";
 import { inBytes, KEY, OWN } from "./letters.ts";
-import { isHub } from "./link.ts";
+import { isAddress, isHub } from "./link.ts";
 
 /** The files of a folder, by their names: "arrows/save-this.md". */
 export type Texts = Record<string, string>;
@@ -57,13 +57,32 @@ const LONG_LINK = 300;
 const linksIn = (x: unknown): Inside => Object.fromEntries((isObject(x) ? Object.entries(x) : []).filter((one): one is [string, string] => typeof one[1] === "string" && one[1].length <= LONG_LINK).slice(0, MOST_FILES));
 const areTexts = (x: unknown): x is Texts => isObject(x) && Object.keys(x).length <= MOST_FILES && Object.values(x).every((text) => typeof text === "string" && text.length <= LONGEST);
 export const isNumber = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 1;
-/** One with something else in the place of a hub leads nowhere, so it is none. */
+/** One with something else in the place of its address or its hub leads nowhere, so it is none. */
 export const isKept = (x: unknown): x is Kept =>
-  isObject(x) && typeof x.address === "string" && typeof x.name === "string" && typeof x.day === "string" && [x.version, x.as, x.hub].every((its) => ["string", "undefined"].includes(typeof its)) && (!x.hub || isHub(x.hub as string)) && [x.number, x.lock].every((n) => n === undefined || isNumber(n));
+  isObject(x) && isText(x.address) && isAddress(x.address) && isText(x.name) && isText(x.day) && [x.version, x.as, x.hub].every((its) => its === undefined || isText(its)) && (!x.hub || ((x.hub as string).length <= LONG_LINK && isHub(x.hub as string))) && [x.number, x.lock].every((n) => n === undefined || isNumber(n));
 
-const isWaiting = (x: unknown): x is Waiting => isObject(x) && isText(x.signer) && isNumber(x.from);
-const isBefore = (x: unknown): x is Before => isObject(x) && isOwn(x.key) && isNumber(x.nth) && isText(x.signer);
+const isSigner = (x: unknown): x is string => isText(x) && /^[A-Za-z0-9+/]{43}=$/.test(x);
+const isWaiting = (x: unknown): x is Waiting => isObject(x) && isSigner(x.signer) && isNumber(x.from);
+const isBefore = (x: unknown): x is Before => isObject(x) && isOwn(x.key) && isNumber(x.nth) && isSigner(x.signer);
 const isConnected = (x: unknown): x is Connected => isObject(x) && isOwn(x.key) && [x.name, x.day].every(isText);
+
+/** Nobody reads more of a name. */
+export const LONGEST_NAME = 100;
+const A_LITTLE = 1_000;
+const MOST_BROWSERS = 20; // a hub takes five of somebody, and some can still be on their way out
+const LONGEST_WORDS: Record<string, number> = { name: LONGEST_NAME, as: LONGEST_NAME, day: 10, version: 64 };
+const upTo = (text: string, most: number) => [...text.slice(0, 2 * most)].slice(0, most).join("");
+/**
+ * Whoever has found a computer of somebody can write on the list what they want, and one long name would take the room of everything else. So each thing there
+ * has only as much as an app writes. What a newer version has written beside it stays, when that is little.
+ */
+function asAnAppWrites<Its extends object>(one: Its, known: readonly string[]): Its {
+  const all = Object.entries(one);
+  const more = all.filter(([word]) => !known.includes(word));
+  const stays = JSON.stringify(more).length > A_LITTLE ? all.filter(([word]) => known.includes(word)) : all;
+  return Object.fromEntries(stays.map(([word, its]) => [word, isText(its) && LONGEST_WORDS[word] ? upTo(its, LONGEST_WORDS[word]) : its])) as Its;
+}
+const ITS_WORDS = { map: ["address", "name", "day", "number", "lock", "version", "as", "hub"], browser: ["key", "name", "day", "isLeaving"] };
 
 export function parsed(text: string): Record<string, unknown> {
   try {
@@ -100,14 +119,14 @@ export function readList(text: string): List | null {
   if (is !== "list" || !Array.isArray(maps)) return null;
   return {
     ...(isNumber(number) && { number }),
-    maps: maps.filter(isKept),
-    me: typeof me === "string" ? me : "",
+    maps: maps.filter(isKept).map((one) => asAnAppWrites(one, ITS_WORDS.map)),
+    me: isText(me) ? upTo(me, LONGEST_NAME) : "",
     ...(typeof over === "string" && DAY.test(over) && { over }),
     ...(spare === ON_PAPER && { isOnPaper: true }),
     ...isInABrowser(key),
     ...(isWaiting(next) && { next }),
     ...(isBefore(before) && { before }),
-    browsers: Array.isArray(browsers) ? browsers.filter(isConnected) : [],
+    browsers: Array.isArray(browsers) ? browsers.filter(isConnected).slice(0, MOST_BROWSERS).map((one) => asAnAppWrites(one, ITS_WORDS.browser)) : [],
     others: maps.filter((one) => !isKept(one)),
     more,
   };

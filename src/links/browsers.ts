@@ -117,6 +117,11 @@ export function browsersOf({ list, hub, memory, at, day }: { list: OwnList; hub:
     await sideBySide(maps.filter(isWrong), async ({ address }) => {
       got.set(address, await letIn(await at(address), browsers).catch(() => ({ may: (looks.get(address) ?? 0) & ASKING, links: browsers.map(() => null) })));
     });
+    if (got.size) {
+      const now = (await list.whole())?.browsers ?? []; // another computer can have disconnected one in the meantime, and at these maps it wasn't in yet
+      const isOut = ({ key }: Connected) => !now.some((one) => one.key === key && !one.isLeaving);
+      for (const { key } of browsers.filter(isOut)) await sideBySide([...got.keys()], async (address) => endAt(await at(address), key).catch(() => {})); // otherwise its last day ends it there
+    }
     const asItIsNow = (its: Its, nth: number): Its => {
       const now = maps.flatMap(({ address, name }): ItsMap[] => {
         if (looks.get(address) === null) return [];

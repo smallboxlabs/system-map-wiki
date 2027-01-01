@@ -1,6 +1,6 @@
 // What every command is told, and what several of them say or ask.
 
-import type { News } from "../links/index.ts";
+import { type Kept, type News, SHORT } from "../links/index.ts";
 import type { Said } from "./beside.ts";
 
 /** Where a command is run: it is told everything that isn't in the project. */
@@ -38,5 +38,8 @@ export async function isAgreed({ ask, say, complain }: Around, isYes: boolean, q
   say(no);
   return "no";
 }
+
+/** The short name of a map, with which somebody says in a command which one they mean. */
+export const short = ({ address }: Pick<Kept, "address">) => address.slice(0, SHORT);
 
 export const some = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

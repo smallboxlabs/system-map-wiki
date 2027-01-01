@@ -191,10 +191,10 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     expect(await maria!.mine.browsers.connect({ key: byChance(OWN), name: "iPhone", day: DAY })).toBeUndefined();
     expect(there().ways.filter(({ kind }) => kind === "browser")).toHaveLength(1);
 
-    const { from, to } = await nextFrom(spare, { own, nth: 1, signer }, here(), { memory });
-    const { left, maps } = await goOn(await getReady(from!, to, spare, { hub: here(), memory }), to, { hub: here(), memory, day: DAY });
+    const next = (await nextFrom(spare, { own, nth: 1, signer }, here(), { memory }))!;
+    const { left, maps } = await goOn(await getReady(next, spare, { hub: here(), memory }), next.to, { hub: here(), memory, day: DAY });
     expect([left, maps.map(({ is }) => is)]).toEqual([null, ["moved"]]);
-    const again = { mine: whatIsMine(to.own, here(), { signer, memory, day: () => DAY }) };
+    const again = { mine: whatIsMine(next.to.own, here(), { signer, memory, day: () => DAY }) };
     expect([(await again.mine.look(await again.mine.all())).get(at)!.is, (await anna!.mine.people(at))!.all.map(({ name }) => name)]).toEqual(["asks for login", ["", "Maria"]]);
     await again.mine.leave(at);
     expect([await again.mine.all(), (await anna!.mine.people(at))!.all.map(({ name }) => name)]).toEqual([[], [""]]);
@@ -209,8 +209,8 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     await maria.mine.newLink(at, { name: "For the accountant", mayAsk: false, until: null });
     await maria.mine.people(at);
     await askFor();
-    const { from, to } = await nextFrom(spare, { own, nth: 1, signer }, here(), { memory });
-    const { maps } = await goOn(await getReady(from!, to, spare, { hub: here(), memory }), to, { hub: here(), memory, day: DAY });
+    const next = (await nextFrom(spare, { own, nth: 1, signer }, here(), { memory }))!;
+    const { maps } = await goOn(await getReady(next, spare, { hub: here(), memory }), next.to, { hub: here(), memory, day: DAY });
     expect(maps).toMatchObject([{ is: "moved", knows: ["", "", "For the accountant"] }]);
   });
 

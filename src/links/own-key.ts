@@ -4,7 +4,7 @@ import { byChance, inBytes, OWN } from "./letters.ts";
 import { HUB } from "./link.ts";
 import type { No } from "./lock.ts";
 import type { Hub } from "./hub.ts";
-import type { KeysHere, Moving } from "./another-key.ts";
+import type { KeysHere, Moving, Step } from "./another-key.ts";
 import { isKept, isNumber } from "./packets.ts";
 import { newSpare, onPaper, ownFrom, signerOf } from "./spare.ts";
 
@@ -26,7 +26,8 @@ export type More = { nth?: number | undefined; signer?: string | undefined; spar
 /** The same file, with something else in it. Whatever somebody has written beside the key stays. */
 export function changedKey(text: string, { key, ...more }: More & { key?: string }): string {
   const { "what this is": _, ...before } = JSON.parse(text.replace(/^\uFEFF/, "")) as Record<string, unknown>;
-  const moving = more.moving && { key: more.moving.from.own, signer: more.moving.from.signer, signs: more.moving.signs, older: more.moving.older, since: more.moving.since };
+  const inTheFile = ({ from: { own, signer }, signs }: Step<string>) => ({ key: own, signer, signs });
+  const moving = more.moving && { ...inTheFile(more.moving), earlier: more.moving.earlier?.map(inTheFile), older: more.moving.older, since: more.moving.since };
   const changes = Object.fromEntries(Object.entries({ ...more, ...("moving" in more && { moving: moving ?? undefined }) }));
   return `${JSON.stringify({ "what this is": WHAT, ...before, ...(key && { key }), ...changes }, null, 2)}\n`;
 }
@@ -40,10 +41,17 @@ export async function textOfNewKey(hub?: string): Promise<string> {
 /** The key as it goes along with everything that is asked. */
 export const keysIn = ({ key, nth, signer }: Pick<OwnKey, "key" | "nth" | "signer">): KeysHere<string> => ({ own: key, nth, signer });
 
-function movingIn(its: unknown): Moving<string> | undefined {
-  const { key, signer, signs, older, since } = (typeof its === "object" && its !== null ? its : {}) as Record<string, unknown>;
+const inIt = (its: unknown) => (typeof its === "object" && its !== null ? its : {}) as Record<string, unknown>;
+function stepIn(its: unknown): Step<string> | undefined {
+  const { key, signer, signs } = inIt(its);
   const isOne = isKey(key) && typeof signs === "object" && signs !== null && Object.values(signs).every((sign) => typeof sign === "string");
-  return isOne ? { from: { own: key, signer: typeof signer === "string" ? signer : undefined }, signs: signs as Record<string, string>, ...(Array.isArray(older) && { older: older.filter(isKept) }), ...(isNumber(since) && { since }) } : undefined;
+  return isOne ? { from: { own: key, signer: typeof signer === "string" ? signer : undefined }, signs: signs as Record<string, string> } : undefined;
+}
+function movingIn(its: unknown): Moving<string> | undefined {
+  const [last, { earlier, older, since }] = [stepIn(its), inIt(its)];
+  const before = Array.isArray(earlier) ? earlier.map(stepIn) : [];
+  const isARow = before.every((step) => step !== undefined); // each of them leads to the next, so with one missing none of them leads anywhere
+  return last && { ...last, ...(before.length && isARow && { earlier: before as Step<string>[] }), ...(Array.isArray(older) && { older: older.filter(isKept) }), ...(isNumber(since) && { since }) };
 }
 
 export type OwnKey = { key: string; hub: Hub } & Omit<More, "moving"> & { moving?: Moving<string> | undefined };

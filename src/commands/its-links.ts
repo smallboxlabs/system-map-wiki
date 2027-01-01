@@ -4,10 +4,10 @@
 import { dayInWords, nameIn } from "../core/index.ts";
 import { type Found, linkAndBack, type OneLink, WAITS } from "../links/index.ts";
 import { leadOnce } from "../server/index.ts";
-import { type Around, isAgreed, some } from "./around.ts";
+import { type Around, isAgreed, short, some } from "./around.ts";
 import type { Said } from "./beside.ts";
 import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
-import { hostOf, oneThatOpens, sentOn, short, type Them } from "./links.ts";
+import { hostOf, oneThatOpens, sentOn, type Them } from "./links.ts";
 
 /** The two that have no name are called by what people can do with them. So no other one can be called like that. */
 const USUAL = { read: "to read", ask: "to ask" };

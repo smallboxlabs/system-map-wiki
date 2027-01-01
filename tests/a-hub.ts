@@ -55,6 +55,8 @@ export type Hub = {
   logins: Map<string, ALogin>;
   /** So many hours later. */
   later(hours: number): void;
+  /** What it keeps of older lists is so many days older from now on. After thirty it has forgotten them. */
+  listsAreOlder(days: number): void;
   /** Remembers how everything stands. What comes back sets the hub to that day again, as when somebody has brought back an older copy of it. */
   asItIs(): () => void;
   close(): Promise<void>;
@@ -548,6 +550,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     answers: null,
     lies: null,
     logins: new Map(),
+    listsAreOlder: (days) => [...hub.older].forEach(([at, all]) => hub.older.set(at, all.map((one) => ({ ...one, day: one.day - days })))),
     later: (hours) => void [...hub.there.values()].flatMap(({ signedIn = [] }) => signedIn).forEach((s) => void (s.hours -= hours)),
     asItIs() {
       const [there, gone] = [[...hub.there].map(([at, its]) => [at, copyOf(its)] as const), [...hub.gone]];

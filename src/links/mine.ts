@@ -7,7 +7,7 @@ import { guardAt, type Key, newName, SHORT, theirs } from "./keys.ts";
 import { byChance, KEY } from "./letters.ts";
 import { type Link, linkForThem, linkTo } from "./link.ts";
 import { lock, NO_MAP, TOO_LARGE, versionOf } from "./lock.ts";
-import { addWay, asItIs, type At, atTheirPlace, type Copy, copyOf, hasCome, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, mapsIn, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
+import { addWay, asItIs, type At, atTheirPlace, type Copy, copyAt, copyOf, hasCome, inOrder, isBehind, itsPlace, linksOf, looksAfterIt, mapsIn, type Memory, type News, NO_MEMORY, NO_WAY_IN, putAnew, remember, type State, textSeen, textThere, today } from "./one-map.ts";
 import { ownList } from "./own-list.ts";
 import { ALL, ASKING, EMPTY, type Kept, type List, MAY, readMap, type Sent, textOfMap, tooLong, type Waiting, withItsNumber } from "./packets.ts";
 import { askForLogin, change, giveTo, invite, type Invites, isOnIt, peopleOf, readInvitation, sayYesTo, type Somebody } from "./people.ts";
@@ -159,7 +159,8 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   async function lostBy(maps: readonly Kept[]): Promise<Found[]> {
     const lost: Found[] = [];
     for (const address of (await mapsIn(memory)).filter((its) => !maps.some((m) => m.address === its))) {
-      const [its, copy] = [await at(address).catch(() => null), await copyOf(memory, address)];
+      const its = await at(address).catch(() => null);
+      const copy = its && (await copyAt(memory, its));
       const seen = its && copy && (await openList(address, copy, its.own)); // what was sent with another key isn't theirs
       if (!its || !copy || !seen) continue;
       const isOver = seen.me.kind === "owner" ? await wasTakenBack(its.place, its.own.proof) : (await lookAt(its.place, its.own.proof)).version === null;
@@ -202,7 +203,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   /* ---------- what stands there ---------- */
 
   async function lookAfter(its: At, kept: Kept, next: Waiting | null | undefined): Promise<Looked> {
-    const copy = await copyOf(memory, kept.address);
+    const copy = await copyAt(memory, its);
     const isAllOfIt = copy !== null && copy.number >= (kept.number ?? 0) && copy.lock >= (kept.lock ?? 0); // or another computer has done something since
     const { isDue, waits, ...stands } = await seeing(its, kept, copy);
     if (stands.is === "nothing" && kept.lock !== undefined && !isAllOfIt) return { ...stands, isForgotten: true };
@@ -254,7 +255,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
   /** Nothing stands at this address, so the map goes there with its list. When this computer remembers who got in there, everybody gets in again. */
   async function sendAnew(its: At, kept: Kept | undefined, name: string, sent: Sent): Promise<Went> {
     const { address, place, own: me, first } = its;
-    const copy = await copyOf(memory, address);
+    const copy = await copyAt(memory, its);
     const last = copy && copy.lock >= (kept?.lock ?? 0) ? await openList(address, copy, me) : null; // another computer can have ended a link since, and it mustn't open again
     if (kept?.as !== undefined && last?.me.kind !== "owner") throw new Error(NO_WAY_IN);
     const isOld = kept !== undefined && kept.lock === undefined; // it was sent before there were lists, and people have its first link

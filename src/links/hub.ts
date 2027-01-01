@@ -74,7 +74,7 @@ async function ask(method: "GET" | "HEAD" | "PUT" | "DELETE" | "POST", { hub, ki
       if (waits === null || round === TRIES) return answer;
       ms = waits;
     } catch (cause) {
-      if (round === TRIES || hub.until?.aborted) throw new Error(SILENT, { cause });
+      if (round === TRIES || hub.until?.aborted) throw new Silent(SILENT, { cause });
     }
     await pause(ms);
   }
@@ -96,6 +96,8 @@ async function upTo(most: number, answer: Response): Promise<Uint8Array<ArrayBuf
 
 /** What stood there was taken away by whoever keeps the hub, and nothing can stand there any more. It says why. */
 export class TakenAway extends Error {}
+/** Nobody has said no: the hub doesn't answer, something else does in its place, or it can't just now. So the same can work in a moment. */
+export class Silent extends Error {}
 
 const A_SERVER = /^[\w.-]{1,255}(?::\d{1,5})?$/;
 /** Where somebody has to sign in first, when the hub says that with its no. */
@@ -115,9 +117,10 @@ async function whyNot(answer: Response, { hub, address }: Place): Promise<Error>
   const signIn = loginIn(answer);
   if (signIn) return new AsksForLogin(signIn, address);
   const { cannot: why } = await jsonIn(answer, 10_000);
-  if (typeof why !== "string") return new Error(answer.status === 429 ? TOO_MUCH : SOMETHING_ELSE(answer.status));
+  const { status } = answer;
+  if (typeof why !== "string") return new Silent(status === 429 ? TOO_MUCH : SOMETHING_ELSE(status));
   const letters = [...why.replace(/[\s\p{C}]+/gu, " ").trim()];
-  return new (answer.status === 410 ? TakenAway : Error)(`${new URL(hub.address).host} says: ${letters.length > LONGEST_NO ? `${letters.slice(0, LONGEST_NO).join("")} …` : letters.join("")}`);
+  return new (status === 410 ? TakenAway : status === 429 || status >= 500 ? Silent : Error)(`${new URL(hub.address).host} says: ${letters.length > LONGEST_NO ? `${letters.slice(0, LONGEST_NO).join("")} …` : letters.join("")}`);
 }
 
 /** Nothing, when it is no JSON, or more than it can be. */
@@ -164,7 +167,7 @@ export async function whatStandsAt(place: Place, proof?: string): Promise<There 
   const answer = await ask("GET", place, { proof });
   if (answer.status === 404) return null;
   if (!answer.ok || answer.headers.get("content-type") !== LOCKED) throw await whyNot(answer, place);
-  const locked = await upTo(MOST_BYTES, answer).catch((cause) => Promise.reject(new Error(SILENT, { cause })));
+  const locked = await upTo(MOST_BYTES, answer).catch((cause) => Promise.reject(new Silent(SILENT, { cause })));
   if (!locked) throw new Error(LARGER);
   return { locked, version: await versionOf(locked), door: doorOf(answer.headers) };
 }
@@ -272,7 +275,7 @@ export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList 
   if (!answer.ok) throw await whyNot(answer, place);
   const changes = /^(?:W\/)?"(\d{1,9})"$/.exec(answer.headers.get("etag") ?? "")?.[1];
   const { version, number, lock, isDue, ways, locks, login, signIn } = await jsonIn(answer, MOST_ON_A_LIST);
-  if (typeof version !== "string" || typeof number !== "number" || typeof lock !== "number" || !Array.isArray(ways) || (changes !== undefined) !== Array.isArray(locks)) throw new Error(SOMETHING_ELSE(answer.status));
+  if (typeof version !== "string" || typeof number !== "number" || typeof lock !== "number" || !Array.isArray(ways) || (changes !== undefined) !== Array.isArray(locks)) throw new Silent(SOMETHING_ELSE(answer.status));
   const its = { version, number, lock, ways: (ways as unknown[]).flatMap(aLine) };
   if (changes === undefined) return { ...its, ...(typeof signIn === "string" && A_SERVER.test(signIn) && { signIn }) };
   return { ...its, changes: Number(changes), isDue: isDue === true, login: aLogin(login), locks: (locks as unknown[]).filter((n): n is number => typeof n === "number") };
@@ -324,7 +327,7 @@ export async function whatIsOffered(place: Place, proof: string): Promise<{ lock
   if (!answer.ok) throw await whyNot(answer, place);
   const { lock, gets, ways, signIn } = await jsonIn(answer, MOST_ON_A_LIST);
   const [line] = Array.isArray(ways) ? (ways as unknown[]).flatMap(aLine) : [];
-  if (typeof lock !== "number" || typeof gets !== "number" || !line) throw new Error(SOMETHING_ELSE(answer.status));
+  if (typeof lock !== "number" || typeof gets !== "number" || !line) throw new Silent(SOMETHING_ELSE(answer.status));
   return { lock, gets, line, signIn: typeof signIn === "string" && A_SERVER.test(signIn) ? signIn : null };
 }
 
@@ -333,7 +336,7 @@ export async function sayYes(place: Place, proof: string, yes: Partial<Guards> &
   const answer = await ask("POST", place, { proof, body: JSON.stringify(yes) }, "/yes");
   if (!(await isWritten(answer, place))) return null;
   const { way, may } = await jsonIn(answer, 10_000);
-  if (!isName(way) || typeof may !== "number") throw new Error(SOMETHING_ELSE(answer.status));
+  if (!isName(way) || typeof may !== "number") throw new Silent(SOMETHING_ELSE(answer.status));
   return { way, may };
 }
 
@@ -370,7 +373,7 @@ export async function whereToSignIn(place: Place, proof: string): Promise<WhereT
   if (answer.status === 404) return null;
   if (!answer.ok) throw await whyNot(answer, place);
   const its = await jsonIn(answer, 10_000);
-  if (!WORDS.every((word) => typeof its[word] === "string") || ![its["authorize"], its["token"]].every((one) => URL.canParse(one as string) && /^https?:$/.test(new URL(one as string).protocol))) throw new Error(SOMETHING_ELSE(answer.status));
+  if (!WORDS.every((word) => typeof its[word] === "string") || ![its["authorize"], its["token"]].every((one) => URL.canParse(one as string) && /^https?:$/.test(new URL(one as string).protocol))) throw new Silent(SOMETHING_ELSE(answer.status));
   return {
     ...(its as Omit<WhereToSignIn, "type" | "mode" | "another">), type: its["type"] === "id_token" ? "id_token" : "code", mode: its["mode"] === "query" ? "query" : "fragment",
     another: its["another"] === "login" ? "login" : "select_account",
@@ -414,7 +417,7 @@ export async function whatWasSaid(place: Place, proof: string, tag?: string | nu
   if (answer.status === 304 && tag) return "nothing new";
   if (!answer.ok) throw await whyNot(answer, place);
   const { said, names, owner, number, lock, way, box, seen } = await jsonIn(answer, MOST_SAID);
-  if (!Array.isArray(said) || typeof number !== "number" || typeof lock !== "number" || !isName(way) || typeof box !== "string") throw new Error(SOMETHING_ELSE(answer.status));
+  if (!Array.isArray(said) || typeof number !== "number" || typeof lock !== "number" || !isName(way) || typeof box !== "string") throw new Silent(SOMETHING_ELSE(answer.status));
   return { said: (said as unknown[]).flatMap(aPiece), names: Array.isArray(names) ? (names as unknown[]).flatMap(aName) : [], owner: isName(owner) ? owner : null, number, lock, way, box: fromBase64(box), ...(typeof seen === "number" && { seen }), tag: answer.headers.get("etag") };
 }
 function aName(x: unknown): AllSaid["names"] {

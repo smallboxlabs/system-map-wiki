@@ -4,11 +4,12 @@
 import { dayInWords, inARow, nameIn } from "../core/index.ts";
 import { keyFileIn } from "../files/index.ts";
 import { ALL, ASKING, comesBackTo, type Found, HUB, type Invitation, invitationInWords, type Link, type Login, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
-import { type Around, isAgreed, some } from "./around.ts";
+import { type Around, isAgreed, short, some } from "./around.ts";
 import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
 import { firstKeyHere, withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
-import { andNews, asTyped, hostOf, newsOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, short, type Them, whatTheyKnow, whoSends } from "./links.ts";
+import { hostOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, type Them, whoSends } from "./links.ts";
+import { andNews, asTyped, newsOf, whatTheyKnow } from "./news.ts";
 
 type Somebody = People["all"][number];
 type There = { me: Them; one: Found; but: string; on: People; /** What they type to say this map again. */ how: string };

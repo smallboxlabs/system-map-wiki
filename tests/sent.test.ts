@@ -122,9 +122,10 @@ describe.each(all)("what was sent on $day opens today [system-map: parts/links, 
     const [hub, signer] = [{ address: HUB }, await signerOf(spare!)];
     expect(await newestFrom(spare!, hub)).toMatchObject({ nth: 1, own, isEnded: false });
     expect(await whereItWaits(another!.spare, { hub, memory: NO_MEMORY })).toEqual({ now: { own, nth: 1, signer }, from: another!.counts });
-    const { from, to, fresh } = await nextFrom(spare!, null, hub);
+    const goes = (await nextFrom(spare!, null, hub))!;
+    const { from, to, fresh } = goes;
     expect([from, to.nth, to.signer, fresh]).toEqual([{ own, signer }, 2, signer, null]);
-    const { left, maps } = await goOn(await getReady(from!, to, spare!, { hub, memory: NO_MEMORY }), to, { hub, memory: NO_MEMORY, day });
+    const { left, maps } = await goOn(await getReady(goes, spare!, { hub, memory: NO_MEMORY }), to, { hub, memory: NO_MEMORY, day });
     expect([left, maps.map(({ is }) => is)]).toEqual([null, ["moved"]]);
     await expect(mine.all()).rejects.toThrow("This computer was locked out on");
     const next = whatIsMine(to.own, hub, { signer });

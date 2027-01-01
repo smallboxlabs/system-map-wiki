@@ -21,9 +21,10 @@ type You = { is: "here" | "paper" | "none" | "new" | "out"; day?: string; waits:
 type Next = { from: string; counts: boolean; isHere: boolean };
 /** "isLeaving": it is out, but at some map that couldn't be reached. */
 type OneBrowser = { id: string; name: string; since: string; isLeaving: boolean };
-type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet"; but?: string; wasOff?: true; links: string[]; people: string[]; knows: number };
-/** "tookOver": until now they had only a browser, and that one is out. */
-type HowItWent = { you: You; maps: AtOneMap[]; tookOver?: true };
+type Sentence = { says: string; type?: string };
+type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet" | "given up"; says: Sentence[]; people: string[]; knows: number };
+/** "says" is about all maps, and what stands at one of them only about that one. "tookOver": until now they had only a browser, and that one is out. */
+type HowItWent = { you: You; maps: AtOneMap[]; says: string[]; tookOver?: true };
 
 /** Only the browser that was led here has it. It stands behind the #, so it is in nothing that the browser asks for. */
 const ITS_KEY = { Authorization: `Bearer ${location.hash.slice(1)}` };
@@ -333,10 +334,9 @@ const MOST_NAMES = 10; // whoever has found a computer can have written thousand
 const names = (its: readonly string[]) => `${its.slice(0, MOST_NAMES).map((name) => `"${name}"`).join(", ")}${its.length > MOST_NAMES ? ` and ${its.length - MOST_NAMES} more` : ""}`;
 
 /** What somebody has to look at stands here by its name, and everything else only as a number. "done" is what is true as soon as no map waits any more. */
-function Went({ its: { you, maps: all }, done }: { its: HowItWent; done: string }) {
+function Went({ its: { you, maps: all, says }, done }: { its: HowItWent; done: string }) {
   const moved = all.filter((one) => one.is === "moved");
-  const gone = all.filter((one) => one.is === "no way in");
-  const wereOff = all.filter((one) => one.wasOff);
+  const [withNews, shared] = [moved.filter((one) => one.says.length), moved.filter((one) => one.people.length)];
   const haveIt = moved.length > 0 && `${maps(moved.length)} ${moved.length === 1 ? "has" : "have"} a new key`;
   const waits = `${you.waits.length === 1 ? "one is" : `${you.waits.length} are`} still waiting`;
   return (
@@ -346,44 +346,51 @@ function Went({ its: { you, maps: all }, done }: { its: HowItWent; done: string 
         {you.waits.length === 0 && haveIt && ` ${haveIt}.`}
       </p>
       {you.is === "here" && <p>You have a new spare key. One from before opens nothing any more, so write down the new one now.</p>}
-      {wereOff.length > 0 && (
-        <p>
-          <b>Somebody has changed the list of your maps,</b> and that needs a key of yours. {wereOff.length === 1 ? "This one is" : "These are"} on it again as before: {names(wereOff.map(({ name }) => name))}.
-        </p>
-      )}
-      {moved.map(
-        ({ name, short, links, people }) =>
-          links.length + people.length > 0 && (
-            <div key={short}>
-              <p>This has come at "{name}" in your name, since this computer has looked last:</p>
-              <ul>
-                {links.length > 0 && (
-                  <li>
-                    {links.length === 1 ? "A link" : "Links"}: {names(links)}. To see and end links: <Line says={`links ${short}`} />
-                  </li>
-                )}
-                {people.length > 0 && (
-                  <li>
-                    On the list: {names(people)}. To see everybody, and take somebody off: <Line says={`people ${short}`} />
-                  </li>
-                )}
-              </ul>
-            </div>
-          ),
+      {says.map((one) => (
+        <p key={one}>{one}</p>
+      ))}
+      {withNews.slice(0, MOST_NAMES).map(({ name, short, says: here }) => (
+        <div key={short}>
+          <p>
+            At <b>"{name}"</b>:
+          </p>
+          <ul>
+            {here.map(({ says: one, type }) => (
+              <li key={one}>
+                {one} {type && <Line says={type} />}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <More all={withNews} says="where something has come or changed" />
+      {shared.length > 0 && (
+        <div>
+          <p>Who else gets in at your maps. Whoever has had your key can have let somebody in, so look at it once. What stands behind a map shows everybody there, and with it you take somebody off:</p>
+          <ul>
+            {shared.slice(0, MOST_NAMES).map(({ name, short, people }) => (
+              <li key={short}>
+                <b>"{name}"</b>: {names(people)}. <Line says={`people ${short}`} />
+              </li>
+            ))}
+          </ul>
+          <More all={shared} says="at which others get in" />
+        </div>
       )}
       {moved.some(({ knows }) => knows > 0) && (
         <p>
           Whoever has the lost computer still knows the links to {moved.length === 1 ? "this map" : "these maps"}, like everybody who has got one. You can end a link, and make a new one: <Line says="links" />
         </p>
       )}
-      {gone.length > 0 && (
-        <p>
-          {gone.length === 1 ? "This one isn't" : "These aren't"} on your list any more: {names(gone.map(({ name }) => name))}. You don't get in there, or {gone.length === 1 ? "its" : "their"} hub hasn't answered for thirty days.
-        </p>
-      )}
     </>
   );
 }
+const More = ({ all, says }: { all: readonly unknown[]; says: string }) =>
+  all.length > MOST_NAMES && (
+    <p>
+      There are {all.length - MOST_NAMES} more maps {says}. To see them: <Line says="links" />
+    </p>
+  );
 
 function Waits({ you: { waits }, went }: { you: You; went: (its: HowItWent) => void }) {
   return (

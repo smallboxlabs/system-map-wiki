@@ -6,8 +6,8 @@ import { type AtALink, atALink, type Deed, IS_TEXT, type Piece, type Question, r
 import { type Files, linkFileIn, ticketsFileIn } from "../files/index.ts";
 import { type AtTheLink, atTheLink, isAddress, isKey, markOf, MAY, newKey, openLink, readLink, type Sent, SHORT } from "../links/index.ts";
 import { moments } from "../server/index.ts";
-import { type Around, isAgreed, some } from "./around.ts";
-import { asItIsNow, FEWEST, NOTHING_YET, ofThisProject, oneOf, short, whatIsWrong, whoSends } from "./links.ts";
+import { type Around, isAgreed, short, some } from "./around.ts";
+import { asItIsNow, FEWEST, NOTHING_YET, ofThisProject, oneOf, whatIsWrong, whoSends } from "./links.ts";
 import { type ToDo, wasDone, whatToDo } from "./questions.ts";
 
 export type Which = {

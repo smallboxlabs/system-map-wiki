@@ -4,10 +4,10 @@
 import { read } from "../core/index.ts";
 import { type Files, linkFileIn } from "../files/index.ts";
 import { ALL, type AtTheLink, atTheLink, type Found, type Inside, isAddress, isInvitation, type Link, linkInside, linkTo, markOf, MAY, type No, NOTHING_HERE, openLink, readLink, type Sent, whereItStands } from "../links/index.ts";
-import { type Around, isAgreed } from "./around.ts";
+import { type Around, isAgreed, short } from "./around.ts";
 import { type Box, boxesOf, boxesThere, FOR_A_BOX, itLeaves, openBoxes } from "./boxes.ts";
 import { LONGEST_NAME } from "./its-links.ts";
-import { hostOf, nameIt, oneThatOpens, sentOn, short, type Them, whatIsWrong, whoSends } from "./links.ts";
+import { hostOf, nameIt, oneThatOpens, sentOn, type Them, whatIsWrong, whoSends } from "./links.ts";
 
 const HOW = "npx system-map-wiki inside";
 const NOT_THERE = "This map doesn't stand in the hub, so nobody opens it with a link. To send it: npx system-map-wiki link";
