@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { level, pictureOf, read, type Texts } from "../src/core/index.ts";
+import { level, pictureOf, read, type Texts, withAPicture } from "../src/core/index.ts";
 import { boxesOnEachOther, draw, type Drawn, LOOKS, onTheFrame, wordsOutside, type Words, wrongIn } from "../src/drawing/index.ts";
 import { damaged } from "./damage.ts";
 import { newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
@@ -60,6 +60,22 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
       expect([name, (phone / picture.width) * LOOKS.say.size >= least]).toEqual([name, true]); // the letters beside an arrow
       expect([name, picture.boxes.map((b) => b.id).sort()]).toEqual([name, drawn(texts, part).picture.boxes.map((b) => b.id).sort()]);
     }
+  });
+
+  test("when nobody had placed a box, it could be read all the same, and most arrows would go down", () => {
+    let [upwards, arrows] = [0, 0];
+    for (const texts of [newspaper, roomBooking, oldAndNew, ownMap, webShop]) {
+      const { map } = read({ ...texts, "places.json": "{}" });
+      for (const { name } of withAPicture(map).filter((p) => !p.overview)) {
+        const picture = draw(pictureOf(map, level(map, name)));
+        const wrong = [...wrongIn(picture), ...onTheFrame(picture)];
+        expect([name, wrong.length <= (texts === webShop && name === "shop" ? 2 : 0), wrong]).toEqual([name, true, wrong]); // twelve arrows between six boxes
+        arrows += picture.arrows.length;
+        upwards += picture.arrows.filter(({ lines: [line] }) => line!.to[1] < line!.from[1] - 20).length;
+      }
+    }
+    expect(arrows).toBeGreaterThan(70);
+    expect(upwards).toBeLessThan(15);
   });
 
   test("every box stands where places.json says", () => {

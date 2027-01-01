@@ -1,8 +1,8 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { arrow, box, picture, pictures } from "../../tests/a-picture.ts";
+import { arrow, box, madeUp, picture, pictures } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
-import { broken, draw, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
+import { broken, draw, drawBoth, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;
 
@@ -117,6 +117,20 @@ describe("a box that nobody has placed [system-map: arrows/where-does-it-all-sta
     expect(again(some).boxes.find((b) => b.id === "c")!.at).toEqual([13, 7]);
     expect(seen(again(some))).toEqual(seen(some));
   });
+  test("keeps the one that somebody has given it, also when another box stood there and it was put beside that one", () => {
+    const p = picture([box("a", [4, 4]), box("b", [4, 4]), box("c", null)], [arrow("x", "a", "b", "Ask"), arrow("y", "b", "c", "Ask")]);
+    expect(placesIn(draw(p), (id) => p.boxes.find((b) => b.id === id)!.at)).toEqual({ a: [4, 4], b: [4, 4], c: [expect.any(Number), expect.any(Number)] });
+  });
+  test("hardly ever has something standing on it, whatever asks whom", () => {
+    const some = Array.from({ length: 60 }, (_, i) => madeUp(i));
+    expect(some.flatMap(wrong).length).toBeLessThan(8); // there are about four hundred arrows with their words. It would be three times as many without looking at a few ways
+  });
+  test("stands with very many others in a picture about as wide as it is high", () => {
+    const many = Array.from({ length: 40 }, (_, i) => `b${i}`);
+    const { width, height } = draw(picture(many.map((id) => box(id, null)), many.slice(1).map((id, i) => arrow(`x${i}`, many[i]!, id))));
+    expect(width / height).toBeGreaterThan(0.7);
+    expect(width / height).toBeLessThan(3);
+  });
   test("gets one soon, also in a picture that is far too large", () => {
     const many = Array.from({ length: 70 }, (_, i) => `b${i}`);
     const p = picture(many.map((id, i) => box(id, null, { inside: i % 9 !== 0 })), many.slice(1).map((id, i) => arrow(`x${i}`, many[Math.floor(i / 3)]!, id)));
@@ -124,6 +138,14 @@ describe("a box that nobody has placed [system-map: arrows/where-does-it-all-sta
     expect(boxesOnEachOther(draw(p))).toEqual([]);
     expect(performance.now() - began).toBeLessThan(8000);
   });
+});
+
+test("the pictures for a wide window and for a phone are the same, whether they are drawn together or one by one", () => {
+  const many = Array.from({ length: 20 }, (_, i) => `b${i}`); // too many for a phone
+  const large = picture(many.map((id, i) => box(id, [(i % 5) * 48, Math.floor(i / 5) * 28])), many.slice(1).map((id, i) => arrow(`x${i}`, many[i]!, id)));
+  for (const p of [madeUp(1), madeUp(2), large]) expect(drawBoth(p)).toEqual({ wide: draw(p), narrow: draw({ ...p, narrow: true }) });
+  expect(drawBoth(large).narrow).toEqual(draw(large));
+  expect(drawBoth(madeUp(1)).narrow).not.toEqual(draw(madeUp(1)));
 });
 
 describe("the name of the open part", () => {

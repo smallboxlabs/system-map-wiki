@@ -26,6 +26,8 @@ describe("what is worth a look on a map [system-map: arrows/what-does-this-map-m
       { file: "places.json", line: 3, says: 'On the picture of "System", "yes" stands on the line of arrows/a-room. Move a box a little, or take fewer words.' },
     ]);
     expect(seen).toEqual(["system"]);
+    const within = read(and(tiny, "parts/field.md", "---\ninside: page\nresponsible for: one date\n---\n# The field\n")).map;
+    expect(onThePictures(within, undefined, ({ name }) => [name]).map(({ says }) => /, (\w+)\. Move/.exec(says)![1]).sort()).toEqual(["page", "system"]); // one can look inside the page now
     expect(onThePictures(map, undefined, () => ["x"])).toMatchObject([{ line: 1 }]); // nobody has placed anything
   });
 });

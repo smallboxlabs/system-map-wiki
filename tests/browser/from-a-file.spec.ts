@@ -216,6 +216,25 @@ test.describe("at the hub", () => {
     for (const says of (await wrong.locator("li code").allInnerTexts())) expect(words).toContain(`- ${says}: `);
     expect(words).toContain("Something in it can't be read there. Please mend that:");
     expect(itsMap(words)).toMatchObject({ map: broken, questions: notRead });
+
+    // and what can't be read stays with it, also when somebody has asked something in the meantime
+    await page.goto(`${hub.address}/open#map/parts/desk`);
+    await asks(page, "Who sits there?");
+    await page.reload();
+    await wrong.getByRole("button", { name: "Copy the map for your AI" }).click();
+    await expect(wrong.getByRole("status")).toHaveText(COPIED);
+    const its = itsMap(await clipboard(page)).questions;
+    expect([its["half-a-question.json"], Object.keys(its).length]).toEqual([notRead["half-a-question.json"], Object.keys(notRead).length + 1]);
+  });
+
+  test("an AI can leave out the day, and then it is the map of today. And a file that is no page goes back to it, too", async ({ page, hub }) => {
+    const withMore = { ...roomBooking, "arrows/can-they-have-this-room.md.end": "The end.\n" }; // an AI has really written one like that
+    await opens(page, hub.address, written(withMore, rooms, { day: "" }));
+    await page.locator(".mistakes").getByRole("button", { name: "Copy the map for your AI" }).click();
+    await expect(page.locator(".mistakes").getByRole("status")).toHaveText(COPIED);
+    expect(itsMap(await clipboard(page)).map).toEqual(withMore);
+    const today = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+    await expect(page.getByRole("article")).toContainText(`This map came in a file, as it was on ${today}.`);
   });
 
   test("when its end is missing, that stands there, also after it was loaded again", async ({ page, hub }) => {
@@ -229,7 +248,9 @@ test.describe("at the hub", () => {
     await expect(wrong).toContainText("The end of the map is missing.");
     await wrong.getByRole("button", { name: "Copy the map for your AI" }).click();
     await expect(wrong.getByRole("status")).toHaveText(COPIED);
-    expect(await clipboard(page)).toContain("The end of the map is missing.");
+    const words = await clipboard(page);
+    expect(words).toContain("The end of the map is missing.");
+    expect(words).toContain("Not everything in the files of this map could be read, so something may be missing here.");
   });
 
   test("the AI can't see the picture, so the copy says what people stumble over there", async ({ page, hub }) => {
@@ -323,6 +344,10 @@ test.describe("at the hub", () => {
 
   test("when a browser lets no page copy anything, the map can be saved", async ({ page, hub }) => {
     await opens(page, hub.address);
+    await page.goto(`${hub.address}/open#map/parts/desk`);
+    await asks(page, "Who sits there?");
+    await page.goto(`${hub.address}/open#map`);
+    await page.reload(); // otherwise the way back is offered twice
     await page.evaluate(() => {
       navigator.clipboard.writeText = () => Promise.reject(new Error("Not here"));
       document.execCommand = () => false;
@@ -330,6 +355,7 @@ test.describe("at the hub", () => {
     await button(page, "Copy the map for your AI").click();
     await expect(page.getByRole("status").filter({ hasText: "This browser doesn't let a page copy anything. Save the map as a file, and give that to your AI." })).toBeVisible();
     await expect(button(page, "Copy the map for your AI")).toBeFocused();
+    expect(await isHeldBack(page)).toBe(true); // it hasn't gone along
   });
 });
 

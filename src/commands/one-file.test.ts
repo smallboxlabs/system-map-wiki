@@ -137,6 +137,8 @@ describe("open and fetch with such a file [system-map: parts/commands]", () => {
     const last = /===== (\S+)\n[^]*?(?===== system-map\/words\.md)/.exec(text.slice(text.lastIndexOf("\n===== ", text.indexOf("===== system-map/words.md") - 5) + 1))![1]!;
     const opened = await types(folder, "open", "cut.txt");
     expect([opened.status, opened.says]).toEqual([0, expect.stringContaining(`The end of this file is missing, and ${last} is the last thing in it. So something of the map may be missing, too.`)]);
+    const { theirs } = (await (await fetch(`${/http:\/\/127\.0\.0\.1:\d+/.exec(opened.says)![0]}/api/map`)).json()) as { theirs: { cutIn?: string } };
+    expect(theirs.cutIn).toBe(last); // the page says it, too
     const other = empty("another project");
     const fetched = await types(other, "fetch", path.join(folder, "cut.txt"));
     expect([fetched.status, fetched.says, all(other)]).toEqual([1, "", []]);

@@ -18,3 +18,25 @@ export const pictures = fc.record({
   boxes: fc.integer({ min: 0, max: ids.length }).chain((n) => fc.tuple(...ids.slice(0, n).map((id) => fc.record({ id: fc.constant(id), title: words, duty: words, note: words, inside: fc.boolean(), at: place, holds: fc.array(words, { maxLength: 9 }) })))),
   arrows: fc.array(fc.record({ from: fc.uniqueArray(fc.constantFrom("system", ...ids), { minLength: 1, maxLength: 3 }), to: fc.constantFrom("system", ...ids), title: words, note: words, nth: fc.option(fc.nat(5), { nil: null }) }), { maxLength: 10 }),
 }).map((p): Picture => ({ ...p, says: SAYS, arrows: p.arrows.map((a, i) => ({ ...a, id: `arrow-${i}` })) }));
+
+const TITLES = ["The shop", "A customer", "The calendar", "The reminder system", "Bank"];
+const DUTIES = ["keeping the list", "what people see, and what they can press", "deciding whether it can be lent", "the order, and sending the parcel", "money"];
+const ASKS = ["Can they have it?", "Please deliver this parcel", "Here is the money", "Who comes tomorrow?", "Takes the appointment out", "Is it still free?", "Writes the bill at the end of the month", "Done", "Asks what it costs", "Brings it back"];
+const NOTES = ["", "", "", "once a day", "by phone or text", "nobody has decided this"];
+
+/** From four to ten boxes, some of them outside, and arrows between them as they come in real maps. The same number always gives the same picture. */
+export function madeUp(number: number): Picture {
+  let now = number * 7919 + 13;
+  const some = (n: number) => (now = (now * 48_271) % 2_147_483_647) % n;
+  const one = (of: readonly string[]) => of[some(of.length)]!;
+
+  const ids = Array.from({ length: 4 + some(7) }, (_, i) => `b${i}`);
+  const boxes = ids.map((id, i) => ({ id, title: one(TITLES), duty: one(DUTIES), note: one(NOTES), holds: [], inside: some(i ? 4 : 2) > 0, at: null }));
+  const arrows: Picture["arrows"] = [];
+  const add = (from: string, to: string, isTold = true) => {
+    if (from !== to && !arrows.some((a) => a.from[0] === from && a.to === to)) arrows.push({ id: `a${arrows.length}`, from: [from], to, title: one(ASKS), note: one(NOTES), nth: isTold ? arrows.length : null });
+  };
+  ids.slice(1).forEach((id, i) => (some(3) ? add(ids[some(i + 1)]!, id) : add(id, ids[some(i + 1)]!))); // so each box has to do with another one
+  for (let more = some(ids.length); more > 0; more--) add(one(ids), one(ids), some(2) === 0);
+  return { ...picture(boxes, arrows), frame: { id: "frame", title: "A made-up system" } };
+}
