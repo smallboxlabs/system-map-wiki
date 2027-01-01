@@ -549,6 +549,21 @@ describe("who can do that [system-map: parts/commands]", () => {
     expect((await type(its.folder, ["inside", BOX, "--to-read"], anna!)).complains).toBe(`That map stands at maps.example, and this one at ${new URL(hub.address).host}. A page follows only links to its own hub, so none to that map can lie in the box.`);
   });
 
+  test("whoever was let in at another hub than their own reads that this one doesn't answer, and not that the map isn't there", async () => {
+    const own = await aHub();
+    await works(aProject(), ["link", "--hub", own.address, "--yes"], ben!);
+    const { its } = await both();
+    await letsIn(its.short, anna!, ben!);
+    const there = empty("Ben's folder");
+    await works(there, ["fetch", its.short], ben!);
+    const isThere = "1 box of this map has a map of its own";
+    expect(await works(there, ["inside"], ben!)).toContain(isThere);
+    hub.break("before", Infinity);
+    const { status, says, complains } = await type(there, ["inside"], ben!);
+    expect([status, says, complains]).toEqual([1, "", `It stands at ${new URL(hub.address).host}, and that hub doesn't answer now. When it never does, take the map off your list: npx system-map-wiki people ${its.short} --leave`]);
+    await own.close();
+  }, 60_000);
+
   test("a map that wasn't sent yet has nowhere to put it", async () => {
     const rooms = await sends(aProject(), anna!);
     expect(await type(anOffice(rooms.at), ["inside", BOX, "--to-read"], anna!)).toEqual({ status: 1, says: "", complains: "This map doesn't stand in the hub, so nobody opens it with a link. To send it: npx system-map-wiki link" });

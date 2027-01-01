@@ -133,8 +133,7 @@ export async function inOrder(at: At, memory: Memory, { without = "", isDue = wi
  */
 function needsAnother({ ways, unread }: Opened, there: OnTheList, copy: Copy | null): boolean {
   if (unread.length || ways.some(({ isNew, hasMoved }) => isNew || hasMoved)) return true;
-  const isThere = ({ way, proof }: Listed) => there.ways.some((its) => its.way === way && its.proof === proof);
-  return copy !== null && copy.changes > 0 && copy.lock === there.lock && copy.ways.some((its) => its.kind !== "window" && !isThere(its));
+  return copy !== null && copy.changes > 0 && copy.lock === there.lock && copy.ways.some((its) => its.kind !== "window" && !there.ways.some(({ way }) => way === its.way));
 }
 
 /** The links that somebody knows whom this list has: those that they have made, and when they look after the list, all of them. */

@@ -431,8 +431,12 @@ describe("a browser goes [system-map: parts/links]", () => {
     await anna!.mine.browsers.disconnect(await listName(phone.letters));
     const theList = new Map([...hub.there].filter(([name]) => name.startsWith("lists/") && name !== page));
     before();
+    const itsPage = hub.there.get(page)!;
     for (const [name, its] of theList) hub.there.set(name, its);
-    expect([hub.there.has(page), (await anna!.mine.browsers.all())[0]]).toEqual([true, expect.objectContaining({ came: null })]);
+    hub.before = (method, path) => void (method === "GET" && path === `/api/${page}` && hub.there.set(page, { ...itsPage })); // whoever asks for it gets it, however often it was taken away
+    expect([(await anna!.mine.browsers.all())[0], hub.there.has(page)]).toEqual([expect.objectContaining({ came: null }), false]);
+    expect(await itsList(phone.key, here())).not.toBeNull();
+    hub.before = null;
     mend();
     await looks(somebody(anna!.own)); // another computer of theirs
     expect([linesAt(at), await anna!.mine.browsers.all()]).toEqual([[], []]);
@@ -458,6 +462,9 @@ describe("when something goes wrong on the way", () => {
     expect(Object.keys(await visits(phone)).sort()).toEqual([own, at].sort());
     await looks(maria!);
     expect(await opens(phone, theirs)).toMatchObject({ canAsk: true });
+    const again = others.break("before", Infinity);
+    expect([(await looks(maria!)).get(theirs)!.is, await linkTo(phone, theirs)]).toEqual(["silent", expect.stringContaining(theirs)]); // nobody has taken them off, so it stays there
+    again();
   });
 
   test("two computers of theirs do the same at once, and each lets in what the other has connected", async () => {

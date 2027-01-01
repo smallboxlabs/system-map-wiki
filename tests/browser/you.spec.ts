@@ -218,7 +218,8 @@ test("when the day of the new spare key has come, they type it once, and the one
   watched(later);
   const { ends: over } = patrick.types(["me"], { page: later });
   const counts = part(later, "Your new spare key counts now");
-  await expect(counts).toContainText("Write it down first. Then you type it here.");
+  await later.getByRole("heading", { name: "Your new spare key counts now" }).click();
+  await expect(counts.getByText("Write it down first. Then you type it here.")).toBeVisible();
   await expect(counts.getByRole("button", { name: "Take the new one" })).toHaveCount(0); // or the one from before would be gone, and nobody has this one on paper
   await seesNothingWrong(later, "when it counts and still lies there");
   await press(later, "Show it");

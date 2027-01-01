@@ -106,6 +106,29 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     }
   });
 
+  test("at a map of somebody else it gets one as soon as they look, also when the hub says that it needs none, and on a computer of theirs that has never seen it", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(anna!.first, "The kitchen")];
+    await letsIn(anna!.first, laptop, at, "Patrick", ASK);
+    await newsOf(anna!.first, at);
+    hub.lies = nothingIsDue;
+    let now: Computer = laptop;
+    for (const looks of [anna!.first, computer(anna!.first.keys)]) {
+      const nth = there(at).lock;
+      ({ now } = await locksOut(patrick!.spare, now));
+      expect(there(at).lock).toBe(nth);
+      expect([await newsOf(looks, at), there(at).lock]).toEqual([[{ moved: "Patrick" }], nth + 1]);
+    }
+  });
+
+  test("when the hub stops answering while their list goes to its new place, they read that, and nothing has changed yet", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    const heal = hub.break("before", Infinity, (method, path) => method === "PUT" && path.startsWith("/api/lists/"));
+    await expect(locksOut(patrick!.spare, laptop)).rejects.toThrow("The hub doesn't answer.");
+    heal();
+    expect(await stands(laptop, at)).toBe("as sent");
+    expect((await locksOut(patrick!.spare, laptop)).left).toBeNull();
+  });
+
   test("the finder is faster, and can't lock anybody out without the spare key. Not at a map, and not by giving it away", async () => {
     const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
     const [finder, accomplice, before] = [await somebody(), await somebody(), JSON.stringify(there(at).ways)];
@@ -135,6 +158,7 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect(maps.map(({ name, is }) => [name, is])).toEqual([["One", "moved"], ["Two", "not yet"], ["Three", "moved"]]);
     expect(Object.keys(left!.signs)).toEqual([wrong]);
     expect(JSON.stringify(left)).not.toContain(patrick!.spare);
+    expect((await goOn({ ...left!, since: left!.since! - 40 }, to, { hub: here(), memory: home.memory, day: DAY })).left?.signs).toEqual(left!.signs); // their own hub is never given up
     heal();
     const finder = computer(laptop.keys, laptop.files);
     expect(await stands(finder, wrong)).toBe("as sent"); // it still gets in there
@@ -342,6 +366,17 @@ describe("another spare key, when they can't find theirs [system-map: parts/link
     expect(await stands(now, at)).toBe("as sent");
   });
 
+  test("the hub keeps what stood on the list of their maps, and nothing of the one that only this spare key finds", async () => {
+    const laptop = patrick!.first;
+    await aMap(laptop);
+    const next = await asksFor(laptop); // it is written twice there
+    const keeps = async (own: string) => {
+      const { address } = await listOf(own);
+      return [...new Set(hub.heard.filter(({ method, path }) => method === "PUT" && path === `/api/lists/${address}`).map(({ headers }) => headers["hub-older"] ?? "nothing"))];
+    };
+    expect([await keeps(laptop.keys.own), await keeps(await ownFrom(next, 0))]).toEqual([["keep"], ["nothing"]]);
+  });
+
   test("a map that comes later has it with the same day, whether they send it or somebody lets them in there", async () => {
     const [laptop, first] = [patrick!.first, await aMap(patrick!.first)];
     const [next, day] = [await asksFor(laptop), inDays(30)];
@@ -473,10 +508,20 @@ describe("whoever has found the computer writes on the list what they want [syst
         expect([sits, left, maps.map(({ address, is }) => [address, is]).sort()]).toEqual([sits, null, [[own.at, "moved"], [theirMap.at, "moved"]].sort()]);
         expect([await stillOpens(laptop, own.at), await stillOpens(laptop, theirMap.at)]).toEqual([false, false]);
         expect((await listedAt(now)).sort()).toEqual([[own.at, "Payments", undefined], [theirMap.at, "Room booking", undefined]].sort());
+        expect(evil.heard.filter(({ path }) => path.includes(own.at))).toEqual([]); // that one they have made with their own key, so it stands nowhere else
         expect([await stands(now, own.at), await stands(now, theirMap.at)]).toEqual(["as sent", "as sent"]);
       }
     });
   }
+
+  test("what nobody can read there hides nothing that stood there before it", async () => {
+    const { spare, first: laptop } = await somebody();
+    const { at } = await aMap(laptop, "Payments");
+    await writes(laptop.keys.own, () => "no list at all");
+    const { address, proof } = await listOf(laptop.keys.own);
+    expect((await fetch(`${hub.address}/api/lists/${address}`, { method: "DELETE", headers: { Authorization: `Bearer ${proof}` } })).status).toBe(200);
+    expect((await locksOut(spare, null)).maps).toMatchObject([{ address: at, is: "moved" }]);
+  });
 
   const elsewhere = (many: number, hubOf: (i: number) => string) => Array.from({ length: many }, (_, i) => ({ address: "x".repeat(18) + String(1_000 + i), name: "", day: DAY, hub: hubOf(i) }));
   test("they can't make it last for hours with a thousand hubs", async () => {
@@ -487,6 +532,14 @@ describe("whoever has found the computer writes on the list what they want [syst
     const places = Object.keys((await getReady(laptop.keys, laptop.keys, spare, { hub: here(), memory: laptop.memory })).signs);
     expect([new Set(places.filter((place) => place.includes("/")).map((place) => place.slice(0, place.lastIndexOf("/")))).size, places.slice(0, 2).sort()]).toEqual([20, maps.map(({ at }) => at).sort()]);
   });
+
+  test("nor with thousands of maps. What stood there before them comes first", async () => {
+    const { spare, first: laptop } = await somebody();
+    const maps = [await aMap(laptop, "One"), await aMap(laptop, "Two")];
+    await writes(laptop.keys.own, (list) => ({ ...list, maps: elsewhere(3_500, () => hub.address) }));
+    const places = Object.keys((await getReady(laptop.keys, laptop.keys, spare, { hub: here(), memory: computer({ own: "" }).memory })).signs);
+    expect([places.length, places.slice(0, 2)]).toEqual([3_000, maps.map(({ at }) => at)]);
+  }, 40_000);
 
   test("nor with one that never answers. Theirs come first, all others have some time together, and after thirty days nobody waits for these any more", async () => {
     const { spare, first: laptop } = await somebody();
@@ -532,6 +585,24 @@ describe("whoever has found the computer writes on the list what they want [syst
     expect([all.some(([address]) => address === at), all.length > 1, stillWaits(left!).length]).toEqual([true, true, 99]);
     expect((await goOn({ ...left!, since: left!.since! - 30 }, to, { hub: here(), memory: now.memory, day: DAY, atMost: 50 })).left).toBeNull();
     expect(await listedAt(now)).toEqual([[at, "Payments", undefined]]);
+  }, 20_000);
+
+  test("a name that they have made very long pushes out no map at which somebody gets in, and none that still waits", async () => {
+    const { spare, first: laptop } = await somebody();
+    const [one, two] = [await aMap(laptop, "Payments"), await aMap(laptop, "Orders")];
+    const ben = whatIsMine(newKey(), { address: evil.address }, { day: () => DAY }); // this time it is the honest hub of a friend, and it is silent for a moment
+    const friends = await ben.newAddress();
+    await ben.send(friends, "The kitchen", rooms, { instead: null });
+    await laptop.mine.sayYes(linkIn((await ben.invite(friends, { name: "Patrick", may: ASK, from: "Ben", called: "The kitchen", place: null }))!));
+    await writes(laptop.keys.own, (list) => ({ ...list, maps: list.maps.map((its) => (its["address"] === one.at ? { ...its, name: "a".repeat(60_000) } : its)) }));
+    await writes(laptop.keys.own, (list) => ({ ...list, maps: [...filler(90, { hub: evil.address }), ...list.maps.filter((its) => its["address"] !== one.at)] }));
+    evil.before = () => new Promise(() => {});
+    const { left, now, to } = await locksOut(spare, null, { atMost: 50 });
+    const those = async () => (await listedAt(now)).map(([at]) => at!).filter((at) => [one.at, two.at, friends].includes(at)).sort();
+    expect(await those()).toEqual([one.at, two.at].sort());
+    evil.before = null;
+    expect((await goOn(left!, to, { hub: here(), memory: now.memory, day: DAY })).left).toBeNull();
+    expect([await those(), await stillOpens(laptop, friends, evil)]).toEqual([[one.at, two.at, friends].sort(), false]);
   }, 20_000);
 
   test("what this app doesn't know on that list comes along, but never so much that it would fill the next one", async () => {

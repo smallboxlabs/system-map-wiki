@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, answersFor, asBefore, type Hub, sha256 } from "../../tests/a-hub.ts";
-import { atTheLink, linkHere, type Memory, type Mine, newKey, openLink, readInvitation, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
+import { atTheLink, linkHere, type Memory, type Mine, newKey, openLink, ownList, readInvitation, readKey, readLink, type Sent, textOfKey, wasOpened, whatIsMine } from "./index.ts";
 import { listName, madeOf, newName, opensCards, ownAt, theirs } from "./keys.ts";
 import { byChance, fromBase64, inBase64, inBytes, KEY, OWN } from "./letters.ts";
 import { HUB, linkAndBack, linkForThem, linkTo } from "./link.ts";
@@ -626,6 +626,13 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     expect([await mine.all(), await elsewhere().all()]).toEqual([[{ address: at, name: "", day: "", number: 1, lock: 1, isLost: true }], []]);
     expect(await mine.send(at, "Payments", later, { instead: 1 })).toEqual({ link, number: 2 });
     expect(await elsewhere().all()).toEqual([{ address: at, name: "Payments", day: later.day, number: 2, lock: 1 }]);
+  });
+
+  test("what this computer remembers of their list counts only for the hub where it stood", async () => {
+    await sends();
+    const other = await aHub();
+    expect([await ownList(own, { address: other.address }, home.memory).whole(), other.there.size]).toEqual([null, 0]);
+    await other.close();
   });
 
   test("what this computer remembers of another key isn't theirs, and stays for that one", async () => {

@@ -490,6 +490,14 @@ describe("somebody goes", () => {
     await expect(anna!.mine.leave(at)).rejects.toThrow("This map is yours.");
   });
 
+  test("when the hub doesn't answer, nobody has gone: they stay on that list, and the map stays on theirs", async () => {
+    await letIn(maria!, "Maria", ASK);
+    const heal = hub.break("before", Infinity, (_, path) => path.startsWith(`/api/maps/${at}`));
+    await expect(maria!.mine.leave(at)).rejects.toThrow("The hub doesn't answer.");
+    heal();
+    expect([(await maria!.mine.all()).map(({ name }) => name), await namesOf(anna!.mine)]).toEqual([["Room booking"], ["owner", "person Maria"]]);
+  });
+
   test("whoever was taken off finds out, and can leave it behind on their own list", async () => {
     await letIn(maria!, "Maria", ASK);
     await anna!.mine.takeOff(at, await lineOf("Maria"), { withQuestions: false });
@@ -616,13 +624,15 @@ describe("the hub is wrong, or lies", () => {
     expect(there().ways.map(({ kind, may }) => [kind, may])).toEqual([["owner", 511], ["link", 1], ["person", READ]]);
   });
 
-  test("a yes that nobody has said is none. Whoever looks after the list reads whom they have to invite again", async () => {
-    await maria!.mine.sayYes(linkIn(await invites(anna!.mine, "Maria", ASK)));
-    const row = there().ways.at(-1)!;
-    row.proof = sha256(byChance(OWN)); // the hub has put itself there
-    expect(await newsOf(anna!)).toEqual([{ unread: "Maria" }]);
-    expect(await namesOf(anna!.mine)).toEqual(["owner"]);
-    expect(there().ways.map(({ kind }) => kind)).toEqual(["owner", "link"]);
+  test("a yes that nobody has said is none. Whoever looks after the list reads whom they have to invite again, also when the hub says that nothing is to do", async () => {
+    for (const [name, lies] of [["Maria", null], ["Ben", nothingIsDue]] as const) {
+      await somebody().mine.sayYes(linkIn(await invites(anna!.mine, name, ASK)));
+      there().ways.at(-1)!.proof = sha256(byChance(OWN)); // the hub has put itself there
+      hub.lies = lies;
+      expect(await newsOf(anna!)).toEqual([{ unread: name }]);
+      expect(await namesOf(anna!.mine)).toEqual(["owner"]);
+      expect(there().ways.map(({ kind }) => kind)).toEqual(["owner", "link"]);
+    }
   });
 
   /** Maria writes an invitation that no app would write, and the hub helps her. */
