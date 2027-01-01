@@ -183,7 +183,7 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
   const box = mine && (await openBox(address, mine.way, nth, fromBase64(mine.box), own.opens));
   const isTheirs = mine !== undefined && box?.owner === mine.way; // that is locked in their box, and the hub can't say anything else
   const manages = mine !== undefined && (isTheirs || (mine.may & MAY.manage) !== 0);
-  if (!box || (manages && !box.list)) return null;
+  if (!box || (manages && !box.list) || (mine.kind === "owner" && !isTheirs)) return null; // such a box comes from nobody who looks after the list
   const keys: Box = manages ? box : { ...box, list: null, owner: null }; // whoever can't look after the list any more gets only a part of it, whatever still lies in their box
   const { list, owner } = keys;
   const cardAt = async (way: string, card: string, key: string | null) => readCard((key && (await opened(card, key, placeOfCard(address, way)))) || "");

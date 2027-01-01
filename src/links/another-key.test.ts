@@ -12,7 +12,7 @@ import { lock, utf8, versionOf } from "./lock.ts";
 import { copyOf, inOrder, itsPlace, NO_MEMORY } from "./one-map.ts";
 import { MAY, textOfMap, withAllOfIt } from "./packets.ts";
 import { ownFrom, newSpare, signerOf } from "./spare.ts";
-import { linesOf, newKeys, openBox, saysTheirKey } from "./ways.ts";
+import { linesOf, newKeys, openBox, saysTheirKey, type WayIn } from "./ways.ts";
 
 const DAY = "2026-12-31";
 const REPLACED = `This spare key opens nothing any more. Another one has taken its place on ${DAY}, so look for that one.`;
@@ -823,12 +823,12 @@ describe("whoever has found the computer writes on the list what they want [syst
 
 describe("whoever has found the computer breaks what lies at their place [system-map: parts/links]", () => {
   const NOTHING = inBase64(new Uint8Array(200)); // and that opens for nobody
-  /** With the key of the owner they write the whole list of a map anew, with a key for the map that only they have. "makes" says what stands there from then on. */
-  async function writesAnew({ keys }: Computer, at: string, makes: (line: Line) => Line) {
+  /** With the key of the owner they write the whole list of a map anew, with a key for the map that only they have. "makes" says what stands there from then on, and "owner" whom the boxes name as that. */
+  async function writesAnew({ keys }: Computer, at: string, makes: (line: Line) => Line, owner?: (ways: readonly WayIn[]) => string) {
     const its = await itsPlace(keys, here(), at);
     const state = (await inOrder(its, NO_MEMORY))!;
     const nth = state.lock + 1;
-    const box = await newKeys(nth, state.keys.ask, state.me.way);
+    const box = await newKeys(nth, state.keys.ask, owner?.(state.ways) ?? state.me.way);
     const ways = (await linesOf(at, state.ways, box, nth)).map(makes);
     expect(await putWhole(its.place, its.own.proof, { number: state.number, lock: nth, locked: await lock(textOfMap({ ...later, number: state.number }), box.map), ways }, state.changes)).toBe("written");
   }
@@ -849,6 +849,20 @@ describe("whoever has found the computer breaks what lies at their place [system
     expect([await stillOpens(laptop, at), await stands(now, at), (await now.mine.get(at)).map, (await anna!.first.mine.get(at)).map]).toEqual([false, "as sent", rooms.map, rooms.map]);
     expect((await openLink(linkIn(link)) as { sent: Sent }).sent.map).toEqual(rooms.map);
     for (const who of [ben, maria]) await expect(who.first.mine.get(at)).rejects.toThrow();
+  });
+
+  test("a box that opens and says that the map belongs to somebody else is as good as a broken one", async () => {
+    for (const whom of ["Anna", "nobody who is there"]) {
+      const { spare, first: laptop } = await somebody();
+      const { at } = await aMap(laptop);
+      await letsIn(laptop, anna!.first, at, "Anna", CHANGE, "Patrick");
+      const home = computer(laptop.keys);
+      await home.mine.people(at);
+      await writesAnew(laptop, at, (line) => line, (ways) => ways.find(({ name }) => name === whom)?.way ?? [...ways[0]!.way].toReversed().join(""));
+      const { left, maps, now } = await locksOut(spare, home);
+      expect([whom, left, maps]).toEqual([whom, null, [expect.objectContaining({ address: at, is: "moved", isBack: true, people: ["Anna"] })]]);
+      expect([await stillOpens(laptop, at), await stands(now, at), (await now.mine.people(at))!.all.map(({ is }) => is)]).toEqual([false, "as sent", ["owner", "person"]]);
+    }
   });
 
   test("somebody whose place they have taken as well doesn't come in with that, and is named", async () => {
