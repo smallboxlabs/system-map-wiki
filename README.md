@@ -26,6 +26,8 @@ If PowerShell says that running scripts is disabled, type `npx.cmd` instead of `
 
 The first time, `npx` asks whether it may fetch the app. Then open the address that it shows. You have no map yet, so the first one you see is the one of this app, and it explains how the app works. The button with the i says how to read it. It is a copy that is gone when you close it, so ask and answer there whatever you like. In a folder that has a map, the same line opens that one.
 
+**See it in your own way.** The button between Questions and the i changes only what you see, and the map stays the same for everybody else. There you can let arrows meet before they reach a box, and give each group of boxes a colour of its own.
+
 **Talk it over with your own AI.** Press Copy AI, beside the i. There you can copy the picture that you are looking at, and an explanation that an AI understands without knowing your project. Paste them into a chat, and ask. The wiki needs no key for that, and sends nothing. What you paste is up to you.
 
 **Take it along as a PDF.** In the same window you can make one of the picture that you are looking at and everything inside it, for somebody who can't open the wiki. Each picture comes with its words, and you choose which pictures are in it. Your browser saves it.
@@ -145,6 +147,8 @@ Then there are two ways:
 
 - **You want to explain something to somebody who can't ask you.** "Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Your AI makes the map alone. Then it tries it on a second one that has nothing else, and gives you a link when you want one.
 - **You want to understand something yourself.** "I don't really understand how our payments work. Let's explore that together." The map begins with a few boxes, and stands open beside your talk. It changes with every answer, and what nobody knows stands on it as a question.
+
+**Such a map can also show what changes what.** More guests make an evening longer, and after a while long evenings keep the helpers away. Then each arrow has a plus or a minus, and two short strokes across it when it takes time. Everybody chooses for themselves whether a minus is a sign, a dotted line, or both.
 
 [The add-on's own page](add-on/README.md) says what it brings, and what leaves your computer. [What makes a small map a good one](docs/making-a-map.md) is written for everybody, so you can also make one by yourself.
 

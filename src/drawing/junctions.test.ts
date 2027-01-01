@@ -54,6 +54,21 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
   test("many arrows between the same two stay one under the other", () => {
     const beside = picture([a, b], ["x", "y", "z"].map((id, i) => arrow(id, i === 1 ? "b" : "a", i === 1 ? "a" : "b")));
     expect(met(beside)).toEqual(draw(beside));
+    const one = (many: number) => picture([a, box("b", [80, 0]), box("c", [-20, 20])], [...Array.from({ length: many }, (_, i) => arrow(`x${i}`, i ? "b" : "a", i ? "a" : "b")), arrow("y", "c", "b")]);
+    expect([2, 4].map((many) => met(one(many)).junctions.length)).toEqual([1, 0]); // and no other one meets them there
+  });
+
+  test("where it is tight, nothing stands on anything: two numbers at the same box, a line along its edge, and what stands beside a square", () => {
+    for (const [n, isSmall] of [[34, false], [82, false], [37, true], [106, true]] as const) expect([n, wrong(met(withSigns(madeUp(n, { isSmall }))))]).toEqual([n, []]);
+    const [more, less] = [{ sign: "+" }, { sign: "−" }];
+    const d = met(picture([box("a", [0, 20]), box("b", [70, 12]), box("c", [30, 40]), box("e", [28, 25])], [arrow("x", "a", "c", "More", "", null, more), arrow("y", "b", "c", "Less", "", null, less), arrow("z", "e", "c", "Here it is", "", null, { ...more, meets: "z" })]));
+    expect([d.junctions.length, wrong(d)]).toEqual([1, []]);
+  });
+
+  test("when a line would go through a box on its way to the square, they stay as they were", () => {
+    const inARow = picture([a, box("o", [24, 0]), box("b", [60, 0]), box("c", [0, 14])], [arrow("x", "a", "b"), arrow("y", "c", "b")]);
+    expect(met(inARow)).toEqual(draw(inARow));
+    expect(met({ ...inARow, boxes: inARow.boxes.filter((o) => o.id !== "o") }).junctions).toHaveLength(1);
   });
 
   test("when a square has no room, they stay as they were", () => {

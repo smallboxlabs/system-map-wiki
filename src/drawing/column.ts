@@ -116,7 +116,8 @@ function plansFor(picture: Picture, order: readonly string[], smallest: Blocks):
     const [from, to] = [rowOf(f, arrow.to), rowOf(arrow.to, f)];
     return { arrow, from, to, top: Math.min(from, to), bottom: Math.max(from, to) };
   }));
-  const isSignedThere = wires.some((w) => w.to === upper && w.from > upper && w.arrow.sign); // it stands between the line and the mark of the name
+  const endsThere = (w: Wire) => (w.to === upper && w.from > upper) || (w.to === upper + 2 && w.from <= upper); // at the frame from inside, or at the first box in it from above
+  const isSignedThere = wires.some((w) => w.arrow.sign && endsThere(w)); // the sign stands between the line and the mark of the name
   const past = wires.some((w) => crosses(w, upper + 1)) ? nameOf(picture.frame.title, SHORT).w + 2 * MARK + BESIDE + (isSignedThere ? SIGN : 0) : 0;
   const plans = sidesOf(rows, wires).map((side) => {
     const plan: Plan = { rows, upper, lower, wires, side, inRow: rows.flatMap((_, row) => [2 * row, 2 * row + 1].map((at) => fromTheLeft(wires, side, at))), words: new Map(), past };

@@ -198,7 +198,7 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 - `delay` at an arrow is how long it takes until it shows: "about a week".
 - `group` at a box is the group that it belongs to, or several: `[work, money]`. Then `map.json` has their names: `"groups": { "work": "What it takes", "money": "What it costs" }`.
 
-The title of such an arrow says what the one does to the other, "Keeps people away". Under it stands a sentence that says why, and no promise. When nobody has said why, write a question. It needs no `gets`. Look for arrows that lead back to where they began, and tell that on the first page.
+The title of such an arrow says what the one does to the other, "Keeps people away". Under it stands a sentence that says why, and no promise. When nobody has said why, write a question. It needs no `gets`. Ask at every box what makes it go up or down, and what changes when it does. Look for arrows that lead back to where they began, and tell that on the first page.
 
 **What stands on a page**
 

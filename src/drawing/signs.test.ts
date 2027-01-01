@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { arrow, box, madeUp, picture, withSigns } from "../../tests/a-picture.ts";
 import { draw, type Drawn, onTheFrame, type Picture, wrongIn } from "./index.ts";
 
-const wrong = (p: Picture) => [...onTheFrame(draw(p)), ...wrongIn(draw(p))];
+const wrongAt = (d: Drawn) => [...onTheFrame(d), ...wrongIn(d)];
+const wrong = (p: Picture) => wrongAt(draw(p));
 const its = (d: Drawn, id: string) => d.arrows.find((a) => a.id === id)!;
 const [PLUS, MINUS, LATE] = [{ sign: "+" }, { sign: "−" }, { isLate: true }];
 const [a, b, c] = [box("a", [0, 0]), box("b", [48, 0]), box("c", [0, 28])];
@@ -48,11 +49,29 @@ describe("what an arrow can have besides its words [system-map: arrows/where-doe
     expect(wrong(p)).toEqual([]);
   });
 
+  test("a sign keeps off the name of the open part, when its arrow comes in from above", () => {
+    const p = picture([a, box("d", [0, -30], { inside: false })], [arrow("x", "d", "a", "More", "", null, PLUS)]);
+    expect(wrong({ ...p, frame: { id: "system", title: "All that we do here" } }).filter((w) => w.startsWith("the sign"))).toEqual([]);
+  });
+
+  test("where it is tight, they find room too: beside the mark of a box, and between two boxes with many arrows", () => {
+    for (const [n, isSmall] of [[182, false], [112, true], [152, true], [202, true]] as const) expect([n, wrong(withSigns(madeUp(n, { isSmall })))]).toEqual([n, []]);
+  });
+
+  test("whoever looks again at a picture notices a sign, a stroke or a square that stands on something", () => {
+    const d = draw(picture([a, b], [arrow("x", "a", "b", "More", "", null, { ...PLUS, ...LATE })]));
+    const { x, y } = d.boxes.find((o) => o.id === "b")!;
+    const on: [number, number] = [x + 30, y + 20];
+    const withIts = (more: Partial<Drawn["arrows"][number]>) => wrongIn({ ...d, arrows: d.arrows.map((o) => ({ ...o, ...more })) });
+    expect(withIts({ signs: [on] })).toContain("the sign of x stands on b");
+    expect(withIts({ strokes: [{ from: on, to: [on[0], on[1] + 14] }] })).toContain("a stroke of x stands on b");
+    expect(wrongIn({ ...d, junctions: [{ at: on, line: { from: on, to: [x, y + 20] }, arrows: ["x", "y"] }] })).toContain("the square of x and y stands on b");
+  });
+
   test("they hardly ever stand on something, whatever asks whom", () => {
-    const some = Array.from({ length: 60 }, (_, i) => withSigns(madeUp(i)));
-    const small = Array.from({ length: 60 }, (_, i) => withSigns(madeUp(i, { isSmall: true })));
-    expect(some.flatMap((p) => draw(p).arrows.flatMap((x) => x.signs)).length).toBeGreaterThan(200);
-    expect(some.flatMap(wrong).length).toBeLessThan(4);
-    expect(small.flatMap(wrong).length).toBeLessThan(10);
+    const [some, small] = [false, true].map((isSmall) => Array.from({ length: 40 }, (_, i) => draw(withSigns(madeUp(i, { isSmall }))))) as [Drawn[], Drawn[]];
+    expect(some.flatMap((d) => d.arrows.flatMap((x) => x.signs)).length).toBeGreaterThan(150);
+    expect(some.flatMap(wrongAt).length).toBeLessThan(2);
+    expect(small.flatMap(wrongAt).length).toBeLessThan(6); // there many arrows go between the same two
   });
 });

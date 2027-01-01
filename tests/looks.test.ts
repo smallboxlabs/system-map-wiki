@@ -1,7 +1,7 @@
 // How somebody wants to see a map. The choices are plain functions, so they are tried without a browser. What they do to the picture stands in tests/browser/looks.spec.ts.
 
 import { describe, expect, test } from "vitest";
-import { aColourForEach, type Colour, coloursOf, isDotted, type Looks, looksFrom, looksInWords, PLAIN, showsSigns, whatIsDifferent } from "../src/browser/looks.ts";
+import { aColourForEach, type Colour, COLOURS, coloursOf, isDotted, type Looks, looksFrom, looksInWords, PLAIN, showsSigns, whatIsDifferent } from "../src/browser/looks.ts";
 import { type Arrow, pageAt, partNamed, read, type Texts } from "../src/core/index.ts";
 import { but, canteen, webShop } from "./maps.ts";
 
@@ -26,13 +26,15 @@ describe("how somebody sees a map", () => {
     expect(["queue", "hands", "weather"].map((name) => coloursOf(map, its, part(name)))).toEqual([["blue"], ["green", "yellow"], []]);
     expect(coloursOf(map, looks({ colours: { work: "pink", money: "pink" } }), part("hands"))).toEqual(["pink"]);
     expect(coloursOf(map, looks({ colours: { money: "pink", nothing: "green" } }), part("hands"))).toEqual(["pink"]);
+    const turned = read(but(canteen, "parts/hands.md", "[work, money]", "[money, work]")).map; // the order is the one in which everybody sees the groups, whatever its page says
+    expect(coloursOf(turned, its, partNamed(turned, "hands")!)).toEqual(["green", "yellow"]);
   });
 
   test("every group can get a colour at once, and with five of them no two have the same", () => {
     expect(aColourForEach(map)).toEqual({ guests: "green", work: "pink", money: "blue" });
     const many = { ...map, groups: "abcdefg".split("").map((name) => ({ name, title: name })) };
     expect(new Set(Object.values(aColourForEach(many)).slice(0, 5)).size).toBe(5);
-    expect(Object.keys(aColourForEach(many))).toHaveLength(7);
+    expect(Object.values(aColourForEach(many)).filter((its) => COLOURS.includes(its))).toHaveLength(7); // and then they begin again
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import { and, but, canteen, lineOf, webShop } from "../../tests/maps.ts";
-import { type Arrow, explanationOf, forOthers, influenceInShort, influenceOf, level, pageAt, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
+import { type Arrow, explanationOf, forOthers, influenceInShort, influenceOf, level, pageAt, paperOf, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
 
 const mapOf = (texts: Texts) => read(texts).map;
 const arrowOf = (texts: Texts, name: string) => pageAt(mapOf(texts), `arrows/${name}`) as Arrow;
@@ -182,6 +182,12 @@ describe("in the text for an AI", () => {
   });
 
   test("a map without any of it reads as before", () => expect(text(webShop, "shop")).not.toMatch(/group|strokes|plus or a minus/i));
+});
+
+test("the first page of a PDF says how to read a sign, a delay and a group, when the map has them", () => {
+  const how = (texts: Texts, picture: string) => paperOf(read(texts).map, [], [picture]).howToRead.join("\n");
+  expect(how(canteen, "canteen")).toMatch(/A plus or a minus at an arrow says[^]*Two short strokes across an arrow say[^]*A group is a name for boxes/);
+  expect(how(webShop, "shop")).not.toMatch(/group|strokes|plus or a minus/i);
 });
 
 test("the line at which a mistake stands is the one in the file", () => expect(lineOf(canteen, AWAY, "delay:")).toBe(5));

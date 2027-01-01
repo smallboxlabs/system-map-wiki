@@ -36,6 +36,7 @@ Keep in mind where you have everything from. You need it again when you ask whet
 "The queue is too long, so we hire two more people. What else changes then?" Here nobody asks anybody for anything. So the boxes are something that can go up and down, and an arrow says that one of them [changes another](format.md#how-one-thing-changes-another).
 
 - **Name a box so that "more" and "less" make sense with it:** "Waiting", and not "The trouble with the queue". `what it is` says what somebody would count or measure: "how long somebody stands there".
+- **Ask two things at every box: what makes it go up or down, and what changes when it does?** A box without an arrow to it, or without one from it, is where to ask next. People tell you what troubles them, and seldom by themselves what that does to the next thing.
 - **Say every arrow aloud:** "When there is more of this, and everything else stays as it is, is there more of that, too?" Then it is a plus. When there is less of it, it is a minus. When you would have to say "it depends", a box is missing between the two, or nobody knows it. Then it gets no sign, and a question.
 - **Write under every arrow why it is so.** A sign alone is only a claim, and nobody can tell you where it is wrong.
 - **Ask at every arrow how long it takes** until it shows. Often people do too much of something, because nobody can see yet that it works.

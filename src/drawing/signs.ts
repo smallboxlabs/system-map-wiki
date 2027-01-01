@@ -95,7 +95,7 @@ export function signsOn(arrows: readonly { id: string; sign: string; isLate: boo
         const [nx, ny] = [-uy * side, ux * side];
         const away = beside + SIGN * (Math.abs(ux) + Math.abs(uy)); // further, when it is slanted
         const isBest = isSteep ? nx < 0 : ny > 0;
-        return { spot: inTenths([line.to[0] - ux * back + nx * away, line.to[1] - uy * back + ny * away]), extra: back + (isBest ? 0 : 3) + isFurther * 40 + Math.max(0, back - long(line) + SIGN) * 30 };
+        return { spot: inTenths([line.to[0] - ux * back + nx * away, line.to[1] - uy * back + ny * away]), extra: back + (isBest ? 0 : 3) + isFurther * 40 };
       })));
       const own = strokesOf.get(line);
       const { spot } = cheapest(spots, ({ spot, extra }, least) => (extra >= least ? extra : cost(around(spot, SIGN), line, least, extra + costOfTheMark(line, [around(spot, SIGN), ...(own ? [own] : [])]))));

@@ -49,6 +49,14 @@ describe("in a window as narrow as a phone's [system-map: arrows/where-does-it-a
     expect(d.width).toBe(onAPhone({ ...p, arrows: p.arrows.map((a) => ({ ...a, sign: "", isLate: false })) }).width);
   });
 
+  test("a sign keeps off the name of the open part and its mark, whether its arrow comes in from outside, begins at the frame, or ends there", () => {
+    for (const [from, to] of [["customer", "a"], ["system", "a"], ["a", "system"]] as const)
+      for (let long = 1; long < 24; long++) {
+        const p = picture([box("a", null), box("customer", null, { inside: false })], [arrow("x", from, to, "One more, and this one has very many words beside its line", "", null, { sign: "+" })]);
+        expect([from, to, long, wrongIn(onAPhone({ ...p, frame: { id: "system", title: "n".repeat(long) } }))]).toEqual([from, to, long, []]);
+      }
+  });
+
   test("a box that an arrow goes past makes room for it", () => {
     const p = picture(inARow, [...oneByOne, arrow("past", "a", "c", "The parcel is on its way")]);
     const [b, x] = [boxOf(p, "b"), lineOf(p, "past").from[0]];
