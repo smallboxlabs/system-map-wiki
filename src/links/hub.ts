@@ -16,6 +16,8 @@ export type Hub = {
   browser?: string | undefined;
   /** From then on nobody asks it any more, and what is on its way ends. */
   until?: AbortSignal | undefined;
+  /** Somebody is locking out a lost computer. It takes the lists that belong to that also on a day on which it takes nothing else any more. */
+  isLockOut?: boolean | undefined;
 };
 
 /** A map stands in the hub for two years after somebody has opened it last. The list of what somebody has sent stays longer. What people ask at a map stands at its address, too. */
@@ -197,7 +199,7 @@ export async function lookAt(place: Place, proof: string): Promise<Seen | { vers
  * False: another one stands there by now, so nothing was written.
  */
 export async function keep(place: Place, proof: string, locked: Uint8Array<ArrayBuffer>, instead?: string | null, { keepsOlder = false } = {}): Promise<boolean> {
-  const headers: Record<string, string> = { ...(instead ? { "If-Match": `"${instead}"` } : instead === null && { "If-None-Match": "*" }), ...(keepsOlder && { "Hub-Older": "keep" }) };
+  const headers: Record<string, string> = { ...(instead ? { "If-Match": `"${instead}"` } : instead === null && { "If-None-Match": "*" }), ...(keepsOlder && { "Hub-Older": "keep" }), ...(place.hub.isLockOut && { "Hub-For": "lock-out" }) };
   return isWritten(await ask("PUT", place, { proof, body: locked, headers }), place);
 }
 

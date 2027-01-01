@@ -454,6 +454,8 @@ A map can have 100 open questions and 500 pieces, with 256 kB together.
 
 **What stood on that list before** stays for thirty days, when a `PUT` has once said `Hub-Older: keep`. That holds from then on, whatever comes later, and also when the list is deleted. Nobody can take it away earlier. The app says it with the list of all maps, and not with the one of a browser. On each day there is room for 256 kB of it, in base64, and what comes first gets it. Both requests need the proof of the list.
 
+**When a list belongs to [locking out a lost computer](#the-spare-key),** its `PUT` says `Hub-For: lock-out`. The hub takes it then, as it takes another key for a place, also on a day on which it takes nothing else any more.
+
 | Request | What it does |
 |---|---|
 | `GET …/older` | gives the days on which something else has taken the place of what stood there, counted from 1 January 1970: `{ "days": [20818, 20820] }` |

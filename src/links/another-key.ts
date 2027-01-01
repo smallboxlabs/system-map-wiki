@@ -8,7 +8,7 @@ import { type Key, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64 } from "./letters.ts";
 import { utf8, versionOf } from "./lock.ts";
 import { asItIs, type At, copyAt, copyOf, dayOn, hasCome, inOrder, itsPlace, type Keys, linksOf, mapsIn, type Memory, type News, NO_MEMORY, remember, type State, today } from "./one-map.ts";
-import { dayWhenOver, Full, ownList } from "./own-list.ts";
+import { dayWhenOver, Full, listInALockOut, ownList } from "./own-list.ts";
 import { type Box, EMPTY, type Kept, type List } from "./packets.ts";
 import { ANOTHER_KEY, newSpare, ownFrom, signedWith, signerOf } from "./spare.ts";
 import { openBox, type Opened, openList, saysTheirKey } from "./ways.ts";
@@ -334,7 +334,7 @@ export async function getReady<Its extends Key>({ from, to, earlier, older: stil
   const { others, more } = JSON.stringify([list.others, list.more]).length > A_LOT ? EMPTY : list;
   const its = { ...EMPTY, me: list.me, others, more, ...(to.signer === from.signer && { isOnPaper: true as const }) }; // it stays the same spare key only when they have it on paper
   const inOrderOfTheirNames = maps.map(({ address }) => address).filter((address) => stays.has(address));
-  const isThere = await asManyAsFit(inOrderOfTheirNames, (goes) => ownList(to.own, hub).takeIn({ ...its, maps: [...stays.values()].filter(({ address }) => goes(address)) }));
+  const isThere = await asManyAsFit(inOrderOfTheirNames, (goes) => listInALockOut(to.own, hub).takeIn({ ...its, maps: [...stays.values()].filter(({ address }) => goes(address)) }));
   const older = maps.filter(({ address }) => addresses.has(address) && !isThere.has(address));
 
   const signsFor = async (before: Keys, after: Keys) => Object.fromEntries(await Promise.all(places.map(async (one): Promise<[string, string]> => {
@@ -394,7 +394,7 @@ const FIRST: readonly AtOne["is"][] = ["not yet", "moved", "given up", "no way i
  */
 export async function goOn<Its extends Key>(moving: Moving<Its>, to: Keys, { hub, memory, day, atMost }: Where & { atMost?: number }): Promise<{ left: Moving<Its> | null; maps: Moved[] }> {
   const { older = [], since = today() } = moving;
-  const [list, steps, isOld] = [ownList(to.own, hub), stepsOf(moving), today() - since >= WAITS_FOR];
+  const [list, steps, isOld] = [listInALockOut(to.own, hub), stepsOf(moving), today() - since >= WAITS_FOR];
   const places = placesIn(steps).map((place) => ({ ...standsAt(place), place, it: { is: "no way in" } as AtOne }));
   const atHome = new Map(places.filter(({ other }) => !other).map((one) => [one.address, one]));
   await atEach(places, hub, async (one, its) => {
@@ -438,7 +438,7 @@ export async function goOn<Its extends Key>(moving: Moving<Its>, to: Keys, { hub
     return { left: { ...last, ...(some.length && { earlier: some }), ...(stays.length && { older: stays }), since }, maps };
   }
   for (const { own } of steps.map(({ from }) => from)) {
-    const its = ownList(own, hub, memory);
+    const its = listInALockOut(own, hub, memory);
     const stood = await its.whole();
     if (own !== moving.from.own && !stood) continue; // the last one always says that it is over. One before it can have been left out, and then nothing stands there
     await sideBySide(stood?.browsers ?? [], ({ key }) => forgetIts(key, hub)); // whoever has the lost computer has their keys, too. At the maps they have gone with the old key

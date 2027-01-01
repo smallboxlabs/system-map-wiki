@@ -105,6 +105,26 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect((await now.mine.get(theirMap.at)).map).toEqual(rooms.map); // also after the map has got another key
   });
 
+  test("it goes out also on a day on which the hub takes nothing else any more. The map gets its new key with the first look after that", async () => {
+    const [laptop, { at }, theirMap, gone] = [patrick!.first, await aMap(patrick!.first), await aMap(anna!.first, "The kitchen"), await aMap(anna!.first, "The garden")];
+    for (const one of [theirMap, gone]) await letsIn(anna!.first, laptop, one.at, "Patrick", ASK);
+    hub.there.delete(`maps/${gone.at}`); // so it has to go from their new list
+    expect(hub.heard.filter(({ headers }) => "hub-for" in headers)).toEqual([]); // only a lock-out says that it is one
+    hub.isFull = true;
+    await expect(laptop.mine.send(at, "Room booking", later, { instead: 1 })).rejects.toThrow("it takes nothing more before tomorrow");
+    const nth = there(at).lock;
+    const { left, maps, now } = await locksOut(patrick!.spare, null);
+    expect([left, maps.map(({ is }) => is).sort()]).toEqual([null, ["moved", "moved", "no way in"]]);
+    for (const one of [at, theirMap.at]) expect([await stillOpens(laptop, one), await stillOpens(now, one)]).toEqual([false, true]);
+    expect((await now.mine.all()).map(({ address }) => address).sort()).toEqual([at, theirMap.at].sort());
+    await expect(laptop.mine.all()).rejects.toThrow("This computer was locked out on 2026-12-31, with your spare key");
+    hub.isFull = false;
+    await now.mine.look(await now.mine.all());
+    expect(there(at).lock).toBe(nth + 1);
+    const saidSo = hub.heard.filter(({ headers }) => "hub-for" in headers);
+    expect([...new Set(saidSo.map(({ method, path, headers }) => `${method} ${path.split("/")[2]} ${String(headers["hub-for"])}`))]).toEqual(["PUT lists lock-out"]);
+  });
+
   test("the map gets a new key with that, also when the hub says that it needs none, and on a computer that has never seen it", async () => {
     const { at } = await aMap(patrick!.first);
     hub.lies = nothingIsDue;

@@ -7,7 +7,7 @@ import { type Hidden, hidden, type Key } from "./keys.ts";
 import { isAddress, type Link } from "./link.ts";
 import { type Mine, whatIsMine } from "./mine.ts";
 import { NO_MEMORY } from "./one-map.ts";
-import { dayWhenOver, ownList } from "./own-list.ts";
+import { dayWhenOver, listInALockOut, ownList } from "./own-list.ts";
 import { fromPaper, newSpare, onPaper, ownFrom, signerOf } from "./spare.ts";
 
 /**
@@ -75,7 +75,7 @@ export async function lockOthersOut(typed: string, its: InABrowser | null, hub: 
   if (!next) throw new Error(NOBODY);
   const { to, fresh } = next;
   const { from, signs, earlier = [], ...moving } = await getReady(next, spare, { hub, memory: NO_MEMORY });
-  await ownList(to.own, hub).inABrowser();
+  await listInALockOut(to.own, hub).inABrowser();
   const [last, before] = [await asItLiesHere({ from, signs }), await Promise.all(earlier.map(asItLiesHere))];
   return { own: await hidden(to.own), nth: to.nth, signer: to.signer, ...(fresh && { spare: await onPaper(fresh) }), moving: { ...last, ...(before.length && { earlier: before }), ...moving } };
 }

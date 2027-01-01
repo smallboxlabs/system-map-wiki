@@ -51,6 +51,8 @@ export type Hub = {
   answers: { status: number; body: string; type: string; /** What it says besides, such as after how many seconds somebody may come again. */ more?: Record<string, string>; to?: (method: string, path: string) => boolean } | null;
   /** What it says in place of the truth. It gets what would go out, and says what goes out. */
   lies: ((method: string, path: string, says: Says) => Says) | null;
+  /** So much has come today that it takes only what belongs to a lock-out. */
+  isFull: boolean;
   /** The logins of companies that it can reach, by their address. */
   logins: Map<string, ALogin>;
   /** So many hours later. */
@@ -122,6 +124,7 @@ const NO_PROOF = no(401, "Whoever changes something here has to show that it is 
 const NOT_THEIRS = no(403, "This belongs to somebody else, so only they can change it.");
 const NO_PASS = no(401, "This hub takes maps only from people who have its pass.");
 const TOO_LARGE = no(413, "This is too large. The hub takes up to 128 kB.");
+const FULL = no(503, "So much was sent to the hub today that it takes nothing more before tomorrow. Every link still opens, and a lost computer can still be locked out.");
 const NEWER = no(412, "Something newer stands here.");
 const TAKEN_BACK = no(410, "The map that stood here was taken back, so nothing can stand here any more.");
 const OTHER_KEY = no(412, "The map has another key by now. Read it again.");
@@ -230,6 +233,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (!kind || !address || (older && (kind === "questions" || !["", "/opened"].includes(more)))) return no(404, "There is no map here. The address of one has 22 letters, and behind it stands a # with 22 more.");
     const [at, proof, isTheirs] = [`${kind === "lists" ? "lists" : "maps"}/${address}`, proofIn(headers), fits(address, proofIn(headers) ?? "")];
     const is = hub.there.get(at);
+    if (hub.isFull && (method === "PUT" || more === "/yes") && !(kind === "lists" && headers["hub-for"] === "lock-out")) return FULL;
     if (kind === "lists" && more) return olderAt(method, at, more, { proof, isTheirs });
     if (kind === "lists" || (older && !more)) return atAPacket(method, at, { proof, isTheirs, headers, body });
     if (is?.why) return no(410, is.why);
@@ -540,6 +544,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     there: new Map(),
     gone: new Map(),
     older: new Map(),
+    isFull: false,
     heard: [],
     break(how, times, which = () => true) {
       const its = { how, left: times, which };

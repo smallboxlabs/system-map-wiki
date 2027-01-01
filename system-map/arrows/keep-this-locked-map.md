@@ -31,6 +31,8 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - When the hub says that a link has ended, or that somebody is off the list, nobody gets in that way from that moment on. The map needs a new key then, and the hub says so until it has come. What was asked that way stays, or goes at once when whoever has ended it wants that.
 - It takes maps up to 128 kB, which is about seven times our largest one. It also has limits for each day, and says so. And it says how much of its room is still free, so whoever looks after it knows long before it is full.
   - Why no more: a limit can be raised on any day. When it goes down, some maps can't be changed any more.
+- On a day on which it takes nothing else any more, somebody can still lock out a lost computer. A part of each day is kept for that, also for somebody who has sent a lot on that day.
+  - Why: whoever has found that computer gets in until then, and that can't wait until tomorrow.
 - Each question and each answer is a piece of its own, and is locked by itself. Only those who may ask can put one there, or see what stands there. They show it with a proof that is made from their link, or from their own key. And nobody but the owner can do it before there is such a link, or such a person.
 - Nobody can change or replace what somebody has asked or answered, also not whoever has sent the map.
 - Whoever owns the map, or may change it, can take a question away. Its answers go with it. When somebody has answered since they read it, it stays, and they hear that.
@@ -44,4 +46,5 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 
 ## What the hub can count on
 
+- It hears that a list belongs to a lock-out only when it does. It can't tell that by itself, and what is kept for lock-outs is small.
 - It gets nothing that it has to keep secret. What comes is locked, also what links and people are called, and no key ever comes along.

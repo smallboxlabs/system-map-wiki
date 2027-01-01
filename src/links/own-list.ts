@@ -53,6 +53,9 @@ const beside = (address: string) => `list-${address}`;
 /** The day on which this key was over. Null: it isn't. */
 export const dayWhenOver = async (own: Key, hub: Hub): Promise<string | null> => (await ownList(own, hub).whole())?.over ?? null;
 
+/** The list of this key, for somebody who is locking out a lost computer. */
+export const listInALockOut = (own: Key, hub: Hub, memory?: Memory): OwnList => ownList(own, { ...hub, isLockOut: true }, memory);
+
 /** "memory" is for the computer on which their key lies. It never goes back behind the newest list that it has seen, whatever the hub shows. */
 export function ownList(own: Key, hub: Hub, memory: Memory = NO_MEMORY): OwnList {
   const itsPlace = async (): Promise<Theirs & { place: Place }> => {

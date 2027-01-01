@@ -134,6 +134,15 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
     expect(await mapsOf(await letIn(paperOf(its), here()))).toEqual([[at, "Marta", "as sent"]]);
   });
 
+  test("it goes out also on a day on which the hub takes nothing else any more", async () => {
+    const phone = await saysYes("Marta");
+    hub.isFull = true;
+    const { its, maps } = await goOnThere(await lockOthersOut(paperOf(phone), null, here()), here(), DAY);
+    expect([its.moving, waitsIn(maps)]).toEqual([undefined, []]);
+    await expect(mapsOf(phone)).rejects.toThrow("locked out");
+    expect(await mapsOf(its)).toEqual([[at, "Marta", "as sent"]]);
+  });
+
   test("locking out can break off in the middle. What lies there goes on with it, and needs the spare key no more", async () => {
     const other = await sends("The canteen");
     const phone = await saysYes("Marta");
