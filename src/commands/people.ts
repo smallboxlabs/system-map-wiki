@@ -308,7 +308,7 @@ export async function askForLogin(around: Around, name: string, { issuer: typed,
   const { me, one: map, on, how } = its;
   if (on.me.is !== "owner") throw new Error("Only whoever the map belongs to can say for which login it asks.");
   const login: Login = { issuer: isGoogle ? GOOGLE : issuer, client: client!.trim(), scope: isGoogle ? "openid email" : "openid", type: isGoogle ? "id_token" : "code", only: only! };
-  const [host, back] = [hostOf(issuer), comesBackTo(map.hub || me.hub.address, login.issuer)];
+  const [host, back] = [hostOf(issuer), await comesBackTo(map.hub || me.hub.address, login.issuer)];
   around.say(
     [
       sentOn(map),

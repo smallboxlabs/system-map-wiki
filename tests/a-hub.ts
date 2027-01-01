@@ -171,7 +171,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
 
   /** A file of the page, and for every other address the page itself, which reads the rest of its address in the browser. The one with all maps of somebody stands at /my. */
   function give(at: string, answer: ServerResponse) {
-    const isBack = at.startsWith("/login/");
+    const isBack = at.startsWith("/back/");
     const file = path.join(page, at === "/my" ? "my.html" : isBack ? "login.html" : at);
     const its = existsSync(file) && statSync(file).isFile() ? file : path.join(page, "index.html");
     answer.writeHead(200, { "Content-Type": KINDS[path.extname(its)] ?? "text/plain", "Content-Security-Policy": policy(isBack ? "https:" : "'self'"), "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin" }).end(readFileSync(its));

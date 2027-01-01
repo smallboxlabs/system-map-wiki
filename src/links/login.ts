@@ -3,15 +3,19 @@
 
 import { giveToken, type Login, type Place, whereToSignIn } from "./hub.ts";
 import { shownBy } from "./keys.ts";
-import { byChance, inBase64, KEY, OWN } from "./letters.ts";
+import { byChance, inBase64, inLetters, KEY, OWN } from "./letters.ts";
 import { hubOf, type Link } from "./link.ts";
 import { type No, sha256, utf8 } from "./lock.ts";
 
+/** Microsoft Entra ID gives each company a number that no other one has, and it stands in the address of its login. */
+const AT_ENTRA = /^https:\/\/login\.microsoftonline\.com\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\/v2\.0$/;
 /**
  * Where a login leads people back: each one to an address of its own. Whoever runs a login themselves could otherwise send people on to the one of a company, and
- * this page would bring them what that one has said. It is registered there letter by letter.
+ * this page would bring them what that one has said. It is registered there letter by letter, so none of this may ever change. And no name stands in it: an address
+ * of ours with the name of another login in it looks as if we imitated that one, and a browser stops people there. At Entra it has the number of the company, so
+ * whoever registers our page can write it down without us. Every other login gets 22 letters, made from its address.
  */
-export const comesBackTo = (hub: string, issuer: string): string => `${hub}/login/${issuer.replace(/^https?:\/\//, "")}`;
+export const comesBackTo = async (hub: string, issuer: string): Promise<string> => `${hub}/back/${AT_ENTRA.exec(issuer)?.[1] ?? inLetters((await sha256(utf8(issuer))).slice(0, KEY))}`;
 const hostOf = ({ issuer }: Pick<Login, "issuer">): string => new URL(issuer).host;
 
 /** What this browser has to know again when somebody comes back. Nobody else ever gets it. */
@@ -26,7 +30,7 @@ export async function wayToSignIn(link: Link, { withAnother }: { withAnother: bo
   const its = await whereToSignIn(placeOf(link), (await shownBy(link)).proof);
   if (!its) return null;
   const { issuer, authorize, token, client, scope, type, mode, another, nonce } = its;
-  const [state, verifier, back, to] = [byChance(KEY), byChance(OWN), comesBackTo(link.hub, issuer), new URL(authorize)];
+  const [state, verifier, back, to] = [byChance(KEY), byChance(OWN), await comesBackTo(link.hub, issuer), new URL(authorize)];
   const asks = {
     client_id: client, redirect_uri: back, response_type: type, scope, state, nonce,
     ...(type === "code" && { code_challenge: await challengeOf(verifier), code_challenge_method: "S256", ...(mode === "fragment" && { response_mode: mode }) }),

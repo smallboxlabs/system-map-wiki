@@ -26,8 +26,8 @@ const finds = (context: BrowserContext, company: ALogin) =>
     const request = route.request();
     await route.fulfill(company.answers(request.method(), request.url(), request.postData() ?? ""));
   });
-const asksFor = (hub: Hub, company: ALogin, its: Partial<Login> = {}): Login => {
-  company.pages.push(comesBackTo(hub.address, company.issuer));
+const asksFor = async (hub: Hub, company: ALogin, its: Partial<Login> = {}): Promise<Login> => {
+  company.pages.push(await comesBackTo(hub.address, company.issuer));
   hub.logins.set(company.issuer, company);
   return { issuer: company.issuer, client: CLIENT, scope: "openid", type: "code", only: {}, ...its };
 };
@@ -61,7 +61,7 @@ const test = plain.extend<{ company: ALogin; sendsIt: (its?: Partial<Login>) => 
       const toRead = await send();
       const address = new URL(toRead).pathname.slice(1);
       const toAsk = (await mine.usualLink(address, true))!;
-      await mine.askForLogin(address, asksFor(hub, company, its));
+      await mine.askForLogin(address, await asksFor(hub, company, its));
       return { address, toRead, toAsk };
     }),
 });
@@ -110,7 +110,7 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     await pick(page, "I don't want to");
     await expect(title(page)).toHaveText("You aren't signed in");
     await expect(page.getByRole("alert")).toHaveText(`${WHERE} says: They didn't want to.`);
-    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/login/");
+    expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe("/back/");
     await seesNothingWrong(page, "a no of the login");
     await press(page, "Back to the map");
     await expect(title(page)).toHaveText(FIRST);
@@ -125,7 +125,7 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
   });
 
   test("whoever comes to the page of the login by themselves hears where to begin", async ({ page, hub }) => {
-    await page.goto(`${hub.address}/login/login.example.com/the-company#code=1&state=2`);
+    await page.goto(`${hub.address}/back/XnSsDRmTpJ65RafmEvFUar#code=1&state=2`);
     await expect(page.getByRole("alert")).toHaveText("This sign-in wasn't begun in this window, or it is over already. Open the map once more, and sign in there.");
     await expect(page.getByRole("button")).toHaveCount(0);
   });
@@ -256,7 +256,7 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
   test("a box leads to a map that asks for a login, and they sign in there, and come back to the first one", async ({ page, hub, mine, send, company }) => {
     const inner = await send();
     const address = new URL(inner).pathname.slice(1);
-    await mine.askForLogin(address, asksFor(hub, company));
+    await mine.askForLogin(address, await asksFor(hub, company));
     const outer = await mine.newAddress();
     const at = inner.split("#")[0]!;
     const { link } = await mine.send(outer, "The office", { day: "2026-12-28", map: office(at), questions: {}, inside: { [WITH_ITS_OWN]: inner } }, { instead: null });
@@ -280,7 +280,7 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     const link = /http\S+#\S+/.exec((await anna.types(["people", short, "--invite", "Marta"]).ends).said)![0];
     expect((await marta.types(["open", "--yes"], { pastes: link }).ends).status).toBe(0);
     await anna.types(["people", short]).ends;
-    const { issuer, client } = asksFor(hub, company);
+    const { issuer, client } = await asksFor(hub, company);
     expect((await anna.types(["people", short, "--company-login", issuer, "--client", client, "--yes"]).ends).status).toBe(0);
     const opens = (page: Page, signsIn?: number) => marta.types(["links", short, "--open"], { page, ...(signsIn && { signsIn }) }).ends;
     const isIn = async () => {
@@ -372,7 +372,7 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
   });
 
   computers("whoever owns the map doesn't sign in, and when their window is over, they read that, and nothing of a login", async ({ page, hub, aComputer, sends }) => {
-    const [anna, { issuer, client }] = [aComputer(), asksFor(hub, aLogin())];
+    const [anna, { issuer, client }] = [aComputer(), await asksFor(hub, aLogin())];
     const short = await sends(anna);
     expect((await anna.types(["people", short, "--company-login", issuer, "--client", client, "--yes"]).ends).status).toBe(0);
     await anna.types(["links", short, "--open"], { page }).ends;
@@ -389,7 +389,7 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     const mine = whatIsMine(newKey(), { address: hub.address });
     const address = await mine.newAddress();
     await mine.send(address, NAME, { day: "2026-12-28", map: { "map.json": `{ "name": "${NAME}" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: {} }, { instead: null });
-    await mine.askForLogin(address, asksFor(hub, company));
+    await mine.askForLogin(address, await asksFor(hub, company));
     const invited = (await mine.invite(address, { name: "Maria", may: 3, from: "Anna", called: NAME, place: null }))!;
     await page.goto(invited);
     await expect(page.locator("main")).toContainText(`The map also asks for the login of a company. So before it opens, you sign in at ${WHERE}, in a browser.`);

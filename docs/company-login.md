@@ -14,10 +14,10 @@ What this page calls our page is the one at `https://systemmapwiki.me`, where li
 After signing in, the login leads people back to our page. It does that only for addresses that it knows, so it has to know this one:
 
 ```
-https://systemmapwiki.me/login/<the address of your login, without https://>
+https://systemmapwiki.me/back/<something that belongs to your login alone>
 ```
 
-Each login has an address of its own there. For the three below it is written out. **It has to be exactly this one, and never one with a `*` in it.** With a `*`, somebody who has a link to your map and runs a login of their own could get in under the name of somebody at your company.
+Each login has an address of its own there. For Microsoft Entra ID and Google it is written out below. For every other login, the line that the owner of the map types shows it, before it asks for a yes. **It has to be exactly this one, and never one with a `*` in it.** With a `*`, somebody who has a link to your map and runs a login of their own could get in under the name of somebody at your company.
 
 ## Microsoft Entra ID
 
@@ -29,8 +29,10 @@ Whoever does this needs the role Application Developer, or one that can do more.
 4. Open **Authentication**, then **Add Redirect URI**, and choose **Single-page application**. It can't be **Web**, because then Entra gives a page in a browser no answer. Type this address, with your Directory (tenant) ID in it, and click on **Configure**:
 
    ```
-   https://systemmapwiki.me/login/login.microsoftonline.com/<Directory (tenant) ID>/v2.0
+   https://systemmapwiki.me/back/<Directory (tenant) ID>
    ```
+
+   After that, the choice of platforms comes back. Close it, and the address stands in the list.
 
 Nothing else is needed there: no secret, no certificate, and no tick at the implicit grant. Whoever owns the map types this, with the short name of the map, which `npx system-map-wiki links` says:
 
@@ -38,7 +40,7 @@ Nothing else is needed there: no secret, no certificate, and no tick at the impl
 npx system-map-wiki people 6Tn4GkB --company-login https://login.microsoftonline.com/<Directory (tenant) ID>/v2.0 --client <Application (client) ID>
 ```
 
-**When people read that an administrator has to approve it,** open **API permissions** in the same registration, and choose **Grant admin consent**. Our page only asks who somebody is.
+**The first time, Entra asks everybody** whether System Map Wiki may view their basic profile, and keep access to what they have given it. Our page only asks who somebody is. An administrator can say yes for all of them: open **API permissions** in the same registration, and choose **Grant admin consent**. Then [nobody else is asked](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/user-admin-consent-overview). Do the same when people read that an administrator has to approve it.
 
 **When only some people of your company should get in,** there are two ways. Everybody who has an account in your directory can sign in otherwise, and so can guests.
 
@@ -49,7 +51,7 @@ npx system-map-wiki people 6Tn4GkB --company-login https://login.microsoftonline
 
 1. In your realm, open **Clients**, then **Create client**. The type is **OpenID Connect**, and as the **Client ID** type `system-map-wiki`.
 2. Under **Capability config**, **Client authentication** is off, and **Standard flow** is on. You can switch on **Require PKCE**, too, because our page always uses it. It needs nothing else there.
-3. Under **Valid redirect URIs**, type `https://systemmapwiki.me/login/keycloak.example.com/realms/your-realm`, with the address of your own server and your realm.
+3. Under **Valid redirect URIs**, type [the address to which people come back](#the-address-to-which-people-come-back). The line below shows it, so whoever owns the map types that one first.
 4. Under **Web origins**, type `https://systemmapwiki.me`. Without it, Keycloak gives a page in a browser no answer.
 
 Whoever owns the map types:
@@ -67,7 +69,7 @@ npx system-map-wiki people 6Tn4GkB --company-login https://keycloak.example.com/
 ## Google Workspace
 
 1. Open the [clients of the Google Auth Platform](https://console.cloud.google.com/auth/clients), then **Create client**, and choose **Web application**.
-2. Under **Authorized redirect URIs**, type `https://systemmapwiki.me/login/accounts.google.com`. Google says that it can take from five minutes to a few hours until it knows a new one.
+2. Under **Authorized redirect URIs**, type `https://systemmapwiki.me/back/HzuZ43mK2JJ6dzB3yW7jmM`. At Google it is the same one for everybody. Google says that it can take from five minutes to a few hours until it knows a new one.
 3. Copy the **Client ID**. Google also shows a secret. Nobody needs it here, so give it to nobody.
 
 Everybody can have an account at Google, so there you also say for whose people the map is. That is the domain of your organization:

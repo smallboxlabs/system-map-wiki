@@ -11,7 +11,7 @@ import { KEEPS_NOTHING, keepAnswer, takeOnTheWay } from "./remembered.ts";
 
 const address = window.location.href;
 const { to, asked } = takeOnTheWay() ?? { to: null, asked: null };
-window.history.replaceState(null, "", "/login/"); // what the login has sent along is good only once, and nobody should find it in the history of this browser
+window.history.replaceState(null, "", "/back/"); // what the login has sent along is good only once, and nobody should find it in the history of this browser
 
 function ComesBack() {
   const [cannot, setCannot] = useState("");

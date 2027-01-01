@@ -35,7 +35,7 @@ let [at, toRead, toAsk] = ["", "", ""];
 beforeEach(async () => {
   [hub, company] = [await aHub(), aLogin()];
   login = { issuer: company.issuer, client: CLIENT, scope: "openid", type: "code", only: {} };
-  company.pages.push(comesBackTo(hub.address, company.issuer));
+  company.pages.push(await comesBackTo(hub.address, company.issuer));
   hub.logins.set(company.issuer, company);
   ends = isOnline(company);
   [anna, maria] = [somebody(), somebody()];
@@ -308,13 +308,26 @@ describe("the way to a login and back [system-map: parts/links, arrows/what-stan
     await signsIn(link, "Maria");
     const [went, redeemed] = company.heard;
     expect(Object.fromEntries(went!.url.searchParams)).toEqual({
-      client_id: CLIENT, redirect_uri: `${hub.address}/login/login.example.com/the-company`, response_type: "code", response_mode: "fragment", scope: "openid",
+      client_id: CLIENT, redirect_uri: `${hub.address}/back/XnSsDRmTpJ65RafmEvFUar`, response_type: "code", response_mode: "fragment", scope: "openid",
       state: expect.stringMatching(/^\w{22}$/), nonce: expect.stringMatching(/^[0-9a-f]{64}$/), code_challenge: expect.stringMatching(/^[\w-]{43}$/), code_challenge_method: "S256",
     });
     const heard = JSON.stringify([went, redeemed].map(({ url, body } = { method: "", url: new URL("about:blank"), body: "" }) => [url.href, body]));
     for (const secret of [link.address, link.secret, link.browser!, sha256(link.browser!)]) expect(heard).not.toContain(secret);
     expect(Object.keys(Object.fromEntries(new URLSearchParams(redeemed!.body)))).toEqual(["grant_type", "code", "client_id", "redirect_uri", "code_verifier"]);
     expect(went!.url.href).not.toContain(new URLSearchParams(redeemed!.body).get("code_verifier")!); // so whoever reads the address has nothing of it
+  });
+
+  test("each login has an address of its own to which it leads people back, and no name stands in it", async () => {
+    const [COMPANY, back] = ["7c1e0f52-3b8a-4d6e-9f21-5a4b3c2d1e0f", (issuer: string) => comesBackTo("https://hub.example", issuer)];
+    expect(await back(`https://login.microsoftonline.com/${COMPANY}/v2.0`)).toBe(`https://hub.example/back/${COMPANY}`); // whoever registers our page at Entra writes it down without asking anybody
+    const others = [
+      "https://login.example.com", "https://login.example.com/", "https://login.example.com/the-company", "https://accounts.google.com", `https://login.microsoftonline.us/${COMPANY}/v2.0`,
+      `https://login.microsoftonline.com/${COMPANY}`, `https://login.microsoftonline.com/${COMPANY}/v2.0/`, `https://login.microsoftonline.com/${COMPANY.toUpperCase()}/v2.0`, "https://login.microsoftonline.com/common/v2.0",
+      `https://login.microsoftonline.com.example.com/${COMPANY}/v2.0`, `https://login-microsoftonline.com/${COMPANY}/v2.0`, `https://example.com/https://login.microsoftonline.com/${COMPANY}/v2.0`, `http://login.microsoftonline.com/${COMPANY}/v2.0`,
+    ];
+    const theirs = await Promise.all(others.map(back)); // none of them can have the address of a company at Entra, whatever it calls itself
+    for (const [i, its] of theirs.entries()) expect([others[i], its]).toEqual([others[i], expect.stringMatching(/^https:\/\/hub\.example\/back\/[1-9A-HJ-NP-Za-km-z]{22}$/)]);
+    expect(new Set(theirs).size).toBe(others.length);
   });
 
   test("whoever wants another account gets asked which one, and a login that answers behind a question mark is understood, too", async () => {
@@ -365,7 +378,7 @@ describe("the way to a login and back [system-map: parts/links, arrows/what-stan
     const honest = new URL(company.signsIn(way.to.replace(encodeURIComponent(way.keeps.back), encodeURIComponent(company.pages[0]!)), "Maria")); // or somebody changes that on the way
     expect(await whatItSaid(honest.href, way.keeps)).toEqual(ELSEWHERE);
     expect(await whatItSaid(`${way.keeps.back}${honest.hash}&iss=${encodeURIComponent(company.issuer)}`, way.keeps)).toEqual(ELSEWHERE);
-    for (const near of [`${way.keeps.back}/`, way.keeps.back.toUpperCase().replace("HTTP", "http"), way.keeps.back.replace("mine", "%6Dine")]) expect([near, await whatItSaid(`${near}${honest.hash}`, way.keeps)]).toEqual([near, ELSEWHERE]);
+    for (const near of [`${way.keeps.back}/`, way.keeps.back.toUpperCase().replace("HTTP", "http"), way.keeps.back.replace("/back/", "/%62ack/")]) expect([near, await whatItSaid(`${near}${honest.hash}`, way.keeps)]).toEqual([near, ELSEWHERE]);
     expect(company.heard.concat(theirs.heard).filter(({ method }) => method === "POST")).toEqual([]);
   });
 

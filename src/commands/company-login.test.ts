@@ -19,7 +19,7 @@ let [anna, marta]: By[] = [];
 let [folder, toRead, short] = ["", "", ""];
 beforeEach(async () => {
   [hub, company] = [await aHub(), aLogin()];
-  company.pages.push(comesBackTo(hub.address, company.issuer));
+  company.pages.push(await comesBackTo(hub.address, company.issuer));
   hub.logins.set(company.issuer, company);
   ends = isOnline(company);
   [anna, marta] = ["Anna", "Marta"].map((name) => ({ home: empty(`${name}'s home`) })) as [By, By];
@@ -69,7 +69,7 @@ So whoever leaves your company gets in no more, twelve hours later at the most. 
 
 That login leads people back to this address, letter by letter. So it has to stand there first, for ${CLIENT}:
 
-  ${hub.address}/login/login.example.com/the-company
+  ${hub.address}/back/XnSsDRmTpJ65RafmEvFUar
 
 How that goes, step by step: ${PAGE}`,
     );
@@ -120,7 +120,7 @@ How that goes, step by step: ${PAGE}`,
     hub.logins.set(google.issuer, google);
     const typed = ["people", short, "--company-login", "https://accounts.google.com/", "--client", "1-a.apps.googleusercontent.com", "--only", "hd=example.com"];
     const { says, complains } = await type(nowhere(), typed, anna!);
-    expect(says).toContain(`  ${hub.address}/login/accounts.google.com\n`);
+    expect(says).toContain(`  ${hub.address}/back/HzuZ43mK2JJ6dzB3yW7jmM\n`);
     await works(nowhere(), lineIn(complains)!, anna!);
     expect(there().login).toEqual({ issuer: "https://accounts.google.com", client: "1-a.apps.googleusercontent.com", scope: "openid email", type: "id_token", only: { hd: "example.com" } });
   });

@@ -7,7 +7,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { atALink, readSent } from "../src/core/index.ts";
-import { atTheLink, getReady, goOn, HUB, letIn, type Link, linkInside, lookAtEach, mineThere, myMaps, newestFrom, newKey, nextFrom, type Opened, openLink, ownList, readInvitation, readLink, signerOf, whatIsMine, whereItWaits, whoHasCome } from "../src/links/index.ts";
+import { atTheLink, comesBackTo, getReady, goOn, HUB, letIn, type Link, linkInside, lookAtEach, mineThere, myMaps, newestFrom, newKey, nextFrom, type Opened, openLink, ownList, readInvitation, readLink, signerOf, whatIsMine, whereItWaits, whoHasCome } from "../src/links/index.ts";
 import { hidden, listName, secretAt, theirs } from "../src/links/keys.ts";
 import { NO_MEMORY } from "../src/links/one-map.ts";
 import { aHub, answersFor, type KeptThere, standsAgain } from "./a-hub.ts";
@@ -184,6 +184,14 @@ describe("docs/links.md says it as it is, so somebody else can open a map too [s
   const opens = (locked: string, key: Buffer, place = "") => JSON.parse(textIn(locked, key, place));
   const own = "HyT2obQ8wfC59zWHnSGpMTg4DBx7mfZBzyFXPNTLiEcu";
   const HERE = `${HUB}/6Tn4GkBybTYQUi2Vr2ZREa`;
+
+  test("the address to which a login leads people back, and the one that somebody types at Google", async () => {
+    const back = (issuer: string) => `/back/${inLetters(createHash("sha256").update(issuer).digest().subarray(0, 16))}`;
+    const [EXAMPLE, GOOGLE] = ["https://login.example.com/the-company", "https://accounts.google.com"];
+    expect(page).toContain(`For \`${EXAMPLE}\` that is \`${back(EXAMPLE)}\`.`);
+    expect(readFileSync(path.join(root, "docs/company-login.md"), "utf8")).toContain(`\`${HUB}${back(GOOGLE)}\``);
+    for (const issuer of [EXAMPLE, GOOGLE]) expect(await comesBackTo(HUB, issuer)).toBe(HUB + back(issuer));
+  });
 
   test("the numbers to try", async () => {
     const [{ address, key, proof }, list] = [await theirs(own, "maps", "6Tn4GkB"), await theirs(own, "lists", await listName(own))];
