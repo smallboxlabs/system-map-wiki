@@ -76,6 +76,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   let opens = link; // what gets the map
   let there = atTheLink(link, ownKeyHere, () => canDelete);
   let asksAt: string | null = null; // where somebody has to sign in first
+  let notTaken = ""; // why the hub hasn't taken their sign-in. This page looks every few seconds, and they can read that until they try it once more
   let forAll: string | null = null; // with this their sign-in counts on their computers, too
   let sent: Everything | null = null; // the map, with the questions that came along
   let isOld = false; // another version stands there by now, or may
@@ -149,11 +150,11 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
 
   /** Gets the map as it stands there now, or says why not. Then the older one stays, and the next look tries it once more. "meanwhile" begins as soon as it is clear that somebody can ask here. */
   async function getMap(meanwhile: () => Promise<void> = async () => {}): Promise<string> {
-    const why = await comesBack();
+    notTaken ||= await comesBack();
     asThisBrowser();
     const opened = await openLink(opens);
     asksAt = ("cannot" in opened && !opened.isOver && opened.signIn) || null;
-    if ("cannot" in opened) return asksAt ? why : opened.signIn ? WINDOW_IS_OVER : opened.cannot;
+    if ("cannot" in opened) return asksAt ? notTaken : opened.signIn ? WINDOW_IS_OVER : opened.cannot;
     if (opened.isOver) {
       const { window: _, ...usual } = link;
       [opens, is] = [usual, "shut"];

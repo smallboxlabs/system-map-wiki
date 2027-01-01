@@ -116,7 +116,14 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     await expect(title(page)).toHaveText(FIRST);
 
     await signsIn(page, "Ben");
-    await expect(page.getByRole("alert")).toContainText(`This map is only for people of whom the login says department = Books, and it doesn't say that of you.`, within(15));
+    const NOT_FOR_THEM = "This map is only for people of whom the login says department = Books, and it doesn't say that of you.";
+    await expect(page.getByRole("alert")).toContainText(NOT_FOR_THEM, within(15));
+    for (let looks = 0; looks < 2; looks++) {
+      const looked = page.waitForResponse((answer) => answer.url().includes("/api/maps/")); // whether they have signed in in another window. The page also does that by itself, every few seconds
+      await comesBack(page);
+      await looked;
+    }
+    await expect(page.getByRole("alert")).toContainText(NOT_FOR_THEM); // somebody who reads slowly can still read it
     company.people.set("Maria", { sub: "maria-7f3a", department: "Books" });
     await press(page, ANOTHER);
     await expect(page.locator("#asks")).toHaveText("select_account");
