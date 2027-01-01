@@ -2,8 +2,9 @@
 // comes back with her spare key when she has lost it.
 
 import { type Browser, devices, type Page } from "@playwright/test";
+import { fromPaper, newestFrom, ownList } from "../../src/links/index.ts";
 import { office } from "../inside.ts";
-import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
+import { type Computer, fits, keptIn, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong as andHearsNothingWrong, theField } from "./open.ts";
 
 const GOES_BY = { timeout: 20_000 }; // the page looks every few seconds
@@ -122,6 +123,8 @@ test("their spare key brings everything back in another browser, and locks out a
   await expect(theAlert(laptop)).toContainText("This is no spare key.");
   await typesIt(laptop, "https://systemmapwiki.me/");
   await expect(theAlert(laptop)).toContainText("That is no invitation, no link from your computer, and no spare key.");
+  await typesIt(laptop, "https://maps.our-team.example/6Tn4GkBybTYQUi2Vr2ZREa#HVLfr4vSYubBJVVwoCBLqf48Eu2YJeajgLVTLaGK5VQ1");
+  await expect(theAlert(laptop)).toContainText("This invitation belongs to another place, maps.our-team.example. Open its own link.");
   await typesIt(laptop, spare.toLowerCase().replaceAll("-", " "));
   await expect(laptop.locator("main")).toContainText("Your spare key is right. Have you lost a phone or a computer on which your maps stood?");
   await seesNothingWrong(laptop, "the question");
@@ -135,6 +138,7 @@ test("their spare key brings everything back in another browser, and locks out a
   await open(laptop, THIS);
   await press(laptop, "Take my key out of this browser");
   await expect(news(laptop).first()).toHaveText("This browser has forgotten your key. Your spare key brings it back.");
+  expect(await keptIn(laptop)).toBe(0);
   await laptop.reload();
   await typesIt(laptop, spare);
   await press(laptop, "Yes, lock it out");
@@ -143,6 +147,7 @@ test("their spare key brings everything back in another browser, and locks out a
   await phone.reload();
   await expect(news(phone).first()).toContainText("This browser was locked out on");
   await expect(theirMaps(phone)).toHaveCount(0);
+  expect(await keptIn(phone)).toBe(0);
   await seesNothingWrong(phone, "locked out");
   await typesIt(phone, spare); // they have found it again
   await press(phone, "No, only show them here");
@@ -179,6 +184,7 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   // and from there they lock out the first one. It stands open in two windows, and none of them loses the key that comes next
   const twice = await other.context().newPage();
   watched(twice);
+  await twice.clock.install();
   await mine(twice, hub);
   await expect(theirMaps(twice)).toHaveText([NAME]);
   await open(other, LOST);
@@ -186,11 +192,49 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   await press(other, "Lock all others out");
   await expect(news(other).first()).toHaveText(LOCKED);
   await expect(other.getByLabel("Your spare key")).toHaveValue("");
-  await twice.reload();
   for (const page of [other, twice]) await expect(theirMaps(page)).toHaveText([NAME]);
+  await expect(async () => {
+    await twice.clock.fastForward(16_000); // by itself it looks every few seconds, and then it finds the next key
+    await theirMaps(twice).click({ timeout: 500 });
+    await expect(twice).toHaveTitle(new RegExp(NAME), { timeout: 1_000 });
+  }).toPass(GOES_BY);
   await phone.reload();
   await expect(news(phone).first()).toContainText("This browser was locked out on");
   for (const page of [phone, other]) await page.context().close();
+});
+
+test("locking out goes on by itself when the page was closed in the middle of it, and when a map couldn't be reached [system-map: parts/links]", async ({ browser, hub, aComputer, sends }) => {
+  const anna = aComputer();
+  const [first, second] = [await sends(anna), await sends(anna)];
+  const phone = await anew(browser, () => {}); // the browser itself says that nobody answers
+  await phone.clock.install();
+  await saysYes(phone, await invites(anna, first, "Marta"));
+  const spare = await writesItDown(phone);
+  await saysYes(phone, await invites(anna, second, "Marta"));
+  const locksOut = async () => {
+    await open(phone, LOST);
+    await phone.getByLabel("Your spare key").fill(spare);
+    await press(phone, "Lock all others out");
+  };
+  // the hub has given one map the new key, and nobody here hears of it any more
+  const heal = hub.break("after", Infinity, (_, to) => to.endsWith("/keys"));
+  hub.heard.length = 0;
+  await locksOut();
+  await expect.poll(() => hub.heard.some(({ path }) => path.endsWith("/keys"))).toBe(true);
+  await phone.reload();
+  heal();
+  await expect(news(phone).first()).toHaveText(LOCKED, GOES_BY);
+  await expect(theirMaps(phone)).toHaveText([NAME, NAME]);
+
+  const goesOn = hub.break("before", Infinity, (_, to) => to.startsWith(`/api/maps/${second}`));
+  await locksOut();
+  await expect(news(phone).first()).toHaveText("The others get a new key now, as soon as they can be reached.", GOES_BY);
+  await expect(phone.locator(".waits")).toContainText(`The browser that you have locked out still gets in at "${NAME}", because that couldn't be reached. This page tries it again by itself.`);
+  await seesNothingWrong(phone, "with one that waits");
+  goesOn();
+  await expect(async () => (await phone.clock.fastForward(16_000), await expect(news(phone).first()).toHaveText(LOCKED, { timeout: 500 }))).toPass(GOES_BY); // so nobody has to wait until it looks again
+  await expect(phone.locator(".waits")).toHaveCount(0);
+  await phone.context().close();
 });
 
 test("a box of another map leads to theirs, and a browser that doesn't know them says what helps, on a phone [system-map: parts/browser]", async ({ browser, hub, watched, aComputer, sends }) => {
@@ -221,6 +265,16 @@ test("a box of another map leads to theirs, and a browser that doesn't know them
   await press(other, "No, only show them here");
   await expect(other).toHaveTitle(NAME); // that is what they wanted
   await other.context().close();
+
+  // somebody who has a place at the outer map alone
+  const ben = await anew(browser, watched);
+  await saysYes(ben, await invites(anna, outer, "Ben"));
+  await ben.goto(toRead);
+  await ben.locator(".picture .door").tap();
+  await press(ben, "Open it from my maps");
+  await expect(news(ben).first()).toHaveText("That map isn't among yours. Whoever keeps it can invite you.");
+  await expect(theirMaps(ben)).toHaveText(["The office"]);
+  await ben.context().close();
 });
 
 test("an invitation that somebody has used says so, and whoever that was comes back with their spare key", async ({ browser, watched, aComputer, sends }) => {
@@ -300,6 +354,10 @@ test("when they get the app later, it takes the place of their browser, and that
   await saysYes(phone, await invites(anna, short, "Marta", "ask, change"));
   const spare = await writesItDown(phone);
   const hub = new URL(phone.url()).origin;
+  await phone.goto(`${hub}/my#HVLfr4vSYubBJVVwoCBLqf48Eu2YJeajgLVTLaGK5VQ1`); // a code from a computer, as long as their own key lies here
+  await phone.reload();
+  await expect(news(phone).first()).toHaveText("Your own key lies in this browser, so no computer can let it in. Type your spare key on that computer first. Then this browser is out, and you connect it there.");
+  await expect(phone.getByRole("button", { name: "Connect this browser" })).toHaveCount(0);
   const { ends } = martas.types(["me", "--hub", hub], { page });
   await part(page, "Let this computer in").getByLabel("Your spare key").fill(spare);
   await press(page, "Let it in");
@@ -330,11 +388,28 @@ test("where they don't get in any more, the page says so, and the map can go fro
   await marta.reload();
   await expect(marta.getByRole("listitem").first()).toContainText("You don't get in there any more. Somebody has taken you off its list, or the map is gone.");
   await seesNothingWrong(marta, "off the list");
+  await expect(theirMaps(marta).filter({ hasText: NAME })).toHaveCount(0);
   await press(marta, "Take it off this page");
   await expect(marta.locator("main")).toContainText("There is no map yet.");
   await mine(marta, hub);
   await expect(part(marta, "Another invitation").getByLabel("Open its link in this browser, or paste it here")).toBeVisible();
   await seesNothingWrong(marta, "no map");
+  await marta.context().close();
+});
+
+test("a map at another hub can't be opened there, and everything else goes on. It can go from there, too", async ({ browser, hub, aComputer, sends }) => {
+  const anna = aComputer();
+  const short = await sends(anna);
+  const marta = await anew(browser, () => {}, false); // the browser itself says that this page may ask only its own hub
+  await saysYes(marta, await invites(anna, short, "Marta"));
+  const { own } = (await newestFrom((await fromPaper(await writesItDown(marta))) as string, hub))!;
+  await ownList(own, hub).change((maps) => [...maps, { address: "x".repeat(22), name: "The orchard", day: "2026-12-30", as: "Marta", hub: "https://maps.our-team.example" }]);
+  await marta.reload();
+  const orchard = marta.getByRole("listitem").filter({ hasText: "The orchard" });
+  await expect(orchard).toContainText("It stands at another hub, and a page like this one can't ask there.", GOES_BY);
+  await expect(theirMaps(marta).filter({ hasText: NAME })).toHaveCount(1);
+  await press(marta, "Take it off this page");
+  await expect(orchard).toHaveCount(0);
   await marta.context().close();
 });
 
@@ -356,5 +431,11 @@ test("a browser that keeps nothing says no yes, and one whose hub is silent says
   if (await theAlert(marta).isVisible()) await press(marta, "Say yes in this browser");
   await expect(theirMaps(marta)).toHaveText([NAME]);
   expect(hub.there.size).toBeGreaterThan(0);
+  const goesOn = hub.break("before", Infinity, (_, path) => path.startsWith("/api/"));
+  await theirMaps(marta).click();
+  await expect(theAlert(marta)).toContainText("The hub doesn't answer.", GOES_BY);
+  goesOn();
+  await theirMaps(marta).click();
+  await expect(marta).toHaveTitle(new RegExp(NAME));
   for (const page of [forgets, marta]) await page.context().close();
 });

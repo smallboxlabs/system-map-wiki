@@ -219,6 +219,7 @@ test("when the day of the new spare key has come, they type it once, and the one
   const { ends: over } = patrick.types(["me"], { page: later });
   const counts = part(later, "Your new spare key counts now");
   await expect(counts).toContainText("Write it down first. Then you type it here.");
+  await expect(counts.getByRole("button", { name: "Take the new one" })).toHaveCount(0); // or the one from before would be gone, and nobody has this one on paper
   await seesNothingWrong(later, "when it counts and still lies there");
   await press(later, "Show it");
   await expect(theKey(later)).toBeFocused();
@@ -256,6 +257,20 @@ test("a map that can't be reached waits, and stands there by its name until it i
   expect((await ends).status).toBe(0);
 });
 
+test("when the hub doesn't answer, nobody reads that no browser is connected", async ({ page, hub, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const heal = hub.break("before", Infinity, (_, to) => to.startsWith("/api/"));
+  const { ends } = patrick.types(["me"], { page });
+  await page.getByRole("heading", { name: "Your phone, and other browsers" }).click();
+  await expect(part(page, "Your phone, and other browsers")).toContainText("Which ones you have connected can't be said right now, because the hub doesn't answer.");
+  await expect(page.getByRole("button", { name: "Connect a browser" })).toHaveCount(0);
+  await seesNothingWrong(page, "with a silent hub");
+  heal();
+  await page.close();
+  expect((await ends).status).toBe(0);
+});
+
 test("whoever has found the computer has changed the list of their maps. They read what was taken off it, and only the first names of what was written there [system-map: parts/commands, parts/links]", async ({ page, aComputer, sends }) => {
   const patrick = aComputer();
   await sends(patrick);
@@ -281,6 +296,7 @@ test("on a new computer the spare key brings everything back, on a phone's width
   await page.setViewportSize({ width: 390, height: 844 });
   const { ends } = fresh.types(["me", "--hub", hub.address], { page });
   await expect(part(page, "Let this computer in")).toContainText("This computer has no key yet.");
+  await expect(page.getByRole("heading", { name: "Let this computer in", exact: true })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Your spare key" })).toHaveCount(0); // there is none on it, and none that it could show
   await page.getByLabel("Your spare key").first().fill(spare);
   await press(page, "Let it in");

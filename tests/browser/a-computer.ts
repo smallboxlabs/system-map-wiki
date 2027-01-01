@@ -71,4 +71,16 @@ export const part = (page: Page, title: string) => page.locator("details", { has
 export const news = (page: Page) => page.locator("main > [role=status]");
 /** Nothing stands out at the side. On a phone the window itself grows with what does, so it is measured against the page. */
 export const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+/** What the page with somebody's maps keeps in this browser. Nothing of theirs is left there when this is zero. */
+export const keptIn = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const opens = indexedDB.open("system-map-wiki");
+        opens.onsuccess = () => {
+          const asks = opens.result.transaction("this browser").objectStore("this browser").count();
+          asks.onsuccess = () => (opens.result.close(), done(asks.result));
+        };
+      }),
+  );
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();

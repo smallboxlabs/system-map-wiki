@@ -6,7 +6,7 @@ import { codeToScan, readKey, whatIsMine } from "../../src/links/index.ts";
 import { aLogin, CLIENT } from "../a-company-login.ts";
 import { inDays } from "../days.ts";
 import { office, WITH_ITS_OWN } from "../inside.ts";
-import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
+import { type Computer, fits, keptIn, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong, theField } from "./open.ts";
 
 const TITLE = "Your phone, and other browsers";
@@ -70,6 +70,7 @@ test("they scan a code, type a number, and all of their maps stand on a phone [s
   const number = (await theNumber(phone).textContent())!;
   const field = page.getByLabel("The number that your browser shows");
   await expect(field).toBeFocused(GOES_BY);
+  await expect(part(page, TITLE)).toContainText("When your own browser shows no number, somebody else was faster. Then type nothing, and close this window.");
   await expect(page.locator("body")).not.toContainText(number);
   await field.fill(number.startsWith("9") ? "000 000" : "999 999");
   await field.press("Enter");
@@ -299,11 +300,14 @@ test("they disconnect it in their hand or at their computer, and it shows nothin
   await expect(say(phone)).toHaveText("This browser is connected already. For another code, disconnect it first.");
   await phone.getByRole("heading", { name: "This browser" }).click();
   await expect(part(phone, "This browser")).toContainText(`Your computer calls it "${IPHONE}", and you have connected it on 31 December 2026.`);
+  await expect(part(phone, "This browser")).toContainText("When it hasn't come for thirty days, it isn't connected any more.");
+  expect(await keptIn(phone)).toBe(1);
   await seesNothingWrong(phone, "what it is");
   await phone.goto(link.split("#")[0]!);
   await phone.getByRole("heading", { name: "This browser" }).click();
   await press(phone, "Disconnect it");
   await expect(say(phone)).toHaveText("This browser is disconnected, and has forgotten its key.");
+  expect(await keptIn(phone)).toBe(0);
   await phone.reload();
   await expect(phone.getByLabel(FIELD)).toBeVisible();
   await seesNothingWrong(phone, "not connected");
@@ -321,9 +325,52 @@ test("they disconnect it in their hand or at their computer, and it shows nothin
   await expect(news(there)).toHaveText(`${IPHONE} gets in nowhere any more, and each of your maps gets a new key.`);
   await phone.reload();
   await expect(say(phone)).toHaveText("This browser isn't connected any more.");
+  expect(await keptIn(phone)).toBe(0);
   await there.close();
   await again.ends;
   await phone.context().close();
+});
+
+test("when a map can't be reached while they disconnect a browser, that is said, and the next look ends it there, too", async ({ page, hub, browser, watched, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const { ends, link } = await showsACode(page, patrick);
+  const phone = await aPhone(browser, watched);
+  await connects(page, phone, link);
+  await expect(theirMaps(phone)).toHaveCount(1, GOES_BY);
+  const heal = hub.break("before", Infinity, (_, to) => to.startsWith("/api/maps/"));
+  await press(page, `Disconnect ${IPHONE}`);
+  await expect(news(page)).toContainText(`It still gets in at "${NAME}".`);
+  await expect(part(page, TITLE)).toContainText(`${IPHONE} is out, but at some map that couldn't be reached. The next look at your maps ends it there, too.`);
+  await expect(page.getByRole("button", { name: `Disconnect ${IPHONE}` })).toHaveCount(0);
+  await seesNothingWrong(page, "with one that is on its way out");
+  await page.close();
+  await ends;
+  heal();
+  const lines = () => [...hub.there.values()].flatMap(({ ways }) => ways.filter(({ kind }) => kind === "browser")).length;
+  expect(lines()).toBe(1);
+  await patrick.types(["links"]).ends;
+  expect(lines()).toBe(0);
+  await phone.context().close();
+});
+
+test("a code is over after ten minutes, and the window makes a new one", async ({ page, aComputer, sends }) => {
+  const patrick = aComputer();
+  await sends(patrick);
+  const { ends, link } = await showsACode(page, patrick);
+  const now = Date.now;
+  try {
+    Date.now = () => now() + 11 * 60_000; // the command runs in this program
+    await expect(part(page, TITLE)).toContainText("This code isn't good any more. It was for ten minutes, and for one browser.", GOES_BY);
+  } finally {
+    Date.now = now;
+  }
+  await expect(theLink(page)).toHaveCount(0);
+  await press(page, "Make a new code");
+  await expect(theLink(page)).toHaveText(/./);
+  expect(await theLink(page).textContent()).not.toBe(link);
+  await page.close();
+  await ends;
 });
 
 test("only the first one gets a number, and a page that is loaded again still has it", async ({ page, browser, watched, aComputer, sends }) => {
@@ -446,6 +493,7 @@ test("when the hub is silent, what stood there stays, and it goes on by itself",
   await expect(async () => (await later(), await expect(say(phone)).toContainText("The hub doesn't answer.", { timeout: 500 }))).toPass(GOES_BY);
   await expect(theirMaps(phone)).toHaveCount(1);
   again();
+  await expect(async () => (await later(), await expect(say(phone)).toHaveText("", { timeout: 500 }))).toPass(GOES_BY);
   await page.close();
   await ends;
   await phone.context().close();
