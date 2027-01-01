@@ -405,6 +405,16 @@ describe("what each one may do [system-map: parts/links]", () => {
     expect([await namesOf(maria!.mine), (await people(maria!.mine)).isAll]).toEqual([["person Maria"], false]);
   });
 
+  test("a hub that gives the owner a last day, or says that they may do less, changes nothing about that", async () => {
+    const guests = (await anna!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null }))!;
+    const says = (line: { kind: string }) => ({ ...line, ...(line.kind === "owner" && { until: TODAY - 1, may: MAY.read }) });
+    hub.lies = (_, path, [status, what, headers]) => [status, path.endsWith("/ways") && "ways" in what ? { ...what, ways: (what.ways as { kind: string }[]).map(says) } : what, headers ?? {}];
+    await anna!.mine.endLink(at, (await anna!.mine.links(at)).at(-1)!.way, { withQuestions: false });
+    hub.lies = null;
+    expect([there().ways.map(({ kind, until }) => [kind, until]), there().lock, there().isDue]).toEqual([[["owner", null], ["link", null]], 2, false]); // so the map has its new key
+    expect(await openLink(linkIn(guests))).toEqual({ cannot: expect.any(String) });
+  });
+
   test("whoever may make links sees their own ones, and whoever looks after the list sees who has made each", async () => {
     await maria!.mine.sayYes(linkIn(await invites(anna!.mine, "Maria", LINKS)));
     const link = (await maria!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null }))!;

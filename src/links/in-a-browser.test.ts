@@ -189,6 +189,8 @@ describe("somebody who has only a browser [system-map: parts/links, parts/browse
     const { its, maps } = await goOnThere(ready, here(), DAY);
     expect([maps.map(({ is }) => is), its.moving, await mapsOf(its)]).toEqual([["moved"], undefined, [[at, "Marta", "as sent"]]]);
     for (const lost of [phone, first.its]) await expect(mapsOf(lost)).rejects.toThrow("locked out");
+    const again = await lockOthersOut(second, its, here()); // nothing of before lies there any more, so the spare key makes the earlier keys anew
+    expect(again.moving!.earlier!.map(({ from: { own } }) => own instanceof CryptoKey)).toEqual([true, true]);
   });
 
   test("a page on the internet is no place for the spare key of a computer, so it takes none", async () => {

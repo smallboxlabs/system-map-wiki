@@ -184,6 +184,20 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect(there(at).ways.filter(({ kind }) => kind === "owner")).toHaveLength(1);
   });
 
+  test("the hub stops answering right after a place has its new key. That is nothing wrong: the next look does the rest, and what belonged to the lost computer is gone here, too", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
+    await laptop.mine.invite(at, { name: "Ben", may: ASK, from: "Patrick", called: "Room booking", place: null });
+    await laptop.mine.people(at);
+    const remembers = async () => (await copyOf(laptop.memory, at))!.ways.map(({ kind }) => kind).sort();
+    expect(await remembers()).toEqual(["invitation", "link", "owner"]);
+    let [nth, looks, heal] = [there(at).lock, 0, () => {}];
+    const breaks = () => void (heal = hub.break("before", Infinity, (_, path) => path.endsWith("/ways") && ++looks > 3)); // the old key gets in, then it doesn't any more, and the new one does
+    const { left, maps, now } = await locksOut(patrick!.spare, laptop, { breaks });
+    expect([left, maps, await remembers()]).toEqual([null, [{ address: at, name: "Room booking", is: "moved", links: [], knows: [""], people: [], news: [] }], ["link", "owner"]]);
+    heal();
+    expect([there(at).lock, (await now.mine.people(at))!.all.map(({ is }) => is), there(at).lock]).toEqual([nth, ["owner"], nth + 1]);
+  });
+
   test("two computers do it at the same time with the same paper, and end with the same key", async () => {
     const maps = [await aMap(patrick!.first, "One"), await aMap(patrick!.first, "Two")];
     const [home, office] = [computer(patrick!.first.keys), computer(patrick!.first.keys)];
@@ -677,6 +691,32 @@ describe("whoever has found the computer writes on the list what they want [syst
     expect([Object.keys(signs).length, at in signs]).toEqual([3_000, true]);
   });
 
+  test("what this computer has seen at another hub says nothing about the map where it really stands", async () => {
+    const { spare, first: laptop } = await somebody();
+    const { at } = await aMap(anna!.first, "The kitchen");
+    await letsIn(anna!.first, laptop, at, "Patrick", MANAGES);
+    playsAlong();
+    await letsThemIn(laptop, at);
+    evil.there.get(`maps/${at}`)!.number = 9; // and there it seems to be much newer
+    await writes(laptop.keys.own, (list) => ({ ...list, maps: list.maps.map((one) => ({ ...one, hub: evil.address })) }));
+    hub.listsAreOlder(31); // so both are asked
+    const home = computer(laptop.keys);
+    await home.mine.people(at);
+    expect((await copyOf(home.memory, at))!.hub).toBe(evil.address);
+    const nth = there(at).lock;
+    const { maps, now } = await locksOut(spare, home);
+    expect([maps.map(({ is, ...its }) => [is, "but" in its]), there(at).lock, (await now.mine.get(at)).map, (await copyOf(now.memory, at))!.hub]).toEqual([[["moved", false]], nth + 1, rooms.map, hub.address]);
+  });
+
+  test("nobody reads about a map that is gone for long, and that only this computer still remembers", async () => {
+    const { spare, first: laptop } = await somebody();
+    const [home, maps] = [computer(laptop.keys), [await aMap(laptop, "Stays"), await aMap(laptop, "Goes")]];
+    for (const { at } of maps) await home.mine.people(at);
+    await laptop.mine.takeBack([maps[1]!.at]);
+    hub.listsAreOlder(31);
+    expect((await locksOut(spare, home)).maps.map(({ name, is }) => [name, is])).toEqual([["Stays", "moved"]]);
+  });
+
   test("this computer remembers where a map stands, when their list has named another hub for longer than thirty days", async () => {
     const { spare, first: laptop } = await somebody();
     const friend = whatIsMine(newKey(), { address: evil.address }, { day: () => DAY }); // this time it is the honest hub of a friend
@@ -967,8 +1007,17 @@ describe("more than one computer is lost, one after the other [system-map: parts
       const kept = JSON.parse(JSON.stringify(first.left)) as Moving<string>; // as it stands in a file
       const { left, maps, now } = await locksOut(first.fresh ?? spare, hasOnlyPaper ? null : first.now, hasOnlyPaper ? {} : { before: kept });
       expect([isOnPaper, left, maps.map(({ name, is }) => [name, is])]).toEqual([isOnPaper, null, [["One", "moved"], ["Two", "moved"]]]);
+      for (const { mine } of [laptop, first.now]) await expect(mine.all()).rejects.toThrow("This computer was locked out");
       for (const { at } of [one, two]) expect([await stillOpens(laptop, at), await stillOpens(first.now, at), await stands(now, at)]).toEqual([false, false, "as sent"]);
     }
+  });
+
+  test("where something still waits they go first, whatever the lists say by now", async () => {
+    const { spare, first: laptop } = await somebody();
+    const [{ at }, next] = [await aMap(laptop), (await nextFrom(spare, laptop.keys, here()))!];
+    const waits = `https://hub.example/${at}`; // as somebody has signed it the last time
+    const { signs, earlier } = await getReady({ ...next, earlier: [{ from: laptop.keys, signs: { [waits]: "as it was signed" } }] }, spare, { hub: here(), memory: laptop.memory });
+    expect([Object.keys(signs), earlier?.map((step) => step.signs)]).toEqual([[waits, at], [{ [waits]: "as it was signed" }]]);
   });
 
   test("what was sent with the second key is never shown at a hub that whoever has the first one names for it", async () => {
@@ -1032,9 +1081,10 @@ describe("the hub is on the side of whoever has found the computer [system-map: 
       const { at } = await aMap(isTheirOwn ? laptop : owner.first);
       if (!isTheirOwn) await letsIn(owner.first, laptop, at, "Patrick", MANAGES);
       await laptop.mine.people(at);
-      const { way } = there(at).ways.find(({ kind }) => kind === (isTheirOwn ? "owner" : "person"))!;
+      const [{ way }, nth] = [there(at).ways.find(({ kind }) => kind === (isTheirOwn ? "owner" : "person"))!, there(at).lock];
       hub.lies = (...its) => nothingIsDue(its[0], its[1], hidesIt(...its));
       const { now } = await locksOut(spare, laptop);
+      expect([isTheirOwn, there(at).lock]).toEqual([isTheirOwn, nth + 1]); // whoever looks after the list doesn't need the hub to know that the map needs a new one
       await now.mine.people(at);
       expect([isTheirOwn, await opensTheirBox(laptop, at, way), await opensTheirBox(now, at, way)]).toEqual([isTheirOwn, false, true]);
       hub.lies = null;
