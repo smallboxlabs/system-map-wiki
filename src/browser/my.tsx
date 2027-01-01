@@ -119,7 +119,7 @@ function Waits({ own, its: { open, number, until }, goes }: { own: Hidden; its: 
 
 /* ---------- their maps ---------- */
 
-type AtAMap = { number: number | null; asked: Asked | null; waits: { counts: number } | null } | null;
+type AtAMap = { number: number | null; asked: Asked | null; waits: { counts: number } | null; signIn: string | null } | null;
 const SOON = 15_000;
 const MOST_AT_ONCE = 40; // the hub says no to more than fifty requests in ten seconds
 
@@ -203,7 +203,7 @@ const AnotherWaits = ({ from }: { from: number }) => (
 );
 
 function ItsMap({ name, link, there }: { name: string; link: string | null; there: AtAMap | undefined }) {
-  if (link && there !== null) return <OneMap name={name} asked={there?.asked} opens={async () => link} />;
+  if (link && there !== null) return <OneMap name={name} asked={there?.asked} signIn={there?.signIn} opens={async () => link} />;
   return (
     <ClosedMap name={name}>
       <span>It doesn't open here right now. When you look at your maps on your computer, it does again.</span>

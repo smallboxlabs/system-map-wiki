@@ -135,8 +135,11 @@ How that goes, step by step: ${PAGE}`,
 
 describe("somebody on the list of such a map [system-map: parts/commands, arrows/open-this-link, arrows/what-stands-at-this-address]", () => {
   const how = () => `It asks for the login of a company. Open it in your browser, and sign in at ${WHERE} there. That counts for twelve hours: npx system-map-wiki links ${short} --open`;
+  let hers = "";
   beforeEach(async () => {
     await letsIn("Marta", marta!, "--may", "ask, change");
+    hers = nowhere();
+    await works(hers, ["fetch", short], marta!);
     await askFor();
   });
 
@@ -159,6 +162,7 @@ describe("somebody on the list of such a map [system-map: parts/commands, arrows
     for (const [args, where, says] of [
       [["questions", "to-ask.json", "--of", short], office, `${how()}\nAfter that, type this once more.`],
       [["questions", "--of", short], nowhere(), `${how()}\nAfter that, type this once more.`],
+      [["link", "--yes"], hers, `Nothing was sent. ${how()}\nAfter that, type this once more.`],
       [["links", short], nowhere(), once],
       [["links", short, "--copy"], nowhere(), once],
       [["people", short], nowhere(), once],

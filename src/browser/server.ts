@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Question, Remark, SystemMap, Texts } from "../core/index.ts";
 import type { Inside } from "../links/index.ts";
-import type { ItsLink } from "./at-this-link.ts";
+import type { ItsLink, SignIn } from "./at-this-link.ts";
 import type { Drawings, ItsFile, Opens } from "./beside.ts";
 import { rememberNothing } from "./remembered.ts";
 import { IS_SENT, readBeside, useSent } from "./sent.ts";
@@ -20,7 +20,7 @@ export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[
 /** What the server says. When somebody has opened a link or a file with it, on their own computer, it has only the texts, and the page reads them. */
 type Said = Omit<Everything, "sent" | "number" | "toTry" | "drawings" | "texts" | "inside" | "link" | "file"> | { theirs: Opens };
 /** What was said last, and why there is nothing newer. */
-export type Now = { all: Everything | null; trouble: string };
+export type Now = { all: Everything | null; trouble: string; /** What opens this map asks for the login of a company first, or once more. */ signIn?: SignIn | null };
 export type Wiki = Now & { /** Asks for it at once, and gives the newest. */ askNow: () => Promise<Everything | null>; ways: Ways };
 
 const EVERY = 1000;

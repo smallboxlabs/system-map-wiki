@@ -17,7 +17,7 @@ export type Link = {
   /** Only when somebody opens a map that they have sent themselves: the secret of a way in that is theirs alone, and that ends after a week. */
   window?: string;
   /** What this browser shows at a map that asks for the login of a company. It never stands in the link. */
-  browser?: string;
+  browser?: string | undefined;
 };
 /** Where somebody asks who has come with it. */
 export const hubOf = ({ hub, browser }: Link): Hub => ({ address: hub, browser });

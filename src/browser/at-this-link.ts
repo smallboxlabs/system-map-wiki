@@ -2,8 +2,9 @@
 // and others can add something at any moment. So everything here happens one after the other, and what is older never comes after what is newer.
 
 import { atALink, type Deed, NEWER, type Question, stepsFor } from "../core/index.ts";
-import { atTheLink, type Link, openLink, type Piece, type Sent as SentMap, wasOpened } from "../links/index.ts";
-import { keepSeen, ownKeyHere, rememberNothing, seenHere } from "./remembered.ts";
+import { AsksForLogin, atTheLink, type Link, newKey, openLink, type Piece, type Sent as SentMap, signIn, wasOpened, wayToSignIn } from "../links/index.ts";
+import type { No } from "./asking.tsx";
+import { browserHere, KEEPS_NOTHING, keepBrowser, keepOnTheWay, keepSeen, ownKeyHere, rememberNothing, seenHere, takeAnswer } from "./remembered.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
 import { today } from "./today.ts";
 
@@ -41,6 +42,9 @@ export type AtThisLink = {
   ways: Ways;
 };
 
+/** The map asks for the login of a company, and nobody has signed in there with what this page has, or not in the last twelve hours. "at" is the server where they do that, and "goes" leads there. */
+export type SignIn = { at: string; goes: (how: { withAnother: boolean }) => Promise<object | No> };
+
 /** Why nobody can ask here any more. */
 export const whyShut = ({ isOnTheList }: Pick<ItsLink, "isOnTheList">): string =>
   isOnTheList
@@ -50,7 +54,10 @@ export const whyShut = ({ isOnTheList }: Pick<ItsLink, "isOnTheList">): string =
 const NOT_THERE = "What people have asked at this map can't be shown right now.";
 const PERHAPS_OLD = "Somebody may have asked or answered something here that you don't see yet.";
 
-const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const SIGN_IN_FIRST = "This map asks you to sign in first. Do that above the map, and then send this.";
+const WINDOW_IS_OVER = "In this window the map doesn't open any more. It was good for a week, or until something changed about your place at this map. Open it from your own list again.";
+
+const whyIn = (e: unknown) => (e instanceof AsksForLogin ? SIGN_IN_FIRST : e instanceof Error ? e.message : String(e));
 /** The names of the questions that stand there. The hub counts them in the same way. */
 const questionsIn = (pieces: readonly Piece[]) => pieces.map(({ at }) => at).filter((at) => !at.includes("/"));
 
@@ -59,9 +66,10 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   const { address } = link;
   const isOnTheList = link.window !== undefined;
   let canDelete = false; // every question there, and not only what was asked in this browser
-  const there = atTheLink(link, ownKeyHere, () => canDelete);
   const inTurn = oneAfterTheOther();
   let opens = link; // what gets the map
+  let there = atTheLink(link, ownKeyHere, () => canDelete);
+  let asksAt: string | null = null; // where somebody has to sign in first
   let sent: Everything | null = null; // the map, with the questions that came along
   let isOld = false; // another version stands there by now, or may
   let newest = 0; // the number of the version that stood there when somebody asked last
@@ -76,9 +84,10 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
   const isDone = (deed: Deed, { id, answers }: Question) => ("delete" in deed ? !now().questions.some((q) => q.id === id) : stands({ id, answers }, now().questions));
 
   let told = ""; // what the page knows already
+  const login = (): SignIn | null => (asksAt === null ? null : { at: asksAt, goes });
   const show = (trouble: string) => {
-    if (!canAsk) return tell({ all: sent, trouble });
-    const stands = JSON.stringify([sent!.number, me, canDelete, is, trouble, pieces]);
+    if (!canAsk) return tell({ all: sent, trouble, signIn: null });
+    const stands = JSON.stringify([sent!.number, me, canDelete, is, trouble, asksAt, pieces]);
     if (stands === told) return; // it looks every few seconds, and when nothing is new, nothing on the page moves
     told = stands;
     const { questions, along, unread } = now();
@@ -88,13 +97,49 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       unread: unread.questions.reduce((n, q) => n + 1 + q.answers, unread.answers),
       last: Math.max(0, ...pieces.map(({ nth }) => nth).filter(Number.isFinite)),
     };
-    tell({ all: { ...sent!, questions, link: its, you: me, toTry: false }, trouble }); // whoever has a link to ask doesn't only try it: others get what they write
+    tell({ all: { ...sent!, questions, link: its, you: me, toTry: false }, trouble, signIn: login() }); // whoever has a link to ask doesn't only try it: others get what they write
   };
+
+  /** They leave this page for the login, and come back to where they are now. */
+  async function goes({ withAnother }: { withAnother: boolean }): Promise<object | No> {
+    const browser = newKey();
+    try {
+      const way = await wayToSignIn({ ...opens, browser }, { withAnother });
+      if (way && !keepOnTheWay({ to: window.location.href, asked: { its: way.keeps, address, browser } })) return { cannot: KEEPS_NOTHING };
+      if (way) window.location.assign(way.to);
+      else window.location.reload(); // by now it asks for no login, or nothing opens here any more
+      return {};
+    } catch (e) {
+      return { cannot: whyIn(e) };
+    }
+  }
+  /** They are back, and the hub gets what the login has said. What this says is why it didn't take it. */
+  async function comesBack(): Promise<string> {
+    const said = takeAnswer(address);
+    if (!said) return "";
+    try {
+      await signIn({ ...opens, browser: said.browser }, said.token);
+      keepBrowser(address, said.browser);
+      return "";
+    } catch (e) {
+      return whyIn(e);
+    }
+  }
+  /** In another window of this browser somebody can have signed in since. At a place on the list it counts everywhere, and needs nothing of this. */
+  function asThisBrowser() {
+    const browser = isOnTheList ? undefined : browserHere(address);
+    if (browser === opens.browser) return;
+    opens = { ...opens, browser };
+    there = atTheLink(opens, ownKeyHere, () => canDelete);
+  }
 
   /** Gets the map as it stands there now, or says why not. Then the older one stays, and the next look tries it once more. "meanwhile" begins as soon as it is clear that somebody can ask here. */
   async function getMap(meanwhile: () => Promise<void> = async () => {}): Promise<string> {
+    const why = await comesBack();
+    asThisBrowser();
     const opened = await openLink(opens);
-    if ("cannot" in opened) return opened.cannot;
+    asksAt = ("cannot" in opened && !opened.isOver && opened.signIn) || null;
+    if ("cannot" in opened) return asksAt ? why : opened.signIn ? WINDOW_IS_OVER : opened.cannot;
     if (opened.isOver) {
       const { window: _, ...usual } = link;
       [opens, is] = [usual, "shut"];
@@ -116,8 +161,10 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       if (its) [pieces, newest] = [its.pieces, its.number];
       if (its) upTo ??= isOnTheList ? (its.seen ?? 0) : (seenHere(address) ?? Infinity); // whoever comes for the first time hasn't missed anything
       is = its ? "open" : "shut";
+      asksAt = null;
       return "";
     } catch (e) {
+      if (e instanceof AsksForLogin) asksAt = e.signIn;
       return whyIn(e);
     }
   }
@@ -126,16 +173,17 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     if (sent && (!canAsk || is === "shut")) return ""; // nothing comes after that
     const had = questionsIn(pieces);
     let [why, whyNoMap] = ["", ""];
+    if (sent) asThisBrowser();
     const ask = async () => void (why = await read());
     if (sent) await ask();
     else whyNoMap = await getMap(ask);
     if (!sent) {
-      tell({ all: null, trouble: whyNoMap });
+      tell({ all: null, trouble: whyNoMap, signIn: login() });
       return whyNoMap;
     }
     isOld ||= newest > (sent.number ?? 0) || had.some((name) => !questionsIn(pieces).includes(name)); // a question goes when the map has its answer
     if (isOld) await getMap();
-    show(why && `${is === "silent" ? NOT_THERE : PERHAPS_OLD} ${why}`);
+    show(asksAt ? "" : why && `${is === "silent" ? NOT_THERE : PERHAPS_OLD} ${why}`);
     return why;
   }
 
@@ -174,6 +222,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       inTurn(async () => {
         const before = told;
         await look();
+        if (!sent && asksAt) return "same"; // in another window of this browser they can sign in meanwhile
         if (!sent || !canAsk || is === "shut") return "over";
         return told === before ? "same" : "new";
       }),

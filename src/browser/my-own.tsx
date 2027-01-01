@@ -205,7 +205,7 @@ export function Out({ says, wants, goes }: { says: string | undefined; /** The a
 
 const SOON = 15_000;
 const MOST_AT_ONCE = 40; // the hub says no to more than fifty requests in ten seconds
-const OPENS = ["as sent", "something else"];
+const OPENS = ["as sent", "something else", "asks for login"];
 
 /** This key is over. In another window of this browser they can have got the next one already, and then this one goes on with it. */
 async function whatIsLeft({ nth, signer }: InABrowser, day: string): Promise<Now> {
@@ -316,7 +316,7 @@ export function Theirs({ its, says, goes }: { its: InABrowser; says: string | un
 const pastedIn = (link: Link | No | null, its: InABrowser): Now | No => (!link ? { cannot: "That is no invitation. All of its link is needed, also what stands behind the #." } : "cannot" in link ? link : { is: "invited", link, its: { mine: its } });
 
 function TheirMap({ its: { name }, there, opens, leaves }: { its: Found; there: Looked | undefined; opens: () => Promise<string>; leaves: () => Promise<object | No> }) {
-  if (!there || OPENS.includes(there.is)) return <OneMap name={name} asked={there?.asked} opens={opens} />;
+  if (!there || OPENS.includes(there.is)) return <OneMap name={name} asked={there?.asked} signIn={there?.signIn} opens={opens} />;
   return (
     <ClosedMap name={name}>
       <span>You don't get in there any more. Somebody has taken you off its list, or the map is gone.</span>

@@ -79,8 +79,8 @@ export const clearAddress = (): void => window.history.replaceState(null, "", wi
 
 const talk = ({ questions, fresh }: Asked) => [questions && `${questions} ${questions === 1 ? "question" : "questions"}`, fresh && `${fresh} new`].filter(Boolean).join(", ");
 
-/** The whole line is a button, and no link: whoever keeps a finger on a link gives it away with everything that is in it. "opens" gives the address with which this browser opens the map. */
-export function OneMap({ name, asked, opens }: { name: string; asked: Asked | null | undefined; opens: () => Promise<string> }) {
+/** The whole line is a button, and no link: whoever keeps a finger on a link gives it away with everything that is in it. "opens" gives the address with which this browser opens the map, and with "signIn" they sign in there first. */
+export function OneMap({ name, asked, signIn, opens }: { name: string; asked: Asked | null | undefined; signIn?: string | null | undefined; opens: () => Promise<string> }) {
   const [isBusy, setIsBusy] = useState(false);
   const [cannot, setCannot] = useState("");
   const open = async () => {
@@ -94,6 +94,7 @@ export function OneMap({ name, asked, opens }: { name: string; asked: Asked | nu
       <button className="map" aria-disabled={isBusy} onClick={() => void open()}>
         <b>{nameIn(name)}</b>
         {asked && <span className={asked.fresh ? "new" : ""}>{talk(asked)}</span>}
+        {signIn && <span>Sign in at {signIn}</span>}
       </button>
       <Cannot says={cannot} />
     </li>

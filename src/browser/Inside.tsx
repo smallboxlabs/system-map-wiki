@@ -69,7 +69,7 @@ function FromALink({ page, at }: { page: string; at: string }) {
     const its = await openLink(link);
     const isOver = "cannot" in its && its.cannot === NOTHING_HERE;
     setHasEnded(isOver);
-    return "cannot" in its ? { cannot: isOver ? HAS_ENDED : its.cannot } : {};
+    return "cannot" in its && !its.signIn ? { cannot: isOver ? HAS_ENDED : its.cannot } : {}; // when it asks for a login, they sign in over there
   };
   return (
     <>

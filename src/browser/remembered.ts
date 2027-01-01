@@ -2,7 +2,7 @@
 // have come from. It is about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
 
 import type { Question, Texts } from "../core/index.ts";
-import { isKey, type Link, newKey } from "../links/index.ts";
+import { isKey, type Link, newKey, type OnTheWay } from "../links/index.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
 export type Mine = Pick<Question, "id" | "at" | "words"> & { seen?: boolean };
@@ -20,7 +20,9 @@ type Memory = () => Storage;
 const always: Memory = () => localStorage;
 /** Until this window is closed. */
 const here: Memory = () => sessionStorage;
-const says = (from: Memory) => !isOff || from === here;
+/** As long as "always", and also where nothing else is remembered. */
+const stays: Memory = () => localStorage;
+const says = (from: Memory) => !isOff || from !== always;
 
 function get(what: string, from = always): unknown {
   if (!says(from)) return null;
@@ -87,17 +89,63 @@ export function windowHere({ address, secret }: Pick<Link, "address" | "secret">
 }
 export const keepWindow = ({ address, secret }: Link, window: string): void => keep(at("window", address), `${secret}~${window}`, here);
 
+/* ---------- at a map that asks for the login of a company ---------- */
+
+/**
+ * With a link a sign-in counts for the browser in which somebody has done it, and this is what that one shows. It is made by chance for this one sign-in, so
+ * nobody can tell from it who comes to two maps. Every window of this browser shows it, and where a browser keeps nothing for long, only this one.
+ */
+export const browserHere = (address: string): string | undefined => [get(at("this browser", address), stays), get(at("this browser", address), here)].find(isKey);
+export const keepBrowser = (address: string, secret: string): void => [stays, here].forEach((to) => keep(at("this browser", address), secret, to));
+
+/** It is good once, and then it is gone. */
+function take(what: string): unknown {
+  const its = get(what, here);
+  try {
+    here().removeItem(what);
+  } catch {
+    // this browser remembers nothing
+  }
+  return its;
+}
+
+/** Then nobody can come back from the login. */
+export const KEEPS_NOTHING = "This browser keeps nothing for this page, so nobody can sign in here. In another one it goes.";
+/**
+ * Somebody is at the login. "to" is where they come back to: the address of the map, with everything in it. "asked" is with what the answer is checked, and what
+ * this browser shows at that map from then on.
+ */
+type WhileAway = { to: string; asked: { its: OnTheWay; address: string; browser: string } | null };
+const AWAY = "system-map-wiki: at the login of a company";
+/** False: this browser keeps nothing. */
+export const keepOnTheWay = (its: WhileAway): boolean => (keep(AWAY, its, here), get(AWAY, here) !== null);
+/** What was asked is good once. The way back stays, for whoever comes by here again with the button of their browser. */
+export function takeOnTheWay(): WhileAway | null {
+  const its = get(AWAY, here) as WhileAway | null;
+  if (!its?.to.startsWith(`${window.location.origin}/`)) return null;
+  keep(AWAY, { to: its.to, asked: null } satisfies WhileAway, here);
+  return its;
+}
+
+/** What the login has said, on its way to the page of the map. */
+type Answer = { token: string; browser: string };
+const ANSWER = "what a login has said";
+export const keepAnswer = (address: string, its: Answer): boolean => (keep(at(ANSWER, address), its, here), get(at(ANSWER, address), here) !== null);
+export const takeAnswer = (address: string): Answer | null => take(at(ANSWER, address)) as Answer | null;
+
+/** What somebody has typed and not yet sent, in every field, and their name. It waits here while they are at the login. */
+export type Unsent = { words: Record<string, string>; who: string };
+const TYPED = "typed";
+export const keepTyped = (address: string, its: Unsent | null): void => keep(at(TYPED, address), its, here);
+export const takeTyped = (address: string): Unsent | null => take(at(TYPED, address)) as Unsent | null;
+
 /* ---------- a map from a file ---------- */
 
 /** What is open in this window: the text as it came, and the questions as they stand there by now, when somebody has asked something. "isTaken": all of them have gone along since. */
 export type Opened = { text: string; questions?: Texts; isTaken?: true };
 const OPENED = "system-map-wiki: opened from a file";
 export function keepOpened(its: Opened): void {
-  try {
-    here().removeItem(OPENED); // when there isn't room for this one, nobody should find an older one in its place
-  } catch {
-    // this browser remembers nothing
-  }
+  take(OPENED); // when there isn't room for this one, nobody should find an older one in its place
   keep(OPENED, its, here);
 }
 export function openedHere(): Opened | null {

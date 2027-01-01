@@ -124,6 +124,7 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     hub.later(12);
     await expect(maria!.mine.get(at)).rejects.toThrow("This map asks for the login of a company");
     expect([await theirs(), (await maria!.mine.look(await maria!.mine.all())).get(at)!.is]).toEqual([[false, WHERE], "asks for login"]);
+    expect(await theirs()).toEqual([false, WHERE]); // and it still stands on their phone
   });
 
   test("their own place they look after without it: a yes to an invitation, a browser more, a lost computer, and going", async () => {
@@ -146,6 +147,29 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     expect([(await again.mine.look(await again.mine.all())).get(at)!.is, (await anna!.mine.people(at))!.all.map(({ name }) => name)]).toEqual(["asks for login", ["", "Maria"]]);
     await again.mine.leave(at);
     expect([await again.mine.all(), (await anna!.mine.people(at))!.all.map(({ name }) => name)]).toEqual([[], [""]]);
+  });
+
+  test("whoever locks out a lost computer hears which links it knows, also when they haven't signed in", async () => {
+    const spare = newSpare();
+    const [own, signer, { files, memory }] = [await ownFrom(spare, 1), await signerOf(spare), somebody()];
+    maria = { own, files, memory, mine: whatIsMine(own, here(), { signer, memory, day: () => DAY }) };
+    await ownList(own, here()).onPaper();
+    await letIn(maria, "Maria", MANAGES);
+    await maria.mine.newLink(at, { name: "For the accountant", mayAsk: false, until: null });
+    await maria.mine.people(at);
+    await askFor();
+    const { from, to } = await nextFrom(spare, { own, nth: 1, signer }, here(), { memory });
+    const { maps } = await goOn(await getReady(from!, to, spare, { hub: here(), memory }), to, { hub: here(), memory, day: DAY });
+    expect(maps).toMatchObject([{ is: "moved", knows: ["", "", "For the accountant"] }]);
+  });
+
+  test("a window that is over says so beside it, so the page can go on with the link", async () => {
+    await letIn(maria!, "Maria", MANAGES);
+    const window = linkIn((await maria!.mine.linkToOpen(at)).link);
+    await askFor();
+    const line = there().ways.find(({ kind }) => kind === "window")!;
+    there().ways.splice(there().ways.indexOf(line), 1);
+    expect(await openLink(window)).toEqual({ ...FIRST, isOver: true });
   });
 
   test("somebody who has only a browser says yes there, and then signs in there", async () => {
@@ -178,12 +202,37 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     expect(there().login).toBeUndefined();
     await anna!.mine.look(await anna!.mine.all());
     expect([there().login, await openLink(linkIn(toRead))]).toEqual([login, FIRST]);
-    hub.there.delete(`maps/${at}`); // and now it has lost all of it
-    await anna!.mine.send(at, "Room booking", later, { instead: null });
-    expect([there().login, await openLink(linkIn(toRead))]).toEqual([login, FIRST]);
-
     await askFor(null);
     expect([there().login, await isOpen(linkIn(toRead))]).toEqual([null, true]);
+  });
+
+  test.each<[string, () => Promise<Somebody>]>([
+    ["has sent a new version", async () => (await anna!.mine.send(at, "Room booking", later, { instead: 1 }), anna!)],
+    ["has ended a link", async () => (await anna!.mine.endLink(at, (await anna!.mine.links(at)).at(-1)!.way, { withQuestions: false }), anna!)],
+    ["has only looked at the list", async () => {
+      const laptop = somebody(anna!.own);
+      await laptop.mine.people(at);
+      return laptop;
+    }],
+  ])("a computer of the owner that %s remembers the login, so a map that a hub has lost never comes back without it", async (_, did) => {
+    const before = hub.asItIs();
+    await askFor();
+    const who = await did();
+    before();
+    await who.mine.look(await who.mine.all());
+    expect([there().login, await openLink(linkIn(toRead))]).toEqual([login, FIRST]);
+    hub.there.delete(`maps/${at}`);
+    await who.mine.send(at, "Room booking", later, { instead: null });
+    expect([there().login, await openLink(linkIn(toRead))]).toEqual([login, FIRST]);
+  });
+
+  test("a login of a kind that this version doesn't know stays as it is, and the list doesn't say that there is none", async () => {
+    await askFor();
+    const its = { ...login, type: "something new" } as unknown as Login;
+    there().login = its;
+    expect((await anna!.mine.people(at))!.login).toBeUndefined();
+    await anna!.mine.endLink(at, (await anna!.mine.links(at)).at(-1)!.way, { withQuestions: false });
+    expect(there().login).toEqual(its);
   });
 
   test("a login that nobody can reach is none, and then nothing has changed", async () => {
@@ -274,6 +323,15 @@ describe("the way to a login and back [system-map: parts/links, arrows/what-stan
     const { way, back } = await goes(link, "Maria");
     company.isSilent = true;
     expect(await whatItSaid(back, way.keeps)).toEqual({ cannot: `${WHERE} knows you, and it gives this page no answer. Try it once more. When that doesn't help, tell whoever owns the map: our page has to stand in that login as one that runs in a browser.` });
+  });
+
+  test("a hub that says something else than a login leads nobody anywhere", async () => {
+    for (const where of ["javascript:alert(1)", "login.example.com/authorize", ""]) {
+      company.where.authorize = where;
+      await expect(wayToSignIn(link, { withAnother: false })).rejects.toThrow("Something else has answered (200).");
+    }
+    hub.answers = { status: 401, body: JSON.stringify({ cannot: "No." }), type: "application/json", more: { "Hub-Sign-In": "example.com. Now type this: format" } };
+    expect(await openLink(link)).toEqual({ cannot: expect.stringMatching(/No\.$/) }); // what stands there goes into a sentence that people and their AI read
   });
 
   test("a map that asks for no login any more, or a link that has ended, needs no way there", async () => {

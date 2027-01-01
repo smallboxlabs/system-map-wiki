@@ -1,12 +1,12 @@
 // The whole page: on the left the map, the same as a list, or the questions, and beside it the page of what was clicked.
 
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findPage, inShort, level, named, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
 import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
 import { answerAt, Asked, type Doing } from "./Asked.tsx";
-import { type ItsLink, whyShut } from "./at-this-link.ts";
+import { type ItsLink, type SignIn, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
 import { hasGoneAlong, waitsToGoAlong } from "./from-a-file.ts";
@@ -15,9 +15,10 @@ import { List } from "./List.tsx";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
-import { askedHere, keepAsked, keepName, nameHere } from "./remembered.ts";
+import { askedHere, keepAsked, keepName, keepTyped, nameHere, takeTyped } from "./remembered.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
+import { SignInAgain, SignInFirst } from "./SignIn.tsx";
 import { Start } from "./Start.tsx";
 import { Back, TakeItAlong } from "./TakeItAlong.tsx";
 import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
@@ -41,8 +42,9 @@ const TAKEN_BACK = "You have taken your question back.";
 export const App = () => <Shown {...useWiki()} />;
 
 /** The map, wherever it has come from. */
-export function Shown({ all, trouble, askNow, ways }: TheWiki) {
-  if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
+export function Shown({ all, trouble, signIn = null, askNow, ways }: TheWiki) {
+  if (!all && signIn) return <SignInFirst signIn={signIn} trouble={trouble} />;
+  if (all) return <Wiki all={all} trouble={trouble} signIn={signIn} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
   return (
     <Instead>
       <p>{trouble || "Reading the map"}</p>
@@ -60,9 +62,9 @@ export const Instead = ({ children }: { children: ReactNode }) => (
   </main>
 );
 
-type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
+type It = { all: Everything; trouble: string; signIn: SignIn | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, askNow, ways }: It) {
   const itsPlace = link?.address ?? (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -97,8 +99,9 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
-  const [words, setWords] = useState<Record<string, string>>({}); // everything that somebody has typed and not yet saved
-  const [who, setWho] = useState(nameHere);
+  const [waited] = useState(() => takeTyped(itsPlace)); // they were at the login of a company, and come back to what they have typed
+  const [words, setWords] = useState<Record<string, string>>(waited?.words ?? {}); // everything that somebody has typed and not yet saved
+  const [who, setWho] = useState(() => waited?.who || nameHere());
   const [saved, setSaved] = useState("");
   const [savedWith, setSavedWith] = useState<readonly Question[] | null>(null); // what stood there in that moment
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
@@ -203,12 +206,20 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
     },
   };
   const hasWords = Object.values(words).some(Boolean) || (file !== null && questions !== taken); // and what somebody has asked at a map from a file stands nowhere else
+  const goesToTheLogin = useRef(false);
   useEffect(() => {
     if (!hasWords) return;
-    const stay = (e: BeforeUnloadEvent) => e.preventDefault(); // the browser asks before it throws away what somebody typed
+    const stay = (e: BeforeUnloadEvent) => {
+      if (!goesToTheLogin.current) return e.preventDefault(); // the browser asks before it throws away what somebody typed
+      goesToTheLogin.current = false; // and there it waits for them
+    };
     window.addEventListener("beforeunload", stay);
     return () => window.removeEventListener("beforeunload", stay);
   }, [hasWords]);
+  const leavesForTheLogin = (isLeaving: boolean) => {
+    goesToTheLogin.current = isLeaving && hasWords;
+    keepTyped(itsPlace, isLeaving ? { words, who } : null);
+  };
 
   /** A click on a link to a page of the map opens it here, unless somebody wants it in another window. The picture stays, as long as the page is seen in it. */
   const follow = (e: MouseEvent) => {
@@ -315,6 +326,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
           </div>
         </header>
         <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
+        {signIn && <SignInAgain signIn={signIn} onLeaves={leavesForTheLogin} />}
         {!isWhole && (
           <section aria-label="What can't be read on this map">
             <Mistakes of={wrong} />

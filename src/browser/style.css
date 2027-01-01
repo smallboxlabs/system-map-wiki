@@ -300,6 +300,10 @@ main {
   z-index: 1;
 }
 
+.trouble > * + * {
+  margin-top: 11px;
+}
+
 .mistakes summary {
   cursor: pointer;
 }
@@ -1057,6 +1061,11 @@ input {
   display: flex;
   flex-wrap: wrap;
   gap: 9px;
+}
+
+.two > .cannot {
+  flex-basis: 100%;
+  order: 1;
 }
 
 /* the way back for a map from a file. What the last click has done stands beside the buttons, as long as there is room */

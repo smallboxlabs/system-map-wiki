@@ -390,7 +390,8 @@ describe("a click on the box in the wiki at home [system-map: parts/server, arro
     expect(await clicksIn(its.folder, anna!, true)).toEqual({ to: rooms.link });
     expect(await works(its.folder, ["inside"], anna!)).toContain("    That map asks for the login of a company. Everybody who can open this map can look inside when they have signed in there.\n");
     await letsIn(rooms.short, ben!, anna!);
-    expect(await comesIn(await clicksIn(its.folder, anna!))).toEqual(FIRST); // with her own place it is the same
+    const hers = await clicksIn(its.folder, anna!);
+    expect([await comesIn(hers), (hers as { to: string }).to.includes("~")]).toEqual([FIRST, true]); // with her own place it is the same
   });
 
   test("when only the outer map asks for a login, whoever has a place at the other one looks inside without it", async () => {
