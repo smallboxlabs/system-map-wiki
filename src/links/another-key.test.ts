@@ -163,9 +163,9 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     const all = [await aMap(laptop, "One"), await aMap(laptop, "Two"), await aMap(laptop, "Three")];
     const [home, wrong] = [computer(laptop.keys), all[1]!.at];
     const heal = hub.break("before", Infinity, (_, path) => path.startsWith(`/api/maps/${wrong}`));
-    const { left, maps, to, now } = await locksOut(patrick!.spare, home);
+    const { left, maps, moving, to, now } = await locksOut(patrick!.spare, home);
     expect(maps.map(({ name, is }) => [name, is])).toEqual([["One", "moved"], ["Two", "not yet"], ["Three", "moved"]]);
-    expect(Object.keys(left!.signs)).toEqual([wrong]);
+    expect([Object.keys(left!.signs), left!.since]).toEqual([[wrong], moving.since]); // it counts from the day on which somebody has typed the spare key, also when nothing has gone since then
     expect(JSON.stringify(left)).not.toContain(patrick!.spare);
     expect((await goOn({ ...left!, since: left!.since! - 40 }, to, { hub: here(), memory: home.memory, day: DAY })).left?.signs).toEqual(left!.signs); // their own hub is never given up
     heal();
@@ -711,6 +711,19 @@ describe("whoever has found the computer writes on the list what they want [syst
     }
   });
 
+  test("a map of their own that was taken back isn't found again at another hub that somebody has named for it", async () => {
+    const { spare, first: laptop } = await somebody();
+    const [stays, { at }] = [await aMap(laptop, "Stays"), await aMap(laptop, "Payments")];
+    playsAlong();
+    expect(await stillOpens(laptop, at, evil)).toBe(true); // what somebody shows at a map whose address they have made is the same at every hub
+    await laptop.mine.takeBack([at]);
+    await writes(laptop.keys.own, (list) => ({ ...list, maps: [...list.maps, { address: at, name: "Payments", day: DAY, hub: evil.address }] }));
+    hub.listsAreOlder(31); // so nothing says any more at which hub it stood before
+    evil.heard.length = 0;
+    const { maps, now } = await locksOut(spare, null);
+    expect([maps.map(({ name, is }) => [name, is]).sort(), await listedAt(now), evil.heard.length]).toEqual([[["Payments", "no way in"], ["Stays", "moved"]], [[stays.at, "Stays", undefined]], 0]);
+  });
+
   test("a map at the hub of a friend stays, also when their own hub couldn't say at first that it isn't there", async () => {
     const { spare, first: laptop } = await somebody();
     const friend = whatIsMine(newKey(), { address: evil.address }, { day: () => DAY });
@@ -974,6 +987,16 @@ describe("more than one computer is lost, one after the other [system-map: parts
     }
   });
 
+  test("a map that stands on no list any more comes back with the name that it had last, and not with the one from the first computer", async () => {
+    const { spare, first: laptop } = await somebody();
+    const { at } = await aMap(laptop, "Payments");
+    const { now: home } = await locksOut(spare, computer(laptop.keys));
+    await home.mine.send(at, "Payments and refunds", later, { instead: 1 });
+    await writesOnTheList(hub, home.keys.own, (list) => ({ ...list, maps: [] }));
+    const { maps, now } = await locksOut(spare, home);
+    expect([maps.map(({ name, is }) => [name, is]), (await now.mine.all()).map(({ name }) => name)]).toEqual([[["Payments and refunds", "moved"]], ["Payments and refunds"]]);
+  });
+
   test("a computer that gets in nowhere any more takes the newest spare key, also when its list doesn't say that it is over", async () => {
     const { spare, first: laptop } = await somebody({ isOnPaper: false });
     const [{ at }, office] = [await aMap(laptop), computer(laptop.keys)];
@@ -1080,8 +1103,10 @@ describe("with nothing but the paper [system-map: parts/links]", () => {
     expect([to.nth, maps.map(({ is }) => is), await stands(now, at)]).toEqual([3, ["moved"], "as sent"]);
   });
 
-  test("the spare key of somebody else is noticed before anything happens", async () => {
+  test("the spare key of somebody else is noticed before anything happens, also when none of the maps can be reached right now", async () => {
     await aMap(patrick!.first);
+    await expect(nextFrom(anna!.spare, patrick!.first.keys, here())).rejects.toThrow("not the one that belongs here");
+    hub.break("before", Infinity, (_, path) => path.startsWith("/api/maps/")); // a map that doesn't answer says nothing about who was locked out
     await expect(nextFrom(anna!.spare, patrick!.first.keys, here())).rejects.toThrow("not the one that belongs here");
   });
 });
