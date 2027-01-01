@@ -2,7 +2,8 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, madeUp, picture, pictures } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
-import { broken, draw, drawBoth, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
+import { broken, draw, drawBoth, type Drawn, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
+import type { Rect, Spot } from "./shapes.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;
 
@@ -124,6 +125,9 @@ describe("a box that nobody has placed [system-map: arrows/where-does-it-all-sta
   test("hardly ever has something standing on it, whatever asks whom", () => {
     const some = Array.from({ length: 60 }, (_, i) => madeUp(i));
     expect(some.flatMap(wrong).length).toBeLessThan(8); // there are about four hundred arrows with their words. It would be three times as many without looking at a few ways
+    const small = Array.from({ length: 60 }, (_, i) => madeUp(i, { isSmall: true }));
+    expect(small.flatMap((p) => outOfItsPlace(draw(p)))).toEqual([]);
+    expect(small.flatMap(wrong).length).toBeLessThan(8); // in most of them there are many arrows between the same two. It was about a hundred and fifty before the two got higher for that
   });
   test("stands with very many others in a picture about as wide as it is high", () => {
     const many = Array.from({ length: 40 }, (_, i) => `b${i}`);
@@ -248,6 +252,83 @@ describe("a story that is told on the picture", () => {
   });
 });
 
+describe("three arrows and more between the same two", () => {
+  const asks = [arrow("back", "asks", "gives", "Brings it back", "late, or never?", 2), arrow("ask", "asks", "gives", "Can I borrow it?", "through the app", 0), arrow("hand-over", "gives", "asks", "Hands it over", "where the two have said", 1)];
+  const both = (d: Drawn) => d.boxes.filter((b) => b.id === "asks" || b.id === "gives");
+  /** Each has its words above its own line, and under the line before. */
+  const areInOrder = (d: Drawn, story: string[]) => {
+    const its = story.map((id) => d.arrows.find((a) => a.id === id)!);
+    for (const [i, { lines: [line], title, note }] of its.entries()) {
+      expect([story[i], line!.from[1]]).toEqual([story[i], line!.to[1]]);
+      const before = its[i - 1]?.lines[0]!.to[1] ?? -Infinity;
+      expect([story[i], before < title.y && title.y < line!.to[1], before < note!.y && note!.y < line!.to[1]]).toEqual([story[i], true, true]);
+    }
+  };
+
+  test("stand one under the other in the order of the story, and both boxes are as high as that needs", () => {
+    for (const places of [[[0, 0], [48, 0]], [[48, 0], [0, 0]], [[0, 3], [48, 0]], [null, null]] as ([number, number] | null)[][]) {
+      const d = draw(picture([box("asks", places[0]!), box("gives", places[1]!)], asks));
+      areInOrder(d, ["ask", "hand-over", "back"]);
+      const [a, b] = both(d);
+      expect([a!.h > 150, a!.y + a!.h]).toEqual([true, b!.y + b!.h]);
+      expect([...wrongIn(d), ...outOfItsPlace(d)]).toEqual([]);
+    }
+  });
+  test("do so also beside a frame in which nothing stands, and with another box above or below", () => {
+    const withTheApp = asks.map((a) => ({ ...a, from: a.from.map((id) => (id === "gives" ? "system" : id)), to: a.to === "gives" ? "system" : a.to }));
+    const d = draw(picture([box("asks", null, { inside: false }), box("other", null, { inside: false })], [...withTheApp, arrow("x", "system", "other", "Here is the money")]));
+    areInOrder(d, ["ask", "hand-over", "back"]);
+    expect([...wrongIn(d), ...onTheFrame(d)]).toEqual([]);
+    const more = draw(picture([box("asks", null), box("gives", null), box("bank", null), box("list", null)], [...asks, arrow("x", "asks", "bank", "Here is the money"), arrow("y", "gives", "list", "Writes it down")]));
+    areInOrder(more, ["ask", "hand-over", "back"]);
+    expect([...wrongIn(more), ...outOfItsPlace(more)]).toEqual([]);
+  });
+  test("make a frame higher, too, when they end at it, and not only the box", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id, i) => arrow(id, i % 2 ? "system" : "asks", i % 2 ? "asks" : "system", "Can I borrow it?", "through the app", i));
+    const d = draw(picture([box("asks", null, { inside: false }), box("list", null)], five));
+    areInOrder(d, ["a", "b", "c", "d", "e"]);
+    expect([d.frame.h > 250, ...wrongIn(d), ...outOfItsPlace(d)]).toEqual([true]);
+  });
+  test("never make a box so high that it comes to another one, or to the frame", () => {
+    const with_ = (other: Picture["boxes"][number]) => draw(picture([box("asks", [0, 0]), box("gives", [48, 0]), other], asks));
+    for (const other of [box("under", [0, 14]), box("under", [48, 19]), box("outside", [20, 15], { inside: false })]) {
+      const d = with_(other);
+      expect([other.at, both(d).map((b) => b.h), boxesOnEachOther(d), onTheFrame(d), outOfItsPlace(d)]).toEqual([other.at, [70, 70], [], [], []]);
+    }
+    expect(both(with_(box("under", [0, 22]))).every((b) => b.h > 150)).toBe(true);
+  });
+  test("two of them need none of that", () => {
+    expect(both(draw(picture([box("asks", [0, 0]), box("gives", [48, 0])], asks.slice(1)))).map((b) => b.h)).toEqual([70, 70]);
+  });
+});
+
+/** An arrow that doesn't begin and end at the edge of its boxes, and a box that doesn't stand in the frame to which it belongs. */
+function outOfItsPlace({ frame, boxes, arrows }: Drawn): string[] {
+  const isAtTheEdge = ([x, y]: Spot, { x: left, y: top, w, h }: Rect) => x >= left && x <= left + w && y >= top && y <= top + h && (x === left || x === left + w || y === top || y === top + h);
+  const lost = arrows.filter((a) => !a.lines.every(({ from, to }) => [from, to].every((spot) => [frame, ...boxes].some((b) => isAtTheEdge(spot, b)))));
+  const outside = boxes.filter((b) => b.inside && !(b.x >= frame.x && b.y >= frame.y && b.x + b.w <= frame.x + frame.w && b.y + b.h <= frame.y + frame.h));
+  return [...lost, ...outside].map(({ id }) => id);
+}
+
+describe("a frame in which nothing stands", () => {
+  test("has room for its name", () => {
+    const p = picture([box("a", null, { inside: false }), box("b", null, { inside: false })], [arrow("x", "a", "system", "Ask"), arrow("y", "system", "b", "Tell")]);
+    expect(draw({ ...p, frame: { ...p.frame, title: "How an order gets to us" } }).frame.title.lines.join(" ")).toBe("HOW AN ORDER GETS TO US");
+  });
+  test("has a place like a box, also when somebody has placed all the others, and it stays there when they come back", () => {
+    for (let n = 0; n < 60; n++) {
+      const p = madeUp(n, { isSmall: true });
+      if (p.boxes.some((b) => b.inside)) continue;
+      const d = draw(p);
+      expect([n, onTheFrame(d)]).toEqual([n, []]);
+      const places = placesIn(d, () => null);
+      const again = draw({ ...p, boxes: p.boxes.map((b) => ({ ...b, at: places[b.id]! })) });
+      const where = ({ frame, boxes }: Drawn) => [frame, ...boxes].map((b) => [b.x - boxes[0]!.x, b.y - boxes[0]!.y, b.w, b.h]);
+      expect([n, where(again)]).toEqual([n, where(d)]);
+    }
+  });
+});
+
 describe("a note beside an arrow", () => {
   test("stands between its title and the line, when both are above it", () => {
     const d = draw(picture([box("a", [0, 0]), box("b", [48, 0])], [arrow("x", "a", "b", "Which rooms are free?", "what was free a moment ago"), arrow("y", "a", "b", "Can they have this room?")]));
@@ -299,7 +380,9 @@ describe("whatever somebody puts on a map [system-map: arrows/where-does-it-all-
         expect(JSON.stringify(d)).not.toMatch(/null,null|NaN/);
         for (const b of d.boxes) {
           const h = b.h - (b.holds ? 40 : 0);
-          expect([b.w >= 170 && b.w <= 270, h >= 70 && h <= 110]).toEqual([true, true]);
+          const others = p.arrows.flatMap((a) => a.from.flatMap((from) => (from === b.id ? [a.to] : a.to === b.id ? [from] : [])));
+          const hasManyWithOne = others.some((id) => others.filter((o) => o === id).length > 2);
+          expect([b.w >= 170 && b.w <= 270, h >= 70 && (h <= 110 || hasManyWithOne)]).toEqual([true, true]);
           expect(b.steps.length).toBeGreaterThan(0);
         }
         for (const a of d.arrows) expect(a.steps.length).toBeGreaterThan(0);

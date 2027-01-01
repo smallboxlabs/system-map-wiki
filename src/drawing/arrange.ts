@@ -1,8 +1,9 @@
 // Places for the boxes that nobody has placed: near to those with which they have arrows, and so that no arrow runs through another box. It tries many, and gives back a few good ones.
 
-import { sized } from "./boxes.ts";
+import { EMPTY, IN_THE_FRAME, sized } from "./boxes.ts";
 import type { Drawn, Picture } from "./draw.ts";
-import { cross, hit, holding, type Line, long, type Rect, through } from "./shapes.ts";
+import { areBeside, areTooNear, makeHigher, manyBetween, MORE_AIR } from "./many.ts";
+import { cross, hit, holding, isFlat, type Line, long, type Rect, through } from "./shapes.ts";
 import { widthOf } from "./words.ts";
 
 /** The upper left corner of a box, in steps of ten pixels. */
@@ -11,27 +12,35 @@ export type At = readonly [number, number];
 const STEP = 10;
 const [COLUMN, ROW] = [48, 28]; // from one to the next. Between them is room for the words of an arrow, and for the line of the frame
 const [NEAR, UNDER] = [30, 18]; // two boxes that are nearer than this stand on each other, or nearly
-const IN_THE_FRAME = { side: 46, top: 66 };
 const WINDOW = { wide: 1068, high: 650 }; // so much of a picture most people see at once
 const MOST_WORK = 3_000_000; // so nobody waits. In a very large picture every box gets a place, and it needn't be the best one
 const few = (boxes: number) => (boxes > 24 ? 1 : 4); // each of them is drawn, and a large picture takes a while
 
 /** From the box with this number to that one. The frame has the number behind the last box. */
 type Wire = { from: number; to: number; nth: number | null };
-type Known = { inside: readonly boolean[]; sizes: readonly Rect[]; wires: readonly Wire[]; title: number };
+/** "many" are two with many arrows between them, how high both are when they stand beside each other, and how far down each of these wires is then. */
+type Known = { inside: readonly boolean[]; sizes: readonly Rect[]; wires: readonly Wire[]; many: readonly { a: number; b: number; high: number; downs: ReadonlyMap<Wire, number> }[]; title: number };
 
 /** A place for every box, in a few good ways, the best one first. A box that has a place keeps it. */
 export function arrange(picture: Picture): Map<string, At>[] {
   const told = [...new Set(picture.arrows.flatMap((a) => [...a.from, a.to]))]; // in the order of the story, so the first try isn't a bad one
   const nth = (id: string) => (told.includes(id) ? told.indexOf(id) : Infinity);
-  const boxes = [...picture.boxes].sort((a, b) => nth(a.id) - nth(b.id) || 0);
+  const sorted = [...picture.boxes].sort((a, b) => nth(a.id) - nth(b.id) || 0);
+  const isEmpty = sorted.length > 0 && !sorted.some((b) => b.inside);
+  const boxes = [...sorted, ...(isEmpty ? [{ id: picture.frame.id, inside: false, at: null }] : [])]; // a frame in which nothing stands is one box more
   const asMap = (places: readonly At[]) => new Map(boxes.map((b, i) => [b.id, places[i]!]));
   const free = boxes.flatMap((b, i) => (b.at ? [] : [i]));
   if (!free.length) return [asMap(boxes.map((b) => b.at!))];
 
-  const place = new Map([...boxes.map((b) => b.id), picture.frame.id].map((id, i) => [id, i]));
+  const place = new Map([...new Set([...boxes.map((b) => b.id), picture.frame.id])].map((id, i) => [id, i]));
   const wires = picture.arrows.flatMap((a) => a.from.flatMap((id): Wire[] => (place.has(id) && place.has(a.to) && id !== a.to ? [{ from: place.get(id)!, to: place.get(a.to)!, nth: a.nth }] : [])));
-  const known: Known = { inside: boxes.map((b) => b.inside), sizes: boxes.map((b) => sized(b, picture.says)), wires, title: Math.min(widthOf(picture.frame.title.toUpperCase(), "name"), 270) };
+  const many = manyBetween(picture.arrows).flatMap(({ ends, high, downs }) => {
+    const [a, b] = ends.map((id) => place.get(id));
+    if (a === undefined || b === undefined) return [];
+    const its = wires.filter((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a));
+    return [{ a, b, high, downs: new Map(its.map((w, i) => [w, downs[i]!])) }];
+  });
+  const known: Known = { inside: boxes.map((b) => b.inside), sizes: [...sorted.map((b): Rect => sized(b, picture.says)), ...(isEmpty ? [{ x: 0, y: 0, ...EMPTY }] : [])], wires, many, title: Math.min(widthOf(picture.frame.title.toUpperCase(), "name"), 270) };
   const given = boxes.map((b) => b.at);
   const own = given.filter((at, i) => at && boxes[i]!.inside) as At[];
   const placed = own.length ? own : (given.filter((at) => at !== null) as At[]);
@@ -56,8 +65,10 @@ export function arrange(picture: Picture): Map<string, At>[] {
       tries.push(its, ...(placed.length ? [] : turned(its.places).map((places) => ({ places, costs: costOf(places) }))));
     }
   }
-  const sorted = tries.sort((a, b) => a.costs - b.costs).filter(({ places }, i, all) => all.findIndex((t) => String(t.places) === String(places)) === i);
-  return sorted.slice(0, few(boxes.length)).map(({ places }) => asMap(places));
+  const best = tries.sort((a, b) => a.costs - b.costs).filter(({ places }, i, all) => all.findIndex((t) => String(t.places) === String(places)) === i);
+  const ways = best.slice(0, few(boxes.length)).map(({ places }) => asMap(places));
+  // Nobody writes down where an empty frame stands. So its place follows from the boxes alone, and it is the same one when they come back with theirs
+  return isEmpty && free.length > 1 ? ways.map((places) => arrange({ ...picture, boxes: picture.boxes.map((b) => ({ ...b, at: places.get(b.id)! })) })[0]!) : ways;
 }
 
 /** Where the boxes of a drawn picture stand, in the same steps. So whoever writes that down gets the same picture again. "placeOf" says where somebody has placed one, and that stays as it is. */
@@ -97,18 +108,25 @@ function better(places: At[], free: readonly number[], cellsOf: (i: number) => r
 }
 
 /** What makes a picture hard to read. This only guesses it, and the best ones are drawn. */
-function cost(places: readonly At[], { inside, sizes, wires, title }: Known): number {
-  const boxes = places.map(([x, y], i): Rect => ({ ...sizes[i]!, x: x * STEP, y: y * STEP }));
+function cost(places: readonly At[], { inside, sizes, wires, many, title }: Known): number {
+  const boxes = places.map(([x, y], i): Rect => ({ x: x * STEP, y: y * STEP, w: sizes[i]!.w, h: sizes[i]!.h }));
+  for (const { a, b, high } of many) if (boxes[a] && boxes[b]) makeHigher(boxes[a], boxes[b], high);
   const own = boxes.filter((_, i) => inside[i]);
   const held = own.length ? holding(own) : { x: 0, y: 0, w: 0, h: 0 };
   const frame: Rect = { x: held.x - IN_THE_FRAME.side, y: held.y - IN_THE_FRAME.top, w: held.w + 2 * IN_THE_FRAME.side, h: held.h + IN_THE_FRAME.top + IN_THE_FRAME.side };
   const all = holding(own.length ? [...boxes, frame] : boxes);
   let sum = 90 * (Math.max(1, all.w / WINDOW.wide, all.h / WINDOW.high) - 1) + (all.w * all.h) / 60_000;
   if (own.length) for (const [i, box] of boxes.entries()) if (!inside[i] && hit(box, frame, 30)) sum += 400;
+  if (many.length && areTooNear(boxes, boxes, MORE_AIR)) sum += 400;
 
   const name: Rect = { x: frame.x + 18, y: frame.y + 14, w: title + 30, h: 20 };
-  const ends = [...boxes, frame];
+  const ends = own.length ? [...boxes, frame] : boxes; // without anything in it, the frame is the last one of them
   const lines = wires.map(({ from, to }) => between(ends[from]!, ends[to]!));
+  for (const { a, b, downs } of many) {
+    const [one, other] = [ends[a]!, ends[b]!];
+    if (!areBeside(one, other)) sum += 250;
+    else for (const [i, w] of wires.entries()) if (downs.has(w)) lines[i]!.from[1] = lines[i]!.to[1] = Math.max(one.y, other.y) + downs.get(w)!;
+  }
   for (const [i, line] of lines.entries()) {
     const { from, to, nth } = wires[i]!;
     const [a, b] = [ends[from]!, ends[to]!];
@@ -126,7 +144,7 @@ function cost(places: readonly At[], { inside, sizes, wires, title }: Known): nu
 
 /** About where an arrow runs: straight down or to the side when it can, and otherwise from the middle of one edge to the middle of the other. */
 function between(a: Rect, b: Rect): Line {
-  const below = a.y + a.h <= b.y || b.y + b.h <= a.y;
+  const below = (a.y + a.h <= b.y || b.y + b.h <= a.y) && !isFlat(a, b);
   const shared = below ? [Math.max(a.x, b.x), Math.min(a.x + a.w, b.x + b.w)] as const : [Math.max(a.y, b.y), Math.min(a.y + a.h, b.y + b.h)] as const;
   const straight = shared[1] - shared[0] > 40 ? (shared[0] + shared[1]) / 2 : null;
   if (below) return { from: [straight ?? a.x + a.w / 2, a.y < b.y ? a.y + a.h : a.y], to: [straight ?? b.x + b.w / 2, a.y < b.y ? b.y : b.y + b.h] };

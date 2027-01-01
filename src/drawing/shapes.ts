@@ -4,6 +4,9 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type Spot = [number, number];
 export type Line = { from: Spot; to: Spot };
 
+/** So far from the corner of a box a straight line begins. So two arrows find room side by side, also at the lowest box. */
+export const FROM_A_CORNER = 20;
+
 /** Do two rectangles touch, or come nearer than this? */
 export const hit = (a: Rect, b: Rect, near = 0): boolean => a.x < b.x + b.w + near && b.x < a.x + a.w + near && a.y < b.y + b.h + near && b.y < a.y + a.h + near;
 
@@ -34,6 +37,13 @@ export function through({ from, to }: Line, r: Rect, near = 0): boolean {
 
 export const long = ({ from, to }: Line): number => Math.sqrt((to[0] - from[0]) ** 2 + (to[1] - from[1]) ** 2);
 export const along = ({ from, to }: Line, part: number): Spot => [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part];
+
+/** Is one of them rather beside the other than above or below it? An arrow leaves from the side then, or it would run along the edge. */
+export function isFlat(a: Rect, b: Rect): boolean {
+  const between = (low: number, long: number, other: number, longOther: number) => Math.max(other - low - long, low - other - longOther);
+  const [sideways, upright] = [between(a.x, a.w, b.x, b.w), between(a.y, a.h, b.y, b.h)];
+  return sideways > 0 && upright < sideways * 0.35;
+}
 
 /** Do two lines cross? */
 export function cross(a: Line, b: Line): boolean {

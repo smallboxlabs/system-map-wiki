@@ -226,6 +226,8 @@ is one line for each box, so two people's changes rarely meet.
   none begins lower than 56. When there are more boxes than that has room for, the picture gets wider, and not higher. What stands outside has its
   place above the frame, below it or beside it.
 - **An arrow is a straight line** between its two boxes. So nothing stands between two boxes that have an arrow.
+- **Three arrows or more between the same two boxes** stand one under the other, and both boxes get as high as that needs. So the two stand beside each
+  other, and there is room below them: about 7 steps for every arrow.
 - **On a phone** the boxes stand under each other, and nobody has to place them for that. Among orders that are equally good, it takes the one that is
   nearest to these places.
 - **A box without a place** gets one by itself: near to the boxes with which it has arrows, and so that none of them runs through another box. So a map

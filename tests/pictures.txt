@@ -430,20 +430,20 @@ web-shop, on a phone
 
 warehouse
   1201 x 701
-  warehouse: 30 235, 1112 x 202, "WAREHOUSE" at 48 263, mark 169 258
-  courier: 876 561, 230 x 90, "THE COURIER" at 892 587, "a parcel, from our door to / the customer's" at 892 611, mark 1106 561
-  hand-over: 876 301, 220 x 90, "HAND OVER" at 892 327, "labels, and the parcels at / the door" at 892 351, mark 1096 301
-  order-service: 76 41, 210 x 90, "ORDER SERVICE" at 92 67, "what we promised, for / every order" at 92 91, "the only one that asks for money" at 298 71, mark 286 41
-  pack: 476 301, 210 x 90, "PACK" at 492 327, "a box that survives the / journey" at 492 351, mark 686 301
-  pick: 76 301, 240 x 90, "PICK" at 92 327, "finding everything for one / order" at 92 351, mark 316 301
-  shop-front: 76 581, 230 x 90, "SHOP FRONT" at 92 607, "what a customer sees, and / the basket" at 92 631, mark 306 581
-  arrows/here-are-todays-parcels: 986 391 to 986 561, "Here are today's parcels" at 1002 476, mark 986 470, step 986 408
-  arrows/how-many-are-left: 191 581 to 191 437 and 181 131 to 181 235, "How many are left?" at 207 513, mark 191 509, step 191 564
-  arrows/something-is-missing: 211 301 to 211 131, "Something is missing" at 49 224, mark 211 222, step 211 284
-  arrows/the-parcel-is-on-its-way: 920 301 to 244 131, "The parcel is on its way" at 501 176, mark 582 216, step 873 289
-  arrows/this-is-everything: 316 346 to 476 346, "This is everything" at 335 326, mark 393 346, step 333 346
-  arrows/this-order-can-go-out: 241 131 to 241 301, "This order can go out" at 257 216, mark 241 210, step 241 148
-  arrows/this-parcel-is-closed: 686 346 to 876 346, "This parcel is closed" at 711 326, mark 781 346, step 703 346
+  warehouse: 30 255, 1112 x 202, "WAREHOUSE" at 48 283, mark 169 278
+  courier: 876 581, 230 x 90, "THE COURIER" at 892 607, "a parcel, from our door to / the customer's" at 892 631, mark 1106 581
+  hand-over: 876 321, 220 x 90, "HAND OVER" at 892 347, "labels, and the parcels at / the door" at 892 371, mark 1096 321
+  order-service: 76 61, 210 x 90, "ORDER SERVICE" at 92 87, "what we promised, for / every order" at 92 111, "the only one that asks for money" at 298 91, mark 286 61
+  pack: 476 321, 210 x 90, "PACK" at 492 347, "a box that survives the / journey" at 492 371, mark 686 321
+  pick: 76 321, 240 x 90, "PICK" at 92 347, "finding everything for one / order" at 92 371, mark 316 321
+  shop-front: 556 41, 230 x 90, "SHOP FRONT" at 572 67, "what a customer sees, and / the basket" at 572 91, mark 786 41
+  arrows/here-are-todays-parcels: 986 411 to 986 581, "Here are today's parcels" at 1002 496, mark 986 490, step 986 428
+  arrows/how-many-are-left: 671 131 to 671 255 and 181 151 to 181 255, "How many are left?" at 687 197, mark 671 196, step 671 148
+  arrows/something-is-missing: 211 321 to 211 151, "Something is missing" at 49 244, mark 211 242, step 211 304
+  arrows/the-parcel-is-on-its-way: 876 339 to 286 133, "The parcel is on its way" at 485 183, mark 564 230, step 859 333
+  arrows/this-is-everything: 316 366 to 476 366, "This is everything" at 335 346, mark 393 366, step 333 366
+  arrows/this-order-can-go-out: 241 151 to 241 321, "This order can go out" at 257 236, mark 241 230, step 241 168
+  arrows/this-parcel-is-closed: 686 366 to 876 366, "This parcel is closed" at 711 394, mark 781 366, step 703 366
 
 warehouse, on a phone
   452 x 923

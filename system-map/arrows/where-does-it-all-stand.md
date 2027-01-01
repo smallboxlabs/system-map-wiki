@@ -12,6 +12,10 @@ aside: yes
 - A box that somebody has placed stays exactly there. Only when two of them would stand on each other, the second one is put beside the first.
 - A box that nobody has placed gets a place near to those with which it has arrows, so that no arrow runs through another box. The story begins at the top or on the left, as long as there is a way.
   - Why: an AI in a chat writes a map without ever seeing it. So it needn't say where anything stands.
+- When three arrows or more go between the same two boxes, and the two stand beside each other, both get higher, and the arrows stand one under the other in the order of the story, each with its words above it. So it reads like a
+  talk between the two.
+  - Why: an AI writes an arrow for every sentence that two people say to each other. Close together there was no room for the words.
+- A frame in which nothing stands has a place like a box, so arrows can go there, and their words have room.
 - In a window as narrow as a phone's all boxes stand under each other instead, as wide as the screen, and every arrow goes straight up or down. So nobody has to place them a second time, or push the picture to the side.
   - Why: people get a link to the map on their phone, and there the letters of a wide picture are too small to read.
 - When a picture holds too much for that, a phone gets the wide one, too.

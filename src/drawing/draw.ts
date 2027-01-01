@@ -1,10 +1,11 @@
 // Where everything stands in the picture of one level. It gets names and words, and doesn't know what they mean.
 
 import { arrange, type At } from "./arrange.ts";
-import { BESIDE, type Box, type Holds, inIt, sized } from "./boxes.ts";
+import { BESIDE, type Box, EMPTY, type Holds, IN_THE_FRAME, inIt, sized } from "./boxes.ts";
 import { column } from "./column.ts";
 import { cheapest, type End, lay } from "./lines.ts";
 import { onTheFrame, wrongIn } from "./look-again.ts";
+import { areTooNear, makeHigher, manyBetween, roomFor } from "./many.ts";
 import { along, around, hit, holding, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
 import { MARK, stepsAt, stepsOn } from "./steps.ts";
 import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
@@ -32,8 +33,7 @@ export type Drawn = {
 };
 
 const STEP = 10;
-const IN_THE_FRAME = { side: 46, top: 66 };
-const [BESIDE_ANOTHER, BELOW_ALL] = [45, 80];
+const BESIDE_ANOTHER = 45;
 const MARGIN = 30;
 const ARROW_NOTE = [34, 26, 20]; // letters in a line, the first one that fits
 
@@ -88,7 +88,7 @@ function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame) {
   const arrows = picture.arrows.flatMap((a) => {
     const to = ends.get(a.to);
     const from = a.from.flatMap((id) => (id !== a.to ? (ends.get(id) ?? []) : []));
-    return to && from.length ? [{ ...a, from, to, inside: [...from, to].every((e) => e.inside === true) }] : [];
+    return to && from.length ? [{ ...a, from, to, inside: [...from, to].every((e) => e === frame || e.inside === true), room: roomFor(a) }] : [];
   });
   const lines = lay(arrows, boxes, [frame.name]);
   const steps = new Map([...lines].flatMap(([id, [first]]) => (first ? [[id, stepsOn(first, [...boxes, frame])] as const] : [])));
@@ -114,7 +114,7 @@ const rectOf = ({ from, to }: Line): Rect => ({ x: Math.min(from[0], to[0]), y: 
 
 /* ---------- boxes ---------- */
 
-/** Every box at its place, and beside another one that stands there already. */
+/** Every box at its place, and beside another one that stands there already. Two with many arrows between them are higher, where there is room for that. */
 function standing(picture: Picture, places: ReadonlyMap<string, At>): { boxes: Box[]; frame: Frame } {
   const boxes: Box[] = [];
   for (const b of picture.boxes) {
@@ -123,20 +123,31 @@ function standing(picture: Picture, places: ReadonlyMap<string, At>): { boxes: B
     for (let other; (other = boxes.find((o) => hit(o, box))); ) box.x = other.x + other.w + BESIDE_ANOTHER;
     boxes.push(box);
   }
-  return { boxes, frame: frameAround(boxes, picture.frame) };
+  const around = (high: number) => frameAround(boxes, picture.frame, places.get(picture.frame.id), high);
+  let frame = around(0);
+  for (const { ends, high } of manyBetween(picture.arrows)) {
+    const [a, b] = ends.map((id) => (id === frame.id ? frame : boxes.find((o) => o.id === id)));
+    if (!a || !b) continue;
+    const before = [a.h, b.h] as const;
+    makeHigher(a, b, high);
+    const next = around(frame.h);
+    if (areTooNear([a, b].filter((its) => its !== frame), boxes) || boxes.some((o) => !o.inside && hit(o, next, 20))) [a.h, b.h] = before;
+    else frame = next;
+  }
+  return { boxes, frame };
 }
 
 type Frame = End & { title: Words; name: Rect; mark: Spot };
 
-/** The frame holds every box that is inside. Its name stands in its upper left corner, with room for a mark behind it. */
-function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"]): Frame {
+/** The frame holds every box that is inside, and is at least as high as its own arrows need. Its name stands in its upper left corner, with room for a mark behind it. "place" is its own, when nothing stands in it. */
+function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"], place: At | undefined, high: number): Frame {
   const inside = boxes.filter((b) => b.inside);
-  const below = boxes.length ? holding(boxes).y + holding(boxes).h + IN_THE_FRAME.top + BELOW_ALL : 0;
-  const all = inside.length ? holding(inside) : { x: 0, y: below, w: 210, h: 50 };
+  const [x, y] = place ?? [0, 0];
+  const all = inside.length ? holding(inside) : { x: x * STEP + IN_THE_FRAME.side, y: y * STEP + IN_THE_FRAME.top, w: EMPTY.w - 2 * IN_THE_FRAME.side, h: EMPTY.h - IN_THE_FRAME.top - IN_THE_FRAME.side };
   const w = all.w + 2 * IN_THE_FRAME.side;
   const lines = broken(title.toUpperCase(), "name", { letters: Infinity, width: w - 80, lines: 3 });
   const top = IN_THE_FRAME.top + (lines.length > 2 ? LOOKS.name.line : 0); // there is room for two lines over the boxes, and the third one needs more
-  const f = { x: all.x - IN_THE_FRAME.side, y: all.y - top, w, h: all.h + top + IN_THE_FRAME.side };
+  const f = { x: all.x - IN_THE_FRAME.side, y: all.y - top, w, h: Math.max(high, all.h + top + IN_THE_FRAME.side) };
   const words: Words = { x: f.x + 18, y: f.y + 28, look: "name", lines };
   const width = widest(lines, "name");
   return { ...f, id, title: words, name: { x: words.x, y: f.y + 14, w: width + 2 * MARK + 12, h: 20 + Math.max(0, lines.length - 1) * LOOKS.name.line }, mark: [words.x + width + MARK + 8, words.y - 5] };

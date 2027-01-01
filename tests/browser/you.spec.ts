@@ -292,7 +292,7 @@ test("when the command has ended, nothing stands there any more, also not on a p
   await press(page, "Show it");
   await expect(theKey(page)).toHaveText(SPARE);
   window.close();
-  await expect(page.getByRole("status")).toHaveText("This window is over, and shows nothing any more. To open it again, type this on your computer: npx system-map-wiki me");
+  await expect(news(page)).toHaveText("This window is over, and shows nothing any more. To open it again, type this on your computer: npx system-map-wiki me");
   await expect(page.locator("body")).not.toContainText(SPARE);
   await seesNothingWrong(page, "a window that is over");
 

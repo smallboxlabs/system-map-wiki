@@ -1,23 +1,30 @@
 // Straight lines, side by side when there are two between the same boxes. They don't bend around a box that stands in between.
 
-import { cross, hit, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
+import { oneUnderTheOther } from "./many.ts";
+import { cross, FROM_A_CORNER, hit, isFlat, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
 
-const FROM_A_CORNER = 20; // so two arrows find room side by side, also at the lowest box
 const SIDE_BY_SIDE = 30;
 
 export type End = Rect & { id: string };
-type Wire = { arrow: string; a: End; b: End; line: Line };
+type Wire = { arrow: string; a: End; b: End; line: Line; room: number; /** It is one of many between the same two, and has its place already. */ isSet?: true };
 
-/** A line for every start of every arrow. Each looks for the cheapest one, and does it again when the others are known. */
-export function lay(arrows: readonly { id: string; from: readonly End[]; to: End }[], boxes: readonly End[], taken: readonly Rect[]): Map<string, Line[]> {
+/** A line for every start of every arrow. Each looks for the cheapest one, and does it again when the others are known. "room" is what the words of an arrow need above its line, when there are many between the same two. */
+export function lay(arrows: readonly { id: string; from: readonly End[]; to: End; room: number }[], boxes: readonly End[], taken: readonly Rect[]): Map<string, Line[]> {
   const wires: Wire[] = [];
-  for (const { id, from, to } of arrows)
+  for (const { id, from, to, room } of arrows)
     for (const start of from) {
       const [first] = ways(start, to);
-      if (first) wires.push({ arrow: id, a: start, b: to, line: first });
+      if (first) wires.push({ arrow: id, a: start, b: to, line: first, room });
     }
+  const pairs = new Map<string, Wire[]>();
+  for (const w of wires) {
+    const pair = [w.a.id, w.b.id].sort().join(" ");
+    pairs.set(pair, [...(pairs.get(pair) ?? []), w]);
+  }
+  for (const its of pairs.values()) for (const [i, line] of oneUnderTheOther(its.map(({ a, b, room }) => ({ from: a, to: b, room }))).entries()) Object.assign(its[i]!, { line, isSet: true });
   for (let round = 0; round < 3; round++)
     for (const [i, w] of wires.entries()) {
+      if (w.isSet) continue;
       const others = wires.filter((_, j) => j !== i && (round > 0 || j < i));
       w.line = cheapest(ways(w.a, w.b), (line, least) => cost(line, w, others, boxes, taken, least));
     }
@@ -85,11 +92,12 @@ function ways(a: Rect, b: Rect): Line[] {
     : level.map((y): Line => (right ? { from: [a.x + a.w, y], to: [b.x, y] } : { from: [a.x, y], to: [b.x + b.w, y] }));
   if (straight.length) return straight;
   const parts = [0.5, 0.35, 0.65, 0.2, 0.8];
-  return parts.flatMap((s) => parts.map((t): Line =>
-    apartUpright
+  const slanted = (isUpright: boolean) => parts.flatMap((s) => parts.map((t): Line =>
+    isUpright
       ? { from: [a.x + a.w * s, below ? a.y + a.h : a.y], to: [b.x + b.w * t, below ? b.y : b.y + b.h] }
       : { from: [right ? a.x + a.w : a.x, a.y + a.h * s], to: [right ? b.x : b.x + b.w, b.y + b.h * t] },
   ));
+  return isFlat(a, b) ? [...slanted(false), ...slanted(true)] : slanted(apartUpright);
 }
 
 /** From the edge of the frame to a box that stands in it. */

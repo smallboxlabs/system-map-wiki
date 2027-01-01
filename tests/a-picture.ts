@@ -24,19 +24,25 @@ const DUTIES = ["keeping the list", "what people see, and what they can press", 
 const ASKS = ["Can they have it?", "Please deliver this parcel", "Here is the money", "Who comes tomorrow?", "Takes the appointment out", "Is it still free?", "Writes the bill at the end of the month", "Done", "Asks what it costs", "Brings it back"];
 const NOTES = ["", "", "", "once a day", "by phone or text", "nobody has decided this"];
 
-/** From four to ten boxes, some of them outside, and arrows between them as they come in real maps. The same number always gives the same picture. */
-export function madeUp(number: number): Picture {
+/**
+ * From four to ten boxes, some of them outside, and arrows between them as they come in real maps. Or only three to five of them, and then there are often many arrows between the same two: one asks,
+ * hands over and gives back. Now and then nothing stands in the frame there. The same number always gives the same picture.
+ */
+export function madeUp(number: number, { isSmall = false } = {}): Picture {
   let now = number * 7919 + 13;
   const some = (n: number) => (now = (now * 48_271) % 2_147_483_647) % n;
   const one = (of: readonly string[]) => of[some(of.length)]!;
 
-  const ids = Array.from({ length: 4 + some(7) }, (_, i) => `b${i}`);
-  const boxes = ids.map((id, i) => ({ id, title: one(TITLES), duty: one(DUTIES), note: one(NOTES), holds: [], inside: some(i ? 4 : 2) > 0, at: null }));
+  const ids = Array.from({ length: isSmall ? 3 + some(3) : 4 + some(7) }, (_, i) => `b${i}`);
+  const isEmpty = isSmall && some(3) === 0;
+  const boxes = ids.map((id, i) => ({ id, title: one(TITLES), duty: one(DUTIES), note: one(NOTES), holds: [], inside: some(i ? 4 : 2) > 0 && !isEmpty, at: null }));
   const arrows: Picture["arrows"] = [];
   const add = (from: string, to: string, isTold = true) => {
-    if (from !== to && !arrows.some((a) => a.from[0] === from && a.to === to)) arrows.push({ id: `a${arrows.length}`, from: [from], to, title: one(ASKS), note: one(NOTES), nth: isTold ? arrows.length : null });
+    if (from !== to && (isSmall || !arrows.some((a) => a.from[0] === from && a.to === to))) arrows.push({ id: `a${arrows.length}`, from: [from], to, title: one(ASKS), note: one(NOTES), nth: isTold ? arrows.length : null });
   };
   ids.slice(1).forEach((id, i) => (some(3) ? add(ids[some(i + 1)]!, id) : add(id, ids[some(i + 1)]!))); // so each box has to do with another one
   for (let more = some(ids.length); more > 0; more--) add(one(ids), one(ids), some(2) === 0);
+  if (isSmall) for (const back of [false, true, false].slice(some(2))) add(back ? ids[1]! : ids[0]!, back ? ids[0]! : ids[1]!);
+  if (isEmpty) add(ids[0]!, "frame");
   return { ...picture(boxes, arrows), frame: { id: "frame", title: "A made-up system" } };
 }

@@ -9,6 +9,10 @@ import { broken, type Look, LOOKS, widest, widthOf, type Words } from "./words.t
 export type Holds = Rect & { boxes: Rect[]; names: Words[]; door: Words };
 
 export const BESIDE = 16; // from the edge of a box to its words, and from a line to the words beside it
+/** From the line of the frame to the boxes in it. */
+export const IN_THE_FRAME = { side: 46, top: 66 };
+/** How large the frame is when nothing stands in it. Then it has a place like a box. */
+export const EMPTY = { w: 302, h: 162 };
 const MOST = 270; // no box is wider, but in a narrow window
 const FOOT = 40; // so much higher is a box that holds others
 const SMALL = { high: 24, side: 7, apart: 5 };
