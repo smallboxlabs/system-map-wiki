@@ -48,6 +48,7 @@ inTwo("somebody looks inside a box that has a map of its own, and comes back, on
   await expect(page).toHaveTitle(NAME);
   expect(page.url()).toBe(inner);
   expect(new Set(asked().map(({ method, path }) => `${method} ${path}`))).toEqual(new Set([`GET /api/maps/${at}`, `GET /${at}`])); // the map, and the page for it
+  expect(hub.heard.map(({ path }) => path)).not.toContain("/my"); // whoever has come with a link needs no maps of their own
   await expect(theWayBack(page)).toBeInViewport();
   await seesNothingWrong(page, "inside", NO_SKIPPING);
 
@@ -97,6 +98,59 @@ inTwo("when the link in the box has ended, the page stays as it was, and says wh
   await expect(page.getByRole("article")).toContainText("Whoever has a place at that map opens it from their own maps."); // the link is over, and their place isn't
   await expect(page.getByRole("button", { name: "Open it from my maps" })).toBeVisible();
   await seesNothingWrong(page, "a link that has ended", NO_SKIPPING);
+});
+
+inTwo("what is wrong is seen at once, also when the page of the box is long and the window small", async ({ page, mine, two }) => {
+  const { outer, ends } = await two();
+  await ends();
+  const its = (await mine.all()).find(({ name }) => name === "The office")!;
+  const sent = await mine.get(its.address);
+  const rules = Array.from({ length: 12 }, (_, i) => `- Rule ${i + 1} says something about these rooms that whoever books one has to know.`).join("\n");
+  await mine.send(its.address, its.name, { ...sent, map: { ...sent.map, [`${WITH_ITS_OWN}.md`]: `${sent.map[`${WITH_ITS_OWN}.md`]!}\n## Rules\n\n${rules}\n` } }, { instead: 1 });
+  await page.setViewportSize({ width: 390, height: 660 });
+  await page.goto(outer);
+  await theDoor(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: HAS_ENDED })).toBeInViewport({ ratio: 1 });
+});
+
+inTwo("a link in the words leads only to the page of the box, and nothing opens, also when somebody has clicked on the door before", async ({ page, hub, two }) => {
+  const { outer, at, ends } = await two();
+  const asked = async () => {
+    await page.evaluate(() => fetch("/my").then(() => {})); // what the page has asked for by itself was heard before that
+    return hub.heard.filter(({ path }) => path === `/api/maps/${at}`).length;
+  };
+  const goesRound = async () => {
+    await page.getByRole("article").getByRole("link", { name: "A room, please" }).click();
+    await expect(title(page)).toHaveText("A room, please");
+    await page.getByRole("article").getByRole("link", { name: "The rooms" }).first().click();
+    await expect(title(page)).toHaveText("The rooms");
+    await expect(lookInside(page)).toBeVisible();
+  };
+  await page.goto(`${outer}/${WITH_ITS_OWN}`);
+  await goesRound();
+  expect(await asked()).toBe(0);
+  await ends();
+  await theDoor(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: HAS_ENDED })).toBeVisible();
+  const before = await asked();
+  await goesRound();
+  expect(await asked()).toBe(before);
+});
+
+inTwo("the way back leads only to this hub, whatever this window has remembered", async ({ page, two }) => {
+  const { outer } = await two();
+  await page.goto(outer);
+  await theDoor(page).click();
+  await expect(theWayBack(page)).toBeVisible();
+  const changed = await page.evaluate(() => {
+    const keys = Object.keys(sessionStorage).filter((key) => key.includes("the way back"));
+    for (const key of keys) sessionStorage.setItem(key, sessionStorage.getItem(key)!.replace(/"to":"[^"]*"/, '"to":"https://a-stranger.example/"'));
+    return keys.length;
+  });
+  expect(changed).toBe(1);
+  await page.reload();
+  await expect(page).toHaveTitle(NAME);
+  await expect(theWayBack(page)).toHaveCount(0);
 });
 
 inTwo("whoever has opened the outer map from their own list gets in with the link in the box when this browser knows none of their maps", async ({ page, mine, hub, two }) => {

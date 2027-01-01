@@ -328,6 +328,17 @@ describe("a click on the box in the wiki at home [system-map: parts/server, arro
     expect(await comesTo(await clicksIn(its.folder, anna!))).toMatchObject({ isTheirWindow: true, canDelete: true });
   });
 
+  test("their own place also counts when the hub has lost their last version, and shows what stands there", async () => {
+    const { rooms, its } = await both();
+    const [at, laptop] = [`maps/${rooms.at.slice(-22)}`, { home: empty("Anna's laptop") }];
+    const { locked, ...rest } = hub.there.get(at)!;
+    const older = { ...structuredClone(rest), locked };
+    await works(rooms.folder, ["link", "--yes"], anna!);
+    hub.there.set(at, older);
+    writeFileSync(keyFileIn(laptop.home).place, readFileSync(keyFileIn(anna!.home).place)); // only the computer that has sent it could bring it back
+    expect(await comesTo(await clicksIn(its.folder, laptop))).toEqual({ at: rooms.at, isTheirWindow: true, canAsk: true, canDelete: true });
+  });
+
   test("whoever has no place there comes in with the link in the box, also when the outer map came with a link to ask", async () => {
     const rooms = await sends(aProject(), ben!);
     const its = await sends(anOffice(rooms.at), anna!);
