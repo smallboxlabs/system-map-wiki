@@ -19,6 +19,8 @@ aside: yes
 - When they explore it together, the map begins with the few boxes that they have spoken of, and stands open beside the talk. After every answer it changes, and Claude says in a sentence what is different. Then it asks one question, and never a list of them.
   - Why: a wrong picture that somebody can correct brings more to light than an empty page and ten questions.
 - An AI that can't work on your computer can make one, too, such as ChatGPT in a browser or on a phone. It reads [one page](https://systemmapwiki.me/make) that says how, and writes the whole map as one file. People [open that file in their browser](what-can-i-count-on-here.md), and install nothing.
+- Whoever has put the add-on into their Claude account has it in a chat with Claude, too, also on a phone. Claude writes the map as one file there, in the same way. It can't send a map from a chat, and says what to type on a computer for that.
+  - Why: the key that makes a map theirs stands on their computer, and never in a chat.
 - Claude says what this doesn't show. A map can be clear, and still be wrong about the system. Only somebody who knows the system can tell.
 - Nothing is sent before they have seen what would go, and what in it may not be for others, and have said yes.
 - Every map that they send stands on a list of their own by itself. With Claude Code in a terminal, `/maps` opens that list as a menu, and the map that they choose opens in their browser. The right arrow leads to what else can be done with it: copy its link to read, or the one with which people can also ask, make one more with a name, end one, or delete the map. Claude isn't asked for any of that, and nobody has to write a link down to find a map again.

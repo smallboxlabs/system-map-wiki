@@ -2,7 +2,7 @@
 // ask on it stays in this window, until they take the whole map along again.
 
 import { useEffect } from "react";
-import { fileOf, fromOneFile, type Question, textOf, withItsDay } from "../core/index.ts";
+import { fileOf, filledIn, fromOneFile, type Question, textOf } from "../core/index.ts";
 import { asSent, TOO_LARGE } from "../links/index.ts";
 import type { Opens } from "./beside.ts";
 import { keepOpened, type Opened, openedHere } from "./remembered.ts";
@@ -30,7 +30,7 @@ export const hasGoneAlong = (): void => void (opened?.questions && keepOpen({ ..
 export function readFile(text: string): Opens | { cannot: string } {
   const its = fromOneFile(text);
   if ("cannot" in its) return its;
-  const sent = asSent(withItsDay(its, today()));
+  const sent = asSent(filledIn(its, today()));
   return sent ? { ...sent, isFile: true, ...(its.cutIn && { cutIn: its.cutIn }) } : { cannot: TOO_LARGE };
 }
 

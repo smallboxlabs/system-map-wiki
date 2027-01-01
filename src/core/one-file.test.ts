@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { askedIn, newspaper, oldAndNew, ownMap, roomBooking, tiny, withWindowsLineEnds } from "../../tests/maps.ts";
-import { fromOneFile, inOneFile, nameOfOneFile, read, readQuestions, type Texts, withItsDay } from "./index.ts";
+import { filledIn, fromOneFile, inOneFile, nameOfOneFile, read, readQuestions, type Texts } from "./index.ts";
 
 const DAY = "2026-12-31";
 /** Every file ends its last line there, also one that didn't before. */
@@ -109,6 +109,16 @@ describe("a whole map in one file [system-map: arrows/what-does-this-map-mean]",
       expect(fromOneFile(its.replace("files begin with: =====\n", ""))).toEqual(whole);
     });
 
+    test("its first lines are missing, and it begins with the file that every map has", () => {
+      const all = file({ "map.json": roomBooking["map.json"]!, ...roomBooking }, asked);
+      const bare = all.slice(all.indexOf("===== system-map/map.json"));
+      for (const text of [bare, bare.replaceAll("\n", "\r\n"), `\uFEFF${bare}`, bare.replace(/^={5}(?= )/gm, "======"), bare.replaceAll(" system-map/", " our-rooms/"), bare.replaceAll(" system-map/", " ")]) expect(fromOneFile(text.replaceAll("\r\n", "\n"))).toEqual({ ...whole, day: "" });
+      const inABlock = `Here it is.\n\n\`\`\`text\n${bare.replace(/===== end\n$/, "")}\`\`\`\nShall I go on?\n`;
+      expect(fromOneFile(inABlock)).toEqual({ ...whole, day: "", cutIn: expect.stringContaining(".system-map-wiki/") });
+      expect(fromOneFile(`===== system-map/parts/porter.md\n# The porter\n${bare}`)).toEqual({ ...whole, day: "", map: { ...whole.map, "parts/porter.md": "# The porter\n" } }); // nothing in front of it gets lost
+      for (const other of [all.slice(all.indexOf("===== system-map/arrows/")), `Look at map.json.\n${bare.replace("===== system-map/map.json", "= map.json")}`]) expect(fromOneFile(other)).toEqual({ cannot: expect.stringContaining("isn't a map in one file") });
+    });
+
     test("there is an empty file in it that no map has. One in which something stands is still said", () => {
       const with_ = (name: string, text = "") => fromOneFile(its.replace("===== end", `===== ${name}\n${text}===== end`));
       for (const name of ["system-map/words.md.end", "system-map/arrows/can-they-have-this-room.md.note"]) {
@@ -128,13 +138,22 @@ describe("a whole map in one file [system-map: arrows/what-does-this-map-mean]",
     });
   });
 
+  test("a question lacks its empty list of answers, or the folder of the page that it is about", () => {
+    const [said, moment] = [{ at: "parts/desk", who: "An AI", day: DAY, words: "Who pays?" }, { answers: [] }];
+    const asked = { "a-1.json": said, "b-2.json": { ...said, at: "desk", ...moment }, "c-3.json": { ...said, at: "system-map/parts/desk.md", ...moment }, "d-4.json": { ...said, at: "nowhere", ...moment }, "e-5.json": { ...said, answers: "none" }, "f-6.json": { ...said, at: 7 } };
+    const its = filledIn(fromOneFile(file(tiny, Object.fromEntries(Object.entries(asked).map(([name, q]) => [name, JSON.stringify(q)])))) as Parameters<typeof filledIn>[0], DAY);
+    const { questions, wrong } = readQuestions(its.questions);
+    expect(questions.map((q) => [q.id, q.at, q.answers])).toEqual([["a-1", "parts/desk", []], ["b-2", "parts/desk", []], ["c-3", "parts/desk", []]]);
+    expect(wrong.map((w) => w.file)).toEqual(["d-4.json", "e-5.json", "f-6.json"]); // these could mean anything, so they are said
+  });
+
   test("whoever doesn't know which day it is leaves it out. Then a question is of the day in front, and without that one all of it is of today", () => {
     const said = (day: object, answers: object[] = []) => `${JSON.stringify({ at: "parts/desk", who: "An AI", ...day, words: "Who pays?", answers })}\n`;
     const asked = { "a-1.json": said({}), "b-2.json": said({ day: "2026-12-24" }, [{ who: "Anna", day: "2026-12-25", words: "We do." }]), "c-3.json": said({ day: "today" }, [{ who: "Ben", words: "I do." }]), "d-4.json": "no question\n", "e-5.json": "[1]\n" };
     const dated = (text: string) => {
       const its = fromOneFile(text);
       if ("cannot" in its) throw new Error(its.cannot);
-      return withItsDay(its, "2027-01-02");
+      return filledIn(its, "2027-01-02");
     };
     const daysIn = (questions: Texts) => readQuestions(questions).questions.map((q) => [q.id, q.day, ...q.answers.map((a) => a.day)]);
 

@@ -110,8 +110,8 @@ async function comesBack(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
-/** From here on time goes by on this page only when the test says so. Then it never looks by itself, however slow the computer is. */
-const standsStill = async (page: Page) => page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+/** From here on time goes by on this page only when the test says so. Then it never looks by itself, however slow the computer is. When that moment is over before the page hears of it, it takes the next one. */
+const standsStill = (page: Page) => expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))).toPass();
 
 test.describe("with a link to ask", () => {
   test("somebody asks, somebody else answers, and the first one sees it when they come back to their window. The hub can read none of it [system-map: events/somebody-asks-at-a-link, arrows/here-is-my-question, arrows/open-this-link, parts/browser]", async ({ page, elsewhere, hub, there, sendToAsk }) => {

@@ -21,7 +21,7 @@ Somebody wants to understand one thing, and nobody is there whom they could ask.
 
 What was typed behind the command: "$ARGUMENTS"
 
-**When you aren't Claude Code,** read [what stands for what](../../elsewhere.md) first.
+**Where do you work?** With Claude Code on their own computer, go on below. Everywhere else, open [what stands for what](../../elsewhere.md) first. **When that page isn't there, you are in a chat,** where nobody can open a folder that you write, and none of our commands is there. Then leave the rest of this page. Go by [the page for a chat](for-any-ai.md) alone, and give them the whole map as one file, which they open at https://systemmapwiki.me/open.
 
 **Read [how to make a map that explains something](making-a-map.md) and [the format](format.md) first, both in one step.** They say what makes a map a good one, and how its files are written. Where they say `npx system-map-wiki`, type `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0`, letter by letter: then it is the version that belongs to this add-on, also when the project has another one, and nobody is asked about the lines that only look, or write questions beside a map. Here stands how it goes in Claude Code, one heading of that page after the other.
 

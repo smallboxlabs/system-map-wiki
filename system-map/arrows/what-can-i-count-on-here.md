@@ -25,7 +25,7 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - Every box, arrow and event has an address of its own. Whoever gets it sees the same page, beside the same picture.
 - At `/open` they open a map that stands in one file, also one that an AI has just written in a chat. It stays in their browser, and nothing of it is sent. What they ask on it stays on that page, until they save the map as a file again.
   - Why: whoever talks with an AI in a browser has installed nothing, and a chat can't show a map.
-- When an AI has written that file nearly right, it opens all the same, as long as it can mean only one thing: a date that is missing, or a folder with another name. Everything else that is wrong in it stands on the page.
+- When an AI has written that file nearly right, it opens all the same, as long as it can mean only one thing: the date or the first lines are missing, a folder has another name, or a question lacks its empty list of answers. Everything else that is wrong in it stands on the page.
   - Why: somebody who has asked an AI for a map has never seen such a file, and couldn't mend it.
 - Every picture can be copied for an AI of their own, with an explanation that needs nothing else: where the picture stands, what it is for, what can be counted on in it and why, and what nobody has decided yet. So they can talk it over with an AI that has never heard of the system.
   - Turned down: one button for the picture and the words together. Which of the two arrives can differ from one chat to the next, and whoever pastes them may not notice.

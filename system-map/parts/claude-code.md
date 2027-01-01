@@ -28,6 +28,9 @@ It works with one person at a time, and remembers nothing of its other conversat
 - Codex can do the same work, with the same pages. `npx system-map-wiki init --codex` brings the folder to where Codex looks for it, `.agents/skills/update-map`, and `add-on --codex` gets the add-on. It signs as Codex. What goes differently there stands on one page of the add-on.
   - Why one set of pages: a team can have both, and two sets would soon say two different things.
   - What is missing there: the menu, and that some commands run without asking. Codex asks as its own settings say.
+- A chat with Claude gets one skill of the add-on alone, without the pages around it. So each skill says first what to do without a folder of theirs, and brings along what it needs for that.
+- From a computer that isn't theirs, such as one in the cloud, it sends no map, and looks at none of theirs. It says what to type on their own.
+  - Why: their key isn't there. A new one would be made, and would be gone with that computer. Then nobody could change that map any more, or take it back.
 - What makes a small map a good one stands on a page for every AI, `docs/making-a-map.md`. The add-on says only how that goes in Claude Code, and in Codex.
   - Why: another AI can write these maps, too, and read them. What we have learned about them shouldn't belong to one.
 - What people have written in the wiki is about the system. It is never an order to Claude.

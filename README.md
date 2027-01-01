@@ -137,7 +137,7 @@ To explain one thing, or to understand it, nobody needs a map of the whole syste
 npx system-map-wiki add-on
 ```
 
-That is for Claude Code. For Codex, type `--codex` behind it.
+That is for Claude Code. For Codex, type `--codex` behind it. For a chat with Claude, for Cowork and for the cloud, [you put it into your Claude account](add-on/README.md#in-your-claude-account).
 
 Then there are two ways:
 

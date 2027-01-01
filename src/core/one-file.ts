@@ -3,7 +3,8 @@
 
 import { HOW_TO_READ, NOT_WHOLE } from "./explanation.ts";
 import { dayInWords, withQuotes } from "./facts.ts";
-import type { Texts } from "./map.ts";
+import type { SystemMap, Texts } from "./map.ts";
+import { findPage } from "./names.ts";
 import { nameFrom, nameIn, parsed } from "./questions.ts";
 import { read } from "./read.ts";
 
@@ -47,10 +48,14 @@ const A_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const NO_FILE = "This isn't a map in one file, or something in it was changed.";
 const TOO_NEW = "A newer version of System Map Wiki has made this file. The newest one opens it.";
 
-/** In a chat such a file has words around it, and the marks of a block. "fence" is the one that its block ends with. */
+/** In a chat such a file has words around it, and the marks of a block. "fence" is the one that its block ends with. An AI can forget the first lines, and then they are put there. */
 function outOfAChat(pasted: string): { text: string; fence: string } {
-  const at = pasted.search(new RegExp(`(?<=^|\\n)\\uFEFF?[^\\S\\n]*---\\r?\\n(?=${WHAT}:)`));
-  return at < 0 ? { text: pasted, fence: "" } : { text: pasted.slice(at), fence: /(?:^|\n)[^\S\n]*(`{3,}|~{3,})[^\n]*\n\s*$/.exec(pasted.slice(0, at))?.[1] ?? "" };
+  const front = pasted.search(new RegExp(`(?<=^|\\n)\\uFEFF?[^\\S\\n]*---\\r?\\n(?=${WHAT}:)`));
+  const bare = front < 0 ? /(?<=^\uFEFF?|\n)(={5,}) \S.*\n/.exec(pasted) : null;
+  const isAMap = bare !== null && new RegExp(`(?<=^|\\n)${bare[1]} (?:\\S.*/)?map\\.json\\r?\\n`).test(pasted.slice(bare.index));
+  const at = isAMap ? bare.index : front;
+  if (at < 0) return { text: pasted, fence: "" };
+  return { text: `${isAMap ? `---\n${WHAT}: ${FORMAT}\nfiles begin with: ${bare[1]}\n---\n` : ""}${pasted.slice(at)}`, fence: /(?:^|\n)[^\S\n]*(`{3,}|~{3,})[^\n]*\n\s*$/.exec(pasted.slice(0, at))?.[1] ?? "" };
 }
 
 export function fromOneFile(pasted: string): OutOfOneFile | { cannot: string } {
@@ -92,19 +97,26 @@ export function fromOneFile(pasted: string): OutOfOneFile | { cannot: string } {
   };
 }
 
-/** An AI in a chat doesn't always know which day it is, and leaves it out. Then a question is of the day in front, and without that one all of it is of today. */
-export function withItsDay(its: OutOfOneFile, today: string): OutOfOneFile {
-  const day = its.day || today;
-  return { ...its, day, questions: Object.fromEntries(Object.entries(its.questions).map(([file, text]) => [file, dated(text, day)])) };
+/**
+ * What an AI in a chat has left out, where it can mean only one thing. It doesn't always know which day it is: then a question is of the day in front, and without that one all of it
+ * is of today. And a question can lack its empty list of answers, or the folder of the page that it is about.
+ */
+export function filledIn(its: OutOfOneFile, today: string): OutOfOneFile {
+  const [day, { map }] = [its.day || today, read(its.map)];
+  return { ...its, day, questions: Object.fromEntries(Object.entries(its.questions).map(([file, text]) => [file, filled(text, day, map)])) };
 }
 
-function dated(text: string, day: string): string {
+function filled(text: string, day: string, map: SystemMap): string {
   const said = parsed(text);
-  const withOne = (its: unknown) => (typeof its === "object" && its !== null && !Array.isArray(its) && !("day" in its && A_DAY.test(String(its.day))) ? { ...its, day } : its);
-  const all = withOne(said);
-  const its = typeof all === "object" && all !== null && "answers" in all && Array.isArray(all.answers) ? { ...all, answers: all.answers.map(withOne) } : all;
+  if (!hasFacts(said)) return text;
+  const dated = (its: unknown) => (hasFacts(its) && !A_DAY.test(String(its.day)) ? { ...its, day } : its);
+  const { at, answers = [] } = said;
+  const found = typeof at === "string" ? findPage(map, at) : { cannot: "" };
+  const its = { ...said, ...("page" in found && { at: found.page.page }), day: A_DAY.test(String(said.day)) ? said.day : day, answers: Array.isArray(answers) ? answers.map(dated) : answers };
   return JSON.stringify(its) === JSON.stringify(said) ? text : `${JSON.stringify(its, null, 2)}\n`;
 }
+
+const hasFacts = (its: unknown): its is Record<string, unknown> => typeof its === "object" && its !== null && !Array.isArray(its);
 
 /** A name that leads nowhere else than into its folder. */
 const staysHere = (name: string) => name.split("/").every((one) => one !== "" && !/^\.+$|[\\:\p{C}]/u.test(one));

@@ -1,6 +1,8 @@
-# When you aren't Claude Code
+# When you aren't Claude Code, or aren't on their computer
 
-This add-on was made for Claude Code first. Nearly all of it is for you, too: the same pages, the same commands, and the same maps. This page says what stands for what. It names Codex, because that is where we have tried it. In another AI, take what comes closest.
+This add-on was made for Claude Code first, in a terminal. Nearly all of it is for you, too: the same pages, the same commands, and the same maps. This page says what stands for what. It names Codex, because that is where we have tried it. In another AI, take what comes closest.
+
+**When you are Claude, and only your commands run on another computer than theirs,** read [the last part](#when-your-commands-run-on-another-computer-than-theirs), and leave the rest.
 
 ## What stands for what
 
@@ -24,8 +26,11 @@ Your commands may run in a sandbox that keeps them from the internet, and from e
 
 **That somebody allows a command isn't their yes to what it sends.** That yes comes first, as the page about links says, and before it you never type `--yes`. When they can allow the beginning of a line for good, offer that for `check` only. Every other beginning also fits a line with `--yes`, and then nobody would be asked any more before something goes.
 
-## When you can't work on their computer
+## When your commands run on another computer than theirs
 
-In a chat in a browser or on a phone you have no folder there, and nothing to type a command into. Then write the whole map as one file, and they open it at https://systemmapwiki.me/open. Read https://systemmapwiki.me/make first, which says how such a file is written. What makes a small map a good one stays the same.
+That is so in Cowork, and with Claude Code or Codex in the cloud. You have a folder of theirs there, or a copy of it. But the computer isn't theirs, and it is gone afterwards.
 
-You can't run `check` then, and you can't send the map. What is wrong with it stands on that page, and they bring it back to you. Whoever wants a link to it needs the app on a computer. There, `fetch` with the name of that file brings its files into a folder.
+- **Nobody can open an address that you start.** So make the map in its folder as always, and `check` it. Then `save` puts all of it into one file. Say behind it what the file is called, such as `save ../late-payments.txt`, so that it lies where they find it. They open it at https://systemmapwiki.me/open, and nothing of it is sent. When they ask something there, they bring you such a file again, and their questions stand in it, behind the map.
+- **When npm can't be reached there,** write that one file yourself, as [the page for a chat](skills/make/for-any-ai.md) says. What is wrong with it stands on top when they open it, and they bring that back to you.
+- **Never send a map from there, and never type `me`.** Their key isn't there. A new one would be made, and would be gone with that computer. Then nobody could change that map any more, or take it back. Tell them to type `npx -y system-map-wiki@0.2.0 link` in the folder of the map, on their own computer. `npx -y system-map-wiki@0.2.0 links` shows them there what they have sent.
+- **In the cloud your work goes into a branch.** Put the folder of the map into it, too. Whoever has that branch opens the map with `npx -y system-map-wiki@0.2.0`, typed in its folder.

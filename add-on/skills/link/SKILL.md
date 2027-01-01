@@ -23,7 +23,7 @@ The map is locked on this computer, and then it goes to a server. Whoever has th
 
 What was typed behind the command: "$ARGUMENTS"
 
-**When you aren't Claude Code,** read [what stands for what](../../elsewhere.md) first.
+**Where do you work?** With Claude Code on their own computer, go on below. Everywhere else, open [what stands for what](../../elsewhere.md) first. **When that page isn't there, you are in a chat,** where you can't send a map, or see the ones that were sent: the key stands on their own computer, and must never come into a chat. Say that, and what goes instead. They can give the file with the map to somebody as it is, and that person opens it at https://systemmapwiki.me/open. For a link they need a computer with [Node](https://nodejs.org) 24 or newer, and no AI. There `npx -y system-map-wiki@0.2.0 fetch <file>`, typed in an empty folder, brings the map out of that file, and `npx -y system-map-wiki@0.2.0 link` shows what would go, and asks them for a yes.
 
 ## Send a map
 

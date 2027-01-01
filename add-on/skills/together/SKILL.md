@@ -21,7 +21,7 @@ Somebody wants to understand something, and to think about it with you. The map 
 
 What was typed behind the command: "$ARGUMENTS"
 
-**When you aren't Claude Code,** read [what stands for what](../../elsewhere.md) first.
+**Where do you work?** With Claude Code on their own computer, go on below. Everywhere else, open [what stands for what](../../elsewhere.md) first. **When that page isn't there, you are in a chat,** where nobody can open a folder that you write, and none of our commands is there. Then read [the page for a chat](../make/for-any-ai.md), which lies in the folder of the skill `make`, in the place of the format below. The map is one file there, and only when you give it to them can they see it, at https://systemmapwiki.me/open. So give them the first one as soon as they have spoken of a few boxes, and ask your next question. Then talk on, one question at a time, and say in a sentence what would be different on the map. Give them the whole file anew after three or four answers, and whenever they want to see it. Everything else goes as it stands below.
 
 **Read [how to make a map that explains something](../make/making-a-map.md) and [the format](../make/format.md) first, both in one step.** What stands there under "Together" is how you do this. Where they say `npx system-map-wiki`, type `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0`, letter by letter: then it is the version that belongs to this add-on, also when the project has another one, and nobody is asked about the lines that only look, or write questions beside a map. Here stands how it goes in Claude Code.
 

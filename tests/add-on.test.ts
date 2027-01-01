@@ -1,5 +1,5 @@
 // The add-on is text, one small program and a menu. It tells Claude how a small map is made, and which commands of this app to run. So what it says about them has to be true.
-// Codex gets the same folder. The program and the menu are only for Claude Code, and one page says what stands for what.
+// Codex gets the same folder. The program and the menu are only for Claude Code, and one page says what stands for what. A chat with Claude gets each skill alone in its folder.
 // What the menu does when somebody chooses a map is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
 
 import { spawnSync } from "node:child_process";
@@ -10,6 +10,7 @@ import { describe, expect, test } from "vitest";
 import { parse } from "yaml";
 import { deedOf } from "../add-on/hooks/pages.ts";
 import { run } from "../src/commands/run.ts";
+import { OPENS_AT } from "../src/core/index.ts";
 import { SHORT } from "../src/links/index.ts";
 import { LETTERS } from "../src/links/letters.ts";
 import { root } from "./maps.ts";
@@ -20,7 +21,7 @@ const all = readdirSync(path.join(root, "add-on"), { recursive: true, encoding: 
 const pages = all.filter((f) => f.endsWith(".md"));
 const SKILLS = ["make", "together", "link"];
 const CODE = ["without-asking.mjs", "hooks/menu.tsx", "hooks/pages.ts"];
-const COPIES = { "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
+const COPIES = { "add-on/skills/make/for-any-ai.md": "docs/for-any-ai.md", "add-on/skills/make/format.md": "docs/format.md", "add-on/skills/make/making-a-map.md": "docs/making-a-map.md" };
 const ours = pages.filter((f) => !Object.hasOwn(COPIES, f));
 const ELSEWHERE = "add-on/elsewhere.md";
 const factsOf = (file: string) => parse(/^---\n([^]*?)\n---\n/.exec(textOf(file))![1]!) as Record<string, any>;
@@ -88,7 +89,7 @@ describe("in Codex [system-map: parts/claude-code]", () => {
     for (const skill of SKILLS) {
       const [, text] = textOf(`add-on/skills/${skill}/SKILL.md`).split(/^---\n[^]*?\n---\n/);
       const [before] = text!.split("](../../elsewhere.md)");
-      expect([skill, before!.length < text!.length, before!.includes("npx"), before!.includes("When you aren't Claude Code")]).toEqual([skill, true, false, true]);
+      expect([skill, before!.length < text!.length, before!.includes("npx"), before!.includes("With Claude Code on their own computer, go on below. Everywhere else, open [")]).toEqual([skill, true, false, true]);
     }
   });
 
@@ -102,6 +103,26 @@ describe("in Codex [system-map: parts/claude-code]", () => {
   });
 });
 
+describe("where nobody works on their computer [system-map: parts/claude-code]", () => {
+  /** A chat gets only the folder of the skill. So the page for the others isn't there, and that is what even a weak AI can see. */
+  const inAChat = (skill: string) => /\]\(\.\.\/\.\.\/elsewhere\.md\) first\. \*\*When that page isn't there, you are in a chat,\*\* (.*)$/m.exec(textOf(`add-on/skills/${skill}/SKILL.md`))?.[1] ?? "";
+
+  test("in a chat each skill says by itself what to do, and that a map is one file there. It brings along the page that says how to write it", () => {
+    for (const skill of SKILLS) expect([skill, inAChat(skill).includes(OPENS_AT)]).toEqual([skill, true]);
+    expect(inAChat("make")).toContain("](for-any-ai.md)"); // in its own folder, because a chat may get no other
+    expect(inAChat("together")).toMatch(/\]\(\.\.\/make\/for-any-ai\.md\).*the skill `make`/); // so it is found, too, when the skills don't lie side by side
+    expect(inAChat("link")).toMatch(/the key .* never .* chat/);
+  });
+
+  test("on a computer that is gone afterwards nothing is sent, and no key is made", () => {
+    const [, there] = /^## When your commands run on another computer than theirs\n([^]*?)(?=^## |$(?![^]))/m.exec(textOf(ELSEWHERE))!;
+    expect(there).toContain(OPENS_AT);
+    expect(there).toContain("](skills/make/for-any-ai.md)"); // for when npm can't be reached there
+    expect(there).toMatch(/\*\*Never send a map from there/);
+    expect([...there!.matchAll(/--prefix|--yes/g)]).toEqual([]); // whatever needs the key, they type themselves
+  });
+});
+
 test("every command in it is one that this version knows, with this number [system-map: parts/commands]", async () => {
   const GET_IT = "npx system-map-wiki add-on"; // the two lines without a number: they always get the newest. They aren't tried here, because they would really start Claude Code and Codex
   expect(textOf("add-on/README.md").split("\n").filter((line) => line.includes(GET_IT))).toEqual([GET_IT, `${GET_IT} --codex`]);
@@ -109,7 +130,9 @@ test("every command in it is one that this version knows, with this number [syst
   const told = ours.flatMap((file) => [...withoutThose(textOf(file)).matchAll(/npx (?:-y )?(--prefix "(?:\$\{CLAUDE_PLUGIN_ROOT\}|<that folder>)" )?system-map-wiki(@[\d.]+)?((?: (?:[\w<>=-]+|"[^"\n]*"))*)/g)].map((m) => ({ file, isClaudes: Boolean(m[1]), number: m[2], behind: (m[3] ?? "").trim() })));
   expect(told.length).toBeGreaterThan(12);
   expect(told.filter((t) => t.number !== `@${version}` || t.behind.startsWith("add-on"))).toEqual([]);
-  expect(told.filter((t) => !t.isClaudes).map((t) => t.behind)).toEqual(["open", "me", "inside <box> --with-a-link", "open", "fetch"]); // these ask for a link or show a key, so somebody types them in a terminal of their own. Claude types all others
+  // These ask for a link, or show or need a key that isn't there, so somebody types them in a terminal of their own. Claude types all others.
+  const typedByThem = { [ELSEWHERE]: ["link", "links", ""], "add-on/skills/link/SKILL.md": ["fetch <file>", "link", "open", "me", "inside <box> --with-a-link", "open", "fetch"] };
+  expect(Object.fromEntries(Object.entries(Object.groupBy(told.filter((t) => !t.isClaudes), (t) => t.file)).map(([file, all]) => [file, all!.map((t) => t.behind)]))).toEqual(typedByThem);
   for (const { file, behind } of told) {
     const said: string[] = [];
     const say = (text: string) => void said.push(text);

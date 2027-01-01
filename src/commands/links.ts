@@ -2,7 +2,7 @@
 // has sent. Nothing of a map leaves this computer before somebody has seen what would go, and has said yes.
 
 import path from "node:path";
-import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays, withItsDay } from "../core/index.ts";
+import { atALink, dayInWords, fileOf, filledIn, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
 import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
@@ -495,7 +495,7 @@ async function inOneFileAt({ folder, today }: Around, name: string): Promise<Got
   if (text === null) return { cannot: `There is no file ${name} here.` };
   const its = fromOneFile(text);
   if ("cannot" in its) return its;
-  const sent = asSent(withItsDay(its, today()));
+  const sent = asSent(filledIn(its, today()));
   return sent ? { sent, link: null, canAsk: false, ...(its.cutIn && { cutIn: its.cutIn }) } : { cannot: TOO_LARGE };
 }
 

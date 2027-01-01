@@ -4,14 +4,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { FACTS } from "../src/core/facts.ts";
-import { fromOneFile, HOW_TO_MAKE_ONE, level, OPENS_AT, pictureOf, readSent, withAPicture, withItsDay } from "../src/core/index.ts";
+import { filledIn, fromOneFile, HOW_TO_MAKE_ONE, level, OPENS_AT, pictureOf, readSent, withAPicture } from "../src/core/index.ts";
 import { draw, onTheFrame, wrongIn } from "../src/drawing/index.ts";
 import { root } from "./maps.ts";
 
 const page = readFileSync(path.join(root, "docs/for-any-ai.md"), "utf8").replace(/\r\n/g, "\n");
 const found = fromOneFile(page);
 if ("cannot" in found) throw new Error(found.cannot);
-const its = withItsDay(found, "2027-01-01"); // an AI can leave the day out, and in this map the questions have none
+const its = filledIn(found, "2027-01-01"); // an AI can leave the day out, and in this map the questions have none
 
 test("the map in it opens, and there is nothing on it that an AI should do in another way [system-map: arrows/make-a-map-of-this]", () => {
   const { map, questions, wrong, look } = readSent(its);

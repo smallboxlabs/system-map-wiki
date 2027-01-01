@@ -32,6 +32,8 @@ Claude Code gets the add-on then, or its newest version when you have it already
 
 It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newer. The menu `/maps` needs Claude Code 2.1.337.
 
+For a chat with Claude, for Cowork and for the cloud, [you put it into your Claude account](#in-your-claude-account).
+
 ## What it brings
 
 - `/system-map:make` makes a map, or changes one. You can also just ask for a map.
@@ -41,6 +43,19 @@ It needs Claude Code 2.1.275 or newer, and [Node](https://nodejs.org) 24 or newe
 - A reader that knows nothing. `/system-map:make` calls it.
 
 It runs [System Map Wiki](https://github.com/smallboxlabs/system-map-wiki), the app that this folder belongs to, and gets it from npm, always in the version that it was made with, also in a project that has another one. What makes a map a good one stands on [a page for everybody](https://github.com/smallboxlabs/system-map-wiki/blob/main/docs/making-a-map.md), so another AI can make one too.
+
+## In your Claude account
+
+There you add it once. Then you have it in a chat with Claude, in a browser or on a phone, in Cowork, and in every Claude Code in which you are signed in, also in the cloud.
+
+Open [claude.ai/customize/plugins](https://claude.ai/customize/plugins), press **Add** and then **Add marketplace**, and type `smallboxlabs/system-map-wiki`. System Map stands on that page then. Select it, and press **Add**.
+
+You ask for a map in the same words as above. In a chat, in Cowork and in the cloud two things are different, because Claude doesn't work on your computer there:
+
+- **You get the whole map as one file.** Open it at [systemmapwiki.me/open](https://systemmapwiki.me/open). It stays in your browser, and nothing of it is sent. When you have asked something on it, press "Copy the map for your AI", and paste that into your talk with Claude.
+- **A link comes from your own computer.** The key that makes a map yours stands there, and never in a chat. So Claude says what to type.
+
+We have tried this on the same kind of machine that a chat has, and with a Claude Code whose commands run elsewhere. In the apps themselves we haven't tried it yet.
 
 ## With Codex
 
