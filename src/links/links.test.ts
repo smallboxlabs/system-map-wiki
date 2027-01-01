@@ -830,6 +830,11 @@ describe("what stands in the hub", () => {
     hub.break("before", 99, (method) => method === "GET");
     await expect(numbers()).rejects.toThrow("The hub doesn't answer."); // and then nobody knows
   });
+  test("when a newer hub says no for a reason that this app doesn't know, they read it in the hub's own words", async () => {
+    await sends();
+    hub.answers = { status: 403, type: "application/json", body: `{"cannot":"This map is closed until Monday."}`, to: isAMap };
+    await expect(mine.look(await mine.all())).rejects.toThrow(`${new URL(hub.address).host} says: This map is closed until Monday.`);
+  });
   test("when a hub doesn't say which version it has, nobody is told that it is another one", async () => {
     const { at } = await sends();
     const plain = createServer((request, answer) => void answer.writeHead(200, { "Content-Type": "application/octet-stream" }).end(request.method === "HEAD" ? undefined : "x"));

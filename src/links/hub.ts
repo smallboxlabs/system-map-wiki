@@ -183,7 +183,7 @@ export async function lookAt(place: Place, proof: string): Promise<Seen | { vers
   const [questions, fresh, signIn] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new"), loginIn(answer)];
   if (answer.ok || signIn) return { signIn, version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 }, waits: waitsIn(headers) };
   if (answer.status === 404 || answer.status === 410) return { version: null, isTaken: answer.status === 410 };
-  throw new Error(answer.status === 429 ? TOO_MUCH : SILENT);
+  throw await whyNot(await ask("GET", place, { proof }), place); // such an answer has no words in it, so the hub says it once more
 }
 
 /** Puts a packet there: the locked list of somebody's own maps, or a map in a hub that knows no lists of who gets in. "instead" is the version that somebody has read, and null when nothing may stand there yet. False: another one stands there by now, so nothing was written. */
