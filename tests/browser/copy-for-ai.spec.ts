@@ -193,6 +193,28 @@ for (const [from, texts] of [["examples/newspaper", newspaper], ["examples/room-
     });
   });
 
+test.describe("a map that somebody sees in another way", () => {
+  test.use({ from: "tests/maps/canteen", viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
+
+  test("the picture is copied as they see it, and the words say what that means [system-map: parts/browser]", async ({ page, copy, browserName }) => {
+    await page.goto(`${copy.address}/looks`);
+    for (const name of ["Junctions", "Colours"]) await page.getByRole("switch", { name }).check();
+    await page.getByRole("radio", { name: "Both" }).check();
+    await theButton(page).click();
+    await expect(theWindow(page).locator("svg .junction")).toHaveCount(1);
+    await expect(theWords(page)).toContainText(
+      '- In that picture: The line of a minus is dotted, too. Green boxes belong to the group "What guests notice". Pink boxes belong to the group "What it takes". Blue boxes belong to the group "What it brings in, and what it costs". A box with several colours belongs to several groups. Where arrows meet at a small black square, they go on to the same box as one.',
+    );
+    await does(page, "Copy the picture").click();
+    await says(page, "Copy the picture", COPIED);
+    expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
+    await does(page, "Close").click();
+    await page.getByRole("button", { name: "Plain again" }).click();
+    await theButton(page).click();
+    await expect(theWords(page)).not.toContainText("In that picture");
+  });
+});
+
 test.describe("on a phone", () => {
   test.use({ from: "examples/old-and-new", viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   /** On Windows this Safari writes on the clipboard of the whole computer, and that belongs to whoever works there. So here is one of the page's own. */

@@ -11,11 +11,14 @@ import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
 import { hasGoneAlong, waitsToGoAlong } from "./from-a-file.ts";
 import { type Here, HereContext, useHere } from "./here.ts";
+import { HOW_IT_LOOKS, HowItLooks, useCanChoose } from "./HowItLooks.tsx";
 import { List } from "./List.tsx";
+import type { Looks } from "./looks.ts";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
-import { askedHere, keepAsked, keepName, keepTyped, nameHere, takeTyped } from "./remembered.ts";
+import { askedHere, keepAsked, keepLooks, keepName, keepTyped, looksHere, nameHere, takeTyped } from "./remembered.ts";
+import { ADDRESS } from "./sent.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
 import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
@@ -25,7 +28,8 @@ import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
 import { useNarrow } from "./window.ts";
 
 const TITLE = "#title";
-const INFO = ".info";
+const LOOKS = ".looks";
+const INFO = `.info:not(${LOOKS})`;
 const FOLD = ".fold";
 const OPEN = ".left [aria-current=page]:not(.title)"; // what is open, as the picture or the list shows it. When it is the frame, all of the picture is about it, and it begins at its top
 const VIEWS: Record<View, string> = { map: "Map", list: "List", questions: "Questions" };
@@ -65,7 +69,7 @@ export const Instead = ({ children }: { children: ReactNode }) => (
 type It = { all: Everything; trouble: string; signIn: SignIn | null; computer: TheirComputer | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
 function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, computer, askNow, ways }: It) {
-  const itsPlace = link?.address ?? (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
+  const itsPlace = ADDRESS || (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
   useEffect(() => setEver((all) => [...without(all, questions), ...questions]), [questions]);
@@ -89,13 +93,15 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   const [enters, setEnters] = useState(""); // the box whose door somebody has just clicked, when a map of its own is behind it
   const onEntered = useCallback(() => setEnters(""), []);
   const [taken, setTaken] = useState(() => (waitsToGoAlong() ? null : questions)); // what had gone along when somebody last copied or saved a map from a file
+  const [looks, setLooks] = useState(() => looksHere(itsPlace));
+  const onLooks = useCallback((its: Looks) => (setLooks(its), keepLooks(itsPlace, its)), [itsPlace]);
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
+      map, questions, shared, you, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, sent, number, toTry, link, file, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
+    [map, questions, shared, you, sent, number, toTry, link, file, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -123,7 +129,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
   const [isCopying, setIsCopying] = useState(false);
 
-  const title = beside === "about" ? HOW_TO_READ : beside ? map.instructions?.title : page?.title;
+  const title = beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
   useEffect(() => {
     document.title = title ? `${title} · ${map.name}` : map.name;
   }, [title, map.name]);
@@ -237,12 +243,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   };
   const itself = addressOf(known, nameOf({ page: open, question }), part); // the address of what is open now
   const its = addressOf(known, open, part); // and of the page, when that is a question on it
-  /** The map stays as it is, also in what is open there. That comes back when this goes. */
+  /** The map stays as it is, also in what is open there. That comes back when this goes. Whoever wants to see it in another way needs the picture beside that. */
   const openBeside = (what: string) => {
     fold("beside", false);
-    leave(`/${what}`, TITLE, ".page", view, beside ? under : itself);
+    leave(`/${what}`, TITLE, ".page", what === "looks" ? "map" : view, beside ? under : itself);
   };
-  const closeBeside = () => leave(under, INFO, ".page");
+  const closeBeside = () => leave(under, beside === "looks" ? LOOKS : INFO, ".page");
   const leave = (to: string, place: string, see: string, next: View = view, from?: string) => {
     setSaved("");
     setBefore(questions);
@@ -312,7 +318,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
                 </button>
               ))}
             </div>
-            <button type="button" className="info" aria-pressed={beside !== ""} aria-label={HOW_TO_READ} title={HOW_TO_READ} onClick={() => (beside ? closeBeside() : openBeside("about"))}>
+            {seen && <ToTheLooks isOpen={beside === "looks"} onClick={() => (beside === "looks" ? closeBeside() : openBeside("looks"))} />}
+            <button type="button" className="info" aria-pressed={["about", "instructions"].includes(beside)} aria-label={HOW_TO_READ} title={HOW_TO_READ} onClick={() => (["about", "instructions"].includes(beside) ? closeBeside() : openBeside("about"))}>
               <svg viewBox="0 0 20 20" aria-hidden>
                 <circle cx="10" cy="10" r="8.4" />
                 <path d="M10 9.2v4.6M10 6.2v.1" />
@@ -351,7 +358,9 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
             <article aria-labelledby="title">
               {beside === "about" ? (
                 <About />
-              ) : beside && map.instructions ? (
+              ) : beside === "looks" && seen ? (
+                <HowItLooks level={seen} />
+              ) : beside === "instructions" && map.instructions ? (
                 <Instructions of={map.instructions} />
               ) : page && !beside ? (
                 <Page page={page}>
@@ -398,6 +407,20 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
 }
 
 const without = <Q extends { id: string }>(all: readonly Q[], these: readonly { id: string }[]): Q[] => all.filter((q) => !these.some((x) => x.id === q.id));
+/** The way to how somebody sees the map. Where there is nothing to choose, it isn't there. */
+function ToTheLooks({ isOpen, onClick }: { isOpen: boolean; onClick: () => void }) {
+  if (!useCanChoose() && !isOpen) return null;
+  return (
+    <button type="button" className="info looks" aria-pressed={isOpen} aria-label={HOW_IT_LOOKS} title={HOW_IT_LOOKS} onClick={onClick}>
+      <svg viewBox="0 0 20 20" aria-hidden>
+        <path d="M2.6 6.4h7.2M15.4 6.4h2M2.6 13.6h2M10.2 13.6h7.2" />
+        <circle cx="12.6" cy="6.4" r="2.5" />
+        <circle cx="7.4" cy="13.6" r="2.5" />
+      </svg>
+    </button>
+  );
+}
+
 /** Where something with this name stands on the page. A name can have a full stop in it. */
 const at = (id: string) => `[id="${id}"]`;
 const nameOf = ({ page, question }: { page: string; question: string }) => (question ? `questions/${question}` : page);

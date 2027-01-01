@@ -6,11 +6,12 @@
 //   /questions                           all of them
 //   /about                               how to read the map, and how it stays up to date
 //   /instructions                        what belongs on it, and how it changes
+//   /looks                               how somebody wants to see it
 
 import { openFor, opensAt, pageAt, partNamed, type Question, type SystemMap } from "../core/index.ts";
 
 /** These have an address, and no place on the map. They open beside the picture, and it stays as it was. */
-export const BESIDE = ["about", "instructions"];
+export const BESIDE = ["about", "instructions", "looks"];
 
 /** The map, and as much of a question as leads to its place. It can be one that is gone. */
 export type Known = { map: SystemMap; questions: readonly Pick<Question, "id" | "at" | "words">[] };

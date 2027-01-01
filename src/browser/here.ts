@@ -6,6 +6,7 @@ import { hrefOf } from "./address.ts";
 import type { Inside } from "../links/index.ts";
 import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings, ItsFile } from "./beside.ts";
+import type { Looks } from "./looks.ts";
 import type { Ways } from "./server.ts";
 
 export type Here = {
@@ -52,6 +53,9 @@ export type Here = {
   isMine: (question: Question) => boolean;
   /** What a step leads to that somebody points at right now. The picture lights it up. */
   lit: readonly string[];
+  /** How whoever sits here wants to see the picture. This browser remembers it for each map. */
+  looks: Looks;
+  onLooks: (looks: Looks) => void;
   /** On paper, on whose picture every page of the map is said in full. On the screen there is no such thing. */
   paper: ReadonlyMap<string, string> | null;
 };

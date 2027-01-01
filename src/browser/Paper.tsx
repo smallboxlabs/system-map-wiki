@@ -3,14 +3,15 @@
 
 import { Fragment, type ReactNode, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { dutyOf, ended, inARow, inOneRow, level, NOT_WHOLE, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling } from "../core/index.ts";
+import { dutyOf, ended, groupsOf, inARow, inOneRow, level, NOT_WHOLE, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling, underItsName } from "../core/index.ts";
 import { HereContext, titleOf, useHere, useLinks } from "./here.ts";
+import { looksInWords } from "./looks.ts";
 import { Picture } from "./Picture.tsx";
 import { Said } from "./Said.tsx";
 
 export function Paper({ pictures, day }: { pictures: readonly string[]; day: string }) {
   const here = useHere();
-  const { map, questions, number, isWhole } = here;
+  const { map, questions, number, isWhole, looks } = here;
   const { title, tree, sheets, where, howToRead, words, of } = useMemo(() => paperOf(map, questions, pictures), [map, questions, pictures]);
 
   // the browser calls the file like the page, and the foot of every sheet says where it is from. The page can have got another name since the last time
@@ -35,7 +36,7 @@ export function Paper({ pictures, day }: { pictures: readonly string[]; day: str
         <Contents of={[tree]} among={inOneRow(tree)} where={where} />
         <h2>How to read it</h2>
         <ul>
-          {howToRead.map((line) => (
+          {[...howToRead, ...looksInWords(map, looks)].map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -67,8 +68,7 @@ export function Paper({ pictures, day }: { pictures: readonly string[]; day: str
 }
 
 /** What tells a part from the others in a list: what it is responsible for, and where two of them are responsible for the same, its note. */
-export const whatItIs = (part: Part, among: readonly Part[]): string =>
-  (among.some((p) => p !== part && p.responsibleFor === part.responsibleFor) && part.note) || part.responsibleFor;
+export const whatItIs = (part: Part, among: readonly Part[]): string => (among.some((p) => p !== part && underItsName(p) === underItsName(part)) && part.note) || underItsName(part);
 
 /** The pictures in it. One that only stands around them has no link, because it isn't in here. */
 const Contents = ({ of, among, where }: { of: readonly Pictures[]; among: readonly Part[]; where: ReadonlyMap<string, string> }) => (
@@ -108,7 +108,7 @@ function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: {
               ...aroundIt.filter((p) => isHere(p.page)).map((p) => <Box key={p.name} of={p} />),
               ...aroundIt.filter((p) => !paper!.has(p.page)).map((p) => (
                 <p key={p.name}>
-                  <b>{p.title}</b> <span className="says">{p.responsibleFor}</span>
+                  <b>{p.title}</b> <span className="says">{underItsName(p)}</span>
                 </p>
               )),
             ],
@@ -213,6 +213,7 @@ function Box({ of, hasItsOwn = false }: { of: Part; hasItsOwn?: boolean }) {
       <p>{duty}</p>
       {holds.length > 0 && <p>{`Inside it, in a picture that isn't in here: ${ended(inARow(holds))}`}</p>}
       {of.itsMap && <p>Inside it there is a map of its own, which somebody else keeps. It isn't in here.</p>}
+      {of.groups.length > 0 && <p>{groupsOf(map, of)}</p>}
       <Words of={of} />
     </section>
   );

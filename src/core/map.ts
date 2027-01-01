@@ -100,6 +100,9 @@ export const FORMAT = 2;
 /** The map, what is wrong with it, and what is worth a look. */
 export type Read = { map: SystemMap; wrong: Remark[]; look: Remark[] };
 
+/** What stands under the name of a box: what it is responsible for, or what it is. */
+export const underItsName = ({ responsibleFor, whatItIs }: Part): string => responsibleFor || whatItIs;
+
 export const partNamed = (map: SystemMap, name: string | null | undefined): Part | undefined => map.parts.find((p) => p.name === name);
 
 export const pageAt = (map: SystemMap, page: string): AnyPage | undefined => allPages(map).find((p) => p.page === page);

@@ -1,12 +1,14 @@
 // What stands beside the map and is no part of it: how to read it and how it stays up to date, and the instructions for everybody who changes it.
 
-import { dayInWords, opensAt, type Page } from "../core/index.ts";
+import { dayInWords, howToReadIt, opensAt, type Page } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { whyShut } from "./at-this-link.ts";
 import { type Here, useHere } from "./here.ts";
+import { COLOURS, type Different, whatIsDifferent } from "./looks.ts";
 import { Sections, Top } from "./Page.tsx";
 import { Said } from "./Said.tsx";
 import { IS_SENT } from "./sent.ts";
+import { usePhone } from "./window.ts";
 
 export const HOW_TO_READ = "How to read this map";
 
@@ -41,7 +43,8 @@ function whereItComesFrom({ sent, number, toTry, link, file, you }: Here): strin
 
 export function About() {
   const here = useHere();
-  const { map, questions, shared, you, sent, link } = here;
+  const { map, questions, shared, you, sent, link, looks } = here;
+  const different = whatIsDifferent(map, looks, { meet: !usePhone() });
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
   return (
@@ -50,7 +53,7 @@ export function About() {
       <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.</p>
       <ul className="signs">
         <li>
-          <span className="sign box" /> <strong>A box</strong> is a part of the system, and what it is responsible for.{hasDoors && ' "Look inside" shows the parts in it.'}
+          <span className="sign box" /> <strong>A box</strong> is a part of the system, and {map.parts.some((p) => p.whatItIs) ? "what it is, or what it is responsible for" : "what it is responsible for"}.{hasDoors && ' "Look inside" shows the parts in it.'}
           {map.parts.some((p) => p.itsMap) && " Some boxes have a map of their own, which somebody else keeps."}
         </li>
         <li>
@@ -61,6 +64,12 @@ export function About() {
             <span className="sign aside">→</span> <strong>A grey arrow</strong> is beside the main way.
           </li>
         )}
+        {howToReadIt(map).map(({ is, what, says }) => (
+          <li key={is}>
+            {is === "sign" && <span className="sign small">+ −</span>}
+            {is === "delay" && <span className="sign small">||</span>} <strong>{what}</strong> {says}
+          </li>
+        ))}
         <li>
           <span className="sign mark">?</span> <strong>A question mark</strong> shows where somebody has asked something. A filled one is new.
         </li>
@@ -73,6 +82,21 @@ export function About() {
           </li>
         )}
       </ul>
+      {different.length > 0 && (
+        <>
+          <h3>How you have chosen to see it</h3>
+          <ul className="signs">
+            {different.map(({ shownBy, says }) => (
+              <li key={says}>
+                <Shown by={shownBy} /> {says}
+              </li>
+            ))}
+          </ul>
+          <p>
+            <a href={hrefOf("/looks")}>Change how it looks</a>
+          </p>
+        </>
+      )}
       <h3>{sent ? "Where it comes from" : "How it stays up to date"}</h3>
       <p>
         {sent
@@ -96,6 +120,14 @@ export function About() {
       </p>
     </>
   );
+}
+
+/** What somebody finds in the picture, small, before the sentence about it. */
+function Shown({ by }: { by: Different["shownBy"] }) {
+  const colour = COLOURS.find((c) => c === by);
+  if (colour) return <span className="sign box" style={{ background: `var(--${colour})` }} />;
+  if (by === "a square") return <span className="sign square" />;
+  return by === "a dotted line" ? <span className="sign dotted" /> : null;
 }
 
 /** The same file that whoever keeps the map reads: there is no second one. */

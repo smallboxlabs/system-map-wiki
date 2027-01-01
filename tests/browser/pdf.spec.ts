@@ -3,7 +3,7 @@
 import { appendFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { inOneRow, paperOf, picturesFrom, read, readQuestions, wayTo } from "../../src/core/index.ts";
 import { askedIn, newspaper, oldAndNew, ownMap, roomBooking } from "../maps.ts";
 import { expect, seesNothingWrong, test, within } from "./open.ts";
@@ -52,6 +52,30 @@ async function toThePdf(page: Page, address: string) {
   await page.getByRole("button", { name: "Copy AI" }).click();
   await does(page, "Make a PDF").click();
 }
+
+test.describe("a map that somebody sees in another way", () => {
+  test.use({ from: "tests/maps/canteen", viewport: { width: 1536, height: 760 } });
+  test.beforeEach(({ page }) => pretends(page));
+
+  test("looks like that on paper, too, and the first page says what it means [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+    await page.goto(`${copy.address}/looks`);
+    for (const name of ["Junctions", "Colours"]) await page.getByRole("switch", { name }).check();
+    await page.getByRole("radio", { name: "Dotted lines" }).check();
+    await page.getByRole("button", { name: "Copy AI" }).click();
+    await does(page, "Make a PDF").click();
+    await does(page, "Save the PDF").click();
+    expect(await printed(page, 1)).toMatchObject([{ pictures: ["Canteen", "Kitchen"] }]);
+    const [first, canteen, kitchen] = [".first", '[id="parts/canteen"]', '[id="parts/kitchen"]'].map((its) => page.locator(`.paper ${its}`)) as [Locator, Locator, Locator];
+    for (const says of ["A plus or a minus at an arrow says", "Two short strokes across an arrow say", "A dotted line is a minus.", 'Green boxes belong to the group "What guests notice".', "Where arrows meet at a small black square"]) await expect(first).toContainText(says);
+    await expect(canteen.locator("svg .junction")).toHaveCount(1);
+    await expect(canteen.locator("svg a.dotted")).toHaveCount(5);
+    await expect(canteen.locator("svg .changes text")).toHaveCount(0);
+    await expect(canteen.locator("svg .coloured")).toHaveCount(9);
+    await expect(kitchen.locator("svg .coloured")).toHaveCount(4); // two inside it, and two around it
+    await expect(canteen).toContainText('Minus: when "Waiting" goes up or down, "Guests" goes the other way.');
+    await expect(canteen).toContainText("It belongs to the group");
+  });
+});
 
 test.describe("in a wide window", () => {
   test.use({ from: "examples/old-and-new", viewport: { width: 1536, height: 760 }, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" });

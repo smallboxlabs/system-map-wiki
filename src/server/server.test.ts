@@ -511,7 +511,7 @@ describe("the team's login says who somebody is [system-map: parts/server, arrow
 
 describe("the page itself", () => {
   test("stands at every address of the map", async () => {
-    for (const address of ["/", "/questions", "/about", "/instructions", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
+    for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
       const answer = await get(pretend(newspaper), address);
       expect([answer.status, answer.headers.get("content-type"), await answer.text()]).toEqual([200, "text/html; charset=utf-8", "<!doctype html><title>The page</title>"]);
     }

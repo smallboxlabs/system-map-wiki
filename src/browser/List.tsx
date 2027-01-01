@@ -1,6 +1,7 @@
 // The same as in the picture, and everything that it doesn't show, as a list.
 
-import { type AnyPage, around, ended, opensAt, type Part, partNamed, partsIn, questionsAt } from "../core/index.ts";
+import { type AnyPage, around, ended, influenceInShort, opensAt, type Part, partNamed, partsIn, questionsAt, underItsName } from "../core/index.ts";
+import { Fragment } from "react";
 import { hrefOf } from "./address.ts";
 import { some, titleOf, useHere } from "./here.ts";
 
@@ -18,7 +19,7 @@ export function List() {
         <ul>
           {fresh.map((p) => (
             <li key={p.page}>
-              <Entry page={p} says={p.itsMap ? `${ended(p.responsibleFor)} It has a map of its own.` : p.responsibleFor} />
+              <Entry page={p} says={p.itsMap ? `${ended(underItsName(p))} It has a map of its own.` : underItsName(p)} />
               {tree(partsIn(map, p.name))}
             </li>
           ))}
@@ -31,7 +32,7 @@ export function List() {
       <h2>Everything on this map</h2>
       <div className="columns">
         <section>
-          <h3>Parts, and what each one is responsible for</h3>
+          <h3>{map.parts.some((p) => p.whatItIs) ? "Parts, and a few words about each one" : "Parts, and what each one is responsible for"}</h3>
           {tree(ours ? [ours, ...outermost] : outermost)}
           {tree(map.parts)}
         </section>
@@ -42,9 +43,28 @@ export function List() {
               <ul>
                 {map.arrows.map((a) => (
                   <li key={a.page}>
-                    <Entry page={a} says={`${a.from.map((f) => titleOf(map, f)).join(", ")} → ${titleOf(map, a.to)}`} />
+                    <Entry page={a} says={[`${a.from.map((f) => titleOf(map, f)).join(", ")} → ${titleOf(map, a.to)}`, influenceInShort(a)].filter(Boolean).join(": ")} />
                   </li>
                 ))}
+              </ul>
+            </>
+          )}
+          {map.groups.length > 0 && (
+            <>
+              <h3>Groups, and what belongs to them</h3>
+              <ul>
+                {map.groups.map(({ name, title }) => {
+                  const its = map.parts.filter((p) => p.groups.includes(name));
+                  return (
+                    <li key={name}>
+                      {title}
+                      <span className="says">
+                        {" "}
+                        {its.length ? its.map((p, i) => <Fragment key={p.name}>{i > 0 && ", "}<a href={hrefOf(`/${p.page}`)}>{p.title}</a></Fragment>) : "nothing yet"}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}

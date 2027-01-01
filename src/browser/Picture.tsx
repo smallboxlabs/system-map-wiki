@@ -1,21 +1,24 @@
 // The picture of one level. Where everything stands is drawing's answer, and here it is only shown.
 
 import { type CSSProperties, Fragment, useMemo } from "react";
-import { type Arrow, ended, type Level, numbersIn, opensAt, pageAt, partNamed, partsIn, pictureOf, type Question, questionsAt, stepsIn } from "../core/index.ts";
-import { areaOf, draw, type Holds, LOOKS, type Words } from "../drawing/index.ts";
+import { type Arrow, ended, influenceInShort, influenceOf, type Level, numbersIn, opensAt, pageAt, partNamed, partsIn, type Question, questionsAt, SIGNS, stepsIn, underItsName } from "../core/index.ts";
+import { areaOf, type Holds, LOOKS, SQUARE, type Words } from "../drawing/index.ts";
+import { useDrawn } from "./drawn.ts";
 import { some, titleOf, useHere, useLinks } from "./here.ts";
+import { type Colour, coloursOf, isDotted, showsSigns } from "./looks.ts";
 import { insideOf } from "./where.ts";
-import { usePhone } from "./window.ts";
 
 type Spot = [number, number];
+type Rect = { x: number; y: number; w: number; h: number };
 const HEAD = { long: 9, half: 4.8 };
+const SIGN = { size: 18, down: 6 }; // from the middle of a plus to the line on which it stands
 const BESIDE = 6;
+const ROUND = 8; // the corners of a box
 
 export function Picture({ level }: { level: Level }) {
-  const { map, questions, open, lit, paper, drawings } = useHere();
+  const { map, questions, open, lit, paper, looks } = useHere();
   const leadsTo = useLinks();
-  const narrow = usePhone() && !paper;
-  const drawn = useMemo(() => drawings?.get(level.part)?.[narrow ? "narrow" : "wide"] ?? draw({ ...pictureOf(map, level), narrow }), [map, level, narrow, drawings]);
+  const drawn = useDrawn(level);
   const { frame } = drawn;
   const atFrame = questionsAt(questions, [`parts/${frame.id}`]);
   // the page that is open tells a story: its steps have their numbers here too
@@ -23,6 +26,7 @@ export function Picture({ level }: { level: Level }) {
   const numbers = useMemo(() => numbersIn(level, stepsIn(told?.before ?? [])), [level, told]);
   const numbersAt = (page: string) => numbers.get(page) ?? [];
   const litAt = (page: string) => (lit.includes(page) ? " lit" : "");
+  const arrowAt = (page: string) => pageAt(map, page) as Arrow;
   /** A link is named with the words that are seen, so somebody can say them, and with what only the picture shows. */
   const link = (page: string, seen: string[], shown: string, asked: Question[]) => ({
     href: leadsTo(page),
@@ -39,34 +43,59 @@ export function Picture({ level }: { level: Level }) {
         <Mark at={frame.mark} of={atFrame} />
       </a>
 
-      {drawn.arrows.map(({ id, lines, title, note, mark }) => {
-        const arrow = pageAt(map, id) as Arrow;
+      {drawn.arrows.map(({ id, lines, title, note, mark, signs, strokes }) => {
+        const arrow = arrowAt(id);
         const asked = questionsAt(questions, [id]);
+        const changes = influenceInShort(arrow);
         return (
-          <a key={id} {...link(id, [arrow.title, arrow.note], `From ${arrow.from.map((f) => titleOf(map, f)).join(" and ")} to ${titleOf(map, arrow.to)}`, asked)} className={(arrow.aside ? "arrow aside" : "arrow") + litAt(id)}>
-            {lines.map(({ from, to }, i) => (
+          <a key={id} {...link(id, [arrow.title, arrow.note], `From ${arrow.from.map((f) => titleOf(map, f)).join(" and ")} to ${titleOf(map, arrow.to)}${changes && `: ${changes}`}`, asked)} className={`arrow${arrow.aside ? " aside" : ""}${isDotted(looks, arrow) ? " dotted" : ""}${litAt(id)}`}>
+            {lines.map(({ from, to, isOpen }, i) => (
               <g key={i}>
                 <path className="hit" d={`M${from}L${to}`} />
-                <path className="wire" d={`M${from}L${shortOf(from, to)}`} />
-                <path className="head" d={headAt(from, to)} />
+                <path className="wire" d={`M${from}L${isOpen ? to : shortOf(from, to)}`} />
+                {!isOpen && <path className="head" d={headAt(from, to)} />}
               </g>
             ))}
             <Around words={title} />
             <Around words={note} />
             <Text of={title} />
             <Text of={note} />
+            {changes && (
+              <g className="changes">
+                <title>{influenceOf(map, arrow).join(" ")}</title>
+                {strokes.map(({ from, to }, i) => (
+                  <path key={i} d={`M${from}L${to}`} />
+                ))}
+                {showsSigns(looks) && signs.map(([x, y], i) => <text key={i} x={x} y={y + SIGN.down} fontSize={SIGN.size}>{SIGNS[arrow.sign!]}</text>)}
+              </g>
+            )}
             <Mark at={mark} of={asked} />
           </a>
+        );
+      })}
+
+      {/* where arrows meet, and go on as one. It belongs to all of them, so a click there opens none */}
+      {drawn.junctions.map(({ at: [x, y], line: { from, to }, arrows }) => {
+        const its = arrows.map(arrowAt);
+        const isAll = (is: (arrow: Arrow) => boolean) => its.every(is);
+        return (
+          <g key={arrows.join(" ")} aria-hidden className={`junction${isAll((a) => a.aside) ? " aside" : ""}${isAll((a) => isDotted(looks, a)) ? " dotted" : ""}${arrows.includes(open) ? " current" : ""}${arrows.some((id) => lit.includes(id)) ? " lit" : ""}`}>
+            <path className="wire" d={`M${from}L${shortOf(from, to)}`} />
+            <path className="head" d={headAt(from, to)} />
+            <rect x={x - SQUARE} y={y - SQUARE} width={2 * SQUARE} height={2 * SQUARE} />
+          </g>
         );
       })}
 
       {drawn.boxes.map((box) => {
         const part = partNamed(map, box.id)!;
         const asked = questionsAt(questions, level.boxes.find((b) => b.part === box.id)!.pages); // a closed box has the mark for everything in it
+        const colours = coloursOf(map, looks, part);
+        const groups = colours.length ? `In the group ${map.groups.filter((g) => part.groups.includes(g.name)).map((g) => `"${g.title}"`).join(" and ")}` : "";
         return (
-          <g key={box.id}>
-            <a {...link(`parts/${box.id}`, [part.title, part.responsibleFor, part.note], "", asked)} className={(box.inside ? "box" : "box outside") + litAt(`parts/${box.id}`)}>
-              <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={8} />
+          <g key={box.id} className={colours.length ? "coloured" : undefined}>
+            <a {...link(`parts/${box.id}`, [part.title, underItsName(part), part.note], groups, asked)} className={(box.inside ? "box" : "box outside") + litAt(`parts/${box.id}`)}>
+              <Outline of={box} round={ROUND} colours={colours} />
               <Text of={box.title} />
               <Text of={box.duty} />
               <Text of={box.note} />
@@ -86,12 +115,31 @@ export function Picture({ level }: { level: Level }) {
   );
 }
 
+/** A box in the colour of its group. When it belongs to several, it has all of their colours, side by side. */
+function Outline({ of: { x, y, w, h }, round, colours }: { of: Rect; round: number; colours: readonly Colour[] }) {
+  const its = { x, y, width: w, height: h, rx: round };
+  if (colours.length < 2) return <rect {...its} style={colours[0] && { fill: `var(--${colours[0]})` }} />;
+  const wide = w / colours.length;
+  return (
+    <>
+      {colours.map((colour, i) => (
+        <path key={colour} className="slice" d={sliceOf({ x: x + i * wide, y, w: wide, h }, i === 0 ? round : 0, i === colours.length - 1 ? round : 0)} style={{ fill: `var(--${colour})` }} />
+      ))}
+      <rect {...its} style={{ fill: "none" }} />
+    </>
+  );
+}
+
+/** An upright slice of a box. Only the first one and the last one have round corners, on their own side. */
+const sliceOf = ({ x, y, w, h }: Rect, left: number, right: number) =>
+  `M${x + left} ${y}H${x + w - right}a${right} ${right} 0 0 1 ${right} ${right}V${y + h - right}a${right} ${right} 0 0 1 ${-right} ${right}H${x + left}a${left} ${left} 0 0 1 ${-left} ${-left}V${y + left}a${left} ${left} 0 0 1 ${left} ${-left}Z`;
+
 /**
  * The foot of a box that has parts inside it: the way in, and their names, each with a way to that part. Without room for the names it says how many there are.
  * When somebody else keeps a map of what is in it, the page of that box has the way in.
  */
 function Door({ of: { x, y, w, h, boxes, names, door }, to }: { of: Holds; to: string }) {
-  const { map, paper } = useHere();
+  const { map, paper, looks } = useHere();
   const leadsTo = useLinks();
   const parts = partsIn(map, to);
   const hasNames = names.length === parts.length;
@@ -99,7 +147,7 @@ function Door({ of: { x, y, w, h, boxes, names, door }, to }: { of: Holds; to: s
   const from = hasNames ? Math.max(...boxes.map((b) => b.x + b.w)) + 2 : x + 1; // a click on a name is never one on the door
   const small = boxes.map((b, i) => (
     <Fragment key={i}>
-      <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={4} />
+      <Outline of={b} round={4} colours={hasNames ? coloursOf(map, looks, parts[i]!) : []} />
       <Text of={names[i]!} />
     </Fragment>
   ));

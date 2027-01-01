@@ -31,6 +31,17 @@ Keep in mind where you have everything from. You need it again when you ask whet
 
 `npx system-map-wiki check`, typed in the map's folder, says what is wrong: which file, which line, and what to write instead. It also says what stands on something else in a picture, because you don't see it. `npx system-map-wiki` opens the map in a browser, and an open page follows every change by itself.
 
+## When the question is what changes what
+
+"The queue is too long, so we hire two more people. What else changes then?" Here nobody asks anybody for anything. So the boxes are something that can go up and down, and an arrow says that one of them [changes another](format.md#how-one-thing-changes-another).
+
+- **Name a box so that "more" and "less" make sense with it:** "Waiting", and not "The trouble with the queue". `what it is` says what somebody would count or measure: "how long somebody stands there".
+- **Say every arrow aloud:** "When there is more of this, and everything else stays as it is, is there more of that, too?" Then it is a plus. When there is less of it, it is a minus. When you would have to say "it depends", a box is missing between the two, or nobody knows it. Then it gets no sign, and a question.
+- **Write under every arrow why it is so.** A sign alone is only a claim, and nobody can tell you where it is wrong.
+- **Ask at every arrow how long it takes** until it shows. Often people do too much of something, because nobody can see yet that it works.
+- **Follow the arrows until one of them leads back to where you began.** With no minus on that way, or with an even number of them, more leads to even more, and less to even less. With an odd number it holds itself back. People seldom see such a circle from where they stand, so tell it on the first page, step by step.
+- **Boxes that belong together can have [a group](format.md#groups),** when that helps whoever reads: "What guests notice", or "What it costs". Then everybody can give them a colour.
+
 ## Together
 
 Somebody wants to understand something, or to think a plan through, and the map is what you both look at while you talk. They know things that stand nowhere, and you can look things up and keep all of it in mind. So neither of you could make this map alone.

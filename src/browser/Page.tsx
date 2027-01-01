@@ -1,7 +1,7 @@
 // The page of what was clicked: what it says, and everything that belongs to it.
 
 import { Fragment, type ReactNode, useMemo } from "react";
-import { type AnyPage, around, type Arrow, ended, inShort, type Known, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, wordsOnPage } from "../core/index.ts";
+import { type AnyPage, around, type Arrow, ended, influenceOf, inShort, type Known, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, whatItGets, wordsOnPage } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { titleOf, useHere } from "./here.ts";
 import { Inside } from "./Inside.tsx";
@@ -149,15 +149,21 @@ function FromTo({ arrow }: { arrow: Arrow }) {
   );
 }
 
-const ArrowTop = ({ arrow }: { arrow: Arrow }) => (
-  <>
-    <Top above={<FromTo arrow={arrow} />} title={arrow.title} />
-    {arrow.note && <p>{sentence(arrow.note)}</p>}
-    <Said of={arrow.before} />
-    <Fact heading="When" says={arrow.when} />
-    <Fact heading="What comes back" says={arrow.gets} />
-  </>
-);
+function ArrowTop({ arrow }: { arrow: Arrow }) {
+  const { map } = useHere();
+  return (
+    <>
+      <Top above={<FromTo arrow={arrow} />} title={arrow.title} />
+      {influenceOf(map, arrow).map((says) => (
+        <p key={says}>{says}</p>
+      ))}
+      {arrow.note && <p>{sentence(arrow.note)}</p>}
+      <Said of={arrow.before} />
+      <Fact heading="When" says={arrow.when} />
+      <Fact heading={whatItGets(arrow)} says={arrow.gets} />
+    </>
+  );
+}
 
 /** The way out of a part. Out of the outermost ones that is the first page. */
 const Around = ({ name }: { name: string }) => {
@@ -178,6 +184,7 @@ const PartTop = ({ part }: { part: Part }) => (
   <>
     <Top above={<WhereItStands part={part} />} title={part.title} />
     {part.responsibleFor && <p className="duty">Responsible for {ended(part.responsibleFor)}</p>}
+    {part.whatItIs && <p className="duty">{sentence(part.whatItIs)}</p>}
     {part.note && <p>{sentence(part.note)}</p>}
   </>
 );
@@ -196,6 +203,17 @@ function WhatBelongsToIt({ part }: { part: Part }) {
       {part.itsMap && <Inside key={part.page} part={part} its={part.itsMap} />}
       <Links heading="What it asks or tells" to={map.arrows.filter((a) => a.from.includes(part.name))} />
       <Links heading="What it is asked or told" to={map.arrows.filter((a) => a.to === part.name)} />
+      {map.groups.filter((g) => part.groups.includes(g.name)).map((g) => {
+        const others = map.parts.filter((p) => p !== part && p.groups.includes(g.name));
+        const heading = `In the group "${g.title}"`;
+        return others.length ? (
+          <Links key={g.name} heading={heading} to={others} />
+        ) : (
+          <Under key={g.name} heading={heading}>
+            <p>Nothing else belongs to it.</p>
+          </Under>
+        );
+      })}
       <Fact heading="Who knows it" says={part.talkTo} />
       {part.code.length > 0 && (
         <Under heading="In the code">

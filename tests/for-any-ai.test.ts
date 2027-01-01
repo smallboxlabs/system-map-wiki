@@ -27,12 +27,27 @@ test("the map in it opens, and there is nothing on it that an AI should do in an
 
 test("it names only facts that there are, and both addresses", () => {
   const named = (about: string) => [...page.slice(page.indexOf(about), page.indexOf("\n**", page.indexOf(about) + 2)).matchAll(/^- `([a-z ]+)(?:: yes)?`(?: and `([a-z]+)`)?|`([a-z ]+)` (?:is|says) /gm)].flatMap(([, a, b, c]) => [a, b, c]).filter((f) => f !== undefined);
-  const [parts, arrows] = [named("**`parts/`"), named("**`arrows/`")];
+  const [parts, arrows, changes] = [named("**`parts/`"), named("**`arrows/`"), named("**When the question is what changes what")];
   expect([...new Set(parts)].sort()).toEqual(["inside", "note", "responsible for", "talk to"]);
   expect([...new Set(arrows)].sort()).toEqual(["aside", "from", "gets", "note", "to", "when"]);
-  for (const [names, kind] of [[parts, "parts"], [arrows, "arrows"]] as const) for (const name of names) expect(FACTS[kind].facts).toContain(name);
+  expect(changes).toEqual(["what it is", "sign", "delay", "group"]);
+  for (const [names, kind] of [[[...parts, "what it is", "group"], "parts"], [[...arrows, "sign", "delay"], "arrows"]] as const) for (const name of names) expect(FACTS[kind].facts).toContain(name);
   expect(page).toContain(OPENS_AT);
   expect(page).toContain(HOW_TO_MAKE_ONE);
+});
+
+test("a map of what changes what opens as the page says it, and wants a reason at every arrow [system-map: arrows/make-a-map-of-this]", () => {
+  const page = (facts: string[], words: string) => ["---", ...facts, "---", words, ""].join("\n");
+  const given = {
+    "map.json": JSON.stringify({ format: 2, name: "A canteen", opens: "canteen", responsible: "nobody has said yet", keptBy: "ChatGPT", groups: { work: "What it takes" } }),
+    "parts/canteen.md": page(["responsible for: a warm lunch"], "# Canteen\n\nThe queue is long."),
+    "parts/hands.md": page(["inside: canteen", "what it is: how many people serve", "group: work"], "# Hands"),
+    "parts/waiting.md": page(["inside: canteen", "what it is: how long somebody stands there"], "# Waiting"),
+    "arrows/shorten-it.md": page(["from: hands", "to: waiting", "sign: minus", "delay: about a week"], "# Shorten it\n\nMore plates get out in a minute."),
+  };
+  expect([readSent({ map: given, questions: {} })].map(({ wrong, look }) => [wrong, look])).toEqual([[[], []]]);
+  const silent = { ...given, "arrows/shorten-it.md": page(["from: hands", "to: waiting", "sign: minus"], "# Shorten it") };
+  expect(readSent({ map: silent, questions: {} }).look.map(({ file }) => file)).toEqual(["system-map/arrows/shorten-it.md"]);
 });
 
 test("it has only plain letters, because whatever opens the address for an AI can take others for something else", () => {

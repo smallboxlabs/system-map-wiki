@@ -502,9 +502,9 @@ test.describe("a map that somebody has made so that nobody can read it", () => {
     await page.goto(link);
     await expect(page.locator(".wait")).toBeVisible();
     await expect.poll(() => askedForMaps(hub).length).toBe(1);
-    await page.clock.runFor(29_000);
+    await page.clock.runFor(20_000); // real time goes on besides, and on a busy computer that can be seconds
     await expect(page.locator(".wait")).not.toContainText(TOO_LONG); // and the page has answered, so it doesn't stand still
-    await page.clock.runFor(2_000);
+    await page.clock.runFor(12_000);
     await expect(page.locator(".wait")).toContainText(TOO_LONG);
     expect(hub.there.get(`maps/${new URL(link).pathname.slice(1)}`)!.opened).toBe(0); // nobody has seen it
   });

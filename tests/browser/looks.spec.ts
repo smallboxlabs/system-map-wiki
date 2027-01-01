@@ -1,0 +1,299 @@
+// How it looks: somebody chooses how they want to see the picture. Only what they see changes, and only for them. And what a map says in words that tells what changes what.
+
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { Locator, Page } from "@playwright/test";
+import { canteen } from "../maps.ts";
+import { asSomebody, everythingHeard, NO_SKIPPING, test as atTheHub } from "./a-link.ts";
+import { expect, inThePicture, look, seesNothingWrong, test, theList, within } from "./open.ts";
+
+const theButton = (page: Page) => page.getByRole("button", { name: "How it looks" });
+const toTheMap = (page: Page) => page.getByRole("button", { name: "How to read this map" });
+const theChoices = (page: Page) => page.getByRole("article", { name: "How it looks" });
+const on = (page: Page, what: "Junctions" | "Colours") => theChoices(page).getByRole("switch", { name: what });
+const seenAs = (page: Page, how: string) => theChoices(page).getByRole("group", { name: "How one thing changes another" }).getByRole("radio", { name: how });
+const colourOf = (page: Page, group: string, colour: string) => theChoices(page).getByRole("group", { name: group }).getByRole("radio", { name: colour });
+
+const picture = (page: Page) => page.locator(".left .picture");
+/** What is counted in the picture is counted when it is there. */
+async function open(page: Page, address: string) {
+  await page.goto(address);
+  await expect(picture(page).locator("svg")).toBeVisible();
+}
+/** What the picture shows of a plus and a minus. */
+const signs = (page: Page) => picture(page).locator(".changes text");
+const dotted = async (page: Page) => (await picture(page).locator("a.dotted").evaluateAll((all) => all.map((a) => a.getAttribute("href")!.split("/").at(-1)!))).sort();
+const MINUS = ["eat-outside", "keep-people-away", "shorten-the-line", "slow-people-down", "take-away"];
+/** Where every box and every line stands, and every word at them. */
+const whereItStands = (page: Page) =>
+  picture(page).evaluate((its) => [...its.querySelectorAll("rect, .wire, .head, a > text")].map((e) => ["x", "y", "width", "height", "d"].map((name) => e.getAttribute(name) ?? "").join(" ")).join("\n"));
+/** All of the picture. React leaves an empty style behind, and nobody sees that. */
+const all = async (page: Page) => (await picture(page).innerHTML()).replaceAll(' style=""', "");
+const filled = (box: Locator) => box.locator("rect, .slice").evaluateAll((all) => all.map((e) => getComputedStyle(e).fill).filter((fill) => fill !== "none"));
+const [GREEN, PINK, BLUE, YELLOW, WHITE] = ["rgb(211, 230, 200)", "rgb(246, 214, 222)", "rgb(210, 225, 242)", "rgb(245, 230, 180)", "rgb(255, 255, 255)"];
+const box = (page: Page, name: string) => inThePicture(page, `parts/${name}`);
+
+test.describe("in a wide window", () => {
+  test.use({ from: "tests/maps/canteen", viewport: { width: 1600, height: 900 } });
+
+  test("a minus is a sign, a dotted line, or both, and nothing moves when somebody changes that [system-map: parts/browser]", async ({ page, copy }) => {
+    await open(page, copy.address);
+    const seen = await signs(page).allTextContents();
+    expect([seen.filter((s) => s === "+").length, seen.filter((s) => s === "−").length]).toEqual([8, 5]);
+    expect(await dotted(page)).toEqual([]);
+    const before = await whereItStands(page);
+
+    await theButton(page).click();
+    await expect(page.getByRole("heading", { level: 2, name: "How it looks" })).toBeFocused();
+    await expect(page).toHaveTitle("How it looks · A canteen at noon");
+    await expect(seenAs(page, "Plus and minus")).toBeChecked();
+    await seenAs(page, "Dotted lines").check();
+    await expect(signs(page)).toHaveCount(0);
+    expect(await dotted(page)).toEqual(MINUS);
+    await expect(theChoices(page)).toContainText("A dotted line is a minus. Every other line is a plus, or its page says nothing of a plus or a minus.");
+    expect(await whereItStands(page)).toBe(before);
+    await seesNothingWrong(page, "dotted lines");
+
+    await seenAs(page, "Both").check();
+    await expect(signs(page)).toHaveCount(13);
+    expect(await dotted(page)).toEqual(MINUS);
+    expect(await whereItStands(page)).toBe(before);
+
+    // whoever hears the page hears the same, however the picture looks
+    await expect(inThePicture(page, "arrows/keep-people-away")).toHaveAccessibleName("Keeps people away. From Waiting to Guests: minus, and it takes time. step 3.");
+  });
+
+  test("each group of boxes can have a colour, and a box that belongs to two has both", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    expect(await Promise.all(["queue", "hands", "weather"].map((name) => filled(box(page, name))))).toEqual([[WHITE], [WHITE], ["rgb(239, 236, 228)"]]);
+    await on(page, "Colours").check();
+    expect(await Promise.all(["queue", "pace", "takings", "hands", "weather", "kitchen"].map((name) => filled(box(page, name))))).toEqual([[GREEN], [PINK], [BLUE], [PINK, BLUE], ["rgb(239, 236, 228)"], [WHITE]]);
+    expect(await filled(page.locator('.picture a.small[href="/parts/dishes"]'))).toEqual([PINK]); // and a box that stands in a closed one
+    await expect(box(page, "hands")).toHaveAccessibleName(/In the group "What it takes" and "What it brings in, and what it costs"/);
+
+    await colourOf(page, "What guests notice", "yellow").check();
+    await colourOf(page, "What it takes", "no colour").check();
+    expect(await Promise.all(["queue", "pace", "hands"].map((name) => filled(box(page, name))))).toEqual([[YELLOW], [WHITE], [BLUE]]);
+    await seesNothingWrong(page, "colours");
+
+    // what a colour means stands where somebody looks it up
+    await toTheMap(page).click();
+    const legend = page.getByRole("article", { name: "How to read this map" });
+    await expect(legend).toContainText('Yellow boxes belong to the group "What guests notice".');
+    await expect(legend).toContainText('Blue boxes belong to the group "What it brings in, and what it costs".');
+    await expect(legend).not.toContainText("Pink boxes");
+    await seesNothingWrong(page, "what a colour means");
+    await legend.getByRole("link", { name: "Change how it looks" }).click();
+    await on(page, "Colours").uncheck();
+    expect(await filled(box(page, "queue"))).toEqual([WHITE]);
+  });
+
+  test("arrows that arrive at the same side of a box meet at a square, and each of them still opens its own page", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    const square = picture(page).locator(".junction rect");
+    await expect(square).toHaveCount(0);
+    await on(page, "Junctions").check();
+    await expect(square).toHaveCount(1);
+    await expect(theChoices(page).getByRole("status")).toHaveText("1 junction on this picture.");
+    await seesNothingWrong(page, "junctions");
+
+    // the square belongs to both of them, so a click on it opens neither
+    const at = (await square.boundingBox())!;
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(page).toHaveURL(`${copy.address}/looks`);
+    for (const [arrow, title] of [["get-plates-out", "Get more plates out"], ["nobody-waits-for-a-dish", "Nobody waits for a dish"]] as const) {
+      await inThePicture(page, `arrows/${arrow}`).locator("text").first().click();
+      await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
+      await expect(picture(page).locator(".junction.current")).toHaveCount(1); // the last piece of its way is in there
+    }
+    await inThePicture(page, "arrows/fill-the-line").locator("text").first().click();
+    await expect(picture(page).locator(".junction.current")).toHaveCount(0);
+
+    await page.getByRole("link", { name: /^Kitchen, look inside/ }).click();
+    await theButton(page).click();
+    await expect(theChoices(page).getByRole("status")).toHaveText("On this picture no arrows meet.");
+    await expect(picture(page).locator(".junction")).toHaveCount(0);
+  });
+
+  test("it is remembered in this browser, in every window of it, and nobody else hears of it [system-map: parts/browser]", async ({ page, copy, context, browser }) => {
+    const sent: string[] = [];
+    context.on("request", (r) => r.method() !== "GET" && sent.push(`${r.method()} ${r.url()}`));
+    await open(page, copy.address);
+    const plain = await all(page);
+    await theButton(page).click();
+    await on(page, "Junctions").check();
+    await on(page, "Colours").check();
+    await seenAs(page, "Both").check();
+    const chosen = await all(page);
+    expect(chosen).not.toBe(plain);
+    await page.reload();
+    await expect.poll(() => all(page)).toBe(chosen);
+    await expect(seenAs(page, "Both")).toBeChecked();
+    const another = await context.newPage();
+    await another.goto(`${copy.address}/looks`);
+    await expect.poll(() => all(another)).toBe(chosen);
+
+    const somebodyElse = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
+    await somebodyElse.goto(copy.address);
+    await expect.poll(() => all(somebodyElse)).toBe(plain);
+    await somebodyElse.context().close();
+
+    await theChoices(page).getByRole("button", { name: "Plain again" }).click();
+    await expect(theChoices(page).getByRole("button", { name: "Plain again" })).toHaveCount(0);
+    await theButton(page).click();
+    await expect.poll(() => all(page)).toBe(plain);
+    expect(sent).toEqual([]);
+  });
+
+  test("what was open comes back when somebody closes it, and the keyboard stands on the button", async ({ page, copy }) => {
+    const ARROW = `${copy.address}/arrows/fill-the-line`;
+    await page.goto(ARROW);
+    for (const close of [() => theButton(page).click(), () => page.keyboard.press("Escape")]) {
+      await theButton(page).click();
+      await expect(theButton(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(toTheMap(page)).toHaveAttribute("aria-pressed", "false");
+      await expect(inThePicture(page, "arrows/fill-the-line")).toHaveAttribute("aria-current", "page"); // the map stays as it was
+      await close();
+      await expect(page).toHaveURL(ARROW);
+      await expect(theButton(page)).toBeFocused();
+      await expect(theButton(page)).toHaveAttribute("aria-pressed", "false");
+    }
+    // whoever wants to see the picture in another way needs the picture beside that
+    for (const at of ["List", "Questions"] as const) {
+      await look(page, at);
+      await theButton(page).click();
+      await expect(picture(page).locator("svg")).toBeVisible();
+      await theButton(page).click();
+    }
+  });
+
+  test("the pages, the list and the \"i\" say in words what the picture shows [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+    const says = page.getByRole("article");
+    await page.goto(`${copy.address}/arrows/keep-people-away`);
+    await expect(says).toContainText('Minus: when "Waiting" goes up or down, "Guests" goes the other way.');
+    await expect(says).toContainText("It takes time: about a week, until people have told each other.");
+    await expect(says).toContainText("Whoever has waited too long once brings something from home.");
+
+    await page.goto(`${copy.address}/parts/hands`);
+    await expect(says.locator(".duty")).toHaveText("How many people serve."); // nobody is responsible for that
+    const group = (name: string) => says.locator("section", { has: page.getByRole("heading", { name: `In the group "${name}"` }) });
+    await expect(group("What it takes").getByRole("link")).toHaveText(["Dishes", "Pace", "Full pots", "Tiredness"]);
+    await expect(group("What it brings in, and what it costs").getByRole("link")).toHaveText(["What is left", "Takings", "Wages"]);
+    await seesNothingWrong(page, "the groups of a box");
+
+    await look(page, "List");
+    const line = (name: string) => theList(page).getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) }).last();
+    await expect(line("Keeps people away")).toHaveText("Keeps people away Waiting → Guests: minus, and it takes time");
+    await expect(line("How many will come?")).toHaveText("How many will come? Kitchen → Guests");
+    await expect(theList(page).getByRole("listitem").filter({ hasText: /^Dishes/ })).toContainText("how many different ones there are");
+    await expect(theList(page)).toContainText("What guests notice Guests, Queue, Waiting");
+    await seesNothingWrong(page, "the list with groups");
+
+    await toTheMap(page).click();
+    for (const what of ["A plus or a minus at an arrow says", "Two short strokes across an arrow say", "A group is a name for boxes"]) await expect(says).toContainText(what);
+
+    // an open page follows when somebody gives a box another group
+    const [map, weather] = ["map.json", "parts/weather.md"].map((file) => path.join(copy.folder, "system-map", file));
+    await page.goto(`${copy.address}/parts/weather`);
+    writeFileSync(map!, readFileSync(map!, "utf8").replace('"guests":', '"outside": "What nobody can change", "guests":'));
+    writeFileSync(weather!, readFileSync(weather!, "utf8").replace("---", "---\ngroup: outside"));
+    await expect(group("What nobody can change")).toContainText("Nothing else belongs to it.", within(4));
+  });
+
+  test("all of it works from the keyboard", async ({ page, copy }) => {
+    await page.goto(copy.address);
+    await theButton(page).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(on(page, "Junctions")).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(on(page, "Junctions")).toBeChecked();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowDown");
+    await expect(seenAs(page, "Dotted lines")).toBeChecked();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Tab");
+    await expect(colourOf(page, "What guests notice", "green")).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(colourOf(page, "What guests notice", "pink")).toBeChecked();
+  });
+});
+
+test.describe("on a map without signs and groups", () => {
+  test.use({ from: "examples/room-booking" });
+
+  test("only what there is can be chosen, and it says how boxes get a colour", async ({ page, copy }) => {
+    await open(page, copy.address);
+    await theButton(page).click();
+    await expect(theChoices(page).getByRole("switch")).toHaveCount(1);
+    await expect(theChoices(page).getByRole("radio")).toHaveCount(0);
+    await expect(theChoices(page)).toContainText("Boxes can have colours, too: tell Claude which of them belong together as a group.");
+    const before = await whereItStands(page);
+    await on(page, "Junctions").check();
+    await expect(theChoices(page).getByRole("status")).toHaveText("On this picture no arrows meet.");
+    expect(await whereItStands(page)).toBe(before);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true });
+
+  test.describe("with signs and groups", () => {
+    test.use({ from: "tests/maps/canteen" });
+    test("somebody chooses with a finger, and sees it above that", async ({ page, copy }) => {
+      await page.goto(copy.address);
+      await theButton(page).tap();
+      await expect(on(page, "Junctions")).toHaveCount(0); // there the boxes stand under each other
+      await seenAs(page, "Dotted lines").tap();
+      expect(await dotted(page)).toEqual(MINUS);
+      await on(page, "Colours").tap();
+      await colourOf(page, "What guests notice", "blue").tap();
+      expect(await filled(box(page, "queue"))).toEqual([BLUE]);
+      for (const colour of await theChoices(page).getByRole("group", { name: "What guests notice" }).getByRole("radio").all()) {
+        const { width, height } = (await colour.boundingBox())!;
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(34); // for a finger
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await seesNothingWrong(page, "how it looks on a phone");
+    });
+  });
+
+  test.describe("without them", () => {
+    test.use({ from: "examples/room-booking" });
+    test("there is nothing to choose on a phone, so the button isn't there", async ({ page, copy }) => {
+      await page.goto(copy.address);
+      await expect(toTheMap(page)).toBeVisible();
+      await expect(theButton(page)).toHaveCount(0);
+      await page.setViewportSize({ width: 1200, height: 664 });
+      await expect(theButton(page)).toBeVisible();
+    });
+  });
+});
+
+atTheHub("a map that somebody has sent can be seen in another way, too, and the hub never hears of it [system-map: arrows/open-this-link]", async ({ page, hub, send }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await asSomebody(page);
+  const link = await send({ map: canteen, questions: {} });
+  const another = await send({ map: canteen, questions: {} });
+  await open(page, link);
+  const plain = await all(page);
+  await theButton(page).click();
+  await expect(page).toHaveURL(`${link}/looks`);
+  hub.heard.length = 0;
+  await on(page, "Junctions").check();
+  await on(page, "Colours").check();
+  await seenAs(page, "Dotted lines").check();
+  await expect(picture(page).locator(".junction")).toHaveCount(1);
+  expect(await dotted(page)).toEqual(MINUS);
+  expect(everythingHeard(hub).filter((all) => /looks|green|junction|dotted/i.test(all))).toEqual([]);
+  await seesNothingWrong(page, "how a sent map looks", NO_SKIPPING);
+  await page.reload();
+  await expect(picture(page).locator(".junction")).toHaveCount(1);
+  await page.goto(another); // another map with the same name
+  await expect(picture(page).locator("svg")).toBeVisible();
+  await expect(picture(page).locator(".junction, .dotted, .coloured")).toHaveCount(0);
+  await page.goto(link);
+  await expect(picture(page).locator(".junction")).toHaveCount(1);
+  expect(plain).not.toBe(await all(page));
+});

@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayInWords, explanationOf, type Level } from "../core/index.ts";
 import { copyPicture, copyWords, savePicture, takesPictures } from "./clipboard.ts";
+import { useDrawn } from "./drawn.ts";
 import { ForPaper } from "./ForPaper.tsx";
 import { todayInWords, useHere } from "./here.ts";
+import { looksInWords } from "./looks.ts";
 import { painted } from "./paint.ts";
 import { Picture } from "./Picture.tsx";
 import { keyboardTo } from "./sight.ts";
@@ -44,9 +46,11 @@ const COPIED = "Copied. Paste it into a chat.";
 
 function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: string; isBack: boolean; onPaper: () => void; close: () => void }) {
   const here = useHere();
-  const { map, questions, open, sent, number, link, file, isWhole } = here;
+  const { map, questions, open, sent, number, link, file, isWhole, looks: chosen } = here;
+  const meet = useDrawn(level).junctions.length > 0;
+  const looks = useMemo(() => looksInWords(map, chosen, { meet }), [map, chosen, meet]);
   const [isSent, isFile, canOthersAsk] = [sent !== "" && !link?.isTheirs, file !== null, link?.is === "open"];
-  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, version: number, isSent, isFile, canOthersAsk, isWhole }), [map, questions, level, open, day, number, isSent, isFile, canOthersAsk, isWhole]);
+  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, version: number, isSent, isFile, canOthersAsk, isWhole, looks }), [map, questions, level, open, day, number, isSent, isFile, canOthersAsk, isWhole, looks]);
   const [explanation, picture, toPaper] = [useRef<HTMLPreElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null)];
   const [canCopy, setCanCopy] = useState(takesPictures);
   const [says, setSays] = useState({ words: "", picture: "" }); // only the last one is on the clipboard, so only that one says so

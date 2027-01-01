@@ -191,6 +191,15 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 - `when` says when it happens, and `note` is two to five words at the arrow.
 - `aside: yes` draws it in grey. That is for what is beside the main way, and for what is only planned or only believed. Then the note says so: "from August", or "the manager thinks so".
 
+**When the question is what changes what,** such as "The queue is too long, so we hire two more people. What else changes then?", the boxes are something that can go up and down, and an arrow says that one of them changes another. Then `map.json` has `"format": 2`, and there are four more facts:
+
+- `what it is` stands at such a box in place of `responsible for`, and says what somebody would count: "how long somebody stands there".
+- `sign` stands at such an arrow. It is `plus` when the other one goes the same way, up with it and down with it, and `minus` when it goes the other way. When nobody knows it, or when it depends, leave it out, and write a question.
+- `delay` at an arrow is how long it takes until it shows: "about a week".
+- `group` at a box is the group that it belongs to, or several: `[work, money]`. Then `map.json` has their names: `"groups": { "work": "What it takes", "money": "What it costs" }`.
+
+The title of such an arrow says what the one does to the other, "Keeps people away". Under it stands a sentence that says why, and no promise. When nobody has said why, write a question. It needs no `gets`. Look for arrows that lead back to where they began, and tell that on the first page.
+
 **What stands on a page**
 
 - One title, `# ...`. Read the title of an arrow aloud from the one box to the other: "Can they have this room?", or "Brings the bread". It is short, because it stands on the picture.
@@ -206,7 +215,7 @@ On the last arrow nobody has said what can be counted on. So a question stands t
 
 **Where the boxes stand** is nothing for you to say. That page finds a good place for each of them.
 
-**Before you give it to them,** look through it once more. Every arrow has a promise or a question. Every name behind `from`, `to`, `inside` and `at`, and every link, is a file that you have written. And `===== end` is there.
+**Before you give it to them,** look through it once more. Every arrow has a promise or a question, and an arrow with a sign has its reason or a question. Every name behind `from`, `to`, `inside` and `at`, and every link, is a file that you have written. And `===== end` is there.
 
 ## When they come back
 

@@ -150,7 +150,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
 
   const index = serveStatic({ root: page, path: "index.html" });
   const notBuilt = (c: Context) => c.text(NOT_BUILT, 500);
-  for (const address of ["/", "/questions", "/about", "/instructions", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
+  for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
   app.get("/:kind{parts|arrows|events|questions}/:name{[a-z0-9-]+}", index, notBuilt);
   app.get("/assets/*", async (c, next) => {
     await next();

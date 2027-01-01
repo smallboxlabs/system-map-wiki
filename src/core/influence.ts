@@ -15,11 +15,17 @@ export function influenceOf(map: SystemMap, { from, to, sign, delay }: Arrow): s
   ];
 }
 
+/** The same in a few words, for a list, and for whoever hears the name of a line: "minus, and it takes time". */
+export const influenceInShort = ({ sign, delay }: Arrow): string => [sign, delay && "it takes time"].filter(Boolean).join(", and ");
+
+/** Something that stands in the picture, and what it says. */
+export type ToRead = { is: "sign" | "delay" | "group"; what: string; says: string };
+
 /** What somebody has to know to read all of this. A map without any of it doesn't speak of it. */
-export const howToReadIt = ({ arrows, groups }: SystemMap): string[] => [
+export const howToReadIt = ({ arrows, groups }: SystemMap): ToRead[] => [
   ...(arrows.some((a) => a.sign)
-    ? ["A plus or a minus at an arrow says how one thing changes another, as long as everything else stays as it is. Plus: when the one goes up or down, the other goes the same way. Minus: it goes the other way. It doesn't say whether that is good."]
+    ? [{ is: "sign", what: "A plus or a minus", says: "at an arrow says how one thing changes another, as long as everything else stays as it is. Plus: when the one goes up or down, the other goes the same way. Minus: it goes the other way. It doesn't say whether that is good." } as const]
     : []),
-  ...(arrows.some((a) => a.delay) ? ["Two short strokes across an arrow say that it takes time until it shows."] : []),
-  ...(groups.length ? ["A group is a name for boxes that belong together in some way. It says nothing about who is responsible for whom."] : []),
+  ...(arrows.some((a) => a.delay) ? [{ is: "delay", what: "Two short strokes", says: "across an arrow say that it takes time until it shows." } as const] : []),
+  ...(groups.length ? [{ is: "group", what: "A group", says: "is a name for boxes that belong together in some way. It says nothing about who is responsible for whom." } as const] : []),
 ];

@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import { and, but, canteen, lineOf, webShop } from "../../tests/maps.ts";
-import { type Arrow, explanationOf, forOthers, influenceOf, level, pageAt, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
+import { type Arrow, explanationOf, forOthers, influenceInShort, influenceOf, level, pageAt, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
 
 const mapOf = (texts: Texts) => read(texts).map;
 const arrowOf = (texts: Texts, name: string) => pageAt(mapOf(texts), `arrows/${name}`) as Arrow;
@@ -98,6 +98,12 @@ describe("how one thing changes another [system-map: arrows/what-does-this-map-m
     expect(says("fill-the-line", but(canteen, LINE, "from: guests", "from: [guests, weather]"))[0]).toBe(`Plus: when "Guests" or "Weather" goes up or down, "Queue" goes the same way.`);
     expect(says("how-many-will-come")).toEqual([]);
   });
+
+  test("and in a few words, for a list", () => {
+    const short = (name: string) => influenceInShort(pageAt(mapOf(canteen), `arrows/${name}`) as Arrow);
+    expect(["fill-the-line", "keep-people-away", "how-many-will-come"].map(short)).toEqual(["plus", "minus, and it takes time", ""]);
+    expect(influenceInShort({ ...(pageAt(mapOf(canteen), "arrows/how-many-will-come") as Arrow), delay: "a week" })).toBe("it takes time");
+  });
 });
 
 describe("the number of the format", () => {
@@ -167,6 +173,12 @@ describe("in the text for an AI", () => {
       "### Queue\n\nHow many stand in line.\n\nIt belongs to the group \"What guests notice\".",
       `It belongs to the groups "What it takes" and "What it brings in, and what it costs".`,
     ]) expect(its).toContain(says);
+  });
+
+  test("and how the picture looks that goes with it, when somebody has chosen that", () => {
+    const looks = ["Green boxes belong to the group \"What it takes\".", "A dotted line is a minus."];
+    expect(explanationOf(mapOf(canteen), [], { part: "canteen", open: "", day: "1 January 2027", looks })).toContain(`- In that picture: ${looks.join(" ")}\n`);
+    expect(its).not.toContain("In that picture");
   });
 
   test("a map without any of it reads as before", () => expect(text(webShop, "shop")).not.toMatch(/group|strokes|plus or a minus/i));

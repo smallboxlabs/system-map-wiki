@@ -3,6 +3,7 @@
 
 import type { Question, Texts } from "../core/index.ts";
 import { isKey, type Link, newKey, type OnTheWay, WAITS } from "../links/index.ts";
+import { type Looks, looksFrom } from "./looks.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
 export type Mine = Pick<Question, "id" | "at" | "words"> & { seen?: boolean };
@@ -55,6 +56,11 @@ export function keepAsked(where: string, change: (mine: Mine[]) => Mine[]): Mine
   keep(asked(where), now);
   return now;
 }
+
+/** How somebody sees this map. Every window of this browser knows it, and where a browser keeps nothing for long, only this one. */
+const looks = (where: string) => `system-map-wiki: how somebody sees ${where}`;
+export const looksHere = (where: string): Looks => looksFrom(get(looks(where)) ?? get(looks(where), here));
+export const keepLooks = (where: string, its: Looks): void => [always, here].forEach((to) => keep(looks(where), its, to));
 
 /* ---------- at a link to ask ---------- */
 

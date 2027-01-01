@@ -4,11 +4,11 @@ export { type AtALink, atALink, type Piece, type Step, stepsFor } from "./at-a-l
 export { explanationOf, groupsOf, NOT_WHOLE, wordsOnPage } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
 export { forOthers, type Names, questionsSent, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
-export { howToReadIt, influenceOf, SIGNS } from "./influence.ts";
+export { howToReadIt, influenceInShort, influenceOf, SIGNS } from "./influence.ts";
 export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Known, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
-  around, named, pageAt, partNamed, partsIn, placeOf,
+  around, named, pageAt, partNamed, partsIn, placeOf, underItsName,
 } from "./map.ts";
 export { findPage } from "./names.ts";
 export { filledIn, fromOneFile, HOW_TO_MAKE_ONE, type InOneFile, inOneFile, nameOfOneFile, NO_FILE, OPENS_AT, type OutOfOneFile } from "./one-file.ts";

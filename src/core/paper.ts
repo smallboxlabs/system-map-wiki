@@ -47,7 +47,7 @@ export function paperOf(map: SystemMap, questions: readonly Question[], pictures
     tree: treeOf(ways)[0]!,
     sheets,
     where,
-    howToRead: [...HOW_TO_READ, ...howToReadIt(map), ...ON_PAPER],
+    howToRead: [...HOW_TO_READ, ...howToReadIt(map).map(({ what, says }) => `${what} ${says}`), ...ON_PAPER],
     words: wordsIn(map, sheets.map((s) => textOf(map, s)).join("\n")),
     of: inOneRow(picturesFrom(map, ways[0]![0]!.name)).length,
   };
