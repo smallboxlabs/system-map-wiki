@@ -549,7 +549,7 @@ describe("a phone, or another browser [system-map: parts/commands, arrows/where-
       stop();
       expect([phoneIn(await does("look"))!.map(([name]) => name), lines()]).toEqual([["four", "five"], 2]);
     });
-  }, 40_000);
+  });
 
   test("all of them go with a computer that is locked out, because their keys lie there, too", async () => {
     const { address } = await sends(patrick);

@@ -308,7 +308,7 @@ it, your question or your answer is about the version that stands there now.
 
 ## A whole map in one file
 
-`npx system-map-wiki save`, or "Save the whole map" in the wiki, puts all of a map into one file of plain text. The app opens it again as a map, with `open <file>`, or brings its files into a project, with `fetch <file>`. An AI can read it as it is.
+`npx system-map-wiki save`, or "Save the whole map" in the wiki, puts all of a map into one file of plain text. The app opens it again as a map, with `open <file>`, or brings its files into a project, with `fetch <file>`. Without the app, it opens in a browser at https://systemmapwiki.me/open, and nothing of it is sent. An AI can read it as it is, and one that can't write files on your computer can write a map like this, too. What it needs for that stands at https://systemmapwiki.me/make.
 
 ```text
 ---
@@ -326,11 +326,13 @@ files begin with: =====
 ...
 ===== .system-map-wiki/why-7f3a.json
 { ... }
+===== end
 ```
 
 - On top stands the number of this form, and the day. With `version: 14` it also says which version of a sent map it is.
 - Each file stands behind a line with its name. In front of that name stands what the line `files begin with` says. When a page of the map has such a line itself, there are more of these signs, so nobody takes it for a file.
-- What stands between the facts and the first file is only for people and AIs who have never seen a map. A program passes it over.
+- What stands between the facts and the first file is only for people and AIs who have never seen a map. A program passes it over. It also passes over the words that stand around the whole in a chat, and the marks of a block there.
+- The last line says `end`. When it is missing, something got lost on the way. The map opens all the same, and says what the last file is that came. But no command brings it into a project then.
 
 ## When the format changes
 
@@ -376,7 +378,7 @@ Each of these comes with the file, the line, and what to write instead. **They a
 
 **These are only worth a look,** and never stop a build:
 
-- An arrow where nobody can read what can be counted on.
+- An arrow where nobody can read what can be counted on, and where nobody has asked yet.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
 - Steps on the first page that stand under a heading, because nobody sees them at the start.
 - A link to the instructions when there are none. A map that somebody has fetched comes without them, and there it is only a word.
@@ -384,4 +386,4 @@ Each of these comes with the file, the line, and what to write instead. **They a
 - "Known from" among the words, because there it goes along when somebody gets a link.
 - Something that stands on something else in a picture, such as words on an arrow, or a box from outside on the frame. Then a box has to move a little.
 
-It looks at the map alone. What the code does, and what people ask, it doesn't know.
+It looks at the map alone. What the code does, it doesn't know, and of the questions it sees only where they stand.

@@ -30,7 +30,7 @@ The first time, `npx` asks whether it may fetch the app. Then open the address t
 
 **Take it along as a PDF.** In the same window you can make one of the picture that you are looking at and everything inside it, for somebody who can't open the wiki. Each picture comes with its words, and you choose which pictures are in it. Your browser saves it.
 
-**Keep the whole map as one file.** That is in the same window too, and `npx system-map-wiki save` does it in a terminal. It is plain text, so a person can read it, and so can an AI. `npx system-map-wiki open` with the name of the file behind it shows it as a map again. So you can keep how it stands today.
+**Keep the whole map as one file.** That is in the same window too, and `npx system-map-wiki save` does it in a terminal. It is plain text, so a person can read it, and so can an AI. `npx system-map-wiki open` with the name of the file behind it shows it as a map again. Without the app it opens at [systemmapwiki.me/open](https://systemmapwiki.me/open), and that page sends nothing of it. So you can keep how it stands today.
 
 The wiki runs on your computer, only this computer can open it, and it sends nothing anywhere by itself. When several people are signed in on it at the same time, the others can open it too. When you want to, you can [share one with your team](#one-wiki-for-your-whole-team), or give somebody [a link to your map](#a-link-to-your-map).
 
@@ -144,7 +144,15 @@ Then there are two ways:
 - **You want to explain something to somebody who can't ask you.** "Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Your AI makes the map alone. Then it tries it on a second one that has nothing else, and gives you a link when you want one.
 - **You want to understand something yourself.** "I don't really understand how our payments work. Let's explore that together." The map begins with a few boxes, and stands open beside your talk. It changes with every answer, and what nobody knows stands on it as a question.
 
-[The add-on's own page](add-on/README.md) says what it brings, and what leaves your computer. [What makes a small map a good one](docs/making-a-map.md) is written for everybody, so you can also make one with another AI, or by yourself.
+[The add-on's own page](add-on/README.md) says what it brings, and what leaves your computer. [What makes a small map a good one](docs/making-a-map.md) is written for everybody, so you can also make one by yourself.
+
+**With any other AI,** also one in your browser or on your phone, you install nothing. Say this to it, with your own words at the end:
+
+```
+Read https://systemmapwiki.me/make and make me a map of what happens when a payment arrives and nobody confirms it
+```
+
+It writes the whole map as one file. Open [systemmapwiki.me/open](https://systemmapwiki.me/open), and paste it there. It stays in your browser, and nothing of it is sent. You can ask on that map, too. Then "Copy the map for your AI" brings everything back into your chat: your questions, and what that page can't read. When your AI can't open a page on the internet, copy [the instructions](docs/for-any-ai.md) into the chat.
 
 ## One wiki for your whole team
 
@@ -197,7 +205,7 @@ You can change your mind at any time: stop the wiki, and start it the other way.
 
 **If you are Codex,** type `init --codex`, and read `.agents/skills/update-map/SKILL.md`. It is the same page, and says at the top what is different for you. Sign as Codex.
 
-**If you are another AI,** all of this is for you too: a map is a folder of text files, and its format belongs to no program. Only the add-on's menu is made for Claude Code alone.
+**If you are another AI,** all of this is for you too: a map is a folder of text files, and its format belongs to no program. Only the add-on's menu is made for Claude Code alone. When you can't write files on somebody's computer, [this page](docs/for-any-ai.md) says how you write a whole map as one file.
 
 ## Work on the app
 

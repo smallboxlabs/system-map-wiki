@@ -23,3 +23,9 @@ Your commands may run in a sandbox that keeps them from the internet, and from e
 - **`link`, `links`, `people`, `inside`, `take-back`, `fetch`, `me`, and `questions` with `--of` or `--at-the-link`** need the internet, and the file with the key in the home folder. With `--open` or `--copy` they also need the browser or the clipboard.
 
 **That somebody allows a command isn't their yes to what it sends.** That yes comes first, as the page about links says, and before it you never type `--yes`. When they can allow the beginning of a line for good, offer that for `check` only. Every other beginning also fits a line with `--yes`, and then nobody would be asked any more before something goes.
+
+## When you can't work on their computer
+
+In a chat in a browser or on a phone you have no folder there, and nothing to type a command into. Then write the whole map as one file, and they open it at https://systemmapwiki.me/open. Read https://systemmapwiki.me/make first, which says how such a file is written. What makes a small map a good one stays the same.
+
+You can't run `check` then, and you can't send the map. What is wrong with it stands on that page, and they bring it back to you. Whoever wants a link to it needs the app on a computer. There, `fetch` with the name of that file brings its files into a folder.

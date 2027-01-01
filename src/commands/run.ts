@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { notYetAsked, onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
+import { notYetAsked, onlySeen, OPENS_AT, read, readQuestions, type Remark } from "../core/index.ts";
 import { copyOfOurs, type Files, findProject, openProject, whichVersion } from "../files/index.ts";
 import { RIGHTS_IN_WORDS } from "../links/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
@@ -99,7 +99,8 @@ The hub keeps only the last version of a map. To keep one yourself, or to give a
                                            file is called, and --with-answers and --without-questions work as with a link. With
                                            --of <short name> it is the version that stands at the links to that map, with its number, and with
                                            --of <box> it is the map inside that box
-  npx system-map-wiki open <file>          opens such a file as a map, and "fetch <file>" brings the files of that map into this folder
+  npx system-map-wiki open <file>          opens such a file as a map, and "fetch <file>" brings the files of that map into this folder.
+                                           Whoever hasn't got this app opens it at ${OPENS_AT}, and nothing of it is sent
 
 What people do on the page, an AI or another program can do with a command, on the computer where the questions stand. And "links --json" gives it the
 list of what you have sent, or behind a short name the names of its links, and never a link itself. "people <short name> --json" does it with the people:

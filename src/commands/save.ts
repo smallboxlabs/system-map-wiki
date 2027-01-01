@@ -1,7 +1,7 @@
 // Puts a whole map into one file of plain text: to keep how it stands today, because the hub keeps no older versions, or to give all of it to an AI.
 
 import path from "node:path";
-import { dayInWords, forOthers, inOneFile, type InOneFile, nameOfOneFile, read } from "../core/index.ts";
+import { dayInWords, forOthers, inOneFile, type InOneFile, nameOfOneFile, OPENS_AT, read } from "../core/index.ts";
 import { type Files, oneFile } from "../files/index.ts";
 import { type Around, some } from "./around.ts";
 import { whatIsInside } from "./inside.ts";
@@ -49,7 +49,7 @@ function write({ folder, say, complain }: Around, { map: texts, questions, day, 
     "",
     `  ${place}`,
     "",
-    "Nothing was sent. An AI can read the file as it is. To look at it as a map again, type this in its folder:",
+    `Nothing was sent. An AI can read the file as it is. To look at it as a map again, choose it at ${OPENS_AT}, which sends nothing of it either. Or type this in its folder:`,
     `npx system-map-wiki open ${/\s/.test(name) ? `"${name}"` : name}`,
   ].join("\n"));
   return true;

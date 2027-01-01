@@ -374,7 +374,7 @@ describe("a browser goes [system-map: parts/links]", () => {
     mend();
     await looks(anna!);
     expect([linesAt(first), await anna!.mine.browsers.all()]).toEqual([[], []]);
-  }, 20_000);
+  });
 });
 
 describe("when something goes wrong on the way", () => {
@@ -396,7 +396,7 @@ describe("when something goes wrong on the way", () => {
     expect(Object.keys(await visits(phone)).sort()).toEqual([own, at].sort());
     await looks(maria!);
     expect(await opens(phone, theirs)).toMatchObject({ canAsk: true });
-  }, 40_000);
+  });
 
   test("two computers of theirs do the same at once, and each lets in what the other has connected", async () => {
     const at = await aMap(anna!);
@@ -417,14 +417,14 @@ describe("when something goes wrong on the way", () => {
     mend();
     await looks(anna!);
     expect(await opens({ key: letters }, at)).toMatchObject({ canAsk: true });
-  }, 20_000);
+  });
 
   test("there are never more than five", async () => {
     await aMap(anna!);
     for (const nth of [1, 2, 3, 4, 5]) await connects(anna!, `Browser ${nth}`);
     await expect(connects(anna!, "One more")).rejects.toThrow("Five browsers are connected already.");
     expect(await anna!.mine.browsers.all()).toHaveLength(5);
-  }, 20_000);
+  });
 
   test("when it breaks off in the middle, the same number connects it with a second try, also the fifth one", async () => {
     const at = await aMap(anna!);
@@ -437,7 +437,7 @@ describe("when something goes wrong on the way", () => {
     await anna!.mine.browsers.connect(fifth);
     expect(await opens(fifth, at)).toMatchObject({ canAsk: true });
     expect(await anna!.mine.browsers.all()).toHaveLength(5);
-  }, 30_000);
+  });
 
   test("a newer version has written on its list, and that stays", async () => {
     await aMap(anna!);

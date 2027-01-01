@@ -108,7 +108,7 @@ describe("the app and the schemas say the same about one file, whatever stands i
         }),
         { numRuns: 400 }, // others every time, and each of them reads a whole map
       );
-      expect(Math.min(good, bad)).toBeGreaterThan(50); // both happen, so both were tried
+      expect(Math.min(good, bad)).toBeGreaterThan(20); // both happen, so both were tried. Of 400 parts about 56 are good ones
       // the app passes over a fact that says nothing, and a program shouldn't write one. So here only one way holds
       await fc.assert(
         fc.property(page(kind, fc.oneof(words, empty)), (its) => {
@@ -117,7 +117,7 @@ describe("the app and the schemas say the same about one file, whatever stands i
         }),
         { numRuns: 200 },
       );
-    }, 60_000); // on a computer that is busy with something else it takes four times as long
+    });
   }
 
   const settings = JSON.parse(roomBooking["map.json"]!) as Record<string, unknown>;

@@ -132,7 +132,7 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect(await goOn(kept, to, { hub: here(), memory: home.memory, day: DAY })).toEqual({ left: null, maps: [{ address: wrong, name: "Two", is: "moved", since: { links: [], people: [] }, knows: [""] }] });
     await expect(finder.mine.all()).rejects.toThrow("locked out");
     expect(await Promise.all(all.map(({ at }) => stands(now, at)))).toEqual(["as sent", "as sent", "as sent"]);
-  }, 30_000);
+  });
 
   test("an answer that gets lost on its way changes nothing about it", async () => {
     const { at } = await aMap(patrick!.first);
@@ -153,7 +153,7 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     wrong();
     const d = await locksOut(patrick!.spare, b.now);
     expect([c.to.nth, d.to.nth, d.maps.map(({ is }) => is)]).toEqual([3, 3, ["moved", "moved"]]);
-  }, 30_000);
+  });
 
   test("a second time, it is the third key. And a computer that comes back later reads what has happened, and on which day", async () => {
     await aMap(patrick!.first);
@@ -280,7 +280,7 @@ describe("another spare key, when they can't find theirs [system-map: parts/link
     expect(await ownList(to.own, here()).whole()).not.toHaveProperty("next");
     expect((await openLink(linkIn(link)) as { sent: Sent }).sent.map).toEqual(rooms.map);
     expect((await locksOut(next, now)).to.nth).toBe(2); // from now on it is a spare key like any other
-  }, 20_000);
+  });
 
   test("lets a new computer in at once, so the maps aren't lost when the only one breaks. And when the day has come, it is enough by itself", async () => {
     const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
@@ -335,7 +335,7 @@ describe("another spare key, when they can't find theirs [system-map: parts/link
     daysGoBy(2);
     const stand = await looks(home);
     expect([stand.get(one.at)!.waits, stand.get(two.at)!.waits]).toEqual([inDays(28), inDays(30)]);
-  }, 20_000);
+  });
 
   test("may lie on the lost computer when nobody has written it down. Then it is over with that, and they get one more", async () => {
     await aMap(patrick!.first);
@@ -353,7 +353,7 @@ describe("another spare key, when they can't find theirs [system-map: parts/link
     const [a, b] = await Promise.all([locksOut(next, computer(patrick!.first.keys)), locksOut(next, computer(patrick!.first.keys))]);
     expect([a.to, a.left, b.left]).toEqual([b.to, null, null]);
     for (const { now } of [a, b]) expect(await Promise.all(maps.map(({ at }) => stands(now, at)))).toEqual(["as sent", "as sent"]);
-  }, 20_000);
+  });
 
   test("gives a map away, too, from its day on", async () => {
     const [laptop, { at }] = [patrick!.first, await aMap(patrick!.first)];
