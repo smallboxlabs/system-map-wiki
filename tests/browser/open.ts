@@ -30,7 +30,7 @@ const MAY_BE_ASKED = ["127.0.0.1", new URL(ISSUER).hostname];
 /** A test fails when a page that it watches complains about anything, or asks somebody else. */
 export async function watching({}, use: (watched: (page: Page) => void) => Promise<void>) {
   const complaints: string[] = [];
-  const fine = /status of (?:400|401|403|404|409|410|412|422)|is not cross-origin isolated/; // a no that the page shows, and what Safari says about every page that keeps to itself
+  const fine = /status of (?:400|401|403|404|409|410|412|422|502)|is not cross-origin isolated/; // a no that the page shows, and what Safari says about every page that keeps to itself
   await use((page) => {
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && !fine.test(m.text()) && complaints.push(m.text()));
     page.on("pageerror", (e) => complaints.push(e.message));

@@ -102,7 +102,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
 
   /** They leave this page for the login, and come back to where they are now. */
   async function goes({ withAnother }: { withAnother: boolean }): Promise<object | No> {
-    const browser = newKey();
+    const browser = isOnTheList ? undefined : newKey(); // at a place on the list it counts everywhere, and needs nothing of this
     try {
       const way = await wayToSignIn({ ...opens, browser }, { withAnother });
       if (way && !keepOnTheWay({ to: window.location.href, asked: { its: way.keeps, address, browser } })) return { cannot: KEEPS_NOTHING };
@@ -119,13 +119,13 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     if (!said) return "";
     try {
       await signIn({ ...opens, browser: said.browser }, said.token);
-      keepBrowser(address, said.browser);
+      if (said.browser) keepBrowser(address, said.browser);
       return "";
     } catch (e) {
       return whyIn(e);
     }
   }
-  /** In another window of this browser somebody can have signed in since. At a place on the list it counts everywhere, and needs nothing of this. */
+  /** In another window of this browser somebody can have signed in since. */
   function asThisBrowser() {
     const browser = isOnTheList ? undefined : browserHere(address);
     if (browser === opens.browser) return;

@@ -25,12 +25,12 @@ const challengeOf = async (verifier: string) => inBase64(await sha256(utf8(verif
 export async function wayToSignIn(link: Link, { withAnother }: { withAnother: boolean }): Promise<{ to: string; keeps: OnTheWay } | null> {
   const its = await whereToSignIn(placeOf(link), (await shownBy(link)).proof);
   if (!its) return null;
-  const { issuer, authorize, token, client, scope, type, mode, nonce } = its;
+  const { issuer, authorize, token, client, scope, type, mode, another, nonce } = its;
   const [state, verifier, back, to] = [byChance(KEY), byChance(OWN), comesBackTo(link.hub, issuer), new URL(authorize)];
   const asks = {
     client_id: client, redirect_uri: back, response_type: type, scope, state, nonce,
     ...(type === "code" && { code_challenge: await challengeOf(verifier), code_challenge_method: "S256", ...(mode === "fragment" && { response_mode: mode }) }),
-    ...(withAnother && { prompt: "select_account" }),
+    ...(withAnother && { prompt: another }),
   };
   for (const [name, value] of Object.entries(asks)) to.searchParams.set(name, value);
   return { to: to.href, keeps: { state, verifier, token, client, issuer, back } };

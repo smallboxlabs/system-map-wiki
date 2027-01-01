@@ -19,6 +19,8 @@ export function aLogin({ issuer = ISSUER, pages = [] as string[] } = {}) {
     /** Everything that came, in the order in which it came. */
     heard: [] as { method: string; url: URL; body: string }[],
     isSilent: false, mode: "fragment" as "fragment" | "query",
+    /** With which word it lets somebody sign in with another account. Some know only "login". */
+    another: "select_account",
     /** What the hub says of it to whoever wants to sign in there. */
     where: { authorize: `${issuer}/authorize`, token: `${issuer}/token` },
     /** A token that says this of somebody. */

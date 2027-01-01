@@ -20,8 +20,6 @@ type Memory = () => Storage;
 const always: Memory = () => localStorage;
 /** Until this window is closed. */
 const here: Memory = () => sessionStorage;
-/** As long as "always", and also where nothing else is remembered. */
-const stays: Memory = () => localStorage;
 const says = (from: Memory) => !isOff || from !== always;
 
 function get(what: string, from = always): unknown {
@@ -93,10 +91,11 @@ export const keepWindow = ({ address, secret }: Link, window: string): void => k
 
 /**
  * With a link a sign-in counts for the browser in which somebody has done it, and this is what that one shows. It is made by chance for this one sign-in, so
- * nobody can tell from it who comes to two maps. Every window of this browser shows it, and where a browser keeps nothing for long, only this one.
+ * nobody can tell from it who comes to two maps. Every window of this browser shows it, and where a browser keeps nothing for long, only this one. It is asked
+ * for, and kept, before anybody knows whether the link is only to read.
  */
-export const browserHere = (address: string): string | undefined => [get(at("this browser", address), stays), get(at("this browser", address), here)].find(isKey);
-export const keepBrowser = (address: string, secret: string): void => [stays, here].forEach((to) => keep(at("this browser", address), secret, to));
+export const browserHere = (address: string): string | undefined => [always, here].map((from) => get(at("this browser", address), from)).find(isKey);
+export const keepBrowser = (address: string, secret: string): void => [always, here].forEach((to) => keep(at("this browser", address), secret, to));
 
 /** It is good once, and then it is gone. */
 function take(what: string): unknown {
@@ -112,23 +111,23 @@ function take(what: string): unknown {
 /** Then nobody can come back from the login. */
 export const KEEPS_NOTHING = "This browser keeps nothing for this page, so nobody can sign in here. In another one it goes.";
 /**
- * Somebody is at the login. "to" is where they come back to: the address of the map, with everything in it. "asked" is with what the answer is checked, and what
- * this browser shows at that map from then on.
+ * Somebody is at the login. "to" is where they come back to: the address of the map, with everything in it. "asked" is with what the answer is checked, and with a
+ * link also what this browser shows at that map from then on.
  */
-type WhileAway = { to: string; asked: { its: OnTheWay; address: string; browser: string } | null };
+type WhileAway = { to: string; asked: { its: OnTheWay; address: string; browser: string | undefined } | null };
 const AWAY = "system-map-wiki: at the login of a company";
 /** False: this browser keeps nothing. */
 export const keepOnTheWay = (its: WhileAway): boolean => (keep(AWAY, its, here), get(AWAY, here) !== null);
 /** What was asked is good once. The way back stays, for whoever comes by here again with the button of their browser. */
 export function takeOnTheWay(): WhileAway | null {
   const its = get(AWAY, here) as WhileAway | null;
-  if (!its?.to.startsWith(`${window.location.origin}/`)) return null;
+  if (!its) return null;
   keep(AWAY, { to: its.to, asked: null } satisfies WhileAway, here);
   return its;
 }
 
 /** What the login has said, on its way to the page of the map. */
-type Answer = { token: string; browser: string };
+type Answer = { token: string; browser?: string | undefined };
 const ANSWER = "what a login has said";
 export const keepAnswer = (address: string, its: Answer): boolean => (keep(at(ANSWER, address), its, here), get(at(ANSWER, address), here) !== null);
 export const takeAnswer = (address: string): Answer | null => take(at(ANSWER, address)) as Answer | null;

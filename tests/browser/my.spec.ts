@@ -3,6 +3,7 @@
 
 import { type Browser, devices, type Page } from "@playwright/test";
 import { codeToScan, readKey, whatIsMine } from "../../src/links/index.ts";
+import { aLogin, CLIENT } from "../a-company-login.ts";
 import { inDays } from "../days.ts";
 import { office, WITH_ITS_OWN } from "../inside.ts";
 import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
@@ -223,6 +224,28 @@ test("whoever looks inside a box from one of their own maps gets in with their o
   await expect(phone.getByRole("alert").filter({ hasText: "It doesn't open from here any more." })).toBeInViewport();
   await press(phone, "Open it from my maps");
   await expect(phone).toHaveTitle(NAME);
+  await phone.context().close();
+});
+
+test("somebody else's map asks for the login of their company from now on, and their phone says where, on a phone [system-map: parts/browser]", async ({ page, browser, hub, watched, aComputer, sends }) => {
+  const [anna, marta] = [aComputer(), aComputer()];
+  const short = await sends(anna);
+  const invitation = /http\S+#\S+/.exec((await anna.types(["people", short, "--invite", "Marta"]).ends).said)![0];
+  expect((await marta.types(["open", "--yes"], { pastes: invitation }).ends).status).toBe(0);
+  await anna.types(["people", short]).ends;
+  const { ends, link } = await showsACode(page, marta);
+  const phone = await aPhone(browser, watched);
+  await connects(page, phone, link);
+  const one = phone.getByRole("listitem").filter({ hasText: NAME });
+  await expect(one).toBeVisible(GOES_BY);
+  await expect(one).not.toContainText("Sign in");
+  const company = aLogin();
+  hub.logins.set(company.issuer, company);
+  expect((await anna.types(["people", short, "--company-login", company.issuer, "--client", CLIENT, "--yes"]).ends).status).toBe(0);
+  await expect(one).toContainText("Sign in at login.example.com", GOES_BY);
+  await seesNothingWrong(phone, "a map that asks for a login");
+  await page.close();
+  await ends;
   await phone.context().close();
 });
 

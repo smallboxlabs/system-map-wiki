@@ -187,7 +187,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (who.kind === "link" && !browser) return no(400, "With a link, this counts for one browser. So it has to show something that it has made for this map.");
     if (!login || login.isSilent) return no(502, `${signInAt(its)} doesn't say right now how somebody signs in there.`);
     const nonce = sha256(JSON.stringify([at, who.belongs, browser, its]));
-    if (method === "GET") return yes({ signIn: signInAt(its), issuer: its.issuer, ...login.where, client: its.client, scope: its.scope, type: its.type, mode: its.type === "id_token" ? "fragment" : login.mode, nonce });
+    if (method === "GET") return yes({ signIn: signInAt(its), issuer: its.issuer, ...login.where, client: its.client, scope: its.scope, type: its.type, mode: its.type === "id_token" ? "fragment" : login.mode, another: login.another, nonce });
     const said = login.said.get((JSON.parse(body.toString()) as { token: string }).token);
     if (said?.iss !== its.issuer || said.aud !== CLIENT || its.client !== CLIENT || said.nonce !== nonce) return no(403, "This isn't what the login of this map has said. Sign in once more.");
     const not = Object.entries(its.only).find(([claim, value]) => String(said[claim]) !== value);

@@ -118,8 +118,11 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     await expect(page.getByRole("button")).toHaveCount(0);
   });
 
-  test("when the twelve hours are over, the map stays, and what they have typed is there again after they have signed in, on a phone", async ({ page, hub, sendsIt }) => {
+  test("when the twelve hours are over, the map stays, and what they have typed is there again after they have signed in, on a phone", async ({ page, hub, company, sendsIt }) => {
     const { toAsk } = await sendsIt();
+    const asked: string[] = []; // whether they really want to leave, because something that they have typed would be gone
+    page.on("dialog", (dialog) => void (asked.push(dialog.type()), dialog.accept()));
+    const isHeldBack = () => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
     await page.goto(`${toAsk}/parts/desk`);
     await signsIn(page, "Maria");
     await theField(page).fill(WORDS, within(15));
@@ -133,26 +136,50 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     await seesNothingWrong(page, "the hours are over", ["skip-link"]);
     await fits(page);
 
+    company.isSilent = true;
+    await press(page, SIGN_IN);
+    await expect(over.locator(".cannot")).toContainText(`${WHERE} doesn't say right now how somebody signs in there.`);
+    expect(await isHeldBack()).toBe(true); // they are still here
+    company.isSilent = false;
     await signsIn(page, "Maria");
     await expect(theField(page)).toHaveValue(WORDS, within(15));
+    expect(asked).toEqual([]);
     await expect(over).toHaveCount(0);
     await press(page, "Ask");
     await expect(theQuestion(page, WORDS)).toContainText("Maria");
   });
 
-  test("whoever signs in again in another window goes on in this one, too", async ({ page, context, hub, sendsIt }) => {
+  test("whoever signs in in another window goes on in this one, too: before the map was open here, and when the twelve hours are over", async ({ page, context, hub, sendsIt }) => {
     const { toAsk } = await sendsIt();
-    await page.goto(toAsk);
+    const other = await context.newPage();
+    for (const one of [page, other]) {
+      await one.goto(toAsk);
+      await expect(title(one)).toHaveText(FIRST);
+    }
+    for (const round of ["the first time", "the next day"]) {
+      await signsIn(other, "Maria");
+      await expect(other, round).toHaveTitle(NAME, within(15));
+      await comesBack(page);
+      await expect(page, round).toHaveTitle(NAME, within(15));
+      await expect(page.getByRole("button", { name: SIGN_IN })).toHaveCount(0, within(15));
+      hub.later(12);
+      for (const one of [page, other]) await expect(one.getByRole("button", { name: SIGN_IN })).toBeVisible(within(15));
+    }
+  });
+
+  test("in a browser that keeps nothing for long it counts for this window, and in one that keeps nothing they hear that before they go, on a phone", async ({ page, company, sendsIt }) => {
+    const { toRead } = await sendsIt();
+    const keepsNothing = (where: string) => page.addInitScript((its) => Object.defineProperty(window, its, { get: () => { throw new DOMException("No", "SecurityError"); } }), where);
+    await keepsNothing("localStorage");
+    await page.goto(toRead);
     await signsIn(page, "Maria");
     await expect(page).toHaveTitle(NAME, within(15));
-    hub.later(12);
-    await expect(page.getByRole("button", { name: SIGN_IN })).toBeVisible(within(15));
-    const other = await context.newPage();
-    await other.goto(toAsk);
-    await signsIn(other, "Maria");
-    await expect(other).toHaveTitle(NAME, within(15));
-    await comesBack(page);
-    await expect(page.getByRole("button", { name: SIGN_IN })).toHaveCount(0, within(15));
+    await keepsNothing("sessionStorage");
+    await page.reload();
+    company.heard.length = 0;
+    await press(page, SIGN_IN);
+    await expect(page.getByRole("alert")).toHaveText("This browser keeps nothing for this page, so nobody can sign in here. In another one it goes.");
+    expect(company.heard).toEqual([]);
   });
 
   test("a box leads to a map that asks for a login, and they sign in there, and come back to the first one", async ({ page, hub, mine, send, company }) => {
@@ -193,11 +220,25 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     await expect(page.getByRole("article")).toContainText("You ask and answer here as Marta, and nobody else can use that name.");
     expect((await marta.types(["questions", "--of", short]).ends).status).toBe(0);
 
+    await page.evaluate(([at, its]) => localStorage.setItem(`system-map-wiki: this browser at ${at}`, JSON.stringify(its)), [new URL(page.url()).pathname.slice(1), newKey()]); // they have also signed in here with a link
     hub.later(12); // the next day, in the same window
     await page.reload();
     await signsIn(page, "Ben"); // somebody else of the same company sits there
     await expect(page.getByRole("alert")).toContainText("Somebody else has signed in for this place on the list before, so it belongs to them.", within(15));
     await expect(page.getByRole("button", { name: ANOTHER })).toBeVisible();
+    expect(hub.heard.filter(({ headers }) => headers["hub-browser"])).toEqual([]); // it counts for their place, and no browser has to say which one it is
+  });
+
+  computers("whoever owns the map doesn't sign in, and when their window is over, they read that, and nothing of a login", async ({ page, hub, aComputer, sends }) => {
+    const [anna, { issuer, client }] = [aComputer(), asksFor(hub, aLogin())];
+    const short = await sends(anna);
+    expect((await anna.types(["people", short, "--company-login", issuer, "--client", client, "--yes"]).ends).status).toBe(0);
+    await anna.types(["links", short, "--open"], { page }).ends;
+    await expect(page).toHaveTitle(NAME, within(15));
+    for (const { ways } of hub.there.values()) for (const one of ways) if (one.kind === "window") one.until = 1; // a week later
+    await page.reload();
+    await expect(page.locator("main")).toContainText("In this window the map doesn't open any more. It was good for a week, or until something changed about your place at this map. Open it from your own list again.", within(15));
+    await expect(page.getByRole("button", { name: SIGN_IN })).toHaveCount(0);
   });
 
   computers("whoever has only a browser sees among their maps which one asks for a login, and signs in there, on a phone", async ({ page, context, hub }) => {

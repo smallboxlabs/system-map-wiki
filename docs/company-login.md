@@ -48,7 +48,7 @@ npx system-map-wiki people 6Tn4GkB --company-login https://login.microsoftonline
 ## Keycloak
 
 1. In your realm, open **Clients**, then **Create client**. The type is **OpenID Connect**, and as the **Client ID** type `system-map-wiki`.
-2. Under **Capability config**, **Client authentication** is off, and **Standard flow** is on. It needs nothing else there.
+2. Under **Capability config**, **Client authentication** is off, and **Standard flow** is on. You can switch on **Require PKCE**, too, because our page always uses it. It needs nothing else there.
 3. Under **Valid redirect URIs**, type `https://systemmapwiki.me/login/keycloak.example.com/realms/your-realm`, with the address of your own server and your realm.
 4. Under **Web origins**, type `https://systemmapwiki.me`. Without it, Keycloak gives a page in a browser no answer.
 
@@ -57,6 +57,12 @@ Whoever owns the map types:
 ```
 npx system-map-wiki people 6Tn4GkB --company-login https://keycloak.example.com/realms/your-realm --client system-map-wiki
 ```
+
+**When only some people of your realm should get in,** let Keycloak say in which groups somebody is:
+
+1. In the client, open **Client scopes**, then `system-map-wiki-dedicated`, then **Configure a new mapper**, and choose **Group Membership**.
+2. Type `groups` as the **Name** and as the **Token Claim Name**, switch off **Full group path**, and click on **Save**.
+3. Behind the line above, type `--only groups=<name of the group>`.
 
 ## Google Workspace
 
@@ -97,10 +103,11 @@ npx system-map-wiki people 6Tn4GkB --no-company-login
 
 | What somebody reads | What to do |
 |---|---|
-| The login says that the address doesn't match. At Entra this is `AADSTS50011` | The address to which people come back isn't there, or not letter by letter. The line with `--company-login` shows it before you say yes |
-| "… knows you, and it gives this page no answer." | At the login, our page isn't one that runs in a browser. At Entra the address has to stand under **Single-page application**. At Keycloak, look at **Web origins**, and whether **Client authentication** is off |
+| The login says that the address doesn't match. At Entra this is `AADSTS50011`, and at Keycloak "Invalid parameter: redirect_uri" | The address to which people come back isn't there, or not letter by letter. The line with `--company-login` shows it before you say yes |
+| "… knows you, and it gives this page no answer." | At the login, our page isn't one that runs in a browser. At Entra the address has to stand under **Single-page application**. At Keycloak, look at **Web origins** |
+| "… says: Invalid client or Invalid client credentials" | That is Keycloak, and **Client authentication** has to be off |
 | "This login calls itself …, and not …" | Type its address as it calls itself. At Entra, it has the number of your directory in it and ends with `/v2.0` |
-| "This map is only for people of whom the login says …" | The login doesn't say that about them, or it doesn't send it along. What `--only` asks for has to stand in the ID token |
+| "This map is only for people of whom the login says …" | The login doesn't say that about them, or it doesn't send it along. What `--only` asks for has to stand in the ID token. With the button below it they can use another account. Keycloak then shows the name from before, and two arrows beside it lead to another one |
 | "Somebody else has signed in for this place on the list before …" | They have another account than the last time, or it isn't their place. Whoever looks after the list invites them to it once more: `npx system-map-wiki people 6Tn4GkB --again "Marta"` |
 
 ## What changes for people

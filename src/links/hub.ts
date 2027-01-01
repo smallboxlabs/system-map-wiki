@@ -340,7 +340,7 @@ export async function sayThatTheyTakeIt(place: Place, proof: string): Promise<vo
 /* ---------- the login of a company ---------- */
 
 /** What somebody needs who goes to sign in. "nonce" is good for an hour or two, and only for whoever shows this proof. */
-export type WhereToSignIn = { signIn: string; issuer: string; authorize: string; token: string; client: string; scope: string; type: Login["type"]; mode: "fragment" | "query"; nonce: string };
+export type WhereToSignIn = { signIn: string; issuer: string; authorize: string; token: string; client: string; scope: string; type: Login["type"]; mode: "fragment" | "query"; another: "select_account" | "login"; nonce: string };
 const WORDS = ["signIn", "issuer", "authorize", "token", "client", "scope", "nonce"];
 
 /** Null: nobody comes in with this any more, or the map asks for no login by now. */
@@ -350,7 +350,10 @@ export async function whereToSignIn(place: Place, proof: string): Promise<WhereT
   if (!answer.ok) throw await whyNot(answer, place);
   const its = await jsonIn(answer, 10_000);
   if (!WORDS.every((word) => typeof its[word] === "string") || ![its["authorize"], its["token"]].every((one) => URL.canParse(one as string) && /^https?:$/.test(new URL(one as string).protocol))) throw new Error(SOMETHING_ELSE(answer.status));
-  return { ...(its as Omit<WhereToSignIn, "type" | "mode">), type: its["type"] === "id_token" ? "id_token" : "code", mode: its["mode"] === "query" ? "query" : "fragment" };
+  return {
+    ...(its as Omit<WhereToSignIn, "type" | "mode" | "another">), type: its["type"] === "id_token" ? "id_token" : "code", mode: its["mode"] === "query" ? "query" : "fragment",
+    another: its["another"] === "login" ? "login" : "select_account",
+  };
 }
 
 /** Gives the hub what the login has said about somebody. It checks that, and throws it away. */

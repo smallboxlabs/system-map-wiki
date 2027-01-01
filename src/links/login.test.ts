@@ -272,6 +272,14 @@ describe("the way to a login and back [system-map: parts/links, arrows/what-stan
     expect(await whatItSaid(back, way.keeps)).toEqual({ token: expect.any(String) });
   });
 
+  test("a login that can't show all accounts is asked to let them sign in once more, and no other word of a hub goes there", async () => {
+    for (const [says, asked] of [["login", "login"], ["create", "select_account"]] as const) {
+      company.another = says;
+      const { way } = await goes(link, "Maria", true);
+      expect(new URL(way.to).searchParams.get("prompt")).toBe(asked);
+    }
+  });
+
   test("a login that answers at once is asked for that, and what it has to say about somebody, it has to say", async () => {
     await askFor({ ...login, type: "id_token", scope: "openid email", only: { hd: "example.com" } });
     company.people.set("Maria", { sub: "maria-7f3a", hd: "example.com" });
