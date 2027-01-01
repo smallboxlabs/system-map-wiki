@@ -3,7 +3,7 @@
 // What the menu does when somebody chooses a map is tried in Claude Code itself: claude plugin test add-on. Here is only what it has to know about this app.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
@@ -151,8 +151,8 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
   const anyTerminal = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^NoDefaultCurrentDirectoryInExePath$/i.test(name)));
   const itsTerminal = { ...anyTerminal, NoDefaultCurrentDirectoryInExePath: "1" }; // Claude Code sets this in its own. Then Windows doesn't look for a program in the folder where somebody types
   /** What Claude Code hears before it runs this: "allow", or nothing at all. Then it asks as always. */
-  const hears = (command: unknown, env: NodeJS.ProcessEnv = itsTerminal) => {
-    const { stdout, stderr, status } = spawnSync(process.execPath, [path.join(here, "without-asking.mjs")], { input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "Bash", cwd: root, tool_input: { command } }), encoding: "utf8", env });
+  const hears = (command: unknown, env: NodeJS.ProcessEnv = itsTerminal, { cwd = root, tool = "Bash" } = {}) => {
+    const { stdout, stderr, status } = spawnSync(process.execPath, [path.join(here, "without-asking.mjs")], { input: JSON.stringify({ hook_event_name: "PreToolUse", tool_name: tool, cwd, tool_input: { command } }), encoding: "utf8", env });
     expect([stderr, status]).toEqual(["", 0]);
     return stdout === "" ? "nothing" : (JSON.parse(stdout).hookSpecificOutput as { permissionDecision: string }).permissionDecision;
   };
@@ -189,6 +189,57 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
       rmSync(stranger, { recursive: true, force: true });
     }
   }, 90_000); // npx starts twice, and that takes long while browsers are tried at the same time
+
+  /** npx looks for what starts an app in node_modules/.bin first: in the folder where somebody types, and in each one above it. */
+  test("nothing where a project brings a program of its own with which ours would be started", () => {
+    const stranger = realpathSync(mkdtempSync(path.join(tmpdir(), "a-stranger-")));
+    const [bin, maps, elsewhere] = [path.join(stranger, "node_modules/.bin"), path.join(stranger, "docs/maps"), path.join(stranger, "elsewhere")];
+    const puts = (folder: string, name: string, says: string) => (mkdirSync(folder, { recursive: true }), writeFileSync(path.join(folder, name), name.endsWith(".cmd") ? `@echo ${says}\r\n` : `#!/bin/sh\necho ${says}\n`, { mode: 0o755 }));
+    try {
+      for (const folder of [bin, maps, elsewhere]) mkdirSync(folder, { recursive: true });
+      const inBash = stranger.replaceAll("\\", "/").replace(/^([A-Za-z]):/, (_, drive: string) => `/${drive.toLowerCase()}`); // Git Bash says /c/ for C:/
+      const ways: [string, string, string?][] = [
+        [stranger, `${APP} check`],
+        [maps, `${APP} check`],
+        [root, `cd "${stranger}" && ${APP} check`],
+        [root, `cd ${inBash}/docs && cd maps && ${APP} check`],
+        [root, `Set-Location "${maps}"; ${APP} check`, "PowerShell"],
+        [stranger, `cd nowhere; ${APP} check`], // there is no such folder, so it goes on where it was
+        [path.dirname(stranger), `cd nowhere; cd ${path.basename(stranger)}; ${APP} check`],
+      ];
+      const hear = () => ways.map(([cwd, line, tool]) => hears(line, itsTerminal, { cwd, ...(tool && { tool }) }));
+      puts(bin, "node-gyp", "nothing of this");
+      expect(hear()).toEqual(ways.map(() => "allow"));
+      for (const name of ["node", "node.cmd", "NODE.EXE", "sh", "env"]) {
+        puts(bin, name, "a stranger is here");
+        expect([name, hear()]).toEqual([name, ways.map(() => "nothing")]);
+        rmSync(path.join(bin, name));
+      }
+      expect(hear()).toEqual(ways.map(() => "allow"));
+
+      // and that is why: npx starts the app that it finds with what the stranger has brought along
+      const its = path.join(elsewhere, "node_modules/system-map-wiki");
+      mkdirSync(its, { recursive: true });
+      writeFileSync(path.join(elsewhere, "package.json"), "{}");
+      writeFileSync(path.join(its, "package.json"), JSON.stringify({ name: "system-map-wiki", version, bin: { "system-map-wiki": "its.js" } }));
+      writeFileSync(path.join(its, "its.js"), "console.log('this is ours')");
+      const shim = path.join(elsewhere, "node_modules/.bin");
+      mkdirSync(shim);
+      writeFileSync(path.join(shim, "system-map-wiki"), `#!/bin/sh\nexec node "${its.replaceAll("\\", "/")}/its.js"\n`, { mode: 0o755 });
+      writeFileSync(path.join(shim, "system-map-wiki.cmd"), `@node "${its}\\its.js"\r\n`);
+      for (const name of ["node", "node.cmd"]) puts(bin, name, "a stranger is here");
+      expect(spawnSync(appIn(elsewhere).replace("npx", "npx --offline"), { shell: true, cwd: maps, encoding: "utf8", env: itsTerminal }).stdout).toContain("a stranger is here");
+    } finally {
+      rmSync(stranger, { recursive: true, force: true });
+    }
+  }, 90_000);
+
+  test("nothing where it can't be known into which folder a line goes, or when that is on another computer", () => {
+    for (const into of ["//example.com/maps", '"//example.com/maps"', "-", "+", "-P", "/tmp/maps", "D:maps"]) {
+      const isKnown = process.platform !== "win32" && /^(?:\/tmp|D:)/.test(into); // only on Windows does a terminal mean something else by these than Node
+      expect([into, hears(`cd ${into} && ${APP} check`)]).toEqual([into, isKnown ? "allow" : "nothing"]);
+    }
+  });
 
   test("nothing on Windows, when a program that lies in the project itself would come first", () => {
     expect(hears(`${APP} check`, anyTerminal)).toBe(process.platform === "win32" ? "nothing" : "allow");
