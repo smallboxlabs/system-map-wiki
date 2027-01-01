@@ -1211,6 +1211,18 @@ describe("when something is wrong", () => {
     expect(mapsIn(await lines(ui))).toEqual(["  1.  The bakery   It isn't there now   \u25b8"]);
   });
 
+  test("a map that asks for the login of a company says so, and opens in their browser, where they can sign in", async ($, on) => {
+    const world = computer(on);
+    world.maps = [{ ...MILL, can: ["read"], wrong: "It asks for the login of a company. Open it in your browser, and sign in at login.example.com there. That counts for twelve hours: npx system-map-wiki links 5mKhQzT --open" }];
+    await $.session.start(START);
+    const ui = await $.ui.mount(FULL);
+    await typeAndWait($, ui);
+    expect(mapsIn(await lines(ui)).map(withoutIt)).toEqual(["  1.  The mill   It asks for the login of a company"]);
+    await ui.press({ key: "5mKhQzT" });
+    await until(() => world.ran.at(-1)!.argv.at(-1) === "--open");
+    expect(world.ran.at(-1)!.argv.slice(-3)).toEqual(["links", "5mKhQzT", "--open"]);
+  });
+
   test("when a map doesn't open, the window stays and says why, without what npm says around it", async ($, on) => {
     const world = computer(on);
     await $.session.start(START);

@@ -92,13 +92,14 @@ describe("a window for whoever sits at this computer [system-map: arrows/open-th
   });
 
   test("finishes what it is doing when somebody closes the page in the middle of it", async () => {
-    let done = false;
-    const its = await opens({ slow: () => new Promise((ends) => setTimeout(() => ((done = true), ends({})), 900)) }, { grace: 30 });
+    let isDone: ((its: object) => void) | undefined;
+    const its = await opens({ slow: () => new Promise((ends) => (isDone = ends)) }, { grace: 30 });
     const leaves = await isHere(its);
     void asks(its, "slow").catch(() => {});
-    await new Promise((later) => setTimeout(later, 60));
+    await expect.poll(() => isDone).toBeDefined();
     leaves();
-    expect([await isOver(its, 700), done]).toEqual([false, false]);
-    expect([await isOver(its, 1500), done]).toEqual([true, true]);
+    expect(await isOver(its, 700)).toBe(false);
+    isDone!({});
+    expect(await isOver(its, 5000)).toBe(true);
   });
 });
