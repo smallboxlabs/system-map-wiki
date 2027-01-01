@@ -92,14 +92,14 @@ const AGAIN = "This map has changed again and again on another computer. Try it 
 
 /**
  * How the map stands in the hub, after everything is done that is due: its first list, a new key, or what this computer remembers, when the hub shows something
- * older. "without" is a way in that has ended right now. Then the map gets a new key, whatever the hub says, and so it does with "isDue". Whoever doesn't look
- * after the list can do nothing of that, and sees their part of it. Null: nothing stands there, or this hub knows no lists. When the map asks for a login, and
- * they haven't signed in there, this ends with "AsksForLogin".
+ * older. "without" is a way in that has ended right now. Then the map gets a new key, whatever the hub says. Whoever doesn't look after the list can do nothing
+ * of that, and sees their part of it. Null: nothing stands there, or this hub knows no lists. When the map asks for a login, and they haven't signed in there,
+ * this ends with "AsksForLogin".
  */
-export async function inOrder(at: At, memory: Memory, { without = "", isDue = without !== "" }: { without?: string; isDue?: boolean } = {}): Promise<State | null> {
+export async function inOrder(at: At, memory: Memory, { without = "" } = {}): Promise<State | null> {
   const { address, place, own } = at;
   const news = new Map<string, News>();
-  let [needsOne, isBack] = [isDue, false];
+  let [needsOne, isBack] = [without !== "", false];
   for (let round = 0; round < MOST_TRIES; round++) {
     const [there, copy] = [await whoGetsIn(place, own.proof), await copyAt(memory, at)];
     if (!there) return null;

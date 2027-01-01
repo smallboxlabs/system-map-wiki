@@ -493,12 +493,12 @@ async function boxSeen(at: (nth: number) => Promise<At>, last: number, { way, lo
   return null;
 }
 
-/** They come with the new key now. When they look after the list, the map gets one, too, whatever the hub says. Otherwise the next one who does gives it that. */
+/** They come with the new key now. When they look after the list, the map gets one, too: their card still has the key from before, so it is due, whatever the hub says. Otherwise the next one who does gives it that. */
 async function done(at: (nth: number) => Promise<At>, last: number, memory: Memory, day: string): Promise<AtOne> {
   const [to, before, news] = [await at(last), await takesAlong(at, last, memory, day), [] as News[]];
   let [state, but]: [State | null, string | null] = [null, null];
   try {
-    state = await inOrder({ ...to, hears: (its) => void news.push(...its) }, memory, { isDue: true });
+    state = await inOrder({ ...to, hears: (its) => void news.push(...its) }, memory);
   } catch (e) {
     if (!(e instanceof Silent || e instanceof AsksForLogin)) but = whyIn(e); // when it has only broken off, the next look does it
   }
