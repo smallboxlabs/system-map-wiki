@@ -262,6 +262,23 @@ describe("a spare key that may lie on the lost computer, too [system-map: parts/
     expect((await locksOut(fresh!, now)).maps).toMatchObject([{ is: "moved" }]);
   });
 
+  test("whoever has found it can be faster at a map that couldn't be reached in that moment. Then somebody reads which one it is, and all others are theirs", async () => {
+    const { spare, first: laptop } = await somebody({ isOnPaper: false });
+    const [{ at: kitchen }, { at: desk }] = [await aMap(laptop, "The kitchen"), await aMap(laptop, "The desk")];
+    const goesOn = hub.break("before", Infinity, (_, to) => to.startsWith(`/api/maps/${kitchen}`));
+    const { left, maps, to, now } = await locksOut(spare, null);
+    expect(maps.map(({ name, is }) => [name, is])).toEqual([["The kitchen", "not yet"], ["The desk", "moved"]]);
+    goesOn();
+
+    const finder = await somebody(); // with a program of their own, because ours says that this spare key is over
+    const theirs = await getReady(asNext(laptop.keys, finder.first.keys), spare, { hub: here(), memory: laptop.memory });
+    await goOn(theirs, finder.first.keys, { hub: here(), memory: laptop.memory, day: DAY });
+    expect([await stillOpens(finder.first, kitchen), await stillOpens(finder.first, desk)]).toEqual([true, false]);
+
+    expect(await goOn(left!, to, { hub: here(), memory: now.memory, day: DAY })).toEqual({ left: null, maps: [{ address: kitchen, name: "The kitchen", is: "no way in" }] });
+    expect((await now.mine.all()).map(({ name }) => name)).toEqual(["The desk"]);
+  });
+
   test("stays the same one when it has gone from there: they have written it down, and said so", async () => {
     const { spare, first: laptop } = await somebody({ isOnPaper: false });
     await aMap(laptop);
