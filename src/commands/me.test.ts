@@ -12,6 +12,7 @@ import { aNewBrowser, changedKey, firstKey, forgetIts, isStillThere, type Link, 
 import { takeAway } from "../links/hub.ts";
 import { listName, theirs } from "../links/keys.ts";
 import type { HowItWent, You } from "../server/index.ts";
+import { howItWent } from "./news.ts";
 
 const NAME = "An example: booking a meeting room";
 const KEY = ".system-map-wiki-key.json";
@@ -297,22 +298,30 @@ describe("somebody has lost a computer [system-map: parts/commands, arrows/where
     await works(nowhere(), ["links"], patrick); // and it is said once
   });
 
-  test("a second one is lost while a map still can't be reached. The next command leads that map from the first key to the last, and both are out", async () => {
-    const [, two] = [await sends(patrick), await sends(patrick)];
-    const spare = await writesItDown(patrick);
-    const laptop = sameOn("the first that is lost", patrick);
-    const heal = hub.break("before", Infinity, (_, to) => to.startsWith(`/api/maps/${two.address}`));
-    await inTheWindow(patrick, (does) => does("lock-out", { spare }));
-    const office = sameOn("the second that is lost", patrick);
-    hub.listsAreOlder(31);
-    await inTheWindow(patrick, (does) => does("lock-out", { spare }));
-    const lies = JSON.parse(textAt(patrick)) as { nth: number; moving: { key: string; earlier: { key: string; signs: Record<string, string> }[] } };
-    expect([lies.nth, lies.moving.key, lies.moving.earlier.map(({ key, signs }) => [key, Object.keys(signs)])]).toEqual([3, keyAt(office).key, [[keyAt(laptop).key, [two.address]]]]);
-    heal();
-    const { says, complains: then } = await type(nowhere(), ["links"], patrick);
-    expect([says, then]).toEqual([expect.stringContaining("You have sent 2 maps"), `The computer that you have locked out doesn't get in any more at "${NAME}".`]);
-    expect(keyAt(patrick).moving).toBeUndefined();
-    for (const lost of [laptop, office]) expect(await complains(["links"], lost)).toContain(LOCKED_OUT);
+  for (const isOnPaper of [true, false]) { // and when it isn't, each time there is another spare key, which can't make the keys before it
+    test(`a second one is lost while a map still can't be reached, and the spare key ${isOnPaper ? "is on paper" : "still lies here"}. The next command leads that map from the first key to the last, and both are out`, async () => {
+      const [, two] = [await sends(patrick), await sends(patrick)];
+      const said = isOnPaper ? { spare: await writesItDown(patrick) } : {};
+      const laptop = sameOn("the first that is lost", patrick);
+      const heal = hub.break("before", Infinity, (_, to) => to.startsWith(`/api/maps/${two.address}`));
+      await inTheWindow(patrick, (does) => does("lock-out", said));
+      const office = sameOn("the second that is lost", patrick);
+      hub.listsAreOlder(31);
+      await inTheWindow(patrick, (does) => does("lock-out", said));
+      const lies = JSON.parse(textAt(patrick)) as { nth: number; moving: { key: string; earlier: { key: string; signs: Record<string, string> }[] } };
+      expect([lies.nth, lies.moving.key, lies.moving.earlier.map(({ key, signs }) => [key, Object.keys(signs)])]).toEqual([isOnPaper ? 3 : 1, keyAt(office).key, [[keyAt(laptop).key, [two.address]]]]);
+      heal();
+      const { says, complains: then } = await type(nowhere(), ["links"], patrick);
+      expect([says, then]).toEqual([expect.stringContaining("You have sent 2 maps"), `The computer that you have locked out doesn't get in any more at "${NAME}".`]);
+      expect(keyAt(patrick).moving).toBeUndefined();
+      for (const lost of [laptop, office]) expect(await complains(["links"], lost)).toContain(LOCKED_OUT);
+    });
+  }
+
+  test("whoever has found it has made a thousand links. They read the first ten, and how many more there are", () => {
+    const links = Array.from({ length: 1_000 }, (_, i) => `Link ${i + 1}`);
+    const { maps } = howItWent([{ address: "a".repeat(22), name: NAME, is: "moved", links, knows: links, people: [], news: [] }]);
+    expect([maps[0]!.says[0]!.says, maps[0]!.knows]).toEqual([expect.stringMatching(/"Link 9", "Link 10" and 990 more\. To see and end links:$/), 1_000]);
   });
 
   test("whoever has found it breaks what lies at their place, lets somebody in, and takes a map back. They read all of that, and the map stands there again as this computer has seen it last", async () => {
