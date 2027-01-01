@@ -34,3 +34,7 @@ test("it names only facts that there are, and both addresses", () => {
   expect(page).toContain(OPENS_AT);
   expect(page).toContain(HOW_TO_MAKE_ONE);
 });
+
+test("it has only plain letters, because whatever opens the address for an AI can take others for something else", () => {
+  expect([...page].filter((one) => one !== "\n" && (one < " " || one > "~"))).toEqual([]);
+});
