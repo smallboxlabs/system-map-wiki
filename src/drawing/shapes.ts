@@ -22,11 +22,9 @@ export function through({ from, to }: Line, r: Rect, near = 0): boolean {
   for (const i of [0, 1] as const) {
     const low = (i ? r.y : r.x) - near;
     const high = low + (i ? r.h : r.w) + 2 * near;
+    if ((from[i] <= low && to[i] <= low) || (from[i] >= high && to[i] >= high)) return false; // most lines are nowhere near
     const way = to[i] - from[i];
-    if (way === 0) {
-      if (from[i] <= low || from[i] >= high) return false;
-      continue;
-    }
+    if (way === 0) continue;
     const [a, b] = [(low - from[i]) / way, (high - from[i]) / way];
     start = Math.max(start, Math.min(a, b));
     end = Math.min(end, Math.max(a, b));

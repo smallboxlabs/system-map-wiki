@@ -186,8 +186,8 @@ describe("what comes from somebody else", () => {
     const { map, questions, wrong } = readSent({ map: newer, questions: { "why-1.json": "{}" } });
     expect([map.isNewer, map.arrows.length, questions]).toEqual([true, 1, []]);
     expect(wrong.map((w) => `${w.file}: ${w.says}`)).toEqual([
-      expect.stringMatching(/^arrows\/a-room\.md: "price:" is no fact of an arrow/), expect.stringMatching(/^arrows\/hidden\.md: This is no page of a map/),
-      expect.stringMatching(/^map\.json: This map is written in format 3/), expect.stringMatching(/^views\/at-night\.md: This is no page of a map/), "why-1.json: This question can't be read. Correct the file, or take it away.",
+      expect.stringMatching(/^system-map\/arrows\/a-room\.md: "price:" is no fact of an arrow/), expect.stringMatching(/^system-map\/arrows\/hidden\.md: This is no page of a map/),
+      expect.stringMatching(/^system-map\/map\.json: This map is written in format 3/), expect.stringMatching(/^system-map\/views\/at-night\.md: This is no page of a map/), ".system-map-wiki/why-1.json: This question can't be read. Correct the file, or take it away.",
     ]);
     expect(readSent({ map: tiny, questions: {} }).wrong).toEqual([]);
   });

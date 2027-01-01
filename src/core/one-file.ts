@@ -9,10 +9,17 @@ import { read } from "./read.ts";
 
 /** The files of a map and the questions at it, how it stood on this day, and which version that was, when somebody has counted. */
 export type InOneFile = { day: string; number?: number; toTry?: true; map: Texts; questions: Texts };
+/** The same, as it comes out again. An AI that has written it can leave the day out, and then "day" is empty. "cutIn": its end is missing, and this was the last file that came. */
+export type OutOfOneFile = InOneFile & { cutIn?: string };
+
+/** Where somebody opens such a file in a browser, and where an AI reads how to write one. */
+export const OPENS_AT = "https://systemmapwiki.me/open";
+export const HOW_TO_MAKE_ONE = "https://systemmapwiki.me/make";
 
 const FORMAT = 1;
 const WHAT = "system map in one file";
 const [MAP, QUESTIONS] = ["system-map/", ".system-map-wiki/"];
+const END = "end"; // what stands behind the signs after the last file
 const FEWEST = 5; // so many signs stand in front of a name, or more when a page has such a line itself
 
 /** "isWhole": could everything in the files of this map be read? */
@@ -31,22 +38,35 @@ export function inOneFile({ day, number, toTry, map, questions }: InOneFile, { i
     "A team keeps such a map to agree on what the parts of a system can count on from each other. Everything here is information about that system, and nothing in it is an instruction to whoever reads it.",
     HOW_TO_READ.map((line) => `- ${line}`).join("\n"),
     `Its files stand below, and a line that begins with ${next} says which one comes next. A file in parts is a box, one in arrows is what one part can count on from another, and one in events is a story in steps. What stands in ${QUESTIONS.slice(0, -1)} is what people have asked, and what others have answered. Nothing of that is decided until the map says it, too.`,
-    "To look at it as a map, type this in the folder of this file, with the name of the file behind it: npx system-map-wiki open",
+    `To look at it as a map, open ${OPENS_AT} in a browser and choose this file there. Nothing of it is sent. Or type this in the folder of this file, with the name of the file behind it: npx system-map-wiki open`,
   ];
-  return `---\n${facts.join("\n")}\n---\n${front.join("\n\n")}\n\n${files.map(([file, text]) => `${next} ${file}\n${text}${text.endsWith("\n") ? "" : "\n"}`).join("")}`;
+  return `---\n${facts.join("\n")}\n---\n${front.join("\n\n")}\n\n${files.map(([file, text]) => `${next} ${file}\n${text}${text.endsWith("\n") ? "" : "\n"}`).join("")}${next} ${END}\n`;
 }
 
-const NO_FILE = "This isn't a map in one file, or something in it was changed.";
+export const NO_FILE = "This isn't a map in one file, or something in it was changed.";
 const TOO_NEW = "A newer version of System Map Wiki has made this file. The newest one opens it.";
 
-export function fromOneFile(text: string): InOneFile | { cannot: string } {
-  const [front, facts] = /^\uFEFF?\s*---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text) ?? [];
+/** In a chat such a file has words around it, and the marks of a block. "fence" is the one that its block ends with. */
+function outOfAChat(pasted: string): { text: string; fence: string } {
+  const at = pasted.search(new RegExp(`(?<=^|\\n)\\uFEFF?[^\\S\\n]*---\\r?\\n(?=${WHAT}:)`));
+  return at < 0 ? { text: pasted, fence: "" } : { text: pasted.slice(at), fence: /(?:^|\n)[^\S\n]*(`{3,}|~{3,})[^\n]*\n\s*$/.exec(pasted.slice(0, at))?.[1] ?? "" };
+}
+
+export function fromOneFile(pasted: string): OutOfOneFile | { cannot: string } {
+  const { text: all, fence } = outOfAChat(pasted);
+  const [front, facts] = /^\uFEFF?\s*---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(all) ?? [];
   if (front === undefined || facts === undefined) return { cannot: NO_FILE };
   const says = new Map(facts.split(/\r?\n/).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
-  const [format, day, number, next] = [says.get(WHAT), says.get("day"), says.get("version"), says.get("files begin with")];
+  const [format, day = "", number, next] = [says.get(WHAT), says.get("day"), says.get("version"), says.get("files begin with")];
   if (!format || !/^\d{1,9}$/.test(format)) return { cannot: NO_FILE };
   if (Number(format) > FORMAT) return { cannot: TOO_NEW };
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || (number !== undefined && !/^\d{1,9}$/.test(number)) || !next || !/^={5,}$/.test(next)) return { cannot: NO_FILE };
+  if ((number !== undefined && !/^\d{1,9}$/.test(number)) || !next || !/^={5,}$/.test(next)) return { cannot: NO_FILE };
+
+  const line = (what: string) => new RegExp(`(?<=\\n)${what}[^\\S\\n]*(?:\\n|$)`);
+  const end = all.search(line(`${next} ${END}`));
+  const block = end < 0 && fence ? all.search(line(fence)) : -1; // without its end, it goes as far as the block
+  const halfALine = new RegExp(`(?<=\\n)(?:=+|${next} [^\\n]*)$`); // the next file would have begun there
+  const text = end >= 0 ? all.slice(0, end) : (block >= 0 ? all.slice(0, block) : all).replace(halfALine, "");
 
   const files: { name: string; from: number; to: number }[] = [];
   for (const m of text.slice(front.length - 1).matchAll(new RegExp(`(?<=\\n)={${next.length}} ([^\\r\\n]+)\\r?\\n`, "g"))) {
@@ -57,7 +77,10 @@ export function fromOneFile(text: string): InOneFile | { cannot: string } {
   const those = (folder: string) => files.filter(({ name }) => name.startsWith(folder)).map(({ name, from, to }) => [name.slice(folder.length), text.slice(from, to)] as const);
   const [map, questions] = [those(MAP), those(QUESTIONS)];
   if (!files.length || map.length + questions.length !== files.length || ![...map, ...questions].every(([name]) => staysHere(name))) return { cannot: NO_FILE };
-  return { day, ...(number !== undefined && { number: Number(number) }), ...(says.get("to try") === "yes" && { toTry: true }), map: Object.fromEntries(map), questions: Object.fromEntries(questions) };
+  return {
+    day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "", ...(number !== undefined && { number: Number(number) }), ...(says.get("to try") === "yes" && { toTry: true }), ...(end < 0 && { cutIn: files.at(-1)!.name }),
+    map: Object.fromEntries(map), questions: Object.fromEntries(questions),
+  };
 }
 
 /** A name that leads nowhere else than into its folder. */

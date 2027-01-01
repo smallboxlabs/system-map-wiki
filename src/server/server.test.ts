@@ -19,6 +19,7 @@ beforeAll(() => {
   mkdirSync(path.join(page, "assets"));
   writeFileSync(path.join(page, "index.html"), "<!doctype html><title>The page</title>");
   writeFileSync(path.join(page, "assets/app-1a2b.js"), "1");
+  writeFileSync(path.join(page, "make.txt"), "How to make a map, with an é\n");
   writeFileSync(path.join(path.dirname(page), "secret.txt"), "secret");
 });
 afterAll(() => {
@@ -509,7 +510,7 @@ describe("the team's login says who somebody is [system-map: parts/server, arrow
 
 describe("the page itself", () => {
   test("stands at every address of the map", async () => {
-    for (const address of ["/", "/questions", "/about", "/instructions", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
+    for (const address of ["/", "/questions", "/about", "/instructions", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
       const answer = await get(pretend(newspaper), address);
       expect([answer.status, answer.headers.get("content-type"), await answer.text()]).toEqual([200, "text/html; charset=utf-8", "<!doctype html><title>The page</title>"]);
     }
@@ -520,6 +521,8 @@ describe("the page itself", () => {
     for (const address of ["/", `/${READY}`, "/api/map", "/nothing"]) expect((await get(pretend(newspaper), address)).headers.get("cache-control")).toBe("no-cache");
     expect((await get(pretend(newspaper), "/assets/app-1a2b.js")).headers.get("cache-control")).toMatch(/immutable/);
     expect((await get(pretend(newspaper), "/assets/old.js")).headers.get("cache-control")).toBe("no-cache");
+    const how = await get(pretend(newspaper), "/make.txt"); // what an AI in a chat has to know, so somebody can copy it
+    expect([how.status, how.headers.get("content-type"), await how.text()]).toEqual([200, expect.stringMatching(/^text\/plain; charset=utf-8$/i), "How to make a map, with an é\n"]);
   });
 
   test("and nothing outside of its own folder does", async () => {

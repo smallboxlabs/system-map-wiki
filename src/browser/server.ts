@@ -2,9 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import type { Question, Remark, SystemMap, Texts } from "../core/index.ts";
-import type { Inside, Sent as SentMap } from "../links/index.ts";
+import type { Inside } from "../links/index.ts";
 import type { ItsLink } from "./at-this-link.ts";
-import type { Drawings } from "./beside.ts";
+import type { Drawings, ItsFile, Opens } from "./beside.ts";
 import { rememberNothing } from "./remembered.ts";
 import { IS_SENT, readBeside, useSent } from "./sent.ts";
 import { useThisPage } from "./this-page.ts";
@@ -14,11 +14,11 @@ import { useThisPage } from "./this-page.ts";
  * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, "number" says which
  * version of it that was, "toTry" whether they have sent it to try, and not only to look at, and "drawings" are its pictures, and "inside" are the links in its boxes. With a project's own map, the
  * day is empty and nobody has counted, and there are no pictures: each is drawn when somebody looks at it. "texts" are the files of such a map, and of a
- * project's own the server has them. "link" is there only when somebody has opened a link to ask.
+ * project's own the server has them. "link" is there only when somebody has opened a link to ask, and "file" when the map came in a file.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; number: number | null; toTry: boolean; drawings: Drawings | null; texts: Texts | null; inside: Inside; link: ItsLink | null };
-/** What the server says. When somebody has opened a link with it, on their own computer, it has only the texts, and the page reads them. */
-type Said = Omit<Everything, "sent" | "number" | "toTry" | "drawings" | "texts" | "inside" | "link"> | { theirs: SentMap };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; number: number | null; toTry: boolean; drawings: Drawings | null; texts: Texts | null; inside: Inside; link: ItsLink | null; file: ItsFile | null };
+/** What the server says. When somebody has opened a link or a file with it, on their own computer, it has only the texts, and the page reads them. */
+type Said = Omit<Everything, "sent" | "number" | "toTry" | "drawings" | "texts" | "inside" | "link" | "file"> | { theirs: Opens };
 /** What was said last, and why there is nothing newer. */
 export type Now = { all: Everything | null; trouble: string };
 export type Wiki = Now & { /** Asks for it at once, and gives the newest. */ askNow: () => Promise<Everything | null>; ways: Ways };
@@ -39,7 +39,7 @@ function useOurs(): Wiki {
     askNow.current = ask;
     return stop;
   }, []);
-  return { ...now, askNow: () => askNow.current().then(newest), ways: now.all?.toTry ? ways : toTheServer };
+  return { ...now, askNow: () => askNow.current().then(newest), ways: now.all?.toTry || now.all?.file ? ways : toTheServer };
 }
 
 /** Asks once a second, as long as somebody can see the page. */
@@ -65,7 +65,7 @@ function follow(tell: (news: Partial<Now>) => void) {
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "", number: null, toTry: false, drawings: null, texts: null, inside: {}, link: null }, trouble: "" });
+      tell({ all: { ...said, sent: "", number: null, toTry: false, drawings: null, texts: null, inside: {}, link: null, file: null }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });

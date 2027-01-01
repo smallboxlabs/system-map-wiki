@@ -330,6 +330,8 @@ function checkLinks(all: readonly Text[], texts: Texts, say: Say, mention: Say) 
 
 /* ---------- who counts on what: 5 ---------- */
 
+export const NOTHING_TO_COUNT_ON = `Nobody can read here what can be counted on. It stands under "## What ... can count on". When nobody has decided it yet, ask at this arrow.`;
+
 const bare = (name: string) => name.toLowerCase().replace(/^(?:the|our|an?) /, "").replace(/[-\s]+/g, " ").trim();
 
 /** Every heading "What ... can count on" names somebody at this arrow, so a slip of the pen never turns a promise round. */
@@ -348,7 +350,7 @@ function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, men
     const way = `It goes from ${arrow.from.join(" and ")} to ${arrow.to}.`;
     say(file, section.line, to ? `"${who}" stands around both ends of this arrow, so nobody can tell who counts on it. ${way}` : `"${who}" names nobody at this arrow. ${way}`);
   }
-  if (!promised) mention(file, 1, `Nobody can read here what can be counted on. It stands under "## What ... can count on". When nobody has decided it yet, ask at this arrow.`);
+  if (!promised) mention(file, 1, NOTHING_TO_COUNT_ON);
 }
 
 /* ---------- events: 6 ---------- */

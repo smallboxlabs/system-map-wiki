@@ -2,9 +2,9 @@
 // browser. The secret stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { isAddress, isInvitation, type Link, linkToSayYes, NO_KEY, readLink, type Sent } from "../links/index.ts";
+import { isAddress, isInvitation, type Link, linkToSayYes, NO_KEY, readLink } from "../links/index.ts";
 import { atThisLink } from "./at-this-link.ts";
-import type { Beside } from "./beside.ts";
+import type { Beside, Opens } from "./beside.ts";
 import { whileInSight } from "./in-sight.ts";
 import { keepWindow, windowHere } from "./remembered.ts";
 import type { Now, Wiki } from "./server.ts";
@@ -81,7 +81,7 @@ const NOT_READABLE = "This map can't be read. Ask whoever has sent it.";
 const HALF_THERE = "A part of this page didn't arrive. Look whether you are online, and load it again.";
 
 /** What this map says. It is read beside the page, so nobody sits in front of a window that stands still when somebody has made it so that this never ends. */
-export const readBeside = (sent: Sent): Promise<Now> =>
+export const readBeside = (sent: Opens): Promise<Now> =>
   new Promise((done) => {
     const reader = new Worker(new URL("./beside.ts", import.meta.url));
     const end = (now: Now) => {

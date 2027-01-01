@@ -107,7 +107,8 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
 }
 
 function HowFarItGoes() {
-  const { map, shared, toTry, link, you, open } = useHere();
+  const { map, shared, toTry, link, file, you, open } = useHere();
+  if (file) return "Nobody else sees it. It goes along when you copy the map for your AI, or save it.";
   if (toTry) return "This map is here to try. Nobody else sees what you write, and it is gone when you load this page again.";
   if (link) return `Everybody who can ask here can read it.${you ? "" : " Nobody checks the name."}`;
   if (shared) return "Everybody who can open this wiki can see it.";

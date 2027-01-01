@@ -101,13 +101,13 @@ own wiki, on a phone
   arrows/where-is-my-key: 363 1173 to 363 1271, "Where is / my key?" at 379 1216, mark 363 1222, step 363 1190
 
 own files
-  657 x 483
-  map: 106 251, 342 x 202, "THE MAP'S FILES" at 124 279, mark 280 274
-  claude-code: 106 81, 230 x 90, "CLAUDE" at 122 107, "writing on the map what / people decided" at 122 131, mark 336 81
-  instructions: 152 317, 250 x 90, "THE INSTRUCTIONS" at 168 343, "what belongs on a map, and / how it changes" at 168 367, "one page, for people and Claude" at 168 426, mark 402 317
-  wiki: 381 41, 210 x 130, "THE WIKI" at 397 67, "showing the map, and / keeping the questions" at 397 91, mark 591 41
-  arrows/this-was-decided: 221 171 to 221 251, "Writes down what people / decided" at 30 206, mark 221 239, step 221 188
-  arrows/what-does-the-map-say-now: 415 171 to 415 251, "Reads the files" at 431 215, "in a team, from the main branch" at 431 238, mark 415 239, step 415 188
+  857 x 487
+  map: 464 255, 342 x 202, "THE MAP'S FILES" at 482 283, mark 638 278
+  claude-code: 30 321, 230 x 90, "CLAUDE" at 46 347, "writing on the map what / people decided" at 46 371, mark 260 321
+  instructions: 510 321, 250 x 90, "THE INSTRUCTIONS" at 526 347, "what belongs on a map, and / how it changes" at 526 371, "one page, for people and Claude" at 526 430, mark 760 321
+  wiki: 510 41, 210 x 130, "THE WIKI" at 526 67, "showing the map, and / keeping the questions" at 526 91, mark 720 41
+  arrows/this-was-decided: 260 366 to 464 366, "Writes down what people / decided" at 275 327, mark 362 366, step 277 366
+  arrows/what-does-the-map-say-now: 615 171 to 615 255, "Reads the files" at 631 221, "in a team, from the main branch" at 631 244, mark 615 237, step 615 188
 
 own files, on a phone
   452 x 508
@@ -429,21 +429,21 @@ web-shop, on a phone
   arrows/your-parcel-is-on-its-way: 260 542 to 260 869, "Your / parcel is / on its / way" at 276 793, mark 260 820, step 260 559
 
 warehouse
-  1369 x 681
-  warehouse: 198 235, 1112 x 202, "WAREHOUSE" at 216 263, mark 337 258
-  courier: 1044 561, 230 x 90, "THE COURIER" at 1060 587, "a parcel, from our door to / the customer's" at 1060 611, mark 1274 561
-  hand-over: 1044 301, 220 x 90, "HAND OVER" at 1060 327, "labels, and the parcels at / the door" at 1060 351, mark 1264 301
-  order-service: 244 41, 210 x 90, "ORDER SERVICE" at 260 67, "what we promised, for / every order" at 260 91, "the only one that asks for money" at 30 71, mark 454 41
-  pack: 644 301, 210 x 90, "PACK" at 660 327, "a box that survives the / journey" at 660 351, mark 854 301
-  pick: 244 301, 240 x 90, "PICK" at 260 327, "finding everything for one / order" at 260 351, mark 484 301
-  shop-front: 499 65, 230 x 90, "SHOP FRONT" at 515 91, "what a customer sees, and / the basket" at 515 115, mark 729 65
-  arrows/here-are-todays-parcels: 1154 391 to 1154 561, "Here are today's parcels" at 1170 476, mark 1154 470, step 1154 408
-  arrows/how-many-are-left: 614 155 to 614 235 and 314 131 to 314 235, "How many are left?" at 630 183, mark 614 223, step 614 172
-  arrows/something-is-missing: 364 301 to 364 131, "Something is missing" at 380 224, mark 364 222, step 364 284
-  arrows/the-parcel-is-on-its-way: 1088 301 to 318 131, "The parcel is on its way" at 622 262, mark 703 216, step 1041 291
-  arrows/this-is-everything: 484 346 to 644 346, "This is everything" at 503 326, mark 561 346, step 501 346
-  arrows/this-order-can-go-out: 394 131 to 394 301, "This order can go out" at 410 256, mark 394 252, step 394 148
-  arrows/this-parcel-is-closed: 854 346 to 1044 346, "This parcel is closed" at 879 326, mark 949 346, step 871 346
+  1201 x 701
+  warehouse: 30 235, 1112 x 202, "WAREHOUSE" at 48 263, mark 169 258
+  courier: 876 561, 230 x 90, "THE COURIER" at 892 587, "a parcel, from our door to / the customer's" at 892 611, mark 1106 561
+  hand-over: 876 301, 220 x 90, "HAND OVER" at 892 327, "labels, and the parcels at / the door" at 892 351, mark 1096 301
+  order-service: 76 41, 210 x 90, "ORDER SERVICE" at 92 67, "what we promised, for / every order" at 92 91, "the only one that asks for money" at 298 71, mark 286 41
+  pack: 476 301, 210 x 90, "PACK" at 492 327, "a box that survives the / journey" at 492 351, mark 686 301
+  pick: 76 301, 240 x 90, "PICK" at 92 327, "finding everything for one / order" at 92 351, mark 316 301
+  shop-front: 76 581, 230 x 90, "SHOP FRONT" at 92 607, "what a customer sees, and / the basket" at 92 631, mark 306 581
+  arrows/here-are-todays-parcels: 986 391 to 986 561, "Here are today's parcels" at 1002 476, mark 986 470, step 986 408
+  arrows/how-many-are-left: 191 581 to 191 437 and 181 131 to 181 235, "How many are left?" at 207 513, mark 191 509, step 191 564
+  arrows/something-is-missing: 211 301 to 211 131, "Something is missing" at 49 224, mark 211 222, step 211 284
+  arrows/the-parcel-is-on-its-way: 920 301 to 244 131, "The parcel is on its way" at 501 176, mark 582 216, step 873 289
+  arrows/this-is-everything: 316 346 to 476 346, "This is everything" at 335 326, mark 393 346, step 333 346
+  arrows/this-order-can-go-out: 241 131 to 241 301, "This order can go out" at 257 216, mark 241 210, step 241 148
+  arrows/this-parcel-is-closed: 686 346 to 876 346, "This parcel is closed" at 711 326, mark 781 346, step 703 346
 
 warehouse, on a phone
   452 x 923

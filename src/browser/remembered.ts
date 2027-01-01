@@ -1,7 +1,7 @@
 // What the browser remembers for whoever sits in front of it: their name, which questions were theirs, and at a link what they have seen there, and where they
 // have come from. It is about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
 
-import type { Question } from "../core/index.ts";
+import type { Question, Texts } from "../core/index.ts";
 import { isKey, type Link, newKey } from "../links/index.ts";
 
 /** A question that was asked in this browser, and where. "seen": it is gone, and whoever asked it knows that. */
@@ -86,6 +86,24 @@ export function windowHere({ address, secret }: Pick<Link, "address" | "secret">
   return link === secret ? window : undefined;
 }
 export const keepWindow = ({ address, secret }: Link, window: string): void => keep(at("window", address), `${secret}~${window}`, here);
+
+/* ---------- a map from a file ---------- */
+
+/** What is open in this window: the text as it came, and the questions as they stand there by now, when somebody has asked something. "isTaken": all of them have gone along since. */
+export type Opened = { text: string; questions?: Texts; isTaken?: true };
+const OPENED = "system-map-wiki: opened from a file";
+export function keepOpened(its: Opened): void {
+  try {
+    here().removeItem(OPENED); // when there isn't room for this one, nobody should find an older one in its place
+  } catch {
+    // this browser remembers nothing
+  }
+  keep(OPENED, its, here);
+}
+export function openedHere(): Opened | null {
+  const its = get(OPENED, here) as Partial<Opened> | null;
+  return typeof its?.text === "string" ? { text: its.text, ...(its.questions && { questions: its.questions }), ...(its.isTaken && { isTaken: true }) } : null;
+}
 
 /* ---------- inside a box of another map ---------- */
 

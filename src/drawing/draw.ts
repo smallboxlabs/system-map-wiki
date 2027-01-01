@@ -1,17 +1,19 @@
 // Where everything stands in the picture of one level. It gets names and words, and doesn't know what they mean.
 
+import { arrange, type At } from "./arrange.ts";
 import { BESIDE, type Box, type Holds, inIt, sized } from "./boxes.ts";
 import { column } from "./column.ts";
 import { cheapest, type End, lay } from "./lines.ts";
+import { onTheFrame, wrongIn } from "./look-again.ts";
 import { along, around, hit, holding, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
 import { MARK, stepsAt, stepsOn } from "./steps.ts";
 import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
 
-/** What is to be drawn. A place is the upper left corner of a box, in steps of ten pixels. */
+/** What is to be drawn. A place is the upper left corner of a box, in steps of ten pixels. Null, when nobody has placed it. */
 export type Picture = {
   frame: { id: string; title: string };
   /** "holds" are the names of what stands in a box, when there is something. */
-  boxes: { id: string; title: string; duty: string; note: string; holds: string[]; inside: boolean; at: readonly [number, number] | null }[];
+  boxes: { id: string; title: string; duty: string; note: string; holds: string[]; inside: boolean; at: At | null }[];
   /** An arrow goes from boxes to a box. Both can be the frame too. "nth" is its place in the story that the first page tells, when it has one. */
   arrows: { id: string; from: string[]; to: string; title: string; note: string; nth: number | null }[];
   /** The words at the door of a box that holds something, and what stands behind their number when there isn't room for all of their names. */
@@ -31,18 +33,36 @@ export type Drawn = {
 
 const STEP = 10;
 const IN_THE_FRAME = { side: 46, top: 66 };
-const BETWEEN = { side: 90, below: 80 };
+const [BESIDE_ANOTHER, BELOW_ALL] = [45, 80];
 const MARGIN = 30;
-const ROOM = { wide: 270, high: 170 }; // for a box that nobody has placed
 const ARROW_NOTE = [34, 26, 20]; // letters in a line, the first one that fits
 
 export function draw(given: Picture): Drawn {
+  const picture = inOrder(given);
+  return (given.narrow && column(picture)) || spread(picture);
+}
+
+/** For a wide window, and for a phone. A picture that is too large for a phone is the same one in both, and it is drawn once. */
+export function drawBoth(given: Picture): { wide: Drawn; narrow: Drawn } {
+  const picture = inOrder(given);
+  const wide = spread(picture);
+  return { wide, narrow: column(picture) ?? wide };
+}
+
+/** So the same map always gives the same picture. */
+function inOrder(given: Picture): Picture {
   const byName = <T extends { id: string }>(all: readonly T[]) => [...all].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const told = <T extends { nth: number | null }>(all: readonly T[]) => [...all].sort((a, b) => (a.nth ?? Infinity) - (b.nth ?? Infinity) || 0);
-  const picture = { ...given, boxes: byName(given.boxes), arrows: told(byName(given.arrows)) }; // so the same map always gives the same picture
-  const underEachOther = given.narrow ? column(picture) : null;
-  if (underEachOther) return underEachOther;
-  let { boxes, frame } = standing(picture);
+  return { ...given, boxes: byName(given.boxes), arrows: told(byName(given.arrows)) };
+}
+
+function spread(picture: Picture): Drawn {
+  const ways = arrange(picture);
+  return ways.length === 1 ? drawn(picture, ways[0]!) : cheapest(ways.map((places) => drawn(picture, places)), (its) => onTheFrame(its).length + wrongIn(its).length);
+}
+
+function drawn(picture: Picture, places: ReadonlyMap<string, At>): Drawn {
+  let { boxes, frame } = standing(picture, places);
   let { arrows, lines, steps, words } = arrowsAndWords(picture, boxes, frame);
   // words that belong inside get room there, and then everything is looked at once more
   for (let round = 0; round < 2 && widen(frame, boxes, arrows, words); round++) ({ arrows, lines, steps, words } = arrowsAndWords(picture, boxes, frame));
@@ -94,23 +114,16 @@ const rectOf = ({ from, to }: Line): Rect => ({ x: Math.min(from[0], to[0]), y: 
 
 /* ---------- boxes ---------- */
 
-/** Every box where somebody has placed it. The others stand in rows: those inside below the placed ones, and those outside above the frame. */
-function standing(picture: Picture): { boxes: Box[]; frame: Frame } {
-  const byName = picture.boxes;
-  const done: Box[] = [];
-  const stand = (b: Picture["boxes"][number], x: number, y: (h: number) => number) => {
-    const box = sized(b, picture.says);
-    [box.x, box.y] = [x, y(box.h)];
-    for (let other; (other = done.find((o) => hit(o, box))); ) box.x = other.x + other.w + BETWEEN.side / 2;
-    done.push(box);
-  };
-  for (const b of byName) if (b.at) stand(b, b.at[0] * STEP, () => b.at![1] * STEP);
-  const placed = done.filter((b) => b.inside);
-  const start = placed.length ? holding(placed) : { x: 0, y: -BETWEEN.below, h: 0 };
-  byName.filter((b) => b.inside && !b.at).forEach((b, i) => stand(b, start.x + (i % 3) * (ROOM.wide + BETWEEN.side), () => start.y + start.h + BETWEEN.below + Math.floor(i / 3) * (ROOM.high + BETWEEN.below)));
-  const frame = frameAround(done, picture.frame);
-  for (const b of byName) if (!b.inside && !b.at) stand(b, frame.x, (h) => frame.y - BETWEEN.below - h);
-  return { boxes: byName.map((b) => done.find((d) => d.id === b.id)!), frame };
+/** Every box at its place, and beside another one that stands there already. */
+function standing(picture: Picture, places: ReadonlyMap<string, At>): { boxes: Box[]; frame: Frame } {
+  const boxes: Box[] = [];
+  for (const b of picture.boxes) {
+    const [x, y] = places.get(b.id)!;
+    const box = { ...sized(b, picture.says), x: x * STEP, y: y * STEP };
+    for (let other; (other = boxes.find((o) => hit(o, box))); ) box.x = other.x + other.w + BESIDE_ANOTHER;
+    boxes.push(box);
+  }
+  return { boxes, frame: frameAround(boxes, picture.frame) };
 }
 
 type Frame = End & { title: Words; name: Rect; mark: Spot };
@@ -118,7 +131,7 @@ type Frame = End & { title: Words; name: Rect; mark: Spot };
 /** The frame holds every box that is inside. Its name stands in its upper left corner, with room for a mark behind it. */
 function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"]): Frame {
   const inside = boxes.filter((b) => b.inside);
-  const below = boxes.length ? holding(boxes).y + holding(boxes).h + IN_THE_FRAME.top + BETWEEN.below : 0;
+  const below = boxes.length ? holding(boxes).y + holding(boxes).h + IN_THE_FRAME.top + BELOW_ALL : 0;
   const all = inside.length ? holding(inside) : { x: 0, y: below, w: 210, h: 50 };
   const w = all.w + 2 * IN_THE_FRAME.side;
   const lines = broken(title.toUpperCase(), "name", { letters: Infinity, width: w - 80, lines: 3 });
@@ -165,8 +178,11 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled
     for (const mark of boxMarks) if (hit(area, mark, 3)) sum += 1000;
     for (const step of firstSteps) if (hit(area, step, 3)) sum += 600;
     if (hit(area, frame.name, 8)) sum += 1000;
+    if (sum >= least) return sum;
     for (const o of [...titles.values(), ...notes.values(), ...boxNotes.values()]) if (o !== me && hit(area, o.area, 8)) sum += 1000;
+    if (sum >= least) return sum;
     for (const { id, line } of everyLine) if (through(line, area, id === own ? BESIDE / 2 : 10)) sum += 600;
+    if (sum >= least) return sum;
     for (const [id, spot] of marks) if (id !== own && hit(area, around(spot, MARK), 4)) sum += 600;
     for (const edge of edges) if (through(edge, area, 6)) sum += isInside ? 10 : 300; // the frame can still make room for what is inside
     return sum;
@@ -180,7 +196,9 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Titled
   const placeTitle = (a: Titled) => {
     const its = lines.get(a.id);
     if (places.get(a.id)!.length) titles.set(a.id, best(places.get(a.id)!, a.id, a.inside, titles.get(a.id)));
-    if (its?.length) marks.set(a.id, markOn(its, titles.get(a.id)?.area ?? null, boxes, steps.get(a.id)!, everyLine.filter((l) => l.id !== a.id).map((l) => l.line)));
+    if (!its?.length) return;
+    const others = { lines: everyLine.filter((l) => l.id !== a.id).map((l) => l.line), marks: [...marks].filter(([id]) => id !== a.id).map(([, spot]) => spot) };
+    marks.set(a.id, markOn(its, titles.get(a.id)?.area ?? null, boxes, steps.get(a.id)!, others));
   };
   for (let round = 0; round < 2; round++) picture.arrows.forEach(placeTitle);
   for (const b of picture.boxes) {
@@ -241,17 +259,21 @@ function placesBeside(line: Line, text: Text, under: number): Place[] {
 }
 
 /** On the line, as near to its words as it can be, and behind the first number. */
-function markOn(lines: readonly Line[], words: Rect | null, boxes: readonly Box[], [first, second]: readonly Spot[], others: readonly Line[]): Spot {
+function markOn(lines: readonly Line[], words: Rect | null, boxes: readonly Box[], [first, second]: readonly Spot[], others: { lines: readonly Line[]; marks: readonly Spot[] }): Spot {
   const spots = lines.flatMap((line) => {
     const count = Math.max(2, Math.round(long(line) / 6));
     return Array.from({ length: count - 1 }, (_, i) => along(line, (i + 1) / count));
   });
   const [cx, cy] = words ? [words.x + words.w / 2, words.y + words.h / 2] : along(lines[0]!, 0.5);
-  return cheapest(spots, (spot) => {
+  return cheapest(spots, (spot, least) => {
     const area = around(spot, MARK);
     let sum = Math.abs(spot[0] - cx) + Math.abs(spot[1] - cy);
+    if (sum >= least) return sum;
     for (const b of boxes) if (hit(area, b, 4)) sum += 1000;
-    for (const o of others) if (through(o, area, 2)) sum += 300;
+    if (sum >= least) return sum;
+    for (const o of others.lines) if (through(o, area, 2)) sum += 300;
+    if (sum >= least) return sum;
+    for (const o of others.marks) if (hit(area, around(o, MARK), 1)) sum += 600;
     if (first && hit(area, around(first, MARK), 1)) sum += 900;
     if (second && hit(area, around(second, MARK), 1)) sum += 40; // hardly any arrow has two steps
     return sum;

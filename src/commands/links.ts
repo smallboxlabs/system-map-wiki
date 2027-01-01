@@ -4,7 +4,7 @@
 import path from "node:path";
 import { atALink, dayInWords, fileOf, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
+import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, type Looked, markOf, type Mine, type No, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, some } from "./around.ts";
 import { openHere } from "./here.ts";
 import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
@@ -449,6 +449,10 @@ export async function fetchTheirs(around: Around, file?: string): Promise<boolea
     return false;
   }
   const { sent, link } = got;
+  if (got.cutIn) {
+    around.complain(`${isCut(got.cutIn)} Nothing was written here. Ask whoever has made it for all of it. Until then you can look at what is there: npx system-map-wiki open`);
+    return false;
+  }
   if (settingsOf(sent).isNewer) {
     around.complain(NEWER.trim());
     return false;
@@ -482,15 +486,17 @@ async function each<From, To>(all: readonly From[], make: (one: From) => Promise
 /* ---------- opening what somebody else has sent ---------- */
 
 /** A map that somebody has got, and the link that it came with. Null, when it came in a file. */
-type Got = { sent: Sent; link: Link | null; canAsk: boolean };
+type Got = { sent: Sent; link: Link | null; canAsk: boolean; /** The last thing in a file whose end is missing. */ cutIn?: string };
 
-async function inOneFileAt({ folder }: Around, name: string): Promise<Got | No> {
+const isCut = (cutIn: string) => `The end of this file is missing, and ${cutIn} is the last thing in it. So something of the map may be missing, too.`;
+
+async function inOneFileAt({ folder, today }: Around, name: string): Promise<Got | No> {
   const text = await oneFile(path.resolve(folder, name)).read();
   if (text === null) return { cannot: `There is no file ${name} here.` };
   const its = fromOneFile(text);
   if ("cannot" in its) return its;
-  const sent = asSent(its);
-  return sent ? { sent, link: null, canAsk: false } : { cannot: `This map is larger than anybody could look at. It can have 500 pages, and each of them 40,000 letters.` };
+  const sent = asSent({ ...its, day: its.day || today() }); // an AI that has written it can leave the day out
+  return sent ? { sent, link: null, canAsk: false, ...(its.cutIn && { cutIn: its.cutIn }) } : { cannot: TOO_LARGE };
 }
 
 /** It asks for the link, because a command line is no place for one: other programs can read it there, and it stays in the list of what was typed. */
@@ -514,8 +520,8 @@ export async function open(around: Around, file: string | undefined, invited: (l
   const { sent, link } = got;
   const its = `${nameIt(sent)}${sent.number ? `, version ${sent.number}` : ""}`;
   if (!link) {
-    const { address } = await openHere(sent, around, { hub: null, withOwn: true });
-    around.say(`${its}, as it stood on ${dayInWords(sent.day)}\n\n  ${address}\n\nOnly this computer can see it, and nobody can change it. Ctrl+C closes it.`);
+    const { address } = await openHere(sent, around, { hub: null, withOwn: true, file: { cutIn: got.cutIn } });
+    around.say(`${its}, as it stood on ${dayInWords(sent.day)}${got.cutIn ? `\n${isCut(got.cutIn)}` : ""}\n\n  ${address}\n\nOnly this computer can see it. What you ask there stays on that page, until you save the map there, or copy it for your AI. The file itself stays as it is. Ctrl+C closes it.`);
     return true;
   }
   const { address } = await openHere(await withTheTalk(sent, got.canAsk ? atTheLink(link) : null), around, { hub: link.hub, withOwn: true });

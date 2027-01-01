@@ -1,6 +1,7 @@
 // Drawing's door. The other parts use what stands here, and nothing behind it.
 
+export { type At, placesIn } from "./arrange.ts";
 export type { Holds } from "./boxes.ts";
-export { type Drawn, draw, type Picture } from "./draw.ts";
+export { type Drawn, draw, drawBoth, type Picture } from "./draw.ts";
 export { boxesOnEachOther, onTheFrame, wordsOutside, wrongIn } from "./look-again.ts";
 export { areaOf, broken, type Look, LOOKS, widthOf, type Words } from "./words.ts";

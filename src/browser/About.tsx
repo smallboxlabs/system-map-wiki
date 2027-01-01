@@ -24,8 +24,9 @@ export const Labs = () => (
 );
 
 /** Where a map comes from that somebody has sent, and what whoever has opened it can do with it. */
-function whereItComesFrom({ sent, number, toTry, link, you }: Here): string {
+function whereItComesFrom({ sent, number, toTry, link, file, you }: Here): string {
   const [day, version] = [dayInWords(sent), number === null ? "" : `version ${number} of `];
+  if (file) return `This map came in a file. This is ${version ? `version ${number}, ` : ""}how it was on ${day}. It is open only here: nothing of it was sent, and the file stays as it is. You can look at all of it, ask and answer on it, and make a PDF. Nobody else sees what you write. It goes along when you copy the map for your AI, or save it as a file.`;
   if (link?.isTheirs) {
     const its = `This is ${version}your map, as you sent it on ${day}. When you send a new version, the same links show it.`;
     return `${its} ${link.is === "shut" ? whyShut(link) : "Everybody who has a link to ask can ask and answer here, under any name, and nobody checks it. When the map has the answer, delete the question, and there is room for the next one."}`;

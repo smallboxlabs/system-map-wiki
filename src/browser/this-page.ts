@@ -1,12 +1,13 @@
-// What stands on this page now, wherever it came from. In a map that somebody has sent to try, what people ask and answer is added only here: nobody
-// else sees it, and it is gone when they load the page again.
+// What stands on this page now, wherever it came from. In a map that somebody has sent to try, or that came in a file, what people ask and answer is added only
+// here, and nobody else sees it.
 
 import { useState } from "react";
 import { answer, ask, fileOf, type Question } from "../core/index.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
 import { today } from "./today.ts";
 
-export function useThisPage() {
+/** "changed" hears of it when somebody has asked, answered or deleted something that is only here. */
+export function useThisPage(changed?: (questions: Question[], all: Everything) => void) {
   const [now, setNow] = useState<Now>({ all: null, trouble: "" });
   const [its] = useState(() => {
     let newest: Everything | null = null; // whoever has just saved something asks for it before the page is drawn again
@@ -14,7 +15,8 @@ export function useThisPage() {
       newest = news.all ?? newest;
       setNow((old) => ({ ...old, ...news }));
     };
-    return { tell, newest: () => newest, ways: onlyHere(() => newest!, (questions) => tell({ all: { ...newest!, questions } })) };
+    const become = (questions: Question[]) => (changed?.(questions, newest!), tell({ all: { ...newest!, questions } }));
+    return { tell, newest: () => newest, ways: onlyHere(() => newest!, become) };
   });
   return { now, ...its };
 }

@@ -32,6 +32,14 @@ function besideThePage(): { listen: Plugin; writeDown: Plugin } {
 /** One package asks the page itself what a sign such as &amp; is, and there is no page for what runs beside it. It brings another way along, the one that Node takes. */
 const withoutAPage: Plugin = { name: "without-a-page", enforce: "pre", resolveId: (id) => (id === "decode-named-character-reference" ? fileURLToPath(import.meta.resolve(id)) : null) };
 
+/** What an AI in a chat reads to write a map. It is a file beside the page, so the page can copy it, and a hub can give it out. */
+const forAnyAI: Plugin = {
+  name: "for-any-ai",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "make.txt", source: readFileSync(path.join(import.meta.dirname, "docs/for-any-ai.md"), "utf8").replaceAll("\r\n", "\n") });
+  },
+};
+
 const LICENSES = "licenses.txt";
 const beside = besideThePage();
 
@@ -49,6 +57,6 @@ export default defineConfig({
     assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
     modulePreload: { polyfill: false },
   },
-  plugins: [beside.writeDown],
+  plugins: [beside.writeDown, forAnyAI],
   worker: { plugins: () => [withoutAPage, beside.listen] },
 });

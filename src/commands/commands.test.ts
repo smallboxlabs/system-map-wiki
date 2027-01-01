@@ -56,10 +56,12 @@ describe("check [system-map: parts/commands]", () => {
 
   test("what is only worth a look stops nothing", async () => {
     const folder = copy();
-    change(folder, "arrows/which-rooms-are-free", "## What the page can count on", "## Notes");
+    change(folder, "arrows/can-they-have-this-room", "## What the page can count on", "## Notes");
     const { status, says } = await say(folder, "check");
     expect(status).toBe(0);
-    expect(says).toMatch(/^The map holds together: .*\n\n1 thing worth a look, and no mistake:\n.*which-rooms-are-free\.md:1 {2}Nobody can read here/);
+    expect(says).toMatch(/^The map holds together: .*\n\n1 thing worth a look, and no mistake:\n.*can-they-have-this-room\.md:1 {2}Nobody can read here/);
+    writeFileSync(path.join(folder, ".system-map-wiki", "what-can-it-count-on.json"), JSON.stringify({ at: "arrows/can-they-have-this-room", who: "Anna", day: "2026-12-30", words: "What can the page count on here?", answers: [] }));
+    expect((await say(folder, "check")).says).toMatch(/^The map holds together: [^\n]*$/); // now somebody has asked, and nothing more can be done for the moment
   });
 
   test("words that stand on something in a picture: which ones, on what, and what to do [system-map: arrows/where-does-it-all-stand]", async () => {

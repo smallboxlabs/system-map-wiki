@@ -4,6 +4,8 @@ import "./style.css";
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App, Instead } from "./App.tsx";
+import { OPENS_A_FILE } from "./from-a-file.ts";
+import { Open } from "./Open.tsx";
 
 /** Whatever goes wrong while the page is drawn: somebody reads a sentence, and doesn't sit in front of an empty window. */
 class OrASentence extends Component<{ children: ReactNode }, { isBroken: boolean; why: string }> {
@@ -16,6 +18,6 @@ class OrASentence extends Component<{ children: ReactNode }, { isBroken: boolean
 
 createRoot(document.getElementById("app")!).render(
   <OrASentence>
-    <App />
+    {OPENS_A_FILE ? <Open /> : <App />}
   </OrASentence>,
 );

@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
+import { notYetAsked, onlySeen, read, readQuestions, type Remark } from "../core/index.ts";
 import { copyOfOurs, type Files, findProject, openProject, whichVersion } from "../files/index.ts";
 import { RIGHTS_IN_WORDS } from "../links/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
@@ -13,7 +13,7 @@ import { init, WHAT_IT_DOES } from "./init.ts";
 import { insideAWiki, insideForAProgram, putIn, showInside, takeOut, type Which } from "./inside.ts";
 import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
 import { fetchMap, fetchTheirs, leftUnsaid, link, links, linksForAProgram, open, takeBack } from "./links.ts";
-import { onThePictures } from "./look.ts";
+import { lookAtThePictures } from "./look.ts";
 import { me, openMine } from "./me.ts";
 import { changeOne, copyInvitation, endPerson, giveOne, inviteAgain, inviteOne, leaveOne, peopleForAProgram, sayYes, showPeople, takeOne } from "./people.ts";
 import { questions, THE_VERSION, WHAT_A_FILE_SAYS } from "./questions.ts";
@@ -231,7 +231,7 @@ async function does(args: string[], around: Around): Promise<number> {
       say(`${map.name}\n\n${first.map((address) => `  ${address}`).join("\n")}\n\n${listens}${who}${old}\n${names}${map.wiki ? "" : write}\nWhen a file of the map changes, every open page follows by itself. Ctrl+C closes it.`);
       return FINE;
     }
-    const look = [...atThePages, ...(wrong.length ? [] : onThePictures(map, texts.map["places.json"]))];
+    const look = [...notYetAsked(atThePages, readQuestions(texts.questions).questions), ...(wrong.length ? [] : lookAtThePictures(map, texts.map["places.json"]))];
     const list = (of: Remark[]) => of.map((r) => `${path.relative(around.folder, path.join(folder, "system-map", r.file))}:${r.line}  ${r.says}`).join("\n");
     say(wrong.length ? `${some(wrong.length, "mistake")}:\n${list(wrong)}` : `The map holds together: ${some(map.parts.length, "part")}, ${some(map.arrows.length, "arrow")} and ${some(map.events.length, "event")}.`);
     if (look.length) say(`\n${some(look.length, "thing")} worth a look, and no mistake:\n${list(look)}`);

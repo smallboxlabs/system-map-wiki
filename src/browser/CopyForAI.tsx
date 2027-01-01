@@ -44,9 +44,9 @@ const COPIED = "Copied. Paste it into a chat.";
 
 function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: string; isBack: boolean; onPaper: () => void; close: () => void }) {
   const here = useHere();
-  const { map, questions, open, sent, number, link, isWhole } = here;
-  const [isSent, canOthersAsk] = [sent !== "" && !link?.isTheirs, link?.is === "open"];
-  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, version: number, isSent, canOthersAsk, isWhole }), [map, questions, level, open, day, number, isSent, canOthersAsk, isWhole]);
+  const { map, questions, open, sent, number, link, file, isWhole } = here;
+  const [isSent, isFile, canOthersAsk] = [sent !== "" && !link?.isTheirs, file !== null, link?.is === "open"];
+  const words = useMemo(() => explanationOf(map, questions, { part: level.part, open, day, version: number, isSent, isFile, canOthersAsk, isWhole }), [map, questions, level, open, day, number, isSent, isFile, canOthersAsk, isWhole]);
   const [explanation, picture, toPaper] = [useRef<HTMLPreElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null)];
   const [canCopy, setCanCopy] = useState(takesPictures);
   const [says, setSays] = useState({ words: "", picture: "" }); // only the last one is on the clipboard, so only that one says so
@@ -73,6 +73,7 @@ function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: str
 
   const saveAll = async () => {
     const its = await saveWholeMap(here);
+    if (!its) here.onTaken();
     setSaved(its ? its.cannot : "Saved. An AI can read the file as it is.");
   };
 

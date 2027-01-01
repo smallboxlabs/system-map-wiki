@@ -10,14 +10,16 @@ import { NO_BOX, wayInto } from "./inside.ts";
 import { whoSends, withTheTalk } from "./links.ts";
 
 export type Where = {
-  /** The hub that it has come from. Null, when it came in a file. */
+  /** The hub that it has come from, or goes to. Null, when it came in a file, or when nothing in it needs one. */
   hub: string | null;
   /** Whoever wants to see a map as others will see it doesn't look inside with their own place at another one. */
   withOwn: boolean;
+  /** It came in a file. "cutIn" is the last thing in one whose end is missing. */
+  file?: { cutIn: string | undefined };
 };
 export type Page = { address: string; close: () => Promise<void> };
 
-export async function openHere(sent: Sent, around: Around, { hub, withOwn }: Where): Promise<Page> {
+export async function openHere(sent: Sent, around: Around, { hub, withOwn, file }: Where): Promise<Page> {
   const { map: _, questions: __, inside, ...its } = sent; // the page gets no link, because it asks here
   const beside = new Map<string, Page>(); // the maps inside its boxes
   const looksInside = async (page: string) => {
@@ -30,7 +32,7 @@ export async function openHere(sent: Sent, around: Around, { hub, withOwn }: Whe
     beside.set(page, next);
     return { to: next.address };
   };
-  const { addresses, close } = await openDoor({ files: onlyToLookAt(sent), today: around.today, sent: its, inside: looksInside });
+  const { addresses, close } = await openDoor({ files: onlyToLookAt(sent), today: around.today, sent: { ...its, ...(file && { isFile: true }), ...(file?.cutIn && { cutIn: file.cutIn }) }, inside: looksInside });
   return { address: addresses[0]!, close: async () => void (await Promise.all([close(), ...[...beside.values()].map((one) => one.close())])) };
 }
 

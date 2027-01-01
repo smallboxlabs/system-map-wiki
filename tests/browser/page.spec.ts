@@ -646,6 +646,7 @@ test("a mistake in one file doesn't hide the rest [system-map: events/a-file-has
   await expect(mistakes).toContainText("Something here is wrong. Everything else is shown.");
   await expect(mistakes).toContainText("system-map/arrows/what-is-new.md, line 3");
   await expect(mistakes).toContainText("Did you mean newspaper?");
+  await seesNothingWrong(page, "a mistake");
   await expect(inThePicture(page, READY)).toBeVisible();
   writeFileSync(file, before);
   await expect(mistakes).toHaveCount(0);

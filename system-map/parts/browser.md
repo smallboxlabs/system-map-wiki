@@ -19,6 +19,8 @@ People who never open the code read the map here, and ask here. So it has to be 
   - Why: what they paste into a chat can leave the company. Only they can know whether it may.
 - Those words name nobody who has asked or answered, and nobody whom people can talk to. What people have typed stands there as their words, so an AI doesn't take a question for something that was decided.
 - In the same window they save the whole map as one file of plain text, with all questions and answers that this page shows. It names nobody who has asked or answered.
+- That file opens at `/open`, in every wiki and in our hub. What doesn't fit in it stands there, and they can copy it for the AI that has written the file.
+  - Why: an AI in a chat can't run `check`. So somebody has to bring it what `check` would say.
 - A PDF is made by their own browser, which prints the pictures and their words into a file. Nothing is sent for it, and it names nobody either.
   - Turned down: the wiki makes the file. For that it would need a whole browser of its own, or everything would have to be drawn a second time.
 - What somebody typed is never lost. If it can't be saved, it stays where they typed it.

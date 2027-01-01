@@ -44,7 +44,7 @@ type Behind = {
    * The day on which somebody has sent this map, which version of it that was, and whether it is there to try. Nothing can be changed here then: what
    * somebody tries stays on their page. The page gets the texts, and reads them itself.
    */
-  sent?: { day: string; number?: number; toTry?: true };
+  sent?: { day: string; number?: number; toTry?: true; /** It came in a file, and not with a link. */ isFile?: true; /** And this is the last thing in that file, when its end is missing. */ cutIn?: string };
   /** Which address opens the map inside a box, or why it opens nowhere. Whoever opens this door knows the way there, and the server doesn't. */
   inside?: (box: string) => Promise<{ to: string } | { cannot: string }>;
 };
@@ -150,13 +150,14 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
 
   const index = serveStatic({ root: page, path: "index.html" });
   const notBuilt = (c: Context) => c.text(NOT_BUILT, 500);
-  for (const address of ["/", "/questions", "/about", "/instructions"]) app.get(address, index, notBuilt);
+  for (const address of ["/", "/questions", "/about", "/instructions", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
   app.get("/:kind{parts|arrows|events|questions}/:name{[a-z0-9-]+}", index, notBuilt);
   app.get("/assets/*", async (c, next) => {
     await next();
     if (c.res.ok) c.header("Cache-Control", "public, max-age=31536000, immutable"); // their names change with what is in them
   });
   app.get("/assets/*", serveStatic({ root: page }));
+  app.get("/make.txt", serveStatic({ root: page }));
 
   app.notFound((c) => c.json({ cannot: "There is nothing here." }, 404));
   app.onError((e, c) => c.json({ cannot: e.message }, 500));

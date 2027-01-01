@@ -15,7 +15,7 @@ export { aMeeting, aNewBrowser, type Comes, isStillThere, type Meeting, nobodyWa
 export { dayOn, hasCome, type Memory, type News } from "./one-map.ts";
 export { type Opened, openLink, wasOpened } from "./open.ts";
 export { changedKey, isKey, keysIn, newKey, type OwnKey, readKey, textOfKey, textOfNewKey } from "./own-key.ts";
-export { ALL, ASKING, asSent, type Its, type ItsMap, type Kept, type List, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, whatTheyCan, withAllOfIt } from "./packets.ts";
+export { ALL, ASKING, asSent, type Its, type ItsMap, type Kept, type List, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, TOO_LARGE, whatTheyCan, withAllOfIt } from "./packets.ts";
 export { type Invitation, invitationInWords, readInvitation, type Somebody } from "./people.ts";
 export { ownList } from "./own-list.ts";
 export { type AllOfIt, type AtTheLink, atTheLink, MOST_QUESTIONS, type Piece, type Step } from "./said.ts";

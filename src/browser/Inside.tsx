@@ -5,6 +5,7 @@ import type { Part } from "../core/index.ts";
 import { amongYourMaps, type Link, linkInside, linkTo, NOTHING_HERE, openLink, whereItStands } from "../links/index.ts";
 import { type No, useAsking } from "./asking.tsx";
 import { Cannot } from "./Fields.tsx";
+import { OPENS_A_FILE } from "./from-a-file.ts";
 import { useHere } from "./here.ts";
 import { keepWayBack, wayBackTo } from "./remembered.ts";
 import { ADDRESS, IS_AMONG_THEIRS, IS_SENT } from "./sent.ts";
@@ -23,7 +24,7 @@ export function Inside({ part: { page }, its: { at, version } }: { part: Part; i
       <p>
         A map of its own, which somebody else keeps.{version !== null && ` This box was drawn from version ${version} of it.`}
       </p>
-      {IS_SENT ? <FromALink page={page} at={at} /> : <FromTheWiki page={page} />}
+      {IS_SENT || OPENS_A_FILE ? <FromALink page={page} at={at} /> : <FromTheWiki page={page} />}
     </section>
   );
 }

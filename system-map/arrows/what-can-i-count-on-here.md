@@ -23,6 +23,8 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - Every box and every arrow is seen in a picture. A box with parts inside it shows their names, and opens.
 - A box can have a map of its own, which somebody else keeps. When people look inside, they come to that one with what they may do there. At a link a way back stands above it, and in the wiki it opens in a tab of its own.
 - Every box, arrow and event has an address of its own. Whoever gets it sees the same page, beside the same picture.
+- At `/open` they open a map that stands in one file, also one that an AI has just written in a chat. It stays in their browser, and nothing of it is sent. What they ask on it stays on that page, until they save the map as a file again.
+  - Why: whoever talks with an AI in a browser has installed nothing, and a chat can't show a map.
 - Every picture can be copied for an AI of their own, with an explanation that needs nothing else: where the picture stands, what it is for, what can be counted on in it and why, and what nobody has decided yet. So they can talk it over with an AI that has never heard of the system.
   - Turned down: one button for the picture and the words together. Which of the two arrives can differ from one chat to the next, and whoever pastes them may not notice.
 - The picture they are in, and everything inside it, can be taken along as a PDF, for somebody who can't open the wiki. Each picture comes with its words, and they choose which pictures are in it. It says on which day the map stood like this.

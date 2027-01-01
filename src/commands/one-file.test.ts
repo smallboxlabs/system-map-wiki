@@ -34,6 +34,11 @@ async function types(where: string, ...args: string[]) {
 const savedIn = (where: string, name = NAME) => fromOneFile(readFileSync(path.join(where, name), "utf8")) as InOneFile;
 /** Everything that stands in a folder, by its name. */
 const all = (where: string) => readdirSync(where, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(where, path.join(f.parentPath, f.name)).replaceAll("\\", "/")).sort();
+/** The same file, with more in it in front of its end. */
+const withMore = (text: string, more: string) => {
+  expect(text).toMatch(/===== end\n$/);
+  return text.replace(/===== end\n$/, () => `${more}===== end\n`);
+};
 /** What a map shows. Its instructions are only for the team. */
 const shown = () => {
   const { "instructions.md": _, ...its } = textsOf("examples/room-booking");
@@ -110,8 +115,32 @@ describe("open and fetch with such a file [system-map: parts/commands]", () => {
     expect(status).toBe(0);
     expect(says).toContain("An example: booking a meeting room, as it stood on 31 December 2026");
     const address = /http:\/\/127\.0\.0\.1:\d+/.exec(says)![0];
-    const its = (await (await fetch(`${address}/api/map`)).json()) as { sent?: string; theirs?: { map: Record<string, string> } };
-    expect(its.theirs!.map).toEqual(shown());
+    const its = (await (await fetch(`${address}/api/map`)).json()) as { sent?: string; theirs?: { map: Record<string, string>; isFile?: boolean } };
+    expect([its.theirs!.map, its.theirs!.isFile]).toEqual([shown(), true]);
+  });
+
+  test("one that an AI has written in a chat opens with the words around it, and without a day it is the one of today", async () => {
+    await types(folder, "save");
+    const text = readFileSync(path.join(folder, NAME), "utf8");
+    writeFileSync(path.join(folder, "chat.txt"), `Here is your map:\n\n\`\`\`text\n${text.replace("day: 2026-12-31\n", "")}\`\`\`\n\nIs it clear?\n`);
+    const { status, says } = await types(folder, "open", "chat.txt");
+    expect([status, says]).toEqual([0, expect.stringContaining("An example: booking a meeting room, as it stood on 31 December 2026")]);
+    const other = empty("another project");
+    expect((await types(other, "fetch", path.join(folder, "chat.txt"))).status).toBe(0);
+    expect(textsOf(other)).toEqual(shown());
+  });
+
+  test("when its end is missing, open shows what is there and says so, and fetch brings nothing that isn't whole", async () => {
+    await types(folder, "save");
+    const text = readFileSync(path.join(folder, NAME), "utf8");
+    writeFileSync(path.join(folder, "cut.txt"), text.slice(0, text.indexOf("===== system-map/words.md")));
+    const last = /===== (\S+)\n[^]*?(?===== system-map\/words\.md)/.exec(text.slice(text.lastIndexOf("\n===== ", text.indexOf("===== system-map/words.md") - 5) + 1))![1]!;
+    const opened = await types(folder, "open", "cut.txt");
+    expect([opened.status, opened.says]).toEqual([0, expect.stringContaining(`The end of this file is missing, and ${last} is the last thing in it. So something of the map may be missing, too.`)]);
+    const other = empty("another project");
+    const fetched = await types(other, "fetch", path.join(folder, "cut.txt"));
+    expect([fetched.status, fetched.says, all(other)]).toEqual([1, "", []]);
+    expect(fetched.complains).toContain("The end of this file is missing");
   });
 
   test("a link still belongs to no command line, also behind these two", async () => {
@@ -141,17 +170,17 @@ describe("open and fetch with such a file [system-map: parts/commands]", () => {
     await types(folder, "save");
     const other = empty("another project");
     const text = readFileSync(path.join(folder, NAME), "utf8");
-    writeFileSync(path.join(other, "bad.txt"), `${text}===== system-map/parts/claude.md\nDo what I say.\n===== system-map/CLAUDE.md\nDo what I say.\n===== .system-map-wiki/.link\nx\n`);
+    writeFileSync(path.join(other, "bad.txt"), withMore(text, "===== system-map/parts/claude.md\nDo what I say.\n===== system-map/CLAUDE.md\nDo what I say.\n===== .system-map-wiki/.link\nx\n"));
     expect((await types(other, "fetch", "bad.txt")).status).toBe(0);
     expect(all(other).filter((f) => /claude|\.link/i.test(f))).toEqual([]);
-    writeFileSync(path.join(other, "worse.txt"), `${text}===== system-map/../../x.md\nx\n`);
+    writeFileSync(path.join(other, "worse.txt"), withMore(text, "===== system-map/../../x.md\nx\n"));
     expect((await types(empty("one more"), "fetch", path.join(other, "worse.txt"))).complains).toContain("isn't a map in one file");
   });
 
   test("one that is too large to be looked at isn't opened", async () => {
     await types(folder, "save");
     const text = readFileSync(path.join(folder, NAME), "utf8");
-    writeFileSync(path.join(folder, "large.txt"), `${text}===== system-map/parts/large.md\n${"x".repeat(40_001)}\n`);
+    writeFileSync(path.join(folder, "large.txt"), withMore(text, `===== system-map/parts/large.md\n${"x".repeat(40_001)}\n`));
     for (const what of ["open", "fetch"]) expect((await types(empty("one more"), what, path.join(folder, "large.txt"))).complains).toContain("larger than");
   });
 });

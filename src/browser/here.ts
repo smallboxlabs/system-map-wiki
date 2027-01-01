@@ -5,7 +5,7 @@ import { partNamed, type Question, type SystemMap, type Texts } from "../core/in
 import { hrefOf } from "./address.ts";
 import type { Inside } from "../links/index.ts";
 import type { ItsLink } from "./at-this-link.ts";
-import type { Drawings } from "./beside.ts";
+import type { Drawings, ItsFile } from "./beside.ts";
 import type { Ways } from "./server.ts";
 
 export type Here = {
@@ -15,7 +15,7 @@ export type Here = {
   shared: boolean;
   /** The name that the team's login gives whoever sits here. Empty when names are typed. */
   you: string;
-  /** The day on which somebody has sent this map: "2026-12-30". Empty, when it is a project's own. */
+  /** The day on which somebody has sent this map, or has written it into a file: "2026-12-30". Empty, when it is a project's own. */
   sent: string;
   /** Which version of the map that is. Null, when nobody has counted. */
   number: number | null;
@@ -23,6 +23,10 @@ export type Here = {
   toTry: boolean;
   /** The link to ask that somebody has opened. Null, when it was another one, or none. */
   link: ItsLink | null;
+  /** What is known of the file in which it came. Null, when it came in another way. */
+  file: ItsFile | null;
+  /** Somebody has taken the map along with everything that they have asked here. So nothing is lost when they close this page. */
+  onTaken: () => void;
   /** The links that lie in its boxes, when it was opened with one. */
   inside: Inside;
   /** The box whose door somebody has just clicked, when a map of its own is behind it. Its page goes there at once, and says so, because that happens only once. */

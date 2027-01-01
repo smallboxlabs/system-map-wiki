@@ -9,10 +9,12 @@ import { Top, WordsHere } from "./Page.tsx";
 import type { Mine } from "./remembered.ts";
 import { Said } from "./Said.tsx";
 import { IS_SENT } from "./sent.ts";
+import { ChangeIt } from "./TakeItAlong.tsx";
 
 /** What a map is that somebody has sent, and what whoever has opened it can do there. */
-function whatItIs({ sent, toTry, link, you }: Here): string {
+function whatItIs({ sent, toTry, link, file, you }: Here): string {
   const day = dayInWords(sent);
+  if (file) return `This map came in a file, as it was on ${day}. It is open only here. Nothing of it was sent, and nobody else sees what you write.`;
   if (toTry) return `This map is here to try, as it was on ${day}. You can ask, answer and delete. Nobody else sees that, and it is gone when you load this page again.`;
   if (link?.isTheirs) return `This is your map, as you sent it on ${day}. ${link.is === "shut" ? whyShut(link) : "Whoever has a link to ask can ask and answer here, and you can also delete."}`;
   if (link?.isOnTheList) return `You have opened this map from your own list. This is how it was on ${day}. ${link.is === "shut" ? whyShut(link) : `You ask and answer here as ${you}, and nobody else can use that name.`}`;
@@ -25,7 +27,7 @@ function whatItIs({ sent, toTry, link, you }: Here): string {
 /** What the system is about, in the team's own words. When they tell it step by step, the picture has the same numbers. "gone" are questions that somebody asked here, and that stand there no more. */
 export function Start({ gone }: { gone: readonly Mine[] }) {
   const here = useHere();
-  const { map, questions, sent } = here;
+  const { map, questions, sent, file } = here;
   const whole = partNamed(map, opensAt(map)); // the part that stands open at first
   const answered = questions.filter((q) => q.answers.length);
   return (
@@ -53,6 +55,7 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
       <p>
         <a href={hrefOf("/about")}>{HOW_TO_READ}</a>
       </p>
+      {file && <ChangeIt />}
       {sent && (
         <>
           <p>{whatItIs(here)}</p>

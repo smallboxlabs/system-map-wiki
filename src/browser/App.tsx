@@ -9,16 +9,17 @@ import { answerAt, Asked, type Doing } from "./Asked.tsx";
 import { type ItsLink, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
+import { hasGoneAlong, waitsToGoAlong } from "./from-a-file.ts";
 import { type Here, HereContext, useHere } from "./here.ts";
-import { WayBack } from "./Inside.tsx";
 import { List } from "./List.tsx";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepName, nameHere } from "./remembered.ts";
-import { type Everything, useWiki, type Ways } from "./server.ts";
+import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
 import { comeTo, keyboardTo } from "./sight.ts";
 import { Start } from "./Start.tsx";
+import { Back, TakeItAlong } from "./TakeItAlong.tsx";
 import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
 import { useNarrow } from "./window.ts";
 
@@ -37,13 +38,15 @@ const askedAt = ({ isTheirs }: ItsLink) =>
 const ANSWERED = "Saved.";
 const TAKEN_BACK = "You have taken your question back.";
 
-export function App() {
-  const { all, trouble, askNow, ways } = useWiki();
-  if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} ways={all.sent && !all.toTry && !all.link ? null : ways} />;
+export const App = () => <Shown {...useWiki()} />;
+
+/** The map, wherever it has come from. */
+export function Shown({ all, trouble, askNow, ways }: TheWiki) {
+  if (all) return <Wiki all={all} trouble={trouble} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
   return (
     <Instead>
       <p>{trouble || "Reading the map"}</p>
-      {trouble && <WayBack />}
+      {trouble && <Back />}
       {trouble && <WhatItIs />}
     </Instead>
   );
@@ -59,8 +62,8 @@ export const Instead = ({ children }: { children: ReactNode }) => (
 
 type It = { all: Everything; trouble: string; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link }, trouble, askNow, ways }: It) {
-  const itsPlace = link?.address ?? map.name; // anybody can give a map the same name as another one
+function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, askNow, ways }: It) {
+  const itsPlace = link?.address ?? (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
   useEffect(() => setEver((all) => [...without(all, questions), ...questions]), [questions]);
@@ -83,13 +86,14 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   const isWhole = wrong.length === 0;
   const [enters, setEnters] = useState(""); // the box whose door somebody has just clicked, when a map of its own is behind it
   const onEntered = useCallback(() => setEnters(""), []);
+  const [taken, setTaken] = useState(() => (waitsToGoAlong() ? null : questions)); // what had gone along when somebody last copied or saved a map from a file
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, sent, number, toTry, link, inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
+      map, questions, shared, you, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, sent, number, toTry, link, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
+    [map, questions, shared, you, sent, number, toTry, link, file, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -184,13 +188,13 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   const onAsked = (q: Question) => {
     setMine(keepAsked(itsPlace, (all) => [...all, { id: q.id, at: q.at, words: q.words }]));
     unfold(q.id, true);
-    return done(q, q.at, toTry ? HERE_NOW : link ? askedAt(link) : ASKED, at(q.id));
+    return done(q, q.at, toTry || file ? HERE_NOW : link ? askedAt(link) : ASKED, at(q.id));
   };
   const doing: Doing = {
     typed,
     unfolded,
     onUnfold: unfold,
-    onAnswered: (q) => done(q, q.id, toTry ? HERE_NOW : ANSWERED, at(answerAt(q.id, q.answers.length))),
+    onAnswered: (q) => done(q, q.id, toTry || file ? HERE_NOW : ANSWERED, at(answerAt(q.id, q.answers.length))),
     onDeleted: async (q) => {
       wasSeen(q.id);
       const now = await askNow();
@@ -198,7 +202,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
       heardOnly(q, now, link && !link.canDelete ? TAKEN_BACK : "Deleted.");
     },
   };
-  const hasWords = Object.values(words).some(Boolean);
+  const hasWords = Object.values(words).some(Boolean) || (file !== null && questions !== taken); // and what somebody has asked at a map from a file stands nowhere else
   useEffect(() => {
     if (!hasWords) return;
     const stay = (e: BeforeUnloadEvent) => e.preventDefault(); // the browser asks before it throws away what somebody typed
@@ -274,7 +278,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
     <HereContext value={here}>
       <div className={isFolded ? "wiki folded" : "wiki"} onClick={follow}>
         <header>
-          <WayBack />
+          <Back />
           {/* Chrome doesn't move a name into sight when a sliver of it can be seen */}
           <nav aria-label="Where you are on the map" onFocus={({ target }) => target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
             {names.map(({ to, name }, i) => {
@@ -311,7 +315,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
           </div>
         </header>
         <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
-        {!isWhole && <Mistakes of={wrong} />}
+        {!isWhole && (
+          <section aria-label="What can't be read on this map">
+            <Mistakes of={wrong} />
+          </section>
+        )}
         <main>
           <div className="left">
             {view === "list" && <List />}
@@ -357,6 +365,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
             </article>
             <div role="status">
               {saved && (!news.length || savedWith === questions) && <p>{saved}</p>}
+              {saved && file && <TakeItAlong isShort />}
               {news.map((n) => (
                 <New key={n.question.id} {...n} />
               ))}
@@ -411,14 +420,14 @@ const MOST_MISTAKES = 50; // nobody reads more of them at once, and a stranger's
 
 /** One mistake doesn't hide the rest, and it doesn't hide itself either. Whoever has got a map from somebody can't mend it, but they hear that something may be missing. */
 function Mistakes({ of }: { of: Remark[] }) {
-  const { map, sent } = useHere();
+  const { map, sent, file } = useHere();
   const says = map.isNewer
     ? "This map was made with a newer version of System Map Wiki than this one, so something may be missing here."
-    : sent
+    : sent && !file
       ? "Something in this map can't be read here, so it may be missing. Everything else is shown."
       : `${of.length === 1 ? "Something here is wrong" : `${of.length} things here are wrong`}. Everything else is shown.`;
   return (
-    <details className="mistakes" open={!sent && of.length <= 3}>
+    <details className="mistakes" open={(!sent || file !== null) && of.length <= 3}>
       <summary>{says}</summary>
       {map.isNewer && (
         <p>
@@ -437,6 +446,7 @@ function Mistakes({ of }: { of: Remark[] }) {
         ))}
         {of.length > MOST_MISTAKES && <li>And {of.length - MOST_MISTAKES} more.</li>}
       </ul>
+      {file && <TakeItAlong isShort />}
     </details>
   );
 }

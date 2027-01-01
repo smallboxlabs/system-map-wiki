@@ -1,15 +1,27 @@
 // The clipboard of the computer. A browser hands it to a page only on the computer itself, or when the wiki has an address with https. Elsewhere words
 // can be copied as somebody would do it by hand, and a picture can be saved.
 
-/** "place" shows the same words. They are marked there when that is the way to copy them, so somebody can also do it with the keyboard. */
-export async function copyWords(words: string, place: Element): Promise<boolean> {
+/** "place" shows the same words. They are marked there when that is the way to copy them, so somebody can also do it with the keyboard. Words that stand nowhere on the page go through a field, and it is gone at once. */
+export async function copyWords(words: string, place?: Element): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(words);
     return true;
   } catch {
+    if (!place) return throughAField(words);
     getSelection()?.selectAllChildren(place);
     return document.execCommand("copy");
   }
+}
+
+function throughAField(words: string): boolean {
+  const was = document.activeElement;
+  const field = Object.assign(document.createElement("textarea"), { value: words });
+  document.body.append(field);
+  field.select();
+  const isCopied = document.execCommand("copy");
+  field.remove();
+  if (was instanceof HTMLElement) was.focus({ preventScroll: true });
+  return isCopied;
 }
 
 export const takesPictures = () => "clipboard" in navigator && "ClipboardItem" in window;

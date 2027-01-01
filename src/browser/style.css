@@ -1059,6 +1059,20 @@ input {
   gap: 9px;
 }
 
+/* the way back for a map from a file. What the last click has done stands beside the buttons, as long as there is room */
+.along {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+article .along {
+  margin-bottom: 14px;
+}
+
 .cannot {
   padding-left: 12px;
   border-left: 3px solid var(--now);
@@ -1365,11 +1379,38 @@ input {
   user-select: all;
 }
 
-.alone form input {
+.alone form input:not([hidden]) {
   display: block;
   margin-top: 5px;
   padding: 7px 13px;
   font-family: var(--mono);
+}
+
+/* what somebody pastes there is long, and goes away again at once */
+.alone textarea {
+  min-height: 106px;
+  margin-top: 5px;
+  font: 14px/1.5 var(--mono);
+}
+
+/* it is for a machine, and nobody reads it letter by letter */
+.alone .say code {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+.alone section {
+  margin-top: 30px;
+  padding-top: 19px;
+  border-top: 1px solid var(--line);
+}
+
+.alone section > * + * {
+  margin-top: 12px;
+}
+
+.alone section h2 {
+  font-size: 21px;
 }
 
 /* all of it can be seen, so somebody can compare it with what they have on paper */

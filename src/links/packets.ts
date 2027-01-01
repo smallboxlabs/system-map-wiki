@@ -48,6 +48,7 @@ export const textOfIts = ({ more, ...its }: Its): string => JSON.stringify({ ...
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOST_FILES = 500; // with many more, a browser would stand still for whoever opens it
 const LONGEST = 40_000; // and with a page that is much longer than this. Our longest one has 12,000 letters
+export const TOO_LARGE = `This map is larger than anybody could look at. It can have ${MOST_FILES} pages, and each of them ${LONGEST.toLocaleString("en-US")} letters.`;
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const LONG_LINK = 300;

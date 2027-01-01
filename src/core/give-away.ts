@@ -9,6 +9,7 @@ import { linksFrom, onlyWhatIsSeen } from "./markdown.ts";
 import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
 import { asSeen, INSTRUCTIONS, onlyWords, read } from "./read.ts";
 import { onlySeen } from "./unseen.ts";
+import { notYetAsked } from "./worth-a-look.ts";
 
 export type Names = {
   /** In the order in which they come, each once. */
@@ -86,12 +87,14 @@ export const talkAt = (questions: readonly Question[]): string[] => [
  * What somebody sees who has got a map. Nothing in it leads to a wiki of whoever sent it. What is "wrong" isn't theirs to mend, but it says what they don't
  * see: a newer version of this app can have written it, or another program. A stranger can have written all of it, with anything.
  */
-export function readSent({ map: texts, questions }: Files): { map: SystemMap; questions: Question[]; wrong: Remark[] } {
-  const [{ map, wrong }, asked] = [read(texts), questionsSent(questions)];
+export function readSent({ map: texts, questions }: Files): { map: SystemMap; questions: Question[]; wrong: Remark[]; look: Remark[] } {
+  const [{ map, wrong, look }, asked] = [read(texts), questionsSent(questions)];
+  const inIts = (folder: string, all: readonly Remark[]) => all.map(({ file, line, says }) => ({ file: nameIn(`${folder}/${file}`), line, says: nameIn(says) }));
   return {
     map: { ...map, wiki: "" },
     questions: asked.questions,
-    wrong: [...wrong, ...asked.wrong].map(({ file, line, says }) => ({ file: nameIn(file), line, says: nameIn(says) })),
+    wrong: [...inIts("system-map", wrong), ...inIts(".system-map-wiki", asked.wrong)],
+    look: inIts("system-map", notYetAsked(look, asked.questions)),
   };
 }
 

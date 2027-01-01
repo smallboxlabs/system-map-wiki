@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, picture, pictures } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
-import { broken, draw, type Picture, widthOf } from "./index.ts";
+import { broken, draw, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;
 
@@ -80,6 +80,52 @@ describe("a box", () => {
   });
 });
 
+describe("a box that nobody has placed [system-map: arrows/where-does-it-all-stand]", () => {
+  const ids = ["a", "b", "c", "d", "e", "f", "g"];
+  const nobodyPlaced = (arrows: Picture["arrows"], outside: string[] = []) => picture(ids.map((id) => box(id, null, { inside: !outside.includes(id) })), arrows);
+  const where = (p: Picture) => new Map(draw(p).boxes.map((b) => [b.id, b]));
+  const wrong = (p: Picture) => [...onTheFrame(draw(p)), ...wrongIn(draw(p))];
+
+  test("stands so that no arrow runs through another one, whoever has arrows with whom", () => {
+    const star = nobodyPlaced(ids.slice(1).map((id, i) => arrow(`to-${id}`, "a", id, "Please do this", "", i)));
+    const chain = nobodyPlaced(ids.slice(1).map((id, i) => arrow(`to-${id}`, ids[i]!, id, "Please do this", "", i)));
+    const around = nobodyPlaced([...ids.slice(1).map((id, i) => arrow(`to-${id}`, ids[i]!, id, "And now this")), arrow("back", "g", "a", "Done"), arrow("more", "c", "f", "Is it there?")], ["a", "g"]);
+    for (const p of [star, chain, around]) expect(wrong(p)).toEqual([]);
+  });
+  test("stands where a story can be read: it begins at the top, or on the left", () => {
+    const at = where(nobodyPlaced([arrow("x", "d", "b", "First", "", 0), arrow("y", "b", "a", "Then", "", 1), arrow("z", "a", "c", "At last", "", 2)], ["d"]));
+    const [first, second] = [at.get("d")!, at.get("b")!];
+    expect(first.y < second.y || first.x < second.x).toBe(true);
+    for (const one of at.values()) expect(one.y + one.h / 2 < first.y && one.x + one.w / 2 < first.x).toBe(false); // nothing stands both above and left of it
+  });
+  test("goes where there is room beside those that have a place, and they stay", () => {
+    const placed = [box("a", [4, 0], { inside: false }), box("b", [4, 28]), box("c", [52, 28])];
+    const d = draw(picture([...placed, box("d", null), box("e", null, { inside: false })], [arrow("x", "a", "b", "Ask"), arrow("y", "b", "c", "Ask"), arrow("z", "c", "d", "Ask"), arrow("w", "d", "e", "Tell")]));
+    const at = (id: string) => d.boxes.find((b) => b.id === id)!;
+    expect([at("b").x - at("a").x, at("b").y - at("a").y, at("c").x - at("b").x, at("c").y - at("b").y]).toEqual([0, 280, 480, 0]);
+    expect([...onTheFrame(d), ...wrongIn(d)]).toEqual([]);
+  });
+  test("has a place that somebody can write down, and then the picture is the same", () => {
+    const given = nobodyPlaced([arrow("x", "a", "b", "Ask", "", 0), arrow("y", "b", "c", "And this", "", 1), arrow("z", "d", "b", "Tell")], ["a"]);
+    const again = (p: Picture) => {
+      const places = placesIn(draw(p), (id) => p.boxes.find((b) => b.id === id)!.at);
+      return { ...p, boxes: p.boxes.map((b) => ({ ...b, at: places[b.id]! })) };
+    };
+    const seen = (p: Picture) => [draw(p).boxes.map(({ id, x, y }) => [id, x, y]), draw(p).arrows.map(({ id, lines }) => [id, lines])];
+    expect(seen(again(given))).toEqual(seen(given));
+    const some = { ...given, boxes: given.boxes.map((b) => (b.id === "c" ? { ...b, at: [13, 7] as const } : b)) };
+    expect(again(some).boxes.find((b) => b.id === "c")!.at).toEqual([13, 7]);
+    expect(seen(again(some))).toEqual(seen(some));
+  });
+  test("gets one soon, also in a picture that is far too large", () => {
+    const many = Array.from({ length: 70 }, (_, i) => `b${i}`);
+    const p = picture(many.map((id, i) => box(id, null, { inside: i % 9 !== 0 })), many.slice(1).map((id, i) => arrow(`x${i}`, many[Math.floor(i / 3)]!, id)));
+    const began = performance.now();
+    expect(boxesOnEachOther(draw(p))).toEqual([]);
+    expect(performance.now() - began).toBeLessThan(8000);
+  });
+});
+
 describe("the name of the open part", () => {
   const named = (title: string) => {
     const { frame, boxes } = draw({ ...picture([box("a", [0, 0])]), frame: { id: "system", title } });
@@ -118,6 +164,12 @@ describe("an arrow", () => {
     expect(line(p).to[1]).toBe(frame.y);
     expect([line(p, "y").from[0] === frame.x, line(p, "y").from[1] === frame.y, line(p, "y").from[1] === frame.y + frame.h]).toContain(true);
     expect(draw(p).arrows.find((a) => a.id === "z")!.lines).toHaveLength(2);
+  });
+  test("has room for its question mark also beside another arrow between the same two", () => {
+    for (const to of [[2, 30], [48, 28], [60, 30], [50, 2]] as [number, number][]) {
+      const p = picture([box("a", [0, 0]), box("b", to)], [arrow("x", "a", "b", "Please pay the shop"), arrow("y", "a", "b", "Can you get my money back?"), arrow("z", "b", "a", "Here it is")]);
+      expect(wrongIn(draw(p)).filter((its) => its.startsWith("the marks of"))).toEqual([]);
+    }
   });
   test("has its words and its note beside it, and room for a question mark", () => {
     const p = picture([box("backend", [0, 0], { note: "keeps each article until its day" }), box("pipeline", [44, 0], { note: "one at a time" })], [arrow("x", "backend", "pipeline", "Which articles are ready?", "ready means good enough, not that readers can see it")]);

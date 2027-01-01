@@ -228,8 +228,9 @@ is one line for each box, so two people's changes rarely meet.
 - **An arrow is a straight line** between its two boxes. So nothing stands between two boxes that have an arrow.
 - **On a phone** the boxes stand under each other, and nobody has to place them for that. Among orders that are equally good, it takes the one that is
   nearest to these places.
-- **A box without a place** is put where there is room, so a map works without this file. But then an arrow can run behind a box. When two boxes
-  would stand on each other, the second one by name is put beside the first.
+- **A box without a place** gets one by itself: near to the boxes with which it has arrows, and so that none of them runs through another box. So a map
+  works without this file, or with places for some of the boxes. But then a box can stand somewhere else when the map changes. One that has a place
+  stays there. When two boxes would stand on each other, the second one by name is put beside the first.
 
 ## Questions
 
