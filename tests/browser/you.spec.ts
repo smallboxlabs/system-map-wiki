@@ -6,7 +6,8 @@ import { openForOne } from "../../src/server/index.ts";
 import { ownList, type OwnKey, readKey } from "../../src/links/index.ts";
 import type { Hub } from "../a-hub.ts";
 import { inDays } from "../days.ts";
-import { type Computer, NAME, news, part, press, test } from "./a-computer.ts";
+import { itsMapOf, office } from "../inside.ts";
+import { type Computer, fits, NAME, news, part, press, test } from "./a-computer.ts";
 import { expect, seesNothingWrong } from "./open.ts";
 
 const ON_PAPER = /(?:[0-9A-Z]{4}-){6}[0-9A-Z]{4}/;
@@ -120,6 +121,30 @@ test("as long as it still lies on a computer, they get a new one with it. And th
   await there.close();
   expect((await again.ends).status).toBe(0);
   expect((await laptop.types(["links"]).ends).said).toContain("You have sent 1 map:");
+});
+
+test("whoever has found their laptop has let in others, and has taken a map back. Afterwards the window names them all, and the map, also in the browser of a Mac [system-map: parts/commands, parts/links]", async ({ page, aComputer, sends }) => {
+  const patrick = aComputer();
+  const [short, other] = [await sends(patrick), await sends(patrick, office(itsMapOf("7Hc3mQkBybTYQUi2Vr2ZRE"), "The canteen"))];
+  const laptop = aComputer(patrick);
+  const names = Array.from({ length: 12 }, (_, i) => `Friend ${i + 1}`);
+  for (const name of names) {
+    const { said } = await laptop.types(["people", short, "--invite", name, "--from", "Patrick", "--may", "ask"]).ends;
+    expect((await aComputer().types(["open", "--yes"], { pastes: /http\S+#\S+/.exec(said)![0] }).ends).status).toBe(0);
+  }
+  expect((await laptop.types(["take-back", other, "--yes"]).ends).status).toBe(0);
+
+  const { ends } = patrick.types(["me"], { page });
+  await page.getByRole("heading", { name: "I have lost a computer" }).click();
+  await press(page, "Lock all others out");
+  await expect(news(page)).toContainText(`${ALL_OUT} One map has a new key.`);
+  await expect(news(page)).toContainText('You don\'t get in any more at "The canteen", so it isn\'t on your list.');
+  await expect(news(page)).toContainText("Look once who else gets in at your maps, because whoever has had your key can have let somebody in.");
+  await expect(news(page).getByRole("listitem").last()).toHaveText(`"${NAME}": ${names.slice(0, 10).map((name) => `"${name}"`).join(", ")} and 2 more. npx system-map-wiki people ${short}`);
+  await fits(page);
+  await seesNothingWrong(page, "with everybody who gets in");
+  await page.close();
+  expect((await ends).status).toBe(0);
 });
 
 test("somebody has seen their spare key. They type it once more, and get another one for it [system-map: parts/commands, parts/links]", async ({ page, aComputer, sends }) => {

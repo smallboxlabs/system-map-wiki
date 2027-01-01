@@ -205,6 +205,25 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   for (const page of [phone, other]) await page.context().close();
 });
 
+test("after locking out the page says at which maps they don't get in any more, and where something isn't right [system-map: parts/links]", async ({ browser, hub, aComputer, sends }) => {
+  const anna = aComputer();
+  const [first, second, third] = [await sends(anna), await sends(anna), await sends(anna)];
+  const phone = await anew(browser, () => {}); // the browser itself says that somebody doesn't get in
+  for (const short of [first, second, third]) await saysYes(phone, await invites(anna, short, "Marta"));
+  await expect(theirMaps(phone)).toHaveText([NAME, NAME, NAME]);
+  expect((await anna.types(["people", second, "--end", "Marta", "--yes"]).ends).status).toBe(0);
+  const line = [...hub.there.entries()].find(([at]) => at.startsWith(`maps/${third}`))![1].ways.find(({ kind }) => kind === "person")!;
+  line.box = Buffer.alloc(200).toString("base64"); // somebody with Marta's key has broken what lay there
+  await open(phone, LOST);
+  await press(phone, "Lock all others out");
+  await expect(news(phone).first()).toHaveText(
+    `${LOCKED} You have a new spare key, too. The one from before opens nothing any more, so write down the new one now. You don't get in any more at "${NAME}". When you haven't left there yourself, somebody has done that with your key, or whoever looks after the map has taken you off. They can invite you again. Something isn't right at "${NAME}": What stands there can't be opened with your key. Whoever looks after the list of this map can invite you to your place once more.`,
+  );
+  await expect(theirMaps(phone)).toHaveCount(2);
+  await fits(phone);
+  await phone.context().close();
+});
+
 test("locking out goes on by itself when the page was closed in the middle of it, and when a map couldn't be reached [system-map: parts/links]", async ({ browser, hub, aComputer, sends }) => {
   const anna = aComputer();
   const [first, second] = [await sends(anna), await sends(anna)];
