@@ -339,6 +339,14 @@ describe("a click on the box in the wiki at home [system-map: parts/server, arro
     expect(await comesTo(await clicksIn(its.folder, laptop))).toEqual({ at: rooms.at, isTheirWindow: true, canAsk: true, canDelete: true });
   });
 
+  test("and when the outer map was reported, because that says nothing about the other one", async () => {
+    const { rooms, its } = await both();
+    await withAYes(its.folder, ["inside", BOX, "--to-read"], anna!);
+    hub.there.get(`maps/${its.at.slice(-22)}`)!.why = "Somebody has reported it.";
+    expect(await comesTo(await clicksIn(its.folder, anna!))).toMatchObject({ at: rooms.at, isTheirWindow: true });
+    expect(await clicksIn(its.folder, anna!, true)).toEqual(NO_LINK); // what has lain in the box went with it
+  });
+
   test("whoever has no place there comes in with the link in the box, also when the outer map came with a link to ask", async () => {
     const rooms = await sends(aProject(), ben!);
     const its = await sends(anOffice(rooms.at), anna!);

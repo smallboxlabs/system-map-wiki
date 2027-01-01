@@ -2,7 +2,7 @@
 // new key, and when the hub shows an older state than this computer has seen, the newest one goes there again. All of it can break off in the middle, and the
 // next one goes on.
 
-import { type Hub, type Listed, type OnTheList, type PartOfIt, type Place, putWay, putWhole, type Signed, whatStandsAt, whoGetsIn } from "./hub.ts";
+import { type Hub, type Listed, type OnTheList, type PartOfIt, type Place, putWay, putWhole, type Signed, TakenAway, whatStandsAt, whoGetsIn } from "./hub.ts";
 import { type Key, type Own, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
@@ -247,9 +247,10 @@ export async function textSeen({ address, own }: At, memory: Memory): Promise<{ 
   return map && "text" in map ? { text: map.text, number: copy!.number } : null;
 }
 
-/** What the map says, as it stands in the hub now. */
+/** What the map says, as it stands in the hub now. When nobody can know that, because the hub is silent, it ends with an error. */
 export async function textThere({ address, place, own, first }: Pick<At, "address" | "place" | "own" | "first">): Promise<{ text: string; number: number | null } | { cannot: string; isGone?: true }> {
-  const there = await whatStandsAt(place, own.proof);
+  const there = await whatStandsAt(place, own.proof).catch((e: unknown) => (e instanceof TakenAway ? e : Promise.reject(e)));
+  if (there instanceof TakenAway) return { cannot: there.message };
   if (!there) return { cannot: first ? "This map isn't in the hub any more." : NO_WAY_IN, isGone: true };
   const { way, lock: nth, number } = there.door;
   const key = way ? (await openBox(address, way.name, nth, way.box, own.opens))?.map : first;

@@ -90,12 +90,15 @@ async function upTo(most: number, answer: Response): Promise<Uint8Array<ArrayBuf
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
 
+/** What stood there was taken away by whoever keeps the hub, and nothing can stand there any more. It says why. */
+export class TakenAway extends Error {}
+
 /** Why the hub says no: in its own words, on one line, and behind its name. Something else can answer in its place, such as a page that wants somebody to sign in to a network. */
 async function whyNot(answer: Response, { hub }: Place): Promise<Error> {
   const { cannot: why } = await jsonIn(answer, 10_000);
   if (typeof why !== "string") return new Error(answer.status === 429 ? TOO_MUCH : SOMETHING_ELSE(answer.status));
   const letters = [...why.replace(/[\s\p{C}]+/gu, " ").trim()];
-  return new Error(`${new URL(hub.address).host} says: ${letters.length > LONGEST_NO ? `${letters.slice(0, LONGEST_NO).join("")} …` : letters.join("")}`);
+  return new (answer.status === 410 ? TakenAway : Error)(`${new URL(hub.address).host} says: ${letters.length > LONGEST_NO ? `${letters.slice(0, LONGEST_NO).join("")} …` : letters.join("")}`);
 }
 
 /** Nothing, when it is no JSON, or more than it can be. */
@@ -137,7 +140,7 @@ function doorOf(headers: Headers): Door {
 
 export type There = { locked: Uint8Array<ArrayBuffer>; version: string; door: Door };
 
-/** Null, when nothing stands there for whoever shows this. When there was something, and we have taken it away, it says why. */
+/** Null, when nothing stands there for whoever shows this. When there was something, and we have taken it away, it ends with "TakenAway", and that says why. */
 export async function whatStandsAt(place: Place, proof?: string): Promise<There | null> {
   const answer = await ask("GET", place, { proof });
   if (answer.status === 404) return null;

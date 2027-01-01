@@ -825,6 +825,10 @@ describe("what stands in the hub", () => {
     there(reported.at).why = "Somebody has reported it.";
     const stands = await elsewhere().look(await mine.all()); // the computer that has sent it would bring it back
     expect([same, other, gone, reported].map(({ at }) => [stands.get(at)?.is, stands.get(at)?.number])).toEqual([["as sent", 1], ["something else", 1], ["nothing", null], ["taken away", null]]);
+    const numbers = () => Promise.all([same, gone, reported].map(async ({ at }) => (await mine.asItStands(at))?.number ?? null));
+    expect(await numbers()).toEqual([1, null, null]); // what was taken away can't be read by anybody, as if nothing stood there
+    hub.break("before", 99, (method) => method === "GET");
+    await expect(numbers()).rejects.toThrow("The hub doesn't answer."); // and then nobody knows
   });
   test("when a hub doesn't say which version it has, nobody is told that it is another one", async () => {
     const { at } = await sends();

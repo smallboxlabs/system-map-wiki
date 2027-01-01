@@ -418,6 +418,8 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     hub.there.get(`maps/${address}`)!.why = "Somebody has reported it.";
     const { status, complains } = await sayTo({ answers: true }, folder, "link");
     expect([status, complains]).toEqual([1, `The hub has taken away what stood at the link to this map, because somebody has reported it, and nothing can stand there any more. Take it back first, and the next one gets a link of its own: npx system-map-wiki take-back ${address.slice(0, 7)}`]);
+    expect(await sayTo({}, folder, "take-back", "--yes")).toMatchObject({ status: 0, complains: "", says: expect.stringContaining("It is gone.") });
+    expect(linkIn((await sayTo({}, folder, "link", "--yes")).says).address).not.toBe(address);
   });
 
   test("a hub of somebody's own is said once, and then stands beside their key", async () => {
