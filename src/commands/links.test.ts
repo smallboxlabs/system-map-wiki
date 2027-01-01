@@ -217,6 +217,13 @@ describe("link [system-map: parts/commands, arrows/give-me-a-link, events/somebo
     expect([readdirSync(home).sort(), readdirSync(path.join(home, SENT)).sort()]).toEqual([[KEY_FILE, SENT], [".gitignore", `${linkIn(says).address}.json`]]);
   });
 
+  test("where no key of theirs stands yet, it says before the yes what hangs on it. Afterwards it says nothing of that [system-map: parts/commands]", async () => {
+    const folder = copy();
+    const warns = "\nThere is no key of yours on this computer yet, so this would make one. Only with it can you change this map later, or take it back. So do it on a computer that stays yours, and not on one that is gone afterwards, such as one in the cloud. When you have a key on another computer already, bring it here first: npx system-map-wiki me\n";
+    for (const answers of [undefined, false, true]) expect((await sayTo({ answers }, folder, "link", ...ours())).says).toContain(warns);
+    for (const its of [folder, copy()]) expect((await sayTo({}, its, "link")).says).not.toContain("no key of yours");
+  });
+
   test("the next time, the same link has the new version, and it says so before anything goes", async () => {
     const folder = copy();
     const first = await sayTo({}, folder, "link", ...ours(), "--yes");

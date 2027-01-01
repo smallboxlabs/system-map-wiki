@@ -13,6 +13,10 @@ const NO_BROWSER_HERE = "This needs a browser on this computer, and none came. A
 const NOTHING_WITH_IT = "Nothing was ever sent with this spare key, and nobody has said yes to an invitation with it. So there is nothing to let this computer into.";
 
 /** What somebody reads when they have just got a key of their own. */
+/** What somebody reads before a yes that makes their first key here. An AI can do all of this on a computer in the cloud, and there the key is gone afterwards. */
+export const firstKeyHere = (whatFor: string) =>
+  `There is no key of yours on this computer yet, so this would make one. ${whatFor} So do it on a computer that stays yours, and not on one that is gone afterwards, such as one in the cloud. When you have a key on another computer already, bring it here first: npx system-map-wiki me`;
+
 export const WRITE_IT_DOWN = "Write down your spare key, so you never lose that. With it you get in again on another computer, and lock out this one when it is lost: npx system-map-wiki me";
 
 /** Opens the window, and is done when somebody closes it. "typed" is the hub in which their maps stand: a computer without a key can't know that by itself. */

@@ -8,7 +8,7 @@ import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, 
 import { type Around, isAgreed, some } from "./around.ts";
 import { openHere } from "./here.ts";
 import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
-import { WRITE_IT_DOWN } from "./me.ts";
+import { firstKeyHere, WRITE_IT_DOWN } from "./me.ts";
 
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
 export const LONGEST_NAME = 100;
@@ -170,6 +170,7 @@ export async function link(files: Files, around: Around, { isYes, yesTo, isLook,
   if (isOlder) say(`\nSomebody has sent it again since this folder has it, from another folder or from another computer with your key. What is new in that version would be gone. To bring that one here first, type this in an empty folder: npx system-map-wiki fetch ${short(before)}`);
   for (const same of before ? [] : all.filter((m) => m.name === name))
     say(`\nYou have sent a map with this name before: ${short(same)}, on ${dayInWords(same.day)}. This one gets a link of its own. To put it in the place of that one: ${again} --instead-of ${short(same)}`);
+  if (itsKey === null) say(`\n${firstKeyHere("Only with it can you change this map later, or take it back.")}`);
   const mark = await markOf(JSON.stringify([me.hub.address, before?.address, stands?.number ?? before?.version, sent.map, sent.questions, toTry]));
   const isLate = isYes && yesTo !== undefined && yesTo !== mark;
   if (isLate) say("\nThis isn't what the yes was for: something is different since then. So nothing was sent.");

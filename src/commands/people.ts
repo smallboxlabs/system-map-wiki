@@ -7,7 +7,7 @@ import { ALL, ASKING, type Found, HUB, type Invitation, invitationInWords, type 
 import { type Around, isAgreed, some } from "./around.ts";
 import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
 import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
-import { withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
+import { firstKeyHere, withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
 import { andNews, asTyped, hostOf, newsOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, short, type Them, whatTheyKnow, whoSends } from "./links.ts";
 
 type Somebody = People["all"][number];
@@ -288,7 +288,7 @@ export async function sayYes(around: Around, link: Link, isYes: boolean): Promis
   if (!isGood(its)) return false;
   const clean: Invitation = { ...its, called: nameIn(its.called), from: nameIn(its.from), name: nameIn(its.name) };
   const isOurs = link.hub === HUB;
-  const key = before ? "" : `\n\nThis would be the first time from this computer, so it makes a key of your own for that.${isOurs ? "" : ` It is for the hub at ${hostOf(link.hub)}, and maps that you send yourself would go there, too.`}`;
+  const key = before ? "" : `\n\n${firstKeyHere(`${isOurs ? "" : `It is for the hub at ${hostOf(link.hub)}, and maps that you send yourself would go there, too. `}Only with it do you get in at this map, and the invitation works only once.`)}`;
   say(`${invitationInWords(clean)}\n\nThe map stands at ${hostOf(link.hub)}, locked. ${clean.from} has typed these names, and nobody has checked them.${key}`);
   const agreed = await isAgreed(around, isYes, "\nSay yes?", { no: "Nothing was sent, and the invitation still works.", toDoIt: "npx system-map-wiki open --yes" });
   if (agreed !== "yes") return agreed === "no";

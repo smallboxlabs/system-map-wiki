@@ -32,7 +32,7 @@ When they haven't said what they want to understand, ask that, and nothing else.
 Then draw what they have said by now, and not more. Look into the project first only when a minute is enough for it. The map gets a folder of its own, such as `maps/orders`, with the folder `system-map` in it. A map that the project has already stays as it is, but read it.
 
 - `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 check`, in the map's folder, says what is wrong with it.
-- `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0` opens it, and says at which address. Let it run in the background as long as you talk. An open page follows by itself.
+- `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0` opens it, and says at which address. Only a browser on the computer where you type this gets there. Let it run in the background as long as you talk. An open page follows by itself.
 
 Give them the address, and say that the page can stand beside this conversation. Say in two or three sentences what you have drawn. Then ask your first question.
 

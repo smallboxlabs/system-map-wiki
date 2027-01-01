@@ -23,6 +23,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
 - `npx system-map-wiki link` gives you a [link](links.md) to this map, for somebody who can't open the wiki. It says what would go, and who is named in it, and sends nothing before a yes. While it waits for that, you can open the page as they will see it. `link --look` opens that page and sends nothing. The next time, the same link gets the new version.
 - A yes counts for what somebody has been shown. When Claude has shown it to you, the line for after your yes says which map that was. When something is different by then, nothing goes, and it is shown anew.
   - Why: until somebody answers, a colleague can have changed the map, or asked something in it.
+- On a computer where no key of yours stands yet, `link` says before your yes that it would make one there, and what hangs on it. `open` says so too, when an invitation would make your first key.
+  - Why: somebody else's computer, or one in the cloud, can be gone afterwards, and the key with it. Then you can't change that map any more, or take it back.
 - An older folder never takes the place of a newer version. When somebody has sent the map again since, nothing goes, and you read how to bring that version here. When everything of it stands in this folder, too, `link --after 15` says so. Is there a version 16 by then, nothing goes again.
   - Why: otherwise the last one wins, and nobody notices what is gone.
 - The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
