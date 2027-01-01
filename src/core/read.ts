@@ -4,7 +4,8 @@
 
 import type { Root } from "mdast";
 import { HIDDEN_LETTERS, inARow, readFacts, splitPage, type Facts } from "./facts.ts";
-import { formatFor, itsMapIn, whyNoMapOfItsOwn } from "./its-own-map.ts";
+import { newOn } from "./its-format.ts";
+import { itsMapIn, whyNoMapOfItsOwn } from "./its-own-map.ts";
 import { opensAt } from "./level.ts";
 import { blocksOf, eachNode, folderOf, knownAmongTheWords, knownFromIn, leadsTo, linksFrom, linksIn, parse, pointsOf, urlsIn, wordsOf, type Here } from "./markdown.ts";
 import { type AnyPage, around, type Arrow, type Block, FORMAT, type Kind, type Known, type Page, type Part, partNamed, type Read, type Remark, type Section, type SystemMap, type Texts, type Told } from "./map.ts";
@@ -48,14 +49,16 @@ export function read(texts: Texts): Read {
   const of = <K extends Kind>(kind: K) => found.map((f) => f.page).filter((p): p is Extract<AnyPage, { kind: K }> => p.kind === kind);
   const map: SystemMap = {
     name: settings.name, isNewer: settings.isNewer, opens: settings.opens, responsible: settings.responsible, keptBy: settings.keptBy, wiki: settings.wiki,
-    parts: of("parts"), arrows: of("arrows"), events: of("events"),
+    groups: [], parts: of("parts"), arrows: of("arrows"), events: of("events"),
     words: readWords(texts["words.md"], say, mention),
     instructions: instructions?.page ?? null,
     places,
   };
 
   checkNames(map, found, settings, placeLine, say);
-  if (settings.readable && settings.format < formatFor(map)) say("map.json", settings.line("format"), `A box of this map has a map of its own, and format ${settings.format} doesn't know that. Write "format": ${formatFor(map)}.`);
+  const unknown = settings.format < 2 ? newOn(map) : [];
+  if (settings.readable && unknown.length) say("map.json", settings.line("format"), `This map has ${inARow(unknown)}, and format ${settings.format} doesn't know that. Write "format": 2.`);
+  readGroups(map, found, settings, unknown.length > 0, say, mention);
   checkLinks(instructions ? [...found, instructions] : found, texts, say, mention);
   for (const f of found) {
     if (f.page.kind === "arrows") checkPromises(map, f.page, f.file, say, mention);
@@ -109,15 +112,16 @@ function addressIn(says: unknown): string {
   return `${m[1]}${m[2]}${port === (m[1] === "https:" ? ":443" : ":80") ? "" : port}`;
 }
 
-type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean; format: number };
+type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean; format: number; /** As it stands there. */ groups: unknown };
 const SETTINGS = ["format", "name", "opens", "responsible", "keptBy", "wiki"];
+const GROUPS = "groups"; // since format 2
 const FORMATS = Array.from({ length: FORMAT }, (_, i) => i + 1);
 /** An editor finds there what the file can say. It is no part of the map. */
 const SCHEMA = "$schema";
 
 function readSettings(text: string | undefined, say: Say, mention: Say): Settings {
   const line = (name: string) => lineWith(text ?? "", name);
-  const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false, format: 1 };
+  const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false, format: 1, groups: undefined };
   if (text === undefined) {
     say("map.json", 1, "The file isn't there. It says what the system is called, which part stands open, who is responsible for the whole, and who keeps the map.");
     return settings;
@@ -131,8 +135,10 @@ function readSettings(text: string | undefined, say: Say, mention: Say): Setting
     settings.format = FORMAT; // whatever it needs, this is what there is to say about its number
     say("map.json", line("format"), `This map is written in format ${JSON.stringify(json.format)}, and this app reads formats ${inARow(FORMATS.map(String))}.${settings.isNewer ? " So something on it may be missing here, or look like a mistake. A newer version of the app shows all of it." : ""}`);
   }
-  for (const name of Object.keys(json).filter((name) => ![SCHEMA, ...SETTINGS].includes(name)))
-    mention("map.json", line(name), `"${name}" is nothing that this file can say. There are ${inARow(SETTINGS)}.${didYouMean(name, SETTINGS)}`);
+  settings.groups = json[GROUPS];
+  const known = settings.format < 2 ? SETTINGS : [...SETTINGS, GROUPS];
+  for (const name of Object.keys(json).filter((name) => ![SCHEMA, GROUPS, ...SETTINGS].includes(name)))
+    mention("map.json", line(name), `"${name}" is nothing that this file can say. There are ${inARow(known)}.${didYouMean(name, known)}`);
   const says = { name: "what the system is called", opens: "which part stands open", responsible: "who is responsible for the whole", keptBy: "who keeps the map" };
   for (const [name, what] of Object.entries(says) as [keyof typeof says, string][]) {
     const value = json[name];
@@ -143,6 +149,35 @@ function readSettings(text: string | undefined, say: Say, mention: Say): Setting
   settings.wiki = addressIn(json.wiki);
   if (!settings.wiki) say("map.json", line("wiki"), `"wiki" is the address where your team opens its wiki, such as "http://192.168.1.20:4747", with nothing behind it.`);
   return settings;
+}
+
+const SUCH_AS = `such as "true-cost": "True cost".`;
+
+/** The groups of the map, by the names that map.json gives them, and the boxes in them. In format 1 it could say anything there, and nobody has read it. */
+function readGroups(map: SystemMap, found: readonly Found[], { groups: says, line, readable, format }: Settings, isNeeded: boolean, say: Say, mention: Say) {
+  const boxes = found.flatMap((f) => (f.page.kind === "parts" && f.page.groups.length ? [{ part: f.page, file: f.file, line: f.facts.said.get("group")!.line }] : []));
+  let isSure = readable; // one slip there is one mistake, and not one more at every box
+  if (format < 2 && !isNeeded) {
+    if (says !== undefined) mention("map.json", line(GROUPS), `"${GROUPS}" is nothing that this file can say in format 1. In format 2 it names the groups of a map.`);
+  } else if (says !== undefined) {
+    if (typeof says !== "object" || says === null || Array.isArray(says)) {
+      isSure = false;
+      say("map.json", line(GROUPS), `"${GROUPS}" can't be read. It has a name for every group, ${SUCH_AS}`);
+    } else
+      for (const [name, title] of Object.entries(says)) {
+        if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) && typeof title === "string" && title.trim()) map.groups.push({ name, title: title.replace(/\s+/g, " ").trim() });
+        else {
+          isSure = false;
+          say("map.json", line(name), `"${name}" in "${GROUPS}" can't be read. In front stands a name in small letters, digits and hyphens, and behind it what people read, ${SUCH_AS}`);
+        }
+      }
+  }
+  const names = map.groups.map((g) => g.name);
+  for (const { part, file, line } of boxes) {
+    if (isSure) for (const name of part.groups.filter((n) => !names.includes(n))) say(file, line, `"group": "${name}" names no group.${didYouMean(name, names)} The names of the groups stand in map.json, under "${GROUPS}".`);
+    part.groups = part.groups.filter((n) => names.includes(n));
+  }
+  for (const name of names) if (!boxes.some(({ part }) => part.groups.includes(name))) mention("map.json", line(name), `Nothing on this map belongs to the group "${name}".`);
 }
 
 function readPlaces(text: string | undefined, say: Say) {
@@ -265,18 +300,22 @@ function readPage(kind: Kind, name: string, file: string, raw: string, isPage: (
   };
   const itsMap = itsMapIn(one("map"));
   if (itsMap && "cannot" in itsMap) say(file, facts.said.get("map")!.line, itsMap.cannot); // 2
+  if (one("responsible for") && one("what it is")) say(file, facts.said.get("what it is")!.line, "A box says what it is responsible for, or what it is, and never both."); // 2
+  if (one("sign") && !signOf(one("sign"))) say(file, facts.said.get("sign")!.line, `"sign:" is plus or minus, and isn't there when nobody knows it.`); // 2
   return { ...text, page: pageOfKind(kind, text.page, said, one, isYes, itsMap && "cannot" in itsMap ? null : itsMap), facts };
 }
+
+const signOf = (says: string): Arrow["sign"] => (says === "plus" || says === "minus" ? says : null);
 
 function pageOfKind(kind: Kind, page: Page, said: (fact: string) => string[], one: (fact: string) => string, isYes: (fact: string, meant: string) => boolean, itsMap: Part["itsMap"]): AnyPage {
   switch (kind) {
     case "parts":
       return {
-        ...page, kind, inside: one("inside") || null, responsibleFor: one("responsible for"), note: one("note"), talkTo: one("talk to"),
+        ...page, kind, inside: one("inside") || null, responsibleFor: one("responsible for"), whatItIs: one("what it is"), groups: [...new Set(said("group"))], note: one("note"), talkTo: one("talk to"),
         code: said("code").map((c) => c.replace(/^\.\//, "").replace(/\/+$/, "")), overview: isYes("overview", "a part that only shows separate systems beside each other"), itsMap,
       };
     case "arrows":
-      return { ...page, kind, from: [...new Set(said("from"))], to: one("to"), when: one("when"), gets: one("gets"), note: one("note"), aside: isYes("aside", "something beside the main way") };
+      return { ...page, kind, from: [...new Set(said("from"))], to: one("to"), sign: signOf(one("sign")), delay: one("delay") === "no" ? "" : one("delay"), when: one("when"), gets: one("gets"), note: one("note"), aside: isYes("aside", "something beside the main way") };
     case "events":
       return { ...page, kind, inside: one("inside") || null, steps: stepsIn(page.before) };
   }
@@ -332,6 +371,9 @@ function checkLinks(all: readonly Text[], texts: Texts, say: Say, mention: Say) 
 
 export const NOTHING_TO_COUNT_ON = `Nobody can read here what can be counted on. It stands under "## What ... can count on". When nobody has decided it yet, ask at this arrow.`;
 
+/** Where one thing changes another, nobody promises anything. Then somebody wants to know why. */
+export const NO_REASON = "Nobody can read here why the one changes the other. Say it in a sentence under the title. When nobody knows it, ask at this arrow.";
+
 const bare = (name: string) => name.toLowerCase().replace(/^(?:the|our|an?) /, "").replace(/[-\s]+/g, " ").trim();
 
 /** Every heading "What ... can count on" names somebody at this arrow, so a slip of the pen never turns a promise round. */
@@ -350,7 +392,8 @@ function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, men
     const way = `It goes from ${arrow.from.join(" and ")} to ${arrow.to}.`;
     say(file, section.line, to ? `"${who}" stands around both ends of this arrow, so nobody can tell who counts on it. ${way}` : `"${who}" names nobody at this arrow. ${way}`);
   }
-  if (!promised) mention(file, 1, NOTHING_TO_COUNT_ON);
+  const hasWords = arrow.before.length > 0 || arrow.sections.some((s) => s.of.length);
+  if (arrow.sign ? !hasWords : !promised) mention(file, 1, arrow.sign ? NO_REASON : NOTHING_TO_COUNT_ON);
 }
 
 /* ---------- events: 6 ---------- */

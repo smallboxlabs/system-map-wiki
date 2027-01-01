@@ -23,6 +23,8 @@ export const newspaper = textsOf("examples/newspaper");
 export const roomBooking = textsOf("examples/room-booking");
 export const oldAndNew = textsOf("examples/old-and-new");
 export const webShop = textsOf("tests/maps/web-shop");
+/** Here one thing changes another: it has groups, signs and delays. */
+export const canteen = textsOf("tests/maps/canteen");
 export const ownMap = textsOf(".");
 
 /** One of everything, in few words, for the tests that read a map hundreds of times. */

@@ -13,6 +13,24 @@
       "$ref": "#/$defs/words",
       "description": "What the part answers for, in a few words. It stands in its box."
     },
+    "what it is": {
+      "$ref": "#/$defs/words",
+      "description": "In place of \"responsible for\", for something that can't be responsible for anything, such as a price: what it is, in a few words. It stands in its box."
+    },
+    "group": {
+      "description": "The group that it belongs to, by the name that map.json gives it, or a list of them.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          }
+        }
+      ]
+    },
     "note": {
       "$ref": "#/$defs/words",
       "description": "A few words that stand at its box."
@@ -48,8 +66,23 @@
       "description": "\"yes\" for a part that only shows separate systems beside each other, and left out for everything else."
     }
   },
-  "required": [
-    "responsible for"
+  "oneOf": [
+    {
+      "properties": {
+        "responsible for": true
+      },
+      "required": [
+        "responsible for"
+      ]
+    },
+    {
+      "properties": {
+        "what it is": true
+      },
+      "required": [
+        "what it is"
+      ]
+    }
   ],
   "additionalProperties": false,
   "dependentSchemas": {

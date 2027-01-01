@@ -20,7 +20,8 @@ The examples on this page are from the [room booking](https://github.com/smallbo
 [old system and the new one](https://github.com/smallboxlabs/system-map-wiki/tree/main/examples/old-and-new/system-map) are a second example, the
 [newspaper](https://github.com/smallboxlabs/system-map-wiki/tree/main/examples/newspaper/system-map) is a third one, and the
 [web shop](https://github.com/smallboxlabs/system-map-wiki/tree/main/tests/maps/web-shop/system-map), which is there for the tests, has nearly everything that
-a map can have.
+a map can have. On [a canteen at noon](https://github.com/smallboxlabs/system-map-wiki/tree/main/tests/maps/canteen/system-map), which is there for them too,
+[one thing changes another](#how-one-thing-changes-another).
 
 ## Every page
 
@@ -75,8 +76,10 @@ Every open page shows what was free a moment ago. Somebody has to have the last 
 
 | Fact | What it says |
 |---|---|
-| `responsible for` | what the part answers for, in a few words. It stands in its box. **Has to be there** |
+| `responsible for` | what the part answers for, in a few words. It stands in its box. **Has to be there,** or `what it is` |
+| `what it is` | in place of it, for what can't be responsible for anything, such as a price: what it is, in a few words. It stands in its box, too |
 | `inside` | the part it stands in. Without it, the part stands outside, on the outermost level |
+| `group` | [the group](#groups) that it belongs to, or a list of them, `[work, money]` |
 | `note` | a few words that stand at its box |
 | `code` | where it is in the code, seen from the project's folder: a file or a folder, or a list of them, `[src/a, src/b]`. In another project it is `../the-calendar/src`, so everybody sees which projects the map is about. Nobody checks whether it is there |
 | `talk to` | whom people can ask about it: a name or a role. It stands on the part's page, and never in the picture. Without it, it is whoever the part around it names |
@@ -107,6 +110,21 @@ talk to: the payment team
   others can count on from it.
 - **Such a map is written in format 2,** and `map.json` says so: `"format": 2`.
 
+### Groups
+
+Boxes can belong together in some way, wherever they stand: everything that guests notice, or everything that costs money. `map.json` gives such a
+group its name, and every box in it says so:
+
+```yaml
+what it is: how many people serve
+group: [work, money]
+```
+
+- **A group says nothing about who is responsible for whom.** What stands inside something else says `inside`, and then there is a box around it.
+- **Nobody sees it in the picture,** until somebody gives it a colour for themselves. Which colour that is never stands on the map. The page of a box says to
+  which groups it belongs.
+- **Such a map is written in format 2,** too.
+
 ## An arrow: `arrows/`
 
 ```markdown
@@ -132,7 +150,9 @@ If no answer comes, the page says so, and doesn't guess.
 | Fact | What it says |
 |---|---|
 | `from`, `to` | who asks or tells, and who is asked or told: names of parts. `from` can be a list. **Have to be there** |
-| `gets` | what comes back, or what is different afterwards. **Has to be there** |
+| `gets` | what comes back, or what is different afterwards. **Has to be there,** or `sign` |
+| `sign` | `plus` or `minus`: [how the one changes the other](#how-one-thing-changes-another) |
+| `delay` | that it takes time until it shows, and how long: `about a week`. When nobody knows how long, `yes` |
 | `when` | when it happens |
 | `note` | a few words that stand at the arrow |
 | `aside` | `yes` for something beside the main way, and left out for everything else. It is drawn in grey. What is only planned or only believed can have it too, when its note says so |
@@ -147,6 +167,27 @@ If no answer comes, the page says so, and doesn't guess.
 - **Never invent a promise.** When nobody knows what can be counted on, the page stays without one, and somebody asks at the arrow. When
   nothing can be counted on, that is worth a line: "It can come late, or never, so nothing waits for it."
 - **It belongs to the innermost parts it concerns,** and is seen further out as well.
+
+### How one thing changes another
+
+On most maps an arrow says who asks whom. A map can also show what changes what: more guests make the queue longer, and a long queue keeps guests away. There most
+boxes are something that can go up and down. So they say `what it is`, and their arrows have a sign:
+
+```yaml
+from: waiting
+to: guests
+sign: minus
+delay: about a week, until people have told each other
+```
+
+- **Plus:** when the one goes up or down, the other goes the same way. **Minus:** it goes the other way. That holds as long as everything else stays as it is, and it
+  doesn't say whether it is good.
+- **Never guess a sign.** When nobody knows it, or when it is sometimes the one and sometimes the other, leave it out, and ask at the arrow.
+- **The title says what the one does to the other,** "Keeps people away", and a sentence under it says why. That sentence has to be there, or somebody has to ask for
+  it. Nobody promises anything here, so `gets` can be left out, and no heading says what somebody can count on.
+- **Both kinds of arrow can stand on one map.** One without a sign says who asks whom, as always.
+- **How it is drawn, everybody chooses for themselves:** a minus as a sign, as a dotted line, or as both. None of that stands on the map.
+- **Such a map is written in format 2,** too.
 
 ### What is seen when a part is open
 
@@ -215,6 +256,9 @@ which is 1 when it is left out.
 
 When the whole team shares one wiki, one more line says where: `"wiki": "http://192.168.1.20:4747"`. It is the address that people open, with nothing
 behind it. When a login stands in front of the wiki, it is the login's. Claude gets the questions from there, and the shared wiki lets people in under this name.
+
+When there are [groups](#groups), `map.json` has their names, in the order in which people see them: `"groups": { "work": "What it takes", "money": "What it costs" }`.
+In front stands the name that the boxes use, in small letters, digits and hyphens, and behind it what people read.
 
 ## `places.json`
 
@@ -343,8 +387,9 @@ files begin with: =====
 format 2. **The number goes up when something can stand in them that an older reader would leave out,** or would take for a mistake. A new version of the app
 reads every older format.
 
-**Format 2 has one thing more than format 1:** a box can have [a map of its own](#a-box-with-a-map-of-its-own). A map without such a box stays in format 1,
-so every version of the app can read all of it. When you send a map, the app writes the smallest number that fits.
+**Format 2 has more than format 1.** A box can have [a map of its own](#a-box-with-a-map-of-its-own), belong to [groups](#groups), and say `what it is`. An arrow can
+have a `sign` and a `delay`, and say [how one thing changes another](#how-one-thing-changes-another). A map without any of it stays in format 1, so every version of
+the app can read all of it. When you send a map, the app writes the smallest number that fits.
 
 **What `check` lets through once, it lets through in every later version, as long as the number stays.** What a newer version notices besides is only
 worth a look. So no build stops over a map that nobody has touched.
@@ -369,10 +414,11 @@ Each of these comes with the file, the line, and what to write instead. **They a
 
 1. A page without a title, or with two. A file that is no page, that an AI would take for its instructions, with letters that can't be read or that
    nobody can see, or with more lists or quotes inside each other than anybody can follow. A `map.json` that isn't there, leaves something out, or has
-   a `wiki` that is no address. One that says format 1, or none, when a box has a map of its own. A `map.json` or a `places.json` that can't be read.
+   a `wiki` that is no address. One that says format 1, or none, when the map has something that is new in format 2. A `map.json` or a `places.json` that can't
+   be read.
 2. A fact that has to be there and isn't, a fact that doesn't exist, or facts that can't be read, also when a `#` cuts one off. A `map` that is no
-   address of one, or that is a whole link.
-3. A name of a part or a page that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
+   address of one, or that is a whole link. A `sign` that is neither plus nor minus. A box that says both `responsible for` and `what it is`.
+3. A name of a part, a page or a group that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
 4. A part that stands inside itself. An `opens` that names no part. A box with a map of its own that has parts inside it here, that the map opens at, or
    that is an overview.
 5. A promise under a heading that names nobody at this arrow.
@@ -381,7 +427,8 @@ Each of these comes with the file, the line, and what to write instead. **They a
 
 **These are only worth a look,** and never stop a build:
 
-- An arrow where nobody can read what can be counted on, and where nobody has asked yet.
+- An arrow where nobody can read what can be counted on, or with a sign and no word about why, and where nobody has asked yet.
+- A group in which nothing stands.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
 - Steps on the first page that stand under a heading, because nobody sees them at the start.
 - A link to the instructions when there are none. A map that somebody has fetched comes without them, and there it is only a word.

@@ -2,6 +2,7 @@
 // named in it who has asked, answered or knows something, because people take both out of the wiki.
 
 import { ended, inARow, sentence } from "./facts.ts";
+import { influenceOf } from "./influence.ts";
 import { asTheyStand, level, openFor, opensAt, wayTo } from "./level.ts";
 import { around, type Arrow, type Event, pageAt, type Part, partNamed, type SystemMap } from "./map.ts";
 import { clean, type Question, questionsAt } from "./questions.ts";
@@ -25,7 +26,10 @@ export type Telling = {
 /** What the pages of the map are called for somebody who sees only the picture. */
 export const CALLED = { parts: "box", arrows: "arrow", events: "story" };
 
-export const dutyOf = ({ responsibleFor, note }: Part): string => [responsibleFor && ended(`responsible for ${responsibleFor}`), note && sentence(note)].filter(Boolean).join(" ");
+export const dutyOf = ({ responsibleFor, whatItIs, note }: Part): string => [responsibleFor && ended(`responsible for ${responsibleFor}`), whatItIs && ended(whatItIs), note && sentence(note)].filter(Boolean).join(" ");
+
+/** What stands in front of what an arrow gets. When one thing changes another, nothing comes back. */
+export const whatItGets = ({ sign }: Arrow): string => (sign ? "What is different then" : "What comes back");
 
 export function tellingOf(map: SystemMap, questions: readonly Question[], name: string): Telling {
   const seen = level(map, name);
@@ -43,7 +47,7 @@ export function tellingOf(map: SystemMap, questions: readonly Question[], name: 
   const nth = ({ arrow }: { arrow: string }) => first.get(arrow) ?? told.length;
   const arrows = seen.arrows.toSorted((a, b) => nth(a) - nth(b)).map(({ arrow: page, from, to }) => {
     const arrow = pageAt(map, page) as Arrow;
-    const facts = [arrow.note && sentence(arrow.note), arrow.when && `When: ${ended(arrow.when)}`, arrow.gets && `What comes back: ${ended(arrow.gets)}`, arrow.aside ? "It is beside the main way." : ""];
+    const facts = [...influenceOf(map, arrow), arrow.note && sentence(arrow.note), arrow.when && `When: ${ended(arrow.when)}`, arrow.gets && `${whatItGets(arrow)}: ${ended(arrow.gets)}`, arrow.aside ? "It is beside the main way." : ""];
     return { arrow, ends: `${inARow(from.map((f) => end(f, arrow.from)))} → ${end(to, [arrow.to])}`, facts: facts.filter(Boolean) };
   });
 

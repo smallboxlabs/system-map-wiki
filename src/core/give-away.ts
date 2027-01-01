@@ -3,7 +3,7 @@
 // themselves give away, only a person can tell.
 
 import { onlyFacts, splitPage } from "./facts.ts";
-import { formatFor } from "./its-own-map.ts";
+import { formatFor } from "./its-format.ts";
 import { allPages, type Kind, type Remark, type SystemMap, type Texts } from "./map.ts";
 import { linksFrom, onlyWhatIsSeen } from "./markdown.ts";
 import { type Answer, clean, fileOf, nameIn, type Question, readQuestions } from "./questions.ts";
@@ -37,6 +37,7 @@ const LEFT_OUT = "What this answer says was left out when the map was sent.";
 export function forOthers({ map: texts, questions }: Files, { withAnswers, withNames = true, withInstructions = false }: { withAnswers: boolean; withNames?: boolean; withInstructions?: boolean }): Files {
   const { map } = read(texts);
   const { name, opens, responsible, keptBy, places } = map;
+  const groups = map.groups.length > 0 && { groups: Object.fromEntries(map.groups.map((g) => [g.name, g.title])) };
   const [settings, itsPlaces, words] = [texts["map.json"], texts["places.json"], texts["words.md"]];
   const pages = allPages(map).map((p) => p.page);
   const go = withInstructions && map.instructions ? [...pages, INSTRUCTIONS] : pages;
@@ -48,7 +49,7 @@ export function forOthers({ map: texts, questions }: Files, { withAnswers, withN
   };
   return {
     map: {
-      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: formatFor(map), name, opens, responsible, keptBy }) }),
+      ...(settings !== undefined && { "map.json": onlyThis(settings, { format: formatFor(map), name, opens, responsible, keptBy, ...groups }) }),
       ...(itsPlaces !== undefined && { "places.json": onlyThis(itsPlaces, places) }),
       ...(words !== undefined && { "words.md": onlyWords(onlyWhatIsSeen(asSeen(words), () => null)) }),
       ...Object.fromEntries(go.map((page) => [`${page}.md`, itsWords(page)])),

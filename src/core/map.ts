@@ -38,6 +38,10 @@ export type Part = Page & {
   kind: "parts";
   inside: string | null;
   responsibleFor: string;
+  /** What it is, when it isn't responsible for anything: a price, for example. Then the other one is empty. */
+  whatItIs: string;
+  /** The groups that it belongs to, by their names. */
+  groups: string[];
   note: string;
   code: string[];
   talkTo: string;
@@ -51,6 +55,10 @@ export type Arrow = Page & {
   kind: "arrows";
   from: string[];
   to: string;
+  /** How the one changes the other: in the same way, or the other way. Null when the arrow says nothing about that. */
+  sign: "plus" | "minus" | null;
+  /** How long it takes until that shows, or "yes" when nobody has said how long. Empty when it says nothing. */
+  delay: string;
   when: string;
   gets: string;
   note: string;
@@ -74,6 +82,8 @@ export type SystemMap = {
   keptBy: string;
   /** Where the whole team opens its wiki: "https://map.our-team.example". Empty when the map names none. */
   wiki: string;
+  /** Names for boxes that belong together, in the order in which the map names them. */
+  groups: { name: string; title: string }[];
   parts: Part[];
   arrows: Arrow[];
   events: Event[];

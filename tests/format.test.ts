@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import { FACTS } from "../src/core/facts.ts";
 import { command, copyOf } from "./a-copy.ts";
-import { askedIn, newspaper, oldAndNew, ownMap, root, roomBooking } from "./maps.ts";
+import { askedIn, canteen, newspaper, oldAndNew, ownMap, root, roomBooking } from "./maps.ts";
 
 const format = readFileSync(path.join(root, "docs/format.md"), "utf8").replace(/\r\n/g, "\n");
 
@@ -16,6 +16,12 @@ test("every example in the format is a file of the room booking, or the beginnin
   const files = Object.values({ ...roomBooking, ...askedIn("examples/room-booking") });
   expect(shown.length - toDo.length).toBe(5);
   for (const text of shown.filter((text) => !toDo.includes(text))) expect([text.slice(0, 60), files.some((file) => file.startsWith(text))]).toEqual([text.slice(0, 60), true]);
+});
+
+test("what it shows of groups, and of how one thing changes another, stands in the canteen", () => {
+  const some = [...format.matchAll(/^```yaml\n([^]*?)^```$/gm)].map((m) => m[1]!).filter((text) => !text.includes("\nmap: "));
+  expect(some).toHaveLength(2);
+  for (const text of some) expect([text, Object.values(canteen).filter((file) => file.includes(text))]).toEqual([text, [expect.any(String)]]);
 });
 
 test("and the one with what to do is something that can be done there [system-map: parts/commands]", async () => {

@@ -25,6 +25,3 @@ export function whyNoMapOfItsOwn(map: SystemMap, part: Part): string | null {
   if (inside.length) return `This box has a map of its own, so no part of this one can stand inside it. ${inARow(inside)} ${inside.length > 1 ? "do" : "does"}.`;
   return null;
 }
-
-/** Which format a map needs at least. An app that knows only the first one would leave such a box closed, and nobody would know. */
-export const formatFor = (map: SystemMap): number => (map.parts.some((p) => p.itsMap) ? 2 : 1);

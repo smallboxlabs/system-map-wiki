@@ -4,10 +4,10 @@
 import type { Part, Remark, SystemMap } from "./map.ts";
 import { HOW_TO_MAKE_ONE, OPENS_AT } from "./one-file.ts";
 import type { Question } from "./questions.ts";
-import { NOTHING_TO_COUNT_ON } from "./read.ts";
+import { NO_REASON, NOTHING_TO_COUNT_ON } from "./read.ts";
 
-/** An arrow that nobody can count on for anything wants a question there. When it has one, that is all it can have for now. */
-export const notYetAsked = (look: readonly Remark[], questions: readonly Question[]): Remark[] => look.filter(({ file, says }) => says !== NOTHING_TO_COUNT_ON || !questions.some((q) => `${q.at}.md` === file));
+/** An arrow that nobody can count on for anything, or where nobody says why, wants a question there. When it has one, that is all it can have for now. */
+export const notYetAsked = (look: readonly Remark[], questions: readonly Question[]): Remark[] => look.filter(({ file, says }) => ![NOTHING_TO_COUNT_ON, NO_REASON].includes(says) || !questions.some((q) => `${q.at}.md` === file));
 
 /** The parts that somebody can open: the one that is open at first, and every one that holds others. */
 export const withAPicture = (map: SystemMap): Part[] => map.parts.filter(({ name }) => name === map.opens || map.parts.some((p) => p.inside === name));

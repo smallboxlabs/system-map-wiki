@@ -24,6 +24,17 @@
       "$ref": "#/$defs/name",
       "description": "The part that is asked or told."
     },
+    "sign": {
+      "enum": [
+        "plus",
+        "minus"
+      ],
+      "description": "How the one changes the other, as long as everything else stays as it is. \"plus\": when the one goes up or down, the other goes the same way. \"minus\": it goes the other way. Left out when nobody knows it, and when the arrow says who asks whom."
+    },
+    "delay": {
+      "$ref": "#/$defs/words",
+      "description": "That it takes time until it shows, and how long. \"yes\" when nobody has said how long."
+    },
     "when": {
       "$ref": "#/$defs/words",
       "description": "When it happens."
@@ -46,8 +57,25 @@
   },
   "required": [
     "from",
-    "to",
-    "gets"
+    "to"
+  ],
+  "anyOf": [
+    {
+      "properties": {
+        "gets": true
+      },
+      "required": [
+        "gets"
+      ]
+    },
+    {
+      "properties": {
+        "sign": true
+      },
+      "required": [
+        "sign"
+      ]
+    }
   ],
   "additionalProperties": false,
   "$defs": {

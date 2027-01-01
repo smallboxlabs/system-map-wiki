@@ -55,7 +55,7 @@ describe("a box with a map of its own [system-map: parts/map]", () => {
 });
 
 describe("the number of the format goes up with it [system-map: arrows/what-does-this-map-mean]", () => {
-  const says = `A box of this map has a map of its own, and format 1 doesn't know that. Write "format": 2.`;
+  const says = `This map has a box with a map of its own, and format 1 doesn't know that. Write "format": 2.`;
 
   test("an older version of the app would leave the box closed, and nobody would know. So the file has to say it", () => {
     const [one, none] = [leads(AT, webShop), leads(AT, inFormat(""))];

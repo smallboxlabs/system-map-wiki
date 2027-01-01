@@ -1,0 +1,12 @@
+{
+  "format": 2,
+  "name": "A canteen at noon",
+  "opens": "canteen",
+  "responsible": "the head of the canteen",
+  "keptBy": "Claude",
+  "groups": {
+    "guests": "What guests notice",
+    "work": "What it takes",
+    "money": "What it brings in, and what it costs"
+  }
+}

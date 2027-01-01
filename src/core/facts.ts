@@ -4,11 +4,12 @@ import { isCollection, isMap, isScalar, isSeq, Lexer, LineCounter, parseDocument
 import type { Kind } from "./map.ts";
 import { onlySeen } from "./unseen.ts";
 
-type Known = { one: string; facts: string[]; must: string[]; lists: string[] };
+/** "must" are those that have to be there. Where several stand together, one of them is enough, and the first one is the usual one. */
+type Known = { one: string; facts: string[]; must: string[][]; lists: string[] };
 
 export const FACTS: Record<Kind, Known> = {
-  parts: { one: "a part", facts: ["inside", "responsible for", "note", "code", "talk to", "map", "overview"], must: ["responsible for"], lists: ["code"] },
-  arrows: { one: "an arrow", facts: ["from", "to", "when", "gets", "note", "aside"], must: ["from", "to", "gets"], lists: ["from"] },
+  parts: { one: "a part", facts: ["inside", "responsible for", "what it is", "group", "note", "code", "talk to", "map", "overview"], must: [["responsible for", "what it is"]], lists: ["group", "code"] },
+  arrows: { one: "an arrow", facts: ["from", "to", "sign", "delay", "when", "gets", "note", "aside"], must: [["from"], ["to"], ["gets", "sign"]], lists: ["from"] },
   events: { one: "an event", facts: ["inside"], must: [], lists: [] },
 };
 
@@ -107,11 +108,12 @@ export function readFacts(kind: Kind, yaml: string): Facts {
       const words = written.map((its) => onlySeen(its).replace(/\s+/g, " ").trim()).filter(Boolean);
       said.set(name, { value: words, line });
     }
-  else if (doc.contents !== null && !mistake) wrong.push({ line: 2, says: `The facts can't be read. Each one is a line such as "${must[0] ?? facts[0]}: ..."` });
+  else if (doc.contents !== null && !mistake) wrong.push({ line: 2, says: `The facts can't be read. Each one is a line such as "${must[0]?.[0] ?? facts[0]}: ..."` });
 
   // when something couldn't be read, what seems to be missing may well be there
   if (!wrong.some((w) => w.says.startsWith("The facts can't be read")))
-    for (const name of must) if (!said.get(name)?.value.length) wrong.push({ line: said.get(name)?.line ?? 1, says: `The page doesn't say "${name}:". That has to be there.` });
+    for (const any of must)
+      if (!any.some((name) => said.get(name)?.value.length)) wrong.push({ line: said.get(any[0]!)?.line ?? 1, says: `The page doesn't say "${any[0]}:". That has to be there${any.slice(1).map((name) => `, or "${name}:"`).join("")}.` });
   return { said, wrong, look };
 }
 

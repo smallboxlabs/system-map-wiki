@@ -33,6 +33,16 @@
       "type": "string",
       "pattern": "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$",
       "description": "The address where the team opens its shared wiki, with nothing behind it. It is left out when there is none."
+    },
+    "groups": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/words"
+      },
+      "description": "The names of the groups, in the order in which people see them. In front stands the name that the parts use, and behind it what people read."
     }
   },
   "required": [
