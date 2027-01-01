@@ -1094,25 +1094,25 @@ describe("a link as somebody pastes it", () => {
       expect([pasted, readLink(pasted)]).toEqual([pasted, good]);
   });
   test("where somebody has to sign in first, it also says where the app waits for them on their computer, and only with a window [system-map: parts/links, arrows/open-this-link]", () => {
-  const [hub, address, secret, window] = ["https://hub.example", "6Tn4GkBybTYQUi2Vr2ZREa", "4hA3gDjHv5HPTZp6xE1aLT", "9hA3gDjHv5HPTZp6xE1aLT"];
-  const waits = "http://127.0.0.1:51234/Ab-3_gDjHv5HPTZp6xE1aL";
-  for (const its of [secret, ""]) {
-    const link = linkForThem({ hub, address, secret: its, window });
-    expect(linkAndBack(link, waits)).toBe(`${link}~51234.Ab-3_gDjHv5HPTZp6xE1aL`);
-    expect(readLink(linkAndBack(link, waits))).toEqual({ hub, address, secret: its, window, back: waits });
-    for (const odd of ["~512345.Ab-3_gDjHv5HPTZp6xE1aL", "~51234.Ab-3_gDjHv5HPTZp6xE1a", "~51234.Ab-3_gDjHv5HPTZp6xE1aLx", "~99999.Ab-3_gDjHv5HPTZp6xE1aL", "~evil.example.Ab-3_gDjHv5HPTZp6xE1aL"])
-      expect([odd, readLink(link + odd)]).toEqual([odd, { hub, address, secret: its, window }]);
-  }
-  expect(readLink(`${hub}/${address}#${secret}~51234.Ab-3_gDjHv5HPTZp6xE1aL`)).toEqual({ hub, address, secret });
-});
+    const [hub, address, secret, window] = ["https://hub.example", "6Tn4GkBybTYQUi2Vr2ZREa", "4hA3gDjHv5HPTZp6xE1aLT", "9hA3gDjHv5HPTZp6xE1aLT"];
+    const waits = "http://127.0.0.1:51234/Ab-3_gDjHv5HPTZp6xE1aL";
+    for (const its of [secret, ""]) {
+      const link = linkForThem({ hub, address, secret: its, window });
+      expect(linkAndBack(link, waits)).toBe(`${link}~51234.Ab-3_gDjHv5HPTZp6xE1aL`);
+      expect(readLink(linkAndBack(link, waits))).toEqual({ hub, address, secret: its, window, back: waits });
+      for (const odd of ["~512345.Ab-3_gDjHv5HPTZp6xE1aL", "~51234.Ab-3_gDjHv5HPTZp6xE1a", "~51234.Ab-3_gDjHv5HPTZp6xE1aLx", "~99999.Ab-3_gDjHv5HPTZp6xE1aL", "~evil.example.Ab-3_gDjHv5HPTZp6xE1aL"])
+        expect([odd, readLink(link + odd)]).toEqual([odd, { hub, address, secret: its, window }]);
+    }
+    for (const none of ["", `~${"z".repeat(22)}`]) expect([none, readLink(`${hub}/${address}#${secret}${none}~51234.Ab-3_gDjHv5HPTZp6xE1aL`)]).toEqual([none, { hub, address, secret }]);
+  });
 
-test("and a page opens only the one that its own address is. Otherwise whoever sends an address leads people anywhere with our name", () => {
+  test("and a page opens only the one that its own address is. Otherwise whoever sends an address leads people anywhere with our name", () => {
     for (const here of [its, `${its}/arrows/save-this`, as("%23"), as("/#"), as("?x=1%23", "&y=2"), as("?from=https://www.example.com/#")]) expect([here, linkHere(new URL(here))]).toEqual([here, good]);
     const [there, invitation] = ["https://www.example.com", "BZbvhDSVJyPQpWmEnqhKyQT6rAGsWcTdbYhHgVf9Jm7K"];
     const maps = "https://my.systemmapwiki.me"; // the key of a browser lies at that address, so no map opens there
     for (const one of [
       `${HUB}/x?${there}/${address}#${invitation}`, `${HUB}/?${there}/${address}#${secret}`, `${HUB}/${there}/${address}#${invitation}`, `${HUB}/x#${there}/${address}#${secret}`, `${HUB}/x?${its}`,
-      `${maps}/assets/x?${maps}/${address}#${secret}`, `${maps}/${address}#${secret}`, `${maps}/x?${its}`,
+      `https://somebody@systemmapwiki.me/${address}#${secret}`, `${maps}/assets/x?${maps}/${address}#${secret}`, `${maps}/${address}#${secret}`, `${maps}/x?${its}`,
     ])
       expect([one, linkHere(new URL(one))]).toEqual([one, { cannot: expect.stringContaining("This is no link to a map.") }]);
   });

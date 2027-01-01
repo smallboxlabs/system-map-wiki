@@ -153,6 +153,18 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     expect([await theirs(), (await tablet.mine.get(at)).number]).toEqual([[true, null], 2]);
   });
 
+  test("only what a hub makes for that is led on, whatever else one says", async () => {
+    await letIn(maria!, "Maria", ASK);
+    await askFor();
+    const window = inABrowser(await aWindow(maria!));
+    for (const odd of ["A".repeat(32), "0".repeat(31), "0".repeat(33), `${"0".repeat(32)}&x=y`, 7, null, undefined]) {
+      hub.answers = { status: 200, type: "application/json", body: JSON.stringify({ until: "2026-12-31T12:00:00.000Z", forAll: odd }), to: (method, path) => method === "POST" && path.endsWith("/login") };
+      expect([odd, await signsIn(window, "Maria")]).toEqual([odd, null]);
+    }
+    hub.answers = null;
+    expect(await signsIn(window, "Maria")).toMatch(/^[0-9a-f]{32}$/);
+  });
+
   test("nobody lets a computer in with a sign-in at another place, or with one that is over", async () => {
     const ben = somebody();
     for (const [who, name] of [[maria!, "Maria"], [ben, "Ben"]] as const) await letIn(who, name, ASK);

@@ -4,7 +4,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { BrowserContext, Page } from "@playwright/test";
-import { comesBackTo, type Link, linkAndBack, type Login, newKey, readLink, whatIsMine } from "../../src/links/index.ts";
+import { comesBackTo, type Link, linkAndBack, type Login, type Mine, newKey, readLink, whatIsMine } from "../../src/links/index.ts";
 import { aLogin, type ALogin, CLIENT } from "../a-company-login.ts";
 import type { Hub } from "../a-hub.ts";
 import { office, WITH_ITS_OWN } from "../inside.ts";
@@ -37,6 +37,13 @@ async function signsIn(page: Page, name: string) {
   await press(page, SIGN_IN);
   await expect(title(page)).toHaveText("Sign in at the company");
   await pick(page, name);
+}
+/** Somebody gets a place on the list, on a computer of their own, and only to read. */
+async function getsIn(name: string, { mine, hub, address }: { mine: Mine; hub: Hub; address: string }): Promise<Mine> {
+  const theirs = whatIsMine(newKey(), { address: hub.address });
+  await theirs.sayYes(readLink((await mine.invite(address, { name, may: 1, from: "Anna", called: NAME, place: null }))!) as Link);
+  await mine.people(address);
+  return theirs;
 }
 /** They were in another window for a while, and come back to this one. */
 const comesBack = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -189,9 +196,7 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
 
   test("a colleague who gets somebody else's window reads whose computer has opened it, and lets in nobody but themselves [system-map: arrows/keep-this-locked-map]", async ({ page, browser, hub, mine, sendsIt }) => {
     const { address } = await sendsIt();
-    const marta = whatIsMine(newKey(), { address: hub.address });
-    await marta.sayYes(readLink((await mine.invite(address, { name: "Marta", may: 1, from: "Anna", called: NAME, place: null }))!) as Link);
-    await mine.people(address);
+    const marta = await getsIn("Marta", { mine, hub, address });
     const heard: string[] = [];
     const hers = createServer((asked, answer) => (heard.push(asked.url!), void answer.end())).listen(0, "127.0.0.1");
     await new Promise((done) => hers.once("listening", done));
@@ -209,6 +214,43 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     expect(heard).toEqual([]);
     await herBrowser.context().close();
     hers.close();
+  });
+
+  test("whoever has two links to one map, and a place on its list, signs in with each of them once, and then each of them opens it", async ({ page, hub, mine, sendsIt }) => {
+    const { address, toRead, toAsk } = await sendsIt();
+    const { link } = await (await getsIn("Ben", { mine, hub, address })).linkToOpen(address);
+    for (const isSignedIn of [false, true])
+      for (const one of [toRead, toAsk, link]) {
+        await page.goto("about:blank");
+        await page.goto(one);
+        if (!isSignedIn) await signsIn(page, "Ben");
+        await expect(page).toHaveTitle(NAME, within(15));
+      }
+  });
+
+  test("when the computer that has opened it doesn't wait any more, the page doesn't ask any more, and the map stays open", async ({ page, hub, mine, sendsIt }) => {
+    const { address } = await sendsIt();
+    const { link } = await (await getsIn("Marta", { mine, hub, address })).linkToOpen(address);
+    const opens = linkAndBack(link, `http://127.0.0.1:9/${"a".repeat(22)}`);
+    await page.clock.install();
+    await page.goto(opens);
+    await signsIn(page, "Ben");
+    await expect(above(page).locator("p")).toHaveText(ASKS, within(15));
+    await page.clock.fastForward("18:00");
+    await expect(above(page)).toHaveCount(1);
+    await page.clock.fastForward("02:00");
+    await expect(above(page)).toHaveCount(0);
+    await expect(page).toHaveTitle(NAME);
+
+    await page.goto("about:blank");
+    await page.goto(opens); // and now they look at something else in this window, and come back too late
+    await expect(above(page).locator("p")).toHaveText(ASKS, within(15));
+    await page.goto("about:blank");
+    await page.clock.fastForward("20:00");
+    await page.goBack();
+    await expect(page).toHaveTitle(NAME, within(15));
+    await expect(page.getByRole("article")).toBeVisible(within(15));
+    await expect(above(page)).toHaveCount(0);
   });
 
   test("a box leads to a map that asks for a login, and they sign in there, and come back to the first one", async ({ page, hub, mine, send, company }) => {
@@ -270,6 +312,7 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     await expect(above(page)).toHaveCount(0, within(15));
     await page.locator('.picture a[href$="/parts/desk"]').first().click();
     await expect(theField(page)).toHaveValue(WORDS, within(15));
+    await expect(above(page)).toHaveCount(0);
     expect([await isIn(), page.url().includes("~")]).toEqual([true, false]);
 
     hub.later(12); // the next day, in the same window
@@ -278,6 +321,8 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     await expect(theField(page)).toBeVisible(within(15));
     await expect(above(page)).toHaveCount(0);
     expect(await isIn()).toBe(true);
+    const shown = [...hub.there.values()].flatMap(({ signedIn = [] }) => signedIn.flatMap(({ browser }) => browser || []));
+    expect([shown.length, new Set(shown).size]).toEqual([2, 2]); // whoever has seen what the browser showed the day before gets in with that no more
     hub.later(12);
     await page.reload();
     await signsIn(page, "Ben"); // somebody else of the same company sits there
@@ -296,6 +341,18 @@ computers.describe("on the list of the map [system-map: parts/browser, parts/com
     await expect(page).toHaveTitle(NAME, within(15));
     await expect(above(page)).toHaveCount(0);
     expect([await isIn(), (await first).status]).toEqual([false, 0]);
+
+    const late = opens(page, 500);
+    await expect(above(page).locator("p")).toHaveText(ASKS, within(15));
+    hub.later(12); // with a sign-in that is over nobody lets a computer in
+    await comesBack(page);
+    await expect(above(page).getByRole("button", { name: SIGN_IN })).toBeVisible(within(15));
+    await expect(above(page)).toHaveCount(1);
+    await signsIn(page, "Maria");
+    await expect(above(page).locator("p")).toHaveText(ASKS, within(15));
+    await press(page, ONLY_HERE);
+    await expect(above(page)).toHaveCount(0);
+    await late;
 
     for (const isBusy of [true, false]) {
       const again = opens(page);

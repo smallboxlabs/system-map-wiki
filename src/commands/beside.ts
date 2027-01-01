@@ -19,8 +19,10 @@ export const startBeside = (args: readonly string[], app = process.argv[1]!): Pr
     });
   });
 
-/** For the other one: what it says goes to the first one, for as long as that one listens. Null: nobody has started it like that, so it belongs into the terminal. */
-export function toTheFirst(): ((said: Said) => void) | null {
-  if (process.env[NAME] === undefined || !process.send) return null;
-  return (said) => void (process.connected && process.send!(said, undefined, undefined, () => {})); // the first one can go in the same moment
+type Here = { say: (says: string) => void; complain: (complains: string) => void; beside?: typeof startBeside };
+/** The first one speaks in the terminal, and can start the other one. What that one says goes to the first one, for as long as somebody listens there. And it starts none, or there would be one more each time. */
+export function firstOrBeside(): Here {
+  if (process.env[NAME] === undefined || !process.send) return { say: console.log, complain: console.error, beside: startBeside };
+  const tells = (said: Said) => void (process.connected && process.send!(said, undefined, undefined, () => {})); // the first one can go in the same moment
+  return { say: (says) => tells({ says }), complain: (complains) => tells({ complains }) };
 }

@@ -192,6 +192,13 @@ describe("somebody on the list of such a map [system-map: parts/commands, arrows
     expect([await opensAndSignsInAgain({ beside }), started.length]).toEqual([`"${NAME}" is open in your browser.`, 2]);
   });
 
+  test("the one that has opened the browser goes on until they have come back", async () => {
+    const happens: string[] = [];
+    const its = aBrowser("Maria", { before: () => new Promise((done) => setTimeout(() => (happens.push("they come back"), done()), 150)) });
+    await works(nowhere(), ["links", short, "--open"], { ...marta!, ...its });
+    expect([...happens, "it is over"]).toEqual(["they come back", "it is over"]);
+  });
+
   test("where no browser comes, they hear where else they can do it", async () => {
     const { status, complains } = await type(nowhere(), ["links", short, "--open"], { ...marta!, browse: () => Promise.reject(new Error("there is none")) });
     expect([status, complains]).toEqual([1, `No browser came for it, and only a browser can sign in at ${WHERE}. Do that on another computer of yours, and it counts here, too.`]);
