@@ -216,10 +216,10 @@ describe("somebody on the list [system-map: parts/commands]", () => {
     await works(theirs, ["link", "--yes"], marta!);
     const getsIt = `${SINCE} This folder has an older one. To get the newest, type this in an empty folder: npx system-map-wiki fetch ${short}`;
     expect(await works(folder, ["links"], anna!)).toContain(`  ${short}  ${SENT_ON}, from this project\n           ${getsIt}\n`);
-    expect(await works(nowhere(), ["links"], anna!)).toContain(`  ${short}  ${SENT_ON}\n           ${SINCE}\n`);
+    for (const elsewhere of [nowhere(), (await sent()).folder]) expect(await works(elsewhere, ["links"], anna!)).toContain(`  ${short}  ${SENT_ON}\n           ${SINCE}\n`); // a folder with another map has none of this one
     expect(await works(nowhere(), ["links", short], anna!)).toContain(`${SENT_ON}. ${SINCE} Whoever has one of these can open it:`);
     expect(await works(nowhere(), ["people", short], anna!)).toContain(`${SENT_ON}. ${SINCE}\n`);
-    expect([await numberOf(anna!), await numberOf(marta!)]).toEqual([[[2, ""]], [[2, ""]]]);
+    expect([(await numberOf(anna!)).at(-1), await numberOf(marta!)]).toEqual([[2, ""], [[2, ""]]]);
     for (const args of [["links"], ["links", short]]) expect(await works(theirs, args, marta!)).not.toContain("since then"); // it is from her
 
     const now = nowhere();
