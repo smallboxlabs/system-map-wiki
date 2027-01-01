@@ -84,8 +84,9 @@ const [MOST_PLACES, LEAST_PLACES, MOST_HUBS] = [3_000, 1_000, 20];
  * Every place at which a map of theirs can stand. Whoever has found a computer can write on the list of that one what they want. So everything counts that stood on the lists of
  * these keys in the last thirty days, and what this computer remembers. The keys come with the newest first, because that one is the last that anybody else has found.
  * Each address is looked for at their own hub, and at the one that was named for it first: a map never goes from one hub to another, so whoever names one later
- * has made that up. An address that was made with one of their keys stands only at their own. What was named first comes first, too. "maps" are
- * all that were ever named, as they were named last. "to" is the key to which they go, and "waits" and "older" come from a time before.
+ * has made that up. An address that was made with one of their keys stands only at their own. What only this computer still knows comes before
+ * everything else, because nobody can have written thousands there, and then what was named first. "maps" are all
+ * that were ever named, as they were named last. "to" is the key to which they go, and "waits" and "older" come from a time before.
  */
 async function whatIsKnown(keys: readonly Key[], { hub, memory }: Omit<Where, "day">, { to, waits = [], older = [], most = MOST_PLACES }: { to?: Key; waits?: readonly Stands[]; older?: readonly Kept[]; most?: number } = {}): Promise<{ list: List; over: string | undefined; places: Stands[]; maps: Kept[] }> {
   const lists = await Promise.all(keys.map((own) => stoodThere(own, hub, { withAll: true })));
@@ -95,6 +96,7 @@ async function whatIsKnown(keys: readonly Key[], { hub, memory }: Omit<Where, "d
   for (const some of those) for (const [address, one] of new Map(some.map((its) => [its.address, its]))) if (!maps.has(address)) maps.set(address, one);
 
   const first = new Map<string, string>(); // at which hub each of them was named first
+  const onlyHere = new Map<string, string>(); // no list says anything of these any more
   const named = new Set<string>();
   for (const { address, hub: other } of those.flat()) {
     if (!first.has(address)) first.set(address, other || hub.address);
@@ -103,7 +105,8 @@ async function whatIsKnown(keys: readonly Key[], { hub, memory }: Omit<Where, "d
   for (const address of await mapsIn(memory)) {
     const its = (await copyOf(memory, address))?.hub || hub.address;
     const wasThereBefore = its !== hub.address && !named.has(placeOf({ address, other: its })); // this computer has seen it there before all of these lists
-    if (wasThereBefore || !first.has(address)) first.set(address, its);
+    if (!first.has(address)) onlyHere.set(address, its);
+    else if (wasThereBefore) first.set(address, its);
   }
 
   const [all, others] = [new Map<string, Stands>(), new Set<string>()];
@@ -118,7 +121,7 @@ async function whatIsKnown(keys: readonly Key[], { hub, memory }: Omit<Where, "d
     return false;
   };
   waits.forEach(put);
-  for (const [address, other] of first) {
+  for (const [address, other] of [...onlyHere, ...first]) {
     if (all.size >= most) break;
     put({ address });
     if (other !== hub.address && isRoomFor(other) && !(await isOfTheirs(address))) put({ address, other });

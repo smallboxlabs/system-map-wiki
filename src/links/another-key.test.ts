@@ -665,6 +665,18 @@ describe("whoever has found the computer writes on the list what they want [syst
     expect([(await copyOf(now.memory, at))!.hub, (await now.mine.get(at)).map, evil.heard]).toEqual([hub.address, rooms.map, []]);
   });
 
+  test("they fill it with more places than anybody goes to. A map that only this computer still remembers comes along all the same", async () => {
+    const { spare, first: laptop } = await somebody();
+    const { at } = await aMap(laptop);
+    const home = computer(laptop.keys);
+    await home.mine.people(at);
+    await writes(laptop.keys.own, (list) => ({ ...list, maps: Array.from({ length: 3_200 }, (_, i) => ({ address: madeUp(i), name: "", day: "" })) }));
+    hub.listsAreOlder(31); // so no list says any more that it was there
+    const [where, next] = [{ hub: here(), memory: home.memory }, await nextFrom(spare, home.keys, here(), { memory: home.memory })];
+    const { signs } = await getReady(next!, spare, where);
+    expect([Object.keys(signs).length, at in signs]).toEqual([3_000, true]);
+  });
+
   test("this computer remembers where a map stands, when their list has named another hub for longer than thirty days", async () => {
     const { spare, first: laptop } = await somebody();
     const friend = whatIsMine(newKey(), { address: evil.address }, { day: () => DAY }); // this time it is the honest hub of a friend

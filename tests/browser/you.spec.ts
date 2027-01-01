@@ -57,6 +57,7 @@ test("somebody writes down their spare key, loses a computer and locks it out, a
   await expect(page.locator("body")).not.toContainText(spare);
   expect(patrick.fileOf()).not.toContain(spare);
 
+  hub.listsAreOlder(31); // a month later
   const laptop = aComputer(patrick); // and this one is lost
   await page.getByRole("heading", { name: "I have lost a computer" }).click();
   const field = part(page, "I have lost a computer").getByLabel("Your spare key");
@@ -95,7 +96,7 @@ test("as long as it still lies on a computer, they get a new one with it. And th
   await press(page, "Lock all others out");
   await expect(news(page)).toContainText(ALL_OUT);
   await expect(news(page)).toContainText("You have a new spare key. One from before opens nothing any more, so write down the new one now.");
-  await expect(news(page).getByRole("listitem")).toHaveText([`A link: "For a friend". To see and end links: npx system-map-wiki links ${short}`]);
+  await expect(news(page).getByRole("listitem")).toHaveText([`Links that are new in your name since this computer has looked last: "For a friend". To see and end links: npx system-map-wiki links ${short}`]);
   await expect(part(page, "Your spare key")).toHaveAttribute("open", "");
   await press(page, "Show it");
   await expect(theKey(page)).not.toHaveText(before);
@@ -276,14 +277,14 @@ test("whoever has found the computer has changed the list of their maps. They re
   const patrick = aComputer();
   await sends(patrick);
   const { key, hub: its } = readKey(patrick.fileOf()) as OwnKey;
-  const nowhere = (nth: number) => ({ address: String(nth + 1).padStart(22, "x"), name: `Nowhere ${nth}`, day: "2026-12-30" });
+  const nowhere = (nth: number) => ({ address: String(nth).replace("0", "a").padStart(22, "x"), name: `Nowhere ${nth}`, day: "2026-12-30" });
   await ownList(key, its).change(() => Array.from({ length: 12 }, (_, nth) => nowhere(nth + 1)));
   const { ends } = patrick.types(["me"], { page });
   await page.getByRole("heading", { name: "I have lost a computer" }).click();
   await press(page, "Lock all others out");
   await expect(news(page)).toContainText(`${ALL_OUT} One map has a new key.`);
   await expect(news(page)).toContainText(`Somebody has changed the list of your maps, and that needs a key of yours. This one is on it again as before: "${NAME}".`);
-  await expect(news(page)).toContainText(/These aren't on your list any more: "Nowhere 1", .*"Nowhere 10" and 2 more\. You don't get in there/);
+  await expect(news(page)).toContainText(/You don't get in any more at "Nowhere 1", .*"Nowhere 10" and 2 more, so they aren't on your list\. When you haven't taken them back or left them yourself/);
   await seesNothingWrong(page, "after somebody has changed the list");
   await page.close();
   expect((await ends).status).toBe(0);

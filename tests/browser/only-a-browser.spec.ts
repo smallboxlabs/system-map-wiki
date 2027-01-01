@@ -115,6 +115,7 @@ test("their spare key brings everything back in another browser, and locks out a
   const [phone, laptop] = [await anew(browser, watched), await anew(browser, watched, false)];
   await saysYes(phone, await invites(anna, short, "Marta"));
   const spare = await writesItDown(phone);
+  hub.listsAreOlder(31); // and that is long ago
 
   await mine(laptop, hub);
   await expect(laptop.locator("main")).toContainText("This browser doesn't know you yet.");
@@ -173,6 +174,7 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   await expect(theirMaps(phone)).toHaveText([NAME]);
   await expect(phone.locator("body")).not.toContainText(before);
   const now = await writesItDown(phone);
+  hub.listsAreOlder(31);
   expect(now).not.toBe(before);
   await mine(other, hub);
   await typesIt(other, before);
@@ -210,6 +212,7 @@ test("locking out goes on by itself when the page was closed in the middle of it
   await phone.clock.install();
   await saysYes(phone, await invites(anna, first, "Marta"));
   const spare = await writesItDown(phone);
+  hub.listsAreOlder(31);
   await saysYes(phone, await invites(anna, second, "Marta"));
   const locksOut = async () => {
     await open(phone, LOST);

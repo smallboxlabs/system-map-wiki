@@ -366,7 +366,7 @@ function Went({ its: { you, maps: all, says }, done }: { its: HowItWent; done: s
       <More all={withNews} says="where something has come or changed" />
       {shared.length > 0 && (
         <div>
-          <p>Who else gets in at your maps. Whoever has had your key can have let somebody in, so look at it once. What stands behind a map shows everybody there, and with it you take somebody off:</p>
+          <p>Look once who else gets in at your maps, because whoever has had your key can have let somebody in. The line behind a map shows everybody there, and how you take somebody off:</p>
           <ul>
             {shared.slice(0, MOST_NAMES).map(({ name, short, people }) => (
               <li key={short}>
