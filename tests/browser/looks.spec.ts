@@ -808,6 +808,21 @@ test.describe("on a phone", () => {
       await page.setViewportSize({ width: 1200, height: 664 });
       await expect(theButton(page)).toBeVisible();
     });
+
+    test("with many arrows on a picture one thing can stand out, so there the button is [system-map: parts/browser]", async ({ page, copy }) => {
+      const ENDS = [["colleague", "page"], ["page", "colleague"], ["colleague", "bookings"], ["bookings", "colleague"], ["bookings", "page"]];
+      const more = (all: string[][]) => all.forEach(([from, to]) => writeFileSync(path.join(copy.folder, "system-map/arrows", `${from}-to-${to}.md`), `---\nfrom: ${from}\nto: ${to}\ngets: an answer\n---\n# Ask ${to}\n`));
+      more(ENDS.slice(0, 3));
+      await page.goto(copy.address);
+      await expect(picture(page).locator("a.arrow")).toHaveCount(6);
+      await expect(theButton(page)).toHaveCount(0);
+      more(ENDS);
+      await expect(picture(page).locator("a.arrow")).toHaveCount(8, within(4));
+      await theButton(page).tap();
+      await expect(theChoices(page).getByRole("switch")).toHaveCount(0);
+      await out(page, "What is open").tap();
+      await expect(out(page, "What is open")).toBeChecked();
+    });
   });
 });
 
