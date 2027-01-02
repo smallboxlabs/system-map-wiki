@@ -7,7 +7,7 @@ import { type Thing, thingsOn } from "./things.ts";
 
 /** These only name other places of the map, and whoever looks for one of those finds it itself. */
 const NAMES_OTHERS = ["inside", "group", "map", "from", "to", "sign"];
-const saysIt = ({ fact, words }: Thing) => fact !== "title" && !NAMES_OTHERS.includes(fact) && !(fact === "heading" && COUNTS_ON.test(words));
+const saysIt = ({ fact, words }: Thing) => !NAMES_OTHERS.includes(fact) && !(fact === "heading" && COUNTS_ON.test(words));
 
 /** As somebody types it who doesn't think of capitals, or of the signs on letters: "Café" is found with "cafe". */
 const simply = (words: string) => words.normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase();

@@ -1,7 +1,7 @@
 // Finding a word on a large map, and in what people have asked about it.
 
 import { describe, expect, test } from "vitest";
-import { and, but, newspaper, oldAndNew, ownMap, roomBooking, tiny } from "../../tests/maps.ts";
+import { and, but, canteen, newspaper, oldAndNew, ownMap, roomBooking, tiny } from "../../tests/maps.ts";
 import { findIn, type Found, placesToFind, type Question, questionsToFind, read, type Texts } from "./index.ts";
 
 /** What somebody reads: the name of a place, and the words around what they have typed, with brackets around those themselves. */
@@ -60,9 +60,13 @@ describe("finding a word on a map [system-map: parts/core]", () => {
     expect(findIn(all, "hour").map(inShort)).toEqual(["slot: one [hour] in one room."]);
   });
 
-  test("a place isn't found because it only names another one: where it is inside, what it asks, its group, or whoever can count on something", () => {
+  test("a place isn't found because it only names another one: where it is inside, what it asks, its group, its map, or whoever can count on something", () => {
     expect(found(tiny, "system")).toEqual(["System"]);
-    expect(found(tiny, "page")).toEqual(["Page"]);
+    for (const [word, its] of [["page", "Page"], ["desk", "Desk"]] as const) expect(found(but(tiny, "events/two-ask.md", "[The desk](../parts/desk.md)", "It"), word)).toEqual([its]);
+    const grouped = but(but(tiny, DESK, "inside: system", "inside: system\ngroup: zebra\nmap: https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa"), "map.json", "{", `{ "groups": { "zebra": "Stripes" },`);
+    expect(read(grouped).map.parts.find(({ name }) => name === "desk")).toMatchObject({ groups: ["zebra"], itsMap: { at: "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa" } });
+    for (const word of ["zebra", "systemmapwiki"]) expect(found(grouped, word)).toEqual([]);
+    expect(found(canteen, "minus")).toEqual([]);
     expect(found(and(tiny, "arrows/a-room.md", "\n## When the page is closed\n\nNobody hears it.\n"), "page")).toEqual(["Page", "Can they have this room?: When the [page] is closed"]);
   });
 

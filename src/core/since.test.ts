@@ -64,10 +64,28 @@ describe("what is different on a map since somebody was here last [system-map: p
     expect(between(tiny, but(tiny, DESK, "# Desk", "# The desk"))).toEqual({ ...NOTHING, pages: ["parts/desk"] });
   });
 
-  test("a row of a table, and a piece of code", () => {
+  test("every one of them: when it says something else, that is what is new, and nothing besides", () => {
+    const all: Record<string, readonly (readonly [fact: string, was: string, now: string])[]> = {
+      "parts/pots.md": [["inside", "kitchen", "canteen"], ["responsible for", "food", "enough food"], ["note", "at noon", "at eleven"], ["group", "work", "money"], ["talk to", "the cook", "Nora"], ["code", "src/pots.ts", "src/pans.ts"], ["map", "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa", "https://systemmapwiki.me/7Tn4GkBybTYQUi2Vr2ZREa"]],
+      "parts/dishes.md": [["what it is", "how many there are", "how many different ones there are"]],
+      "arrows/keep-people-away.md": [["from", "waiting", "queue"], ["to", "guests", "hands"], ["sign", "minus", "plus"], ["delay", "a week", "a month"], ["note", "slowly", "fast"], ["when", "it is full", "it is empty"], ["gets", "nothing", "a smile"]],
+    };
+    for (const [file, facts] of Object.entries(all)) {
+      const page = (now = "") => ({ ...canteen, [file]: `---\n${facts.map(([fact, was, next]) => `${fact}: ${fact === now ? next : was}`).join("\n")}\n---\n# It\n` });
+      for (const [fact, , next] of facts) expect([fact, onPage(page(), page(fact), file.replace(".md", ""))]).toEqual([fact, { says: [`${fact}: ${next}`], lost: 1 }]);
+    }
+  });
+
+  test("the same sentence once more is no difference. Nobody is sent to a page on which nothing can be seen", () => {
+    const twice = and(tiny, DESK, "\nOne yes.\n");
+    expect([between(tiny, twice), between(twice, tiny)]).toEqual([NOTHING, NOTHING]);
+  });
+
+  test("a row of a table, a piece of code, and what somebody quotes", () => {
     const was = and(tiny, DESK, "\n| room | size |\n| --- | --- |\n| 4 | small |\n\n```\nyes\n```\n");
     expect(onPage(was, but(was, DESK, "| 4 | small |\n", "| 4 | small |\n| 5 | large |\n"), "parts/desk")).toEqual({ says: ["5 | large"], lost: 0 });
     expect(onPage(was, but(was, DESK, "```\nyes\n```", "```\nno\n```"), "parts/desk")).toEqual({ says: ["no"], lost: 1 });
+    expect(onPage(was, and(was, DESK, "\n> Whoever comes first, sits first.\n"), "parts/desk")).toEqual({ says: ["Whoever comes first, sits first."], lost: 0 });
   });
 
   test("a place that wasn't there is new as a whole. Of one that is gone nobody knows more than that", () => {
@@ -75,6 +93,7 @@ describe("what is different on a map since somebody was here last [system-map: p
     expect(between(tiny, more)).toEqual({ ...NOTHING, pages: ["parts/door (new)"] });
     expect(onPage(tiny, more, "parts/door")).toBe(null);
     expect(between(more, tiny)).toEqual({ ...NOTHING, gone: 1 });
+    expect(differentSince(mapOf(tiny), withThisAsItIs(asItIs(mapOf(more)), mapOf(tiny)))).toEqual(NOTHING); // and it is said once
   });
 
   test("a word of the map that is new, or that means something else", () => {
