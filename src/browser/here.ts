@@ -8,6 +8,7 @@ import type { ItsLink } from "./at-this-link.ts";
 import type { Drawings, ItsFile } from "./beside.ts";
 import type { Looks } from "./looks.ts";
 import type { Ways } from "./server.ts";
+import type { Since } from "./since.ts";
 
 export type Here = {
   map: SystemMap;
@@ -51,7 +52,9 @@ export type Here = {
   question: string;
   /** The part whose inside the picture shows. */
   part: string | null;
-  /** Has somebody asked it, or answered it, since this page was opened? */
+  /** What is different on the map since whoever sits here was here last. */
+  since: Since;
+  /** Has somebody asked it, or answered it, since then? */
   isNew: (question: Question) => boolean;
   /** Was it asked in this browser? */
   isMine: (question: Question) => boolean;

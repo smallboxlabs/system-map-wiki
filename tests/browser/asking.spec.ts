@@ -350,6 +350,31 @@ test.describe("with a link to ask", () => {
     await expect(says(page)).toHaveText(`New: Marta asks. ${WEEK}`);
   });
 
+  test("whoever comes back reads what has changed on the map since they were there last. Their own browser knows that, and no word of the map stands there [system-map: parts/browser, arrows/what-can-i-count-on-here]", async ({ page, mine, sendToAsk }) => {
+    const { address, toAsk, toRead } = await sendToAsk();
+    const changed = page.locator(".different");
+    await page.goto(toAsk);
+    await expect(inPicture(page, BOOK)).toBeVisible();
+    await expect(changed).toHaveCount(0);
+    await page.mouse.move(7, 7);
+    await page.mouse.move(12, 9);
+
+    const map = but(roomBooking, `${DESK}.md`, /$/, "\n## On a holiday\n\nNobody answers.\n");
+    await mine.send(address, NAME, { day: "2027-01-04", map, questions: rooms }, { instead: 1 });
+    await page.goto("about:blank");
+    await page.goto(toAsk);
+    await expect(changed.locator("summary")).toHaveText("1 thing has changed since earlier today");
+    await changed.getByRole("link", { name: "Desk" }).click();
+    await expect(page.locator("article .is-new")).toHaveText(["New: On a holiday", "New: Nobody answers."]);
+    const kept = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+    for (const word of ["Desk", "desk", "holiday", "Nobody", new URL(toAsk).hash.slice(1)]) expect(kept).not.toContain(word);
+
+    await page.goto("about:blank");
+    await page.goto(toRead); // with a link only to read, a browser remembers nothing, and says nothing of it
+    await expect(inPicture(page, BOOK)).toBeVisible();
+    await expect(changed).toHaveCount(0);
+  });
+
   test("a page that somebody has in front of them shows by itself what others ask. It looks every five seconds, seldom when nothing has happened there for a while, and not at all after an hour or when nobody can see it [system-map: arrows/here-is-my-question]", async ({ page, hub, ends, sendToAsk }) => {
     const { toAsk } = await sendToAsk();
     const looks = () => hub.heard.filter((h) => h.method === "GET" && isAboutQuestions("", h.path)).length;

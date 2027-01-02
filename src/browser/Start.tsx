@@ -7,9 +7,10 @@ import { whyShut } from "./at-this-link.ts";
 import { canAsk, type Here, some, useHere } from "./here.ts";
 import { Top, WordsHere } from "./Page.tsx";
 import type { Mine } from "./remembered.ts";
-import { Said } from "./Said.tsx";
+import { NewHere, NONE, Said } from "./Said.tsx";
 import { IS_SENT } from "./sent.ts";
 import { ChangeIt } from "./TakeItAlong.tsx";
+import { WhatIsDifferent } from "./WhatIsDifferent.tsx";
 
 /** What a map is that somebody has sent, and what whoever has opened it can do there. */
 function whatItIs({ sent, toTry, link, file, you }: Here): string {
@@ -27,7 +28,7 @@ function whatItIs({ sent, toTry, link, file, you }: Here): string {
 /** What the system is about, in the team's own words. When they tell it step by step, the picture has the same numbers. "gone" are questions that somebody asked here, and that stand there no more. */
 export function Start({ gone }: { gone: readonly Mine[] }) {
   const here = useHere();
-  const { map, questions, sent, file } = here;
+  const { map, questions, sent, file, since } = here;
   const whole = partNamed(map, opensAt(map)); // the part that stands open at first
   const answered = questions.filter((q) => q.answers.length);
   const { asks, changes } = kindsOn(map);
@@ -35,12 +36,17 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
   return (
     <>
       <Top above="start here" title={whole?.title ?? map.name} />
+      <WhatIsDifferent />
       {gone.map((q) => (
         <p key={q.id} className="note">
           Your question isn't there any more. If it was answered, the map should say it now: <a href={hrefOf(`/questions/${q.id}`)}>{inShort(q.words)}</a>
         </p>
       ))}
-      {whole && <div className="steps">{whole.before.length ? <Said of={whole.before} /> : <p>{sentence(underItsName(whole))}</p>}</div>}
+      {whole && (
+        <NewHere value={since.on(whole)?.its ?? NONE}>
+          <div className="steps">{whole.before.length ? <Said of={whole.before} /> : <p>{sentence(underItsName(whole))}</p>}</div>
+        </NewHere>
+      )}
       {whole && <WordsHere on={whole} />}
       <h3>Now try it</h3>
       <p>Click an arrow, and read {atAnArrow}. {canAsk(here) && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>

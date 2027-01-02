@@ -1,13 +1,14 @@
 // What is inside a box when somebody else keeps a map of it: the way there, or whom to ask. And in that map the way back. Nothing is asked before somebody clicks.
 
 import { useEffect, useRef, useState } from "react";
-import type { Part } from "../core/index.ts";
+import { factAs, type Part } from "../core/index.ts";
 import { amongYourMaps, type Link, linkInside, linkTo, NOTHING_HERE, openLink, whereItStands } from "../links/index.ts";
 import { type No, useAsking } from "./asking.tsx";
 import { Cannot } from "./Fields.tsx";
 import { OPENS_A_FILE } from "./from-a-file.ts";
 import { useHere } from "./here.ts";
 import { keepWayBack, wayBackTo } from "./remembered.ts";
+import { Words } from "./Said.tsx";
 import { ADDRESS, IS_AMONG_THEIRS, IS_SENT } from "./sent.ts";
 import { whatIsInside } from "./server.ts";
 
@@ -20,7 +21,9 @@ export function Inside({ part: { page }, its: { at, version } }: { part: Part; i
   }, [enters]);
   return (
     <section className="inside">
-      <h3>Inside it</h3>
+      <Words as="h3" of={[factAs("map", at)]}>
+        Inside it
+      </Words>
       <p>
         A map of its own, which somebody else keeps.{version !== null && ` This box was drawn from version ${version} of it.`}
       </p>

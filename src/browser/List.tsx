@@ -87,8 +87,9 @@ export function List() {
 }
 
 function Entry({ page, says }: { page: AnyPage; says: string }) {
-  const { questions: all, open, isNew } = useHere();
+  const { questions: all, open, isNew, since } = useHere();
   const questions = questionsAt(all, [page.page]);
+  const different = since.left.pages.find((its) => its.page === page);
   return (
     <>
       <a href={hrefOf(`/${page.page}`)} aria-current={page.page === open ? "page" : undefined}>
@@ -99,6 +100,7 @@ function Entry({ page, says }: { page: AnyPage; says: string }) {
           ?
         </span>
       )}
+      {different && <span className="fresh"> {different.isNew ? "new" : "changed"}</span>}
       {says && <span className="says"> {says}</span>}
     </>
   );

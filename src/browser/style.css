@@ -1085,6 +1085,13 @@ article .signs > li::before {
   background: var(--ink);
 }
 
+.sign.beside {
+  left: 10px;
+  width: 0;
+  height: 1.1em;
+  border-left: 3px solid var(--now);
+}
+
 .sign.number {
   top: 0.18em;
   width: 21px;
@@ -1152,6 +1159,54 @@ article .note {
   margin-bottom: 14px;
   padding-left: 12px;
   border-left: 3px solid var(--now);
+}
+
+/* and a line beside every sentence that is new to them. The words stay where they are */
+.is-new {
+  position: relative;
+}
+
+.is-new::before {
+  content: "";
+  position: absolute;
+  inset: 0.2em auto 0.2em -13px;
+  border-left: 3px solid var(--now);
+}
+
+li > .is-new {
+  display: block;
+}
+
+ol > li > .is-new::before {
+  left: -8px; /* beside its number */
+}
+
+ul > li:has(> .is-new)::before {
+  display: none; /* it stands where the small stroke was */
+}
+
+article .what-is-new {
+  margin-bottom: 14px;
+}
+
+.different {
+  margin-bottom: 18px;
+  padding-left: 12px;
+  border-left: 3px solid var(--now);
+  font-size: 15px;
+}
+
+.different summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.different ul {
+  margin: 8px 0 10px;
+}
+
+.different .says {
+  color: var(--quiet);
 }
 
 /* ---------- the questions at a place ---------- */
@@ -1317,6 +1372,7 @@ form label + textarea {
 /* the field says it by itself then, and whoever can't see it still hears it */
 h1.unseen,
 code.unseen,
+span.unseen,
 form label.unseen {
   position: absolute;
   width: 1px;
@@ -2042,6 +2098,12 @@ article .along {
 
 .list .says {
   color: var(--quiet);
+}
+
+.list .fresh {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--now-dark);
 }
 
 /* ---------- a narrow window: the map above, and the page under it. Both stay in sight ---------- */

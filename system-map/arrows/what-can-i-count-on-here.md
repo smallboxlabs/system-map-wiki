@@ -9,7 +9,10 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 ## What people can count on
 
 - The page shows what the map says now. When the map changes, an open page follows by itself, within two seconds.
-- Where somebody has asked something, there is a question mark. The question and its answers stand right there.
+- When somebody comes back, the first page says what has changed on the map since they were here last, and leads there. On each of those pages a line stands beside every sentence that is new. What they have opened counts as seen, and the rest is still there the next time.
+  - Why: whoever looks once a week would have to read the whole map again to find the one sentence that says something else now.
+  - Turned down: show it in the picture. A filled question mark there says that a question is new, and two signs for "new" are one too many.
+- Where somebody has asked something, there is a question mark. The question and its answers stand right there. A filled one is new since they were here last.
 - The first page says what the system is about: what stands before the first heading, on the page of the part that the map opens at. When it tells that step by step, the picture has the same numbers.
 - When a word has a meaning of its own in this system, every page that uses it says which, one click away.
   - Why: "ready" means something else to everybody who reads it, and nobody notices.

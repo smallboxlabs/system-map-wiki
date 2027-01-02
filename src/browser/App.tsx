@@ -21,6 +21,7 @@ import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepLooks, keepName, keepTyped, looksHere, nameHere, takeTyped } from "./remembered.ts";
 import { ADDRESS } from "./sent.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
+import { type Since, useSince } from "./since.ts";
 import { Share } from "./Share.tsx";
 import { comeTo, keyboardTo, showAll } from "./sight.ts";
 import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
@@ -92,8 +93,17 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const open = asked === "questions" ? "" : asked;
   const page = pageAt(map, open);
   const [lit, setLit] = useState<readonly string[]>([]);
-  const [atFirst] = useState(questions);
-  const lookedLast = link?.before ?? atFirst; // what stood there when somebody opened this page, and at a link when they were there last
+
+  // under the map the page folds away into one line, and the map has all the room. What is open stays open
+  const [folded, setFolded] = useState({ page: false, beside: false });
+  const which = beside ? "beside" : "page";
+  const isNarrow = useNarrow();
+  const isPhone = usePhone();
+  const isFolded = isNarrow && folded[which];
+  const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
+
+  const since = useSince(map, questions, file || toTry || (sent && !link) ? null : itsPlace, beside || isAsText || isFolded ? undefined : page);
+  const lookedLast = useMemo(() => link?.before ?? asTheyWere(ever, since.asked), [link?.before, since.asked]); // what stood there when they were here last. The hub knows that better than this browser
   const first = useMemo(() => new Map(lookedLast.map((q) => [q.id, q.answers.length])), [lookedLast]);
   const isWhole = wrong.length === 0;
   const [enters, setEnters] = useState(""); // the box whose door somebody has just clicked, when a map of its own is behind it
@@ -107,11 +117,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const onLooks = useCallback((its: Looks) => (hasSaid ? sayLooks(its) : (setOwnLooks(its), keepLooks(itsPlace, its))), [itsPlace, hasSaid]);
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, canShare, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, login, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
+      map, questions, since, shared, you, canShare, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, login, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, canShare, sent, number, toTry, link, file, inside, login, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
+    [map, questions, since, shared, you, canShare, sent, number, toTry, link, file, inside, login, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -123,21 +133,14 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const unfold = (id: string, now: boolean) => setUnfolded((all) => ({ ...all, [id]: now }));
   const [before, setBefore] = useState(lookedLast); // the questions as they were when somebody last went somewhere, or saved something
-  const [since, setSince] = useState(lookedLast);
-  if (since !== lookedLast) {
-    setSince(lookedLast); // the hub has said it later than it gave the map
+  const [then, setThen] = useState(lookedLast);
+  if (then !== lookedLast) {
+    setThen(lookedLast); // the hub has said it later than it gave the map, or somebody is here anew
     setBefore(lookedLast);
   }
   const news = useMemo(() => newsSince(before, questions).slice(-3).reverse(), [before, questions]);
   const [goTo, setGoTo] = useState({ place: "", see: ".page" }); // where the keyboard goes now, and what has to be in sight. Without a place it stays where it is
 
-  // under the map the page folds away into one line, and the map has all the room. What is open stays open
-  const [folded, setFolded] = useState({ page: false, beside: false });
-  const which = beside ? "beside" : "page";
-  const isNarrow = useNarrow();
-  const isPhone = usePhone();
-  const isFolded = isNarrow && folded[which];
-  const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
   const [isCopying, setIsCopying] = useState(false);
 
   const title = onlyText ? onlyText.title : beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
@@ -282,7 +285,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   };
   /** Somebody points at a step, or comes to it with the keyboard: what it leads to lights up in the picture. */
   const light = (e: { target: EventTarget }) => {
-    const links = (e.target as Element).closest(".steps li")?.querySelectorAll("a[href]") ?? [];
+    const links = (e.target as Element).closest(".steps li, .different li")?.querySelectorAll("a[href]") ?? [];
     const now = [...links].flatMap((a) => addressAt(a)?.slice(1) ?? []);
     const arrows = now.filter((to) => to.startsWith("arrows/"));
     const next = arrows.length ? arrows : now;
@@ -449,6 +452,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
 }
 
 const without = <Q extends { id: string }>(all: readonly Q[], these: readonly { id: string }[]): Q[] => all.filter((q) => !these.some((x) => x.id === q.id));
+/** The questions as somebody has seen them: those that stood there then, each with as many answers as it had. */
+const asTheyWere = (all: readonly Question[], asked: Since["asked"]): Question[] => all.flatMap((q) => (Object.hasOwn(asked, q.id) ? [{ ...q, answers: q.answers.slice(0, asked[q.id]) }] : []));
 /** The way to how somebody sees the map. Where there is nothing to choose, it isn't there. */
 function ToTheLooks({ isOpen, onClick }: { isOpen: boolean; onClick: () => void }) {
   if (!useCanChoose() && !isOpen) return null;

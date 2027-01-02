@@ -43,7 +43,7 @@ function whereItComesFrom({ sent, number, toTry, link, file, you }: Here): strin
 
 export function About() {
   const here = useHere();
-  const { map, questions, shared, you, sent, link, looks } = here;
+  const { map, questions, shared, you, sent, link, looks, since } = here;
   const different = whatIsDifferent(map, looks, { meet: !usePhone() });
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
   const { asks, changes } = kindsOn(map);
@@ -80,6 +80,11 @@ export function About() {
         <li>
           <span className="sign number">1</span> <strong>A number</strong> shows the order: 1 comes first.
         </li>
+        {since.isAny && (
+          <li>
+            <span className="sign beside" /> <strong>A line beside some words</strong> says that they are new {since.day}, when you were here last.
+          </li>
+        )}
         {questions.some((q) => [q, ...q.answers].some(({ by }) => by)) && (
           <li>
             <strong>Invited</strong>, behind a name, says that it stands on the list of this map, and nobody else can use it here. Every other name was typed, and nobody has checked it.

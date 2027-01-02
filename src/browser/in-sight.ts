@@ -1,7 +1,14 @@
-// How often a page asks the hub what is new there, as long as somebody has it in front of them.
+// Whether somebody has the page in front of them, and how often it asks the hub what is new there as long as they do.
 
 const AT_MOST_EVERY = 3_000;
 const [A_WHILE, AN_HOUR] = [5 * 60_000, 60 * 60_000];
+
+const MOVES = ["pointermove", "pointerdown", "wheel", "keydown"] as const;
+/** Somebody moves something here. A window that only stands open says nothing about whether anybody sits in front of it. */
+export function whenSomebodyMoves(tell: () => void): () => void {
+  for (const what of MOVES) window.addEventListener(what, tell, { passive: true });
+  return () => MOVES.forEach((what) => window.removeEventListener(what, tell));
+}
 
 /** "new": something has happened there. "over": there is nothing to look at any more. */
 export type Saw = "new" | "same" | "over";
@@ -33,12 +40,14 @@ export function whileInSight(look: () => Promise<Saw>, { soon = 5_000, seldom = 
     else void looks();
   };
   const moves = () => (Date.now() - sign < A_WHILE ? void (sign = Date.now()) : back());
-  const all = [[document, "visibilitychange", back], [window, "focus", back], [window, "online", back], ...(["pointermove", "pointerdown", "wheel", "keydown"] as const).map((what) => [window, what, moves] as const)] as const;
-  for (const [where, what, does] of all) where.addEventListener(what, does, { passive: true });
+  const all = [[document, "visibilitychange"], [window, "focus"], [window, "online"]] as const;
+  for (const [where, what] of all) where.addEventListener(what, back, { passive: true });
+  const noMoreMoves = whenSomebodyMoves(moves);
   void looks();
   return () => {
     isStopped = true;
     clearTimeout(timer);
-    for (const [where, what, does] of all) where.removeEventListener(what, does);
+    for (const [where, what] of all) where.removeEventListener(what, back);
+    noMoreMoves();
   };
 }

@@ -1,7 +1,7 @@
-// What the browser remembers for whoever sits in front of it: their name, which questions were theirs, and at a link what they have seen there, and where they
-// have come from. It is about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
+// What the browser remembers for whoever sits in front of it: their name, which questions were theirs, what they have seen, and at a link where they have come
+// from. It is about them, and says nothing about the system. Where a browser remembers nothing, everything else works the same.
 
-import type { Question, Texts } from "../core/index.ts";
+import { type AsItWas, COUNTED_AS, type Question, type Texts } from "../core/index.ts";
 import { isKey, type Link, newKey, type OnTheWay, WAITS } from "../links/index.ts";
 import { type Looks, looksFrom } from "./looks.ts";
 
@@ -62,6 +62,32 @@ const looks = (where: string) => `system-map-wiki: how somebody sees ${where}`;
 export const looksHere = (where: string): Looks => looksFrom(get(looks(where)) ?? get(looks(where), here));
 export const keepLooks = (where: string, its: Looks): void => [always, here].forEach((to) => keep(looks(where), its, to));
 
+/* ---------- how a map was when somebody saw it last ---------- */
+
+/** "day" is the last one on which nothing on the map was different to them, and "was" how each of its pages was when they saw it. "asked" are the questions that stood there, and how many answers each of them had. */
+export type Last = { day: string; was: AsItWas; asked: Readonly<Record<string, number>> };
+
+const [MAPS, LETTERS] = [20, 100_000]; // and no more of one map, so there is always room for a name and a key
+const SEEN = "system-map-wiki: maps that somebody has seen";
+const itWas = (where: string) => `system-map-wiki: how somebody has seen ${where}`;
+const isNamed = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
+
+/** Null: they were never here, or it was counted in another way then. */
+export function lastHere(where: string): Last | null {
+  const its = get(itWas(where));
+  if (!isNamed(its) || its.how !== COUNTED_AS || typeof its.day !== "string" || !isNamed(its.was) || !Object.values(its.was).every(Array.isArray) || !isNamed(its.asked)) return null;
+  return { day: its.day, was: its.was as AsItWas, asked: its.asked as Last["asked"] };
+}
+export function keepLast(where: string, its: Last): void {
+  const all = { how: COUNTED_AS, ...its };
+  if (JSON.stringify(all).length > LETTERS) return;
+  const before = get(SEEN);
+  const maps = [where, ...(Array.isArray(before) ? before.filter((one) => one !== where) : [])];
+  maps.slice(MAPS).forEach((one) => take(itWas(String(one)), always)); // the ones that nobody has opened for longest
+  keep(SEEN, maps.slice(0, MAPS));
+  keep(itWas(where), all);
+}
+
 /* ---------- at a link to ask ---------- */
 
 /** All links to a map have the same address, so it is the same with each of them. */
@@ -118,10 +144,10 @@ export const signedInHere = (link: Link): SignedIn | undefined => [always, here]
 export const keepSignedIn = (link: Link, its: SignedIn): void => [always, here].forEach((to) => keep(signedInWith(link), its, to));
 
 /** It is good once, and then it is gone. */
-function take(what: string): unknown {
-  const its = get(what, here);
+function take(what: string, from = here): unknown {
+  const its = get(what, from);
   try {
-    here().removeItem(what);
+    if (says(from)) from().removeItem(what);
   } catch {
     // this browser remembers nothing
   }

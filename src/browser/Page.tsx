@@ -1,20 +1,21 @@
 // The page of what was clicked: what it says, and everything that belongs to it.
 
 import { Fragment, type ReactNode, useMemo } from "react";
-import { type AnyPage, around, type Arrow, ended, influenceOf, inShort, type Known, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, whatItGets, wordsOnPage } from "../core/index.ts";
+import { type AnyPage, around, type Arrow, ended, factAs, influenceOf, inShort, type Known, level, opensAt, type Part, partNamed, partsIn, type Section, seenIn, sentence, whatItGets, wordsOnPage } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { titleOf, useHere } from "./here.ts";
 import { Inside } from "./Inside.tsx";
-import { Said } from "./Said.tsx";
+import { NewHere, NONE, Said, Words } from "./Said.tsx";
 import { insideOf } from "./where.ts";
 
 /** Its own words come first, then what people ask about it, and at the end the ways to everything around it. */
 export function Page({ page, children }: { page: AnyPage; children: ReactNode }) {
-  const { map } = useHere();
+  const { map, since } = useHere();
   const events = map.events.filter((e) => e.steps.some((s) => s.at.includes(page.page)));
+  const its = since.on(page);
   return (
-    <>
-      {page.kind === "arrows" ? <ArrowTop arrow={page} /> : page.kind === "parts" ? <PartTop part={page} /> : <Top above="what happens when" title={page.title} />}
+    <NewHere value={its?.its ?? NONE}>
+      {page.kind === "arrows" ? <ArrowTop arrow={page} /> : page.kind === "parts" ? <PartTop part={page} /> : <Top above="what happens when" title={page.title}><WhatIsNew on={page} /></Top>}
       <div className={page.kind === "events" ? "steps" : undefined}>
         {page.kind !== "arrows" && <Said of={page.before} />}
         <Sections of={page.sections} />
@@ -24,32 +25,47 @@ export function Page({ page, children }: { page: AnyPage; children: ReactNode })
       {children}
       {page.kind === "parts" && <WhatBelongsToIt part={page} />}
       <Links heading="What happens here" to={events} />
-    </>
+    </NewHere>
   );
 }
 
-/** What stands above the words of every page. The keyboard comes here when a page opens. */
-export function Top({ above, title }: { above: ReactNode; title: string }) {
+/** What the lines beside some words mean, and what no line can say: that all of it is new, or that something is gone. */
+function WhatIsNew({ on: page }: { on: AnyPage }) {
+  const { since } = useHere();
+  const its = since.on(page);
+  const says = !its
+    ? `This page is new ${since.day}.`
+    : [its.its.size > 0 && `A line marks what is new ${since.day}.`, its.lost > its.its.size && (its.its.size ? "Something has also been taken out." : `Something has been taken out here ${since.day}.`)].filter(Boolean).join(" ");
+  return says && <p className="quiet what-is-new">{says}</p>;
+}
+
+/** What stands above the words of every page. The keyboard comes here when a page opens. "of" are the facts that stand above its title. */
+export function Top({ above, title, of = [], children }: { above: ReactNode; title: string; of?: readonly string[]; children?: ReactNode }) {
   return (
     <>
-      <p className="above">{above}</p>
-      <h2 id="title" tabIndex={-1}>
+      <Words className="above" of={of}>
+        {above}
+      </Words>
+      <Words as="h2" id="title" tabIndex={-1} of={[factAs("title", title)]}>
         {title}
-      </h2>
+      </Words>
+      {children}
     </>
   );
 }
 
-const Under = ({ heading, children }: { heading: string; children: ReactNode }) => (
+const Under = ({ heading, of = [], children }: { heading: string; of?: readonly string[]; children: ReactNode }) => (
   <section>
-    <h3>{heading}</h3>
+    <Words as="h3" of={of}>
+      {heading}
+    </Words>
     {children}
   </section>
 );
 
 export const Sections = ({ of }: { of: readonly Section[] }) =>
   of.map((s) => (
-    <Under key={s.line} heading={s.name}>
+    <Under key={s.line} heading={s.name} of={[factAs("heading", s.name)]}>
       <Said of={s.of} />
     </Under>
   ));
@@ -91,17 +107,17 @@ function HowWeKnow({ of }: { of: readonly Known[] }) {
   );
 }
 
-const Fact = ({ heading, says }: { heading: string; says: string }) =>
+const Fact = ({ heading, fact, says }: { heading: string; fact: string; says: string }) =>
   says && (
     <Under heading={heading}>
-      <p>{sentence(says)}</p>
+      <Words of={[factAs(fact, says)]}>{sentence(says)}</Words>
     </Under>
   );
 
-function Links({ heading, to, children }: { heading: string; to: { page: string; title: string }[]; children?: ReactNode }) {
+function Links({ heading, of = [], to, children }: { heading: string; of?: readonly string[]; to: { page: string; title: string }[]; children?: ReactNode }) {
   if (!to.length) return null;
   return (
-    <Under heading={heading}>
+    <Under heading={heading} of={of}>
       <ul>
         {to.map((p) => (
           <li key={p.page}>
@@ -153,14 +169,18 @@ function ArrowTop({ arrow }: { arrow: Arrow }) {
   const { map } = useHere();
   return (
     <>
-      <Top above={<FromTo arrow={arrow} />} title={arrow.title} />
+      <Top above={<FromTo arrow={arrow} />} title={arrow.title} of={[...arrow.from.map((name) => factAs("from", name)), factAs("to", arrow.to)]}>
+        <WhatIsNew on={arrow} />
+      </Top>
       {influenceOf(map, arrow).map((says) => (
-        <p key={says}>{says}</p>
+        <Words key={says} of={[factAs("sign", arrow.sign ?? ""), factAs("delay", arrow.delay)]}>
+          {says}
+        </Words>
       ))}
-      {arrow.note && <p>{sentence(arrow.note)}</p>}
+      {arrow.note && <Words of={[factAs("note", arrow.note)]}>{sentence(arrow.note)}</Words>}
       <Said of={arrow.before} />
-      <Fact heading="When" says={arrow.when} />
-      <Fact heading={whatItGets(arrow)} says={arrow.gets} />
+      <Fact heading="When" fact="when" says={arrow.when} />
+      <Fact heading={whatItGets(arrow)} fact="gets" says={arrow.gets} />
     </>
   );
 }
@@ -182,10 +202,12 @@ export function WhereItStands({ part }: { part: Part }) {
 
 const PartTop = ({ part }: { part: Part }) => (
   <>
-    <Top above={<WhereItStands part={part} />} title={part.title} />
-    {part.responsibleFor && <p className="duty">Responsible for {ended(part.responsibleFor)}</p>}
-    {part.whatItIs && <p className="duty">{sentence(part.whatItIs)}</p>}
-    {part.note && <p>{sentence(part.note)}</p>}
+    <Top above={<WhereItStands part={part} />} title={part.title} of={[factAs("inside", part.inside ?? "")]}>
+      <WhatIsNew on={part} />
+    </Top>
+    {part.responsibleFor && <Words className="duty" of={[factAs("responsible for", part.responsibleFor)]}>Responsible for {ended(part.responsibleFor)}</Words>}
+    {part.whatItIs && <Words className="duty" of={[factAs("what it is", part.whatItIs)]}>{sentence(part.whatItIs)}</Words>}
+    {part.note && <Words of={[factAs("note", part.note)]}>{sentence(part.note)}</Words>}
   </>
 );
 
@@ -208,22 +230,24 @@ function WhatBelongsToIt({ part }: { part: Part }) {
       <Links heading="What it is asked or told" to={asking.filter((a) => a.to === part.name)} />
       {map.groups.filter((g) => part.groups.includes(g.name)).map((g) => {
         const others = map.parts.filter((p) => p !== part && p.groups.includes(g.name));
-        const heading = `In the group "${g.title}"`;
+        const [heading, of] = [`In the group "${g.title}"`, [factAs("group", g.name)]];
         return others.length ? (
-          <Links key={g.name} heading={heading} to={others} />
+          <Links key={g.name} heading={heading} of={of} to={others} />
         ) : (
-          <Under key={g.name} heading={heading}>
+          <Under key={g.name} heading={heading} of={of}>
             <p>Nothing else belongs to it.</p>
           </Under>
         );
       })}
-      <Fact heading="Who knows it" says={part.talkTo} />
+      <Fact heading="Who knows it" fact="talk to" says={part.talkTo} />
       {part.code.length > 0 && (
         <Under heading="In the code">
           <ul>
             {part.code.map((place) => (
               <li key={place}>
-                <code>{place}</code>
+                <Words as="span" of={[factAs("code", place)]}>
+                  <code>{place}</code>
+                </Words>
               </li>
             ))}
           </ul>
