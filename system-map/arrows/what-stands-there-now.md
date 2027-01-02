@@ -10,3 +10,4 @@ gets: the texts of the map, and the questions
 
 - Whether something has changed is known in a few thousandths of a second, without reading every file.
 - A file that somebody is just writing is never read by half.
+- On Linux they also hear whether whoever has come to a door of this computer is somebody else with an account there. Other systems don't say it.

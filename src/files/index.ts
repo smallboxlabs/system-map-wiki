@@ -10,6 +10,7 @@ export { handedOver, oneFile };
 export { type KeyFile, keyFileIn, type LinkFile, linkFileIn, type Remembered, rememberedIn, ticketsFileIn } from "./own-key.ts";
 export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
 export type { Texts } from "./texts.ts";
+export { isSomebodyElse } from "./whose-program.ts";
 
 /** What stands on the disk at one moment: "arrows/save-this.md" on the map, and "why-7f3a.json" with the questions. */
 export type OnTheDisk = { map: Texts; questions: Texts };
@@ -26,9 +27,11 @@ export type Files = {
   address(): Promise<string | null>;
   /** Which version of it was sent from here last, or brought here: its number, or for one from before there were numbers a longer name. Null, when nobody knows. */
   version(): Promise<string | null>;
+  /** A few letters that stand for what was sent from here last, when the line broke before anybody here heard whether it has arrived. */
+  onItsWay(): Promise<string | null>;
   /** The file in which it stands. */
   addressStands: string;
-  keepAddress(address: string | null, version?: string | null): Promise<void>;
+  keepAddress(address: string | null, version?: string | null, onItsWay?: string): Promise<void>;
   /** The address of somebody else's map, when its files were brought here with a link to ask. The link itself stands only in the home folder. */
   askAt(): Promise<string | null>;
   keepAskAt(address: string): Promise<void>;
@@ -81,7 +84,8 @@ export function openProject(folder: string): Files {
     keep: (make) => keep(questions, async () => make(await read())),
     address: () => line(0),
     version: () => line(1),
-    keepAddress: (address, version) => keepBeside(questions, ADDRESS, address && `${address}\n${version ? `${version}\n` : ""}`),
+    onItsWay: () => line(2),
+    keepAddress: (address, version, onItsWay) => keepBeside(questions, ADDRESS, address && [address, ...(version || onItsWay ? [version ?? ""] : []), ...(onItsWay ? [onItsWay] : []), ""].join("\n")),
     askAt: () => line(0, ASK),
     keepAskAt: (address) => keepBeside(questions, ASK, `${address}\n`),
   };

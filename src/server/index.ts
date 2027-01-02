@@ -11,7 +11,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type Deed, forOthers, forPrograms, inOneFile, nameIn, nameOfOneFile, type Question, read, readQuestions, type Remark, type SystemMap, whatComesOf, whoWrites } from "../core/index.ts";
-import type { Files } from "../files/index.ts";
+import { type Files, isSomebodyElse as isNotTheirs } from "../files/index.ts";
 import { HERE, keepsToItself, NOT_BUILT, PAGE, THIS_COMPUTER } from "./this-computer.ts";
 
 export { type AtOneMap, type Deeds, type ForOne, type HowItWent, openForOne, type Sentence, type Sharing, type You } from "./for-one.ts";
@@ -262,14 +262,16 @@ const ONCE = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X
  * Leads one browser to an address with a key in it, such as the link to a map. Other programs on this computer can read what stands behind a command. So the
  * browser is started with an address of this computer, made by chance and good for one visit, and the key goes to it from here. "came" says whether one came.
  * With "back" it can also come back once, to an address that only the page there hears, as a part of "to". Then it is led to the same page again. "over" is
- * when nobody can come any more.
+ * when nobody can come any more. Somebody else with an account on this computer may see that address, too, and be faster. To them it is as any wrong one.
  */
-export async function leadOnce(to: string | ((back: string) => string), { patience = 20_000, back }: { patience?: number; back?: Back } = {}): Promise<{ address: string; came: Promise<boolean>; over: Promise<void>; close: () => void }> {
+export async function leadOnce(to: string | ((back: string) => string), { patience = 20_000, back, isSomebodyElse = isNotTheirs }: { patience?: number; back?: Back; isSomebodyElse?: typeof isNotTheirs } = {}): Promise<{ address: string; came: Promise<boolean>; over: Promise<void>; close: () => void }> {
   const [there, home] = [aWay(), aWay()];
   let next: "there" | "home" | "nowhere" = "there";
   const leads = (answer: ServerResponse, where: string) => void answer.writeHead(302, { Location: where, ...ONCE }).end();
   const leading = createServer((asked, answer) => {
-    const url = asked.method === "GET" ? asked.url! : "";
+    const { remotePort: from, localPort: to } = asked.socket;
+    const isForThem = from !== undefined && to !== undefined && !isSomebodyElse({ from, to });
+    const url = asked.method === "GET" && isForThem ? asked.url! : "";
     if (next === "there" && url === there) {
       next = back ? "home" : "nowhere"; // whoever comes now is too late
       answer.once("close", () => hasCome(true)); // the browser has it, or it has gone away

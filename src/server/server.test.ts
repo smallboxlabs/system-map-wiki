@@ -1,10 +1,12 @@
 // Requests without a network, but for the last ones.
 
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { request as ask } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { pretend, type Pretended } from "../../tests/a-project.ts";
 import { askedIn, but, neverEnds, newspaper, roomBooking } from "../../tests/maps.ts";
@@ -639,6 +641,34 @@ describe("on a real network", () => {
     other.close();
     expect(await other.came).toBe(false);
     await expect(fetch(other.address)).rejects.toThrow();
+  });
+
+  test("somebody else with an account on the same computer, who sees that address and is faster, gets nothing there. Then the browser still does [system-map: arrows/open-the-wiki]", async () => {
+    const to = "https://hub.example/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT";
+    const came: { from: number; to: number }[] = [];
+    const its = await leadOnce(to, { isSomebodyElse: (who) => came.push(who) <= 2 });
+    for (const status of [404, 404, 302, 404]) {
+      const answer = await fetch(its.address, { redirect: "manual" }).catch(() => null);
+      if (status === 404 && came.length > 2) expect(answer?.status ?? status).toBe(status); // it is over, or the door is closed already
+      else expect([answer!.status, answer!.headers.get("location")]).toEqual([status, status === 302 ? to : null]);
+    }
+    expect(await its.came).toBe(true);
+    expect(came.slice(0, 3).map((who) => who.to)).toEqual(Array(3).fill(Number(new URL(its.address).port)));
+    expect(came[0]!.from).toBeGreaterThan(0);
+  });
+
+  // On GitHub's computers only: there a test may start something in the name of somebody else.
+  test.runIf(process.env.CI && process.platform === "linux")("that holds for somebody who really has another account there, whichever way they come", async () => {
+    const to = "https://hub.example/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT";
+    const its = await leadOnce(to);
+    const gets = async (address: string, ...as: string[]) => {
+      const [program, ...args] = [...as, "curl", "-sg", "-o", "/dev/null", "-w", "%{http_code} %header{location}", address];
+      return (await promisify(execFile)(program!, args)).stdout.trim();
+    };
+    const byTheLongOne = its.address.replace("127.0.0.1", "[::ffff:127.0.0.1]");
+    for (const address of [its.address, byTheLongOne]) expect([address, await gets(address, "sudo", "-n", "-u", "nobody")]).toEqual([address, "404"]);
+    expect(await gets(byTheLongOne)).toBe(`302 ${to}`);
+    expect(await its.came).toBe(true);
   });
 
   test("when no browser comes, it says so after a while, and closes", async () => {
