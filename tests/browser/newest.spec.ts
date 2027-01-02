@@ -318,6 +318,24 @@ atALink.describe("the hub becomes a newer one", () => {
     await expect(page.locator("#title")).toHaveText("The desk");
   });
 
+  atALink("whoever comes back after an hour and isn't online keeps the map that they have [system-map: arrows/what-can-i-count-on-here]", async ({ page, context, mine, send }) => {
+    page.removeAllListeners("console"); // the browser says each time that nobody answers
+    const link = await send();
+    await page.goto(`${link}/${DESK}`);
+    await expect(page.locator("#title")).toHaveText("Desk");
+    await marks(page);
+    await mine.send(addressOf(link), NAME, OTHER, { instead: 1 });
+    await context.setOffline(true);
+    const asked = page.waitForEvent("requestfailed");
+    await page.clock.fastForward("01:01:00");
+    await page.evaluate(() => void window.dispatchEvent(new Event("focus")));
+    await asked;
+    await page.waitForTimeout(300);
+    await expect(page.locator("#title")).toHaveText("Desk");
+    expect(await isStillTheSame(page)).toBe(true);
+    await expect(page.getByRole("alert")).toBeEmpty();
+  });
+
   atALink("a map that is there to try stays with everything that somebody has asked on it [system-map: parts/browser]", async ({ page, send, its }) => {
     await page.goto(`${await send({ toTry: true })}/${DESK}`);
     await theField(page).fill("Who sits there?");

@@ -1,5 +1,5 @@
 ---
-responsible for: one map of a system that people and Claude both read, and one place to ask about it
+responsible for: one map that people and Claude both read, and one place to ask about it
 ---
 # How this wiki works
 
