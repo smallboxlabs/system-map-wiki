@@ -197,7 +197,7 @@ test("as long as their spare key lies there, locking out gives them a new one, a
   for (const page of [other, twice]) await expect(theirMaps(page)).toHaveText([NAME]);
   await expect(async () => {
     await twice.clock.fastForward(16_000); // by itself it looks every few seconds, and then it finds the next key
-    await theirMaps(twice).click({ timeout: 500 });
+    if (await theirMaps(twice).count()) await theirMaps(twice).click({ timeout: 500 }); // on a slow computer the map can open later than this waits, and then there is no list any more
     await expect(twice).toHaveTitle(new RegExp(NAME), { timeout: 1_000 });
   }).toPass(GOES_BY);
   await phone.reload();

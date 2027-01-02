@@ -101,6 +101,7 @@ test("whoever has a link saves the whole map as one file, and nothing is asked f
   const hidden = { ...roomBooking, "parts/desk.md": roomBooking["parts/desk.md"]!.replace("---\n", "---\n# SECRET for an AI\n") };
   await page.goto(await send({ map: hidden }));
   await page.getByRole("button", { name: "Copy AI" }).click();
+  await page.waitForLoadState("networkidle"); // on a slow computer the last letters come only now
   const before = hub.heard.length;
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save the whole map" }).click()]);
   expect(file.suggestedFilename()).toBe("an-example-booking-a-meeting-room-1.systemmap.txt");
@@ -111,7 +112,7 @@ test("whoever has a link saves the whole map as one file, and nothing is asked f
   expect(said(readQuestions(its.questions))).toEqual(said(readQuestions(rooms), "Somebody"));
   expect(readQuestions(its.questions).questions.some((q) => q.answers.length)).toBe(true);
   expect(text).not.toContain("SECRET");
-  expect(hub.heard.length).toBe(before);
+  expect(everythingHeard(hub).slice(before)).toEqual([]);
 });
 
 test("a map with thousands of things that can't be read says it as shortly as one with a few [system-map: parts/browser]", async ({ page, send }) => {
@@ -442,7 +443,7 @@ test.describe("whoever takes a piece of it along doesn't take the link with it [
     await page.goto(`${await send({ map })}/parts/desk`);
     await expect(page.getByRole("article")).toContainText(WORDS);
     await mark(page);
-    await page.keyboard.press("Control+C");
+    await page.keyboard.press("ControlOrMeta+C");
     expect(await copied()).toEqual([["text/plain", WORDS]]);
 
     await page.getByRole("button", { name: "Copy AI" }).click();
@@ -466,6 +467,7 @@ test.describe("whoever takes a piece of it along doesn't take the link with it [
       const at = (await what.boundingBox())!;
       await page.mouse.move(at.x + 8, at.y + at.height / 2);
       await page.mouse.down();
+      await page.waitForTimeout(300); // on a Mac whoever moves at once marks other words, and drags nothing
       await page.mouse.move(at.x + 90, at.y + 60, { steps: 6 });
       await page.mouse.up();
     };
