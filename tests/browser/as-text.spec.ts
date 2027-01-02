@@ -89,6 +89,16 @@ test.describe("in the wiki on somebody's own computer", () => {
     await expect(text(page)).toContainText("system map in one file", within(3));
     await expect(page.getByRole("main")).not.toContainText("System Map Wiki doesn't answer");
 
+    await page.route("**/api/file", (route) => route.abort()); // somebody asks something, and just then nobody gives the text
+    const asksForIt = () => page.waitForRequest("**/api/file");
+    const first = asksForIt();
+    await copy.program.ask("parts/backend", "Anna", "Who reads the front page once more?");
+    await first;
+    await asksForIt(); // it asks again only when it has heard the first no
+    await expect(text(page)).toContainText("system map in one file");
+    await page.unroute("**/api/file");
+    await expect(text(page)).toContainText("Who reads the front page once more?", within(3));
+
     await page.route("**/api/**", (route) => route.abort());
     await expect(page.getByRole("alert")).toContainText("System Map Wiki doesn't answer. What you see is the map as it was.", within(3));
     await copy.program.ask("parts/backend", "Ben", "Who takes the pictures on Sunday?");
