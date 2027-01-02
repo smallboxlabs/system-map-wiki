@@ -58,7 +58,7 @@ describe("the links to one map [system-map: parts/commands, arrows/give-me-a-lin
     const guests = linkIn(await works(empty("nowhere"), ["links", short, "--new", "For the guests", "--until", "2099-01-31"], anna));
     const says = await works(empty("nowhere"), ["links", short, "--json"], anna);
     expect(JSON.parse(says)).toEqual({
-      short, name: NAME, day: "2026-12-31",
+      short, name: NAME, day: "2026-12-31", isAll: true,
       links: [
         { id: expect.stringMatching(/^[1-9A-HJ-NP-Za-km-z]{22}$/), name: "to read", isUsual: true, mayAsk: false, day: "2026-12-31", until: null, questions: 0, canEnd: true },
         { id: expect.any(String), name: "For the guests", isUsual: false, mayAsk: false, day: "2026-12-31", until: "2099-01-31", questions: 0, canEnd: true },

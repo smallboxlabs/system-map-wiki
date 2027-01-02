@@ -74,6 +74,25 @@ describe("an invitation [system-map: parts/commands, arrows/give-me-a-link, even
     expect(theirs).not.toContain("--invite"); // they can't
   });
 
+  test("whoever was let in sees the links that they have made themselves, and never hears that there are none [system-map: parts/commands]", async () => {
+    const { short } = await sent();
+    await letsIn(short, "Marta", marta!);
+    await letsIn(short, "Ben", ben!, "--may", "ask, links");
+    const at = (by: By, ...more: string[]) => works(nowhere(), ["links", short, ...more], by);
+    expect(await at(marta!)).toBe(`${SENT_ON}. You have made no link to it. Whoever looks after its list sees all that there are.\n\nTo open it in your browser: npx system-map-wiki links ${short} --open`);
+    expect(await at(ben!)).toMatch(new RegExp(`^${SENT_ON}\\. You have made no link to it\\. Whoever looks after its list sees all that there are\\.\n\nOne more, with a name of its own: .* --new `));
+    const his = linkIn(await at(ben!, "--new", "For the guests"));
+    expect(await at(ben!)).toContain(`${SENT_ON}. You have made these yourself, and whoever looks after its list sees all that there are. Whoever has one of these can open it:\n\n  For the guests: to read, made on 31 December 2026\n  ${his}\n\nOne more, with a name of its own: `);
+    expect(await at(marta!)).toContain("You have made no link to it.");
+    expect(await at(anna!)).toContain(`\n\n  For the guests: to read, made on 31 December 2026 by Ben\n  ${his}\n\n`);
+    const forAProgram = async (by: By) => JSON.parse(await at(by, "--json")) as { isAll: boolean; links: { name: string; by?: string }[] };
+    expect([await forAProgram(marta!), await forAProgram(ben!), await forAProgram(anna!)].map(({ isAll, links }) => [isAll, links.map(({ name, by }) => [name, by])])).toEqual([
+      [false, []],
+      [false, [["For the guests", undefined]]],
+      [true, [["to read", undefined], ["For the guests", "Ben"]]],
+    ]);
+  });
+
   test("works once. Whoever has used it hears where they are, and everybody else that somebody has", async () => {
     const { short } = await sent();
     const link = await invites(short, "Marta", "--from", "Anna");

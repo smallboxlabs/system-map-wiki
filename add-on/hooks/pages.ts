@@ -98,10 +98,10 @@ function theLinks({ name }: SentMap, links: readonly ItsLink[] | null): Page {
 }
 
 function oneLink(link: ItsLink): Page {
-  const { isUsual, mayAsk, day, until, questions, canEnd } = link;
+  const { isUsual, mayAsk, day, by, until, questions, canEnd } = link;
   const facts = [
     `Whoever has it can read the map${mayAsk ? ", and ask and answer there" : ""}.`,
-    ...(isUsual || !day ? [] : [`You have made it on ${inWords(day)}.`]),
+    ...(isUsual || !day ? [] : [`${by === undefined ? "You have" : `${by || "Somebody else"} has`} made it on ${inWords(day)}.`]),
     ...(until ? [`Its last day is ${inWords(until)}.`] : []),
     ...(questions ? [`${some(questions, "open question")} came with it.`] : []),
     ...(canEnd ? [] : ["The hub knows only this one so far, so it can't end alone."]),

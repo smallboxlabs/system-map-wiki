@@ -2,7 +2,7 @@
 // the map for whoever has it, so it is said only where somebody asks for it.
 
 import { dayInWords, nameIn } from "../core/index.ts";
-import { type Found, linkAndBack, LONGEST_FOR_ONE, type OneLink, WAITS } from "../links/index.ts";
+import { ALL, type Found, linkAndBack, LONGEST_FOR_ONE, type Looked, MAY, type OneLink, WAITS } from "../links/index.ts";
 import { leadOnce } from "../server/index.ts";
 import { type Around, isAgreed, short, some } from "./around.ts";
 import type { Said } from "./beside.ts";
@@ -17,8 +17,8 @@ const can = (mayAsk: boolean) => (mayAsk ? "to read and ask" : "to read");
 
 /** What stands there about one link, but not the link itself. */
 function about(link: OneLink): string {
-  const { name, mayAsk, until, day, questions } = link;
-  const its = [...(name ? [can(mayAsk)] : []), ...(name && day ? [`made on ${dayInWords(day)}`] : []), ...(until === null ? [] : [`until ${dayInWords(dayOf(until))}`]), ...(questions ? [`${some(questions, "question")} came with it`] : [])];
+  const { name, mayAsk, until, day, by, questions } = link;
+  const its = [...(name ? [can(mayAsk)] : []), ...(name && day ? [`made on ${dayInWords(day)}${by === undefined ? "" : ` by ${by || "somebody else"}`}`] : []), ...(until === null ? [] : [`until ${dayInWords(dayOf(until))}`]), ...(questions ? [`${some(questions, "question")} came with it`] : [])];
   return `${calledOf(link)}${its.length ? `: ${its.join(", ")}` : ""}`;
 }
 
@@ -52,29 +52,36 @@ export function readDay(typed: string, today: string): number | { cannot: string
 
 /* ---------- showing them ---------- */
 
-/** Every link to these maps, with its name. */
+/** Whoever looks after the list of a map sees every link to it, and everybody else only those that they have made. */
+const seesAll = ({ may = ALL }: Looked): boolean => (may & MAY.manage) !== 0;
+const whichOnes = (stands: Looked, hasSome: boolean): string =>
+  seesAll(stands)
+    ? hasSome ? "Whoever has one of these can open it:" : "Nobody has a link to it, because all of them have ended."
+    : hasSome ? "You have made these yourself, and whoever looks after its list sees all that there are. Whoever has one of these can open it:" : "You have made no link to it. Whoever looks after its list sees all that there are.";
+
+/** The links to these maps, with their names. */
 export async function showLinks(around: Around, names: readonly string[]): Promise<boolean> {
   const says: string[] = [];
   for (const name of names) {
     const its = await oneThatOpens(around, name);
     if (!its) return false;
-    const { me, one, but } = its;
+    const { me, one, but, stands } = its;
     const links = await me.links(one.address);
-    says.push([`${sentOn(one)}.${but}${links.length ? " Whoever has one of these can open it:" : " Nobody has a link to it, because all of them have ended."}`, ...links.map((link) => `  ${about(link)}\n  ${link.link}`), alsoInside(await openBoxesAt(its)).trim(), whatElse(one)].filter(Boolean).join("\n\n"));
+    says.push([`${sentOn(one)}.${but} ${whichOnes(stands, links.length > 0)}`, ...links.map((link) => `  ${about(link)}\n  ${link.link}`), alsoInside(await openBoxesAt(its)).trim(), whatElse(one, stands)].filter(Boolean).join("\n\n"));
   }
   around.say(says.join("\n\n"));
   return true;
 }
-const whatElse = (one: Found) =>
-  `One more, with a name of its own: npx system-map-wiki links ${short(one)} --new "For the accountant"\nWith --to-ask people can also ask and answer with it, and with --until 2027-01-31 that is its last day.\nTo end one, so that it opens nothing any more: npx system-map-wiki links ${short(one)} --end "For the accountant"`;
+const whatElse = (one: Found, { may = ALL }: Looked) =>
+  !(may & MAY.link) ? `To open it in your browser: npx system-map-wiki links ${short(one)} --open` : `One more, with a name of its own: npx system-map-wiki links ${short(one)} --new "For the accountant"\nWith --to-ask people can also ask and answer with it, and with --until 2027-01-31 that is its last day.\nTo end one, so that it opens nothing any more: npx system-map-wiki links ${short(one)} --end "For the accountant"`;
 
-/** The same for another program, and without the links, so whoever reads it can open nothing. "id" says which one is meant, also when two have the same name. */
+/** The same for another program, and without the links, so whoever reads it can open nothing. "id" says which one is meant, also when two have the same name. "isAll": there are no others. */
 export async function itsLinksForAProgram(around: Around, name: string): Promise<boolean> {
   const its = await oneThatOpens(around, name);
   if (!its) return false;
-  const { me, one } = its;
-  const links = (await me.links(one.address)).map((link) => ({ id: link.way, name: calledOf(link), isUsual: !link.name, mayAsk: link.mayAsk, day: link.day, until: link.until === null ? null : dayOf(link.until), questions: link.questions, canEnd: link.canEnd }));
-  around.say(JSON.stringify({ short: short(one), name: one.name, day: one.day, links }, null, 2));
+  const { me, one, stands } = its;
+  const links = (await me.links(one.address)).map((link) => ({ id: link.way, name: calledOf(link), isUsual: !link.name, mayAsk: link.mayAsk, day: link.day, until: link.until === null ? null : dayOf(link.until), questions: link.questions, canEnd: link.canEnd, ...(link.by !== undefined && { by: link.by }) }));
+  around.say(JSON.stringify({ short: short(one), name: one.name, day: one.day, isAll: seesAll(stands), links }, null, 2));
   return true;
 }
 

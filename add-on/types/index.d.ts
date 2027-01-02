@@ -35,6 +35,8 @@ export type ItsLink = {
   mayAsk: boolean;
   /** The day on which it was made. */
   day: string;
+  /** Who has made it, when that is somebody else. Empty, when the list has no name for them. */
+  by?: string;
   /** Its last day, or null. */
   until: string | null;
   /** How many open questions have come with it. */
