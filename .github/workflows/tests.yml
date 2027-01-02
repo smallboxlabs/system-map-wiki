@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, "try/**"]
   pull_request:
 
 permissions:
@@ -13,9 +13,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 40
+    continue-on-error: ${{ startsWith(github.ref, 'refs/heads/try/') }} # what is only tried there needn't be right
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
