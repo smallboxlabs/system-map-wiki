@@ -1,28 +1,63 @@
 // The button with which somebody gives the map to others. At a link it gives on that link, and says what whoever gets it can do. On a phone the phone's own list of ways to send
-// something opens with it.
+// something opens with it. In the wiki on somebody's own computer a window opens for them alone, and there they send the map.
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SHORT } from "../links/index.ts";
 import { hrefOf } from "./address.ts";
-import { Line } from "./asking.tsx";
+import { Line, Says } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
 import { useHere } from "./here.ts";
 import { ADDRESS, hasSignedIn, IS_SENT, TO_GIVE } from "./sent.ts";
+import { openToShare } from "./server.ts";
 
 /** What is open on the map now: its address, and what it is called. Nothing, when somebody sees the first page. */
 type Open = { at: string; name: string } | null;
 
-export const Share = ({ open }: { open: Open }) => (IS_SENT ? <GiveItOn open={open} /> : null);
+export function Share({ open }: { open: Open }) {
+  const { canShare } = useHere();
+  return IS_SENT ? <GiveItOn open={open} /> : canShare ? <SendIt /> : null;
+}
 
-const TheButton = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="share" aria-haspopup="dialog" title="Give this map to somebody" onClick={onClick}>
+const TheButton = ({ onClick, waits = false }: { onClick: () => void; waits?: boolean }) => (
+  <button type="button" className="share" aria-haspopup="dialog" aria-disabled={waits || undefined} title="Give this map to somebody" onClick={onClick}>
     <svg viewBox="0 0 20 20" aria-hidden>
       <path d="M10 12.4V2.9M6.5 6.2L10 2.7l3.5 3.5M6 9H4.3v8.2h11.4V9H14" />
     </svg>
     <span>Share</span>
   </button>
 );
+
+/** What opens is a window of their browser, beside this one. Here it says something only when none has opened. */
+function SendIt() {
+  const [waits, setWaits] = useState(false);
+  const [cannot, setCannot] = useState("");
+  const open = async () => {
+    if (waits) return;
+    setWaits(true);
+    const its = await openToShare();
+    setWaits(false);
+    if ("cannot" in its) setCannot(its.cannot);
+  };
+  return (
+    <>
+      <TheButton onClick={() => void open()} waits={waits} />
+      {cannot && (
+        <InAWindow onClosed={() => setCannot("")}>
+          {(close) => (
+            <>
+              <h2 id="give" tabIndex={-1}>
+                No window has opened
+              </h2>
+              <Says says={cannot} />
+              <Close close={close} />
+            </>
+          )}
+        </InAWindow>
+      )}
+    </>
+  );
+}
 
 /** Somebody has a phone in their hand, and it has a list of its own for that. */
 const hasItsOwnList = () => matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ url: TO_GIVE });

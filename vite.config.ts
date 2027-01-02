@@ -43,8 +43,8 @@ const forAnyAI: Plugin = {
 const LICENSES = "licenses.txt";
 const beside = besideThePage();
 
-// The page, the one of the window for somebody alone, the one with all of their maps for a browser that they have connected, and the one to which the login of a
-// company leads people back. They go to dist/page, where the server and a hub take them from.
+// The page, the two windows for somebody alone, in which they see their spare key and send a map, the one with all of their maps for a browser that they have connected, and the
+// one to which the login of a company leads people back. They go to dist/page, where the server and a hub take them from.
 export default defineConfig({
   root: "src/browser",
   base: "/",
@@ -52,7 +52,7 @@ export default defineConfig({
   build: {
     outDir: "../../dist/page",
     emptyOutDir: true,
-    rolldownOptions: { input: ["src/browser/index.html", "src/browser/you.html", "src/browser/my.html", "src/browser/login.html"] },
+    rolldownOptions: { input: ["src/browser/index.html", "src/browser/you.html", "src/browser/send.html", "src/browser/my.html", "src/browser/login.html"] },
     license: { fileName: LICENSES }, // of everything of others that is in these files
     assetsInlineLimit: 0, // the server's content policy lets nothing in that isn't a file of ours
     modulePreload: { polyfill: false },

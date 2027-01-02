@@ -118,6 +118,7 @@ const IN_A_WINDOW = ASKING | MAY.clear;
 const NEWER = "Something else stands there by now than what you have seen, so nothing was sent. Do it once more, and you see what it is.";
 const OLDER = "The hub shows an older state of this map than you have seen on another computer, so nothing was sent. As soon as you look at your maps there, the newer one comes back.";
 const NOT_ALLOWED = (what: string) => `You can't ${what}. Whoever looks after the list of this map can allow it.`;
+export const MAY_NOT_CHANGE = `${NOT_ALLOWED("change this map")} Nothing was sent, and what you have changed stays in your folder.`;
 const whyIn = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
@@ -359,7 +360,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
         await theirBrowsers([[address, ALL]], { isNew: true });
         return went;
       }
-      if (!(state.me.may & MAY.change)) throw new Error(`${NOT_ALLOWED("change this map")} Nothing was sent, and what you have changed stays in your folder.`);
+      if (!(state.me.may & MAY.change)) throw new Error(MAY_NOT_CHANGE);
       if (state.number !== instead) throw new Error(NEWER);
       if (state.lock < (kept?.lock ?? 0) && !isOlder) throw new Error(OLDER); // whoever has gone since then knows that key
       const number = Math.max(state.number, kept?.number ?? 0) + 1; // a number never stands for two versions, also when the hub has lost the last one

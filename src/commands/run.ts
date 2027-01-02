@@ -12,13 +12,15 @@ import { questionsAtTheLink } from "./at-the-link.ts";
 import { init, WHAT_IT_DOES } from "./init.ts";
 import { insideAWiki, insideForAProgram, putIn, showInside, takeOut, type Which } from "./inside.ts";
 import { addLink, copyOne, endOne, itsLinksForAProgram, openOne, readDay, showLinks, showLinkToAsk } from "./its-links.ts";
-import { fetchMap, fetchTheirs, link, links, linksForAProgram, open, takeBack } from "./links.ts";
+import { fetchMap, fetchTheirs, links, linksForAProgram, open, takeBack } from "./links.ts";
 import { lookAtThePictures } from "./look.ts";
 import { me, openMine } from "./me.ts";
 import { leftUnsaid } from "./news.ts";
 import { askForLogin, askForNone, changeOne, copyInvitation, endPerson, giveOne, inviteAgain, inviteOne, leaveOne, peopleForAProgram, sayYes, showPeople, takeOne } from "./people.ts";
 import { questions, THE_VERSION, WHAT_A_FILE_SAYS } from "./questions.ts";
 import { save, saveWhatIsSent } from "./save.ts";
+import { link } from "./sending.ts";
+import { sharing } from "./share.ts";
 
 const USUAL = "X-Forwarded-User"; // the name that many logins give to that header
 
@@ -217,7 +219,7 @@ async function does(args: string[], around: Around): Promise<number> {
     const texts = await files.read();
     const { map, wrong, look: atThePages } = read(texts.map);
     if (word === "") {
-      const { addresses } = await openDoor({ files, today: around.today, inside: insideAWiki(files, told, { isShared: false }) });
+      const { addresses } = await openDoor({ files, today: around.today, inside: insideAWiki(files, told, { isShared: false }), share: sharing(files, told) });
       say(`${map.name}\n\n  ${addresses[0]}\n\nOnly this computer can open it. How to share it with your team, with a login or without one: npx system-map-wiki help\nWhen a file of the map changes, the page follows by itself. Ctrl+C closes it.`);
       return FINE;
     }

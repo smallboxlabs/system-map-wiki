@@ -839,7 +839,7 @@ describe.concurrent("as a real program", () => {
     const env = { HOME: there, USERPROFILE: there };
     try {
       const sent = await command(folder, ["link", "--hub", its.address, "--with-answers", "--yes"], undefined, { env });
-      expect([sent.status, sent.complains]).toEqual([0, ""]);
+      expect([sent.status, sent.complains, sent.status ? sent.says : ""]).toEqual([0, "", ""]); // when it ends in another way, this says how far it came
       expect(existsSync(path.join(there, KEY_FILE))).toBe(true);
       const link = /^ {2}(http\S+#\S+)$/m.exec(sent.says)![1]!;
       const elsewhere = empty("nowhere");

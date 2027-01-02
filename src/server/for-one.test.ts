@@ -12,6 +12,7 @@ beforeAll(() => {
   page = mkdtempSync(path.join(tmpdir(), "smw-page-"));
   mkdirSync(path.join(page, "assets"));
   writeFileSync(path.join(page, "you.html"), "<title>You</title>");
+  writeFileSync(path.join(page, "send.html"), "<title>Send</title>");
   writeFileSync(path.join(page, "assets", "you-1.js"), "1;");
 });
 afterAll(() => rmSync(page, { recursive: true, force: true }));
@@ -28,7 +29,7 @@ const isHere = async (its: ForOne) => {
   expect(new TextDecoder().decode((await answer.body!.getReader().read()).value)).toBe("here\n");
   return () => leaves.abort();
 };
-const opens = (does: Deeds, how: { patience?: number; grace?: number } = {}) => openForOne(does, { page, ...how });
+const opens = (does: Deeds, how: { patience?: number; grace?: number; shows?: "send" } = {}) => openForOne(does, { page, ...how });
 
 describe("a window for whoever sits at this computer [system-map: arrows/open-the-wiki]", () => {
   test("gives the page to everybody on this computer, and what stands in it only to whoever has its key. No page from elsewhere gets anything", async () => {
@@ -48,6 +49,12 @@ describe("a window for whoever sits at this computer [system-map: arrows/open-th
     // a name that was made to lead to this computer
     const status = await new Promise((done) => request(at(its.address, "/"), { headers: { Host: "evil.example" } }, (answer) => done((answer.resume(), answer.statusCode))).end());
     expect(status).toBe(403);
+    its.close();
+  });
+
+  test("shows the page that it was opened for", async () => {
+    const its = await opens({}, { shows: "send" });
+    expect(await (await fetch(its.address)).text()).toBe("<title>Send</title>");
     its.close();
   });
 

@@ -11,7 +11,7 @@ export { type Hidden, isInvitation, SHORT } from "./keys.ts";
 export { HUB, hubOfPage, isAddress, type Link, linkAndBack, linkHere, linkTo, linkToConnect, linkToSayYes, NO_KEY, readLink, toConnect, WAITS } from "./link.ts";
 export { markOf, type No } from "./lock.ts";
 export { comesBackTo, type OnTheWay, signIn, wayToSignIn, whatItSaid } from "./login.ts";
-export { type Found, type Gone, type Looked, type Mine, type OneLink, type People, type Stands, type Went, whatIsMine } from "./mine.ts";
+export { type Found, type Gone, type Looked, MAY_NOT_CHANGE, type Mine, type OneLink, type People, type Stands, type Went, whatIsMine } from "./mine.ts";
 export { aMeeting, aNewBrowser, type Comes, isStillThere, type Meeting, nobodyWaits, whatItIs, whoHasCome } from "./meeting.ts";
 export { dayOn, hasCome, type Memory, type News } from "./one-map.ts";
 export { type Opened, openLink, wasOpened } from "./open.ts";

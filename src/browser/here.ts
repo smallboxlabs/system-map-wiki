@@ -16,6 +16,8 @@ export type Here = {
   shared: boolean;
   /** The name that the team's login gives whoever sits here. Empty when names are typed. */
   you: string;
+  /** Can they send the map from here? Then a window opens for that, on this computer. */
+  canShare: boolean;
   /** The day on which somebody has sent this map, or has written it into a file: "2026-12-30". Empty, when it is a project's own. */
   sent: string;
   /** Which version of the map that is. Null, when nobody has counted. */

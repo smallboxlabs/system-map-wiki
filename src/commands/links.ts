@@ -1,15 +1,15 @@
-// Everything around a link: get one for this map, see what was sent, take one back, bring the files of a map here again, and open what somebody else
-// has sent. Nothing of a map leaves this computer before somebody has seen what would go, and has said yes.
+// Everything around what was sent: see which maps there are, take one back, bring the files of one here again, and open what somebody else has sent. How a map
+// goes there stands in sending.ts.
 
 import path from "node:path";
-import { atALink, dayInWords, fileOf, filledIn, forOthers, fromOneFile, GOES_ALONG, inARow, nameIn, read, readQuestions, readSent, type Remark, type SystemMap, talkAt, textOf, whatItNames, whatStays } from "../core/index.ts";
+import { atALink, dayInWords, fileOf, filledIn, forOthers, fromOneFile, inARow, nameIn, read, readSent, type SystemMap, textOf } from "../core/index.ts";
 import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
-import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goAlong, goOn, hasCome, type Inside, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, LONGEST_NAME, type Looked, markOf, type Mine, type No, MAY, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, textOfNewKey, TOO_LARGE, wasOpened, type Went, whatIsMine } from "../links/index.ts";
+import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goOn, hasCome, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, LONGEST_NAME, type Looked, type Mine, type No, MAY, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, TOO_LARGE, wasOpened, whatIsMine } from "../links/index.ts";
 import { type Around, isAgreed, short, some } from "./around.ts";
 import { openHere } from "./here.ts";
-import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, openBoxesAt, theyLeave } from "./boxes.ts";
-import { firstKeyHere, WRITE_IT_DOWN } from "./me.ts";
+import { namesOf, openBoxesAt, theyLeave } from "./boxes.ts";
 import { andNews, newsOf, wentOn } from "./news.ts";
+import { isBefore } from "./sending.ts";
 
 export const FEWEST = 4; // so few letters of a short name are enough, when they fit only one
 
@@ -22,7 +22,7 @@ export const nameIt = (sent: Sent) => nameOf(settingsOf(sent));
 /** Who is responsible for the whole, as the map says it. */
 export const responsibleIn = (sent: Sent): string => nameIn(settingsOf(sent).responsible);
 
-function sender({ home, today, heard }: Around, place: string, text: string, remembers = true) {
+export function sender({ home, today, heard }: Around, place: string, text: string, remembers = true) {
   const its = readKey(text);
   if ("cannot" in its) throw new Error(`${place}: ${its.cannot}`);
   const me = whatIsMine(its.key, its.hub, { signer: its.signer, day: today, ...(remembers && { memory: rememberedIn(home), hears: (address, news) => void heard?.set(address, [...(heard.get(address) ?? []), ...news]) }) });
@@ -94,191 +94,11 @@ export async function oneOf(me: Mine, all: readonly Kept[], said: string): Promi
   throw new Error(`${why} All of them: npx system-map-wiki links`);
 }
 
-/* ---------- sending a map ---------- */
-
-const withIts = (sent: Sent, inside: Inside): Sent => ({ ...sent, ...(Object.keys(inside).length && { inside }) });
-/** What lies in the boxes of a map as it stands there now: the links that go along with the next version, and those that don't. */
-async function whatLies(me: Them, before: Found | null, boxes: readonly Box[]): Promise<{ inside: Inside; leaves: Open[]; hub: string }> {
-  const last = before && (await me.asItStands(before.address)); // when the hub doesn't answer, this ends here, so nobody loses such a link without a word
-  const hub = before?.hub || me.hub.address;
-  const inside = goAlong(last?.inside, leadsOf(boxes), hub);
-  return { inside, leaves: last ? openBoxes(last, hub).filter(({ box }) => !inside[box.page]) : [], hub };
-}
-
-export type Wanted = {
-  isYes: boolean;
-  /** What the yes was for: a few letters that this command has said when it showed what would go. Without them it is for whatever goes. */
-  yesTo: string | undefined;
-  /** Only to look at it as others will see it, and to send nothing. */
-  isLook: boolean;
-  /** What goes along of what people have asked: only the questions, everything, or nothing. */
-  talk: "questions" | "all" | "none";
-  toTry: boolean;
-  insteadOf: string | undefined;
-  /** The address of a hub of their own. It is said once, with the first map. */
-  hub: string | undefined;
-  /** The version that stands there, when everything of it is in this folder by now. Somebody else can have sent that one. */
-  after: number | undefined;
-};
-
-export async function link(files: Files, around: Around, { isYes, yesTo, isLook, talk, toTry, insteadOf, hub, after }: Wanted): Promise<boolean> {
-  const { say, complain, home, today } = around;
-  const texts = await files.read();
-  const { map, wrong, look } = read(texts.map);
-  if (wrong.length) {
-    complain(`${some(wrong.length, "thing")} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it isn't sent. What it is: npx system-map-wiki check`);
-    return false;
-  }
-  const sent: Sent = { day: today(), ...forOthers({ map: texts.map, questions: talk === "none" ? {} : texts.questions }, { withAnswers: talk === "all", withInstructions: toTry }), ...(toTry && { toTry }) };
-  const [name, boxes] = [nameOf(map), boxesOf(map)];
-  if (isLook) {
-    const mine = boxes.length ? await whoSends(around) : null; // only such a box shows something that stands nowhere here
-    const { inside, hub } = mine ? await whatLies(mine, await ofThisProject(files, mine, await mine.all()), boxes) : { inside: {}, hub: null };
-    say(`This is the page as others will see it, and nothing was sent:\n\n  ${(await openHere(withIts(sent, inside), around, { hub, withOwn: false })).address}\n\nOnly this computer can open it. Ctrl+C closes it.`);
-    return true;
-  }
-
-  // so far nothing goes anywhere. Looking at one's own list says nothing about this map
-  const file = keyFileIn(home);
-  const itsKey = await keyHere(around);
-  if (itsKey === null && insteadOf !== undefined) throw new Error(NOTHING_YET);
-  const key = itsKey ?? (await textOfNewKey(hub));
-  const me = sender(around, file.place, key);
-  if (hub !== undefined && me.hub.address !== hub.replace(/\/$/, "")) throw new Error(`Your key is for ${me.hub.address}, so your maps go there. Another hub needs a key of its own. Yours stands in ${file.place}`);
-  const all = itsKey === null ? [] : await me.all();
-  const before = itsKey === null ? null : insteadOf === undefined ? await ofThisProject(files, me, all) : await oneOf(me, all, insteadOf);
-  const stands = before && (await asItIsNow(me, before));
-  const its = before && before.address === (await files.address()) ? (after === undefined ? await files.version() : `${after}`) : null; // the version that this folder has
-  if (before && stands?.is === "taken away") {
-    complain(`The hub has taken away what stood at the link to this map, because somebody has reported it, and nothing can stand there any more. Take it back first, and the next one gets a link of its own: npx system-map-wiki take-back ${short(before)}`);
-    return false;
-  }
-  if (before && stands?.signIn) {
-    complain(`Nothing was sent. ${whatIsWrong(stands, before)}\nAfter that, type this once more.`);
-    return false;
-  }
-
-  const there = stands?.number ?? 0;
-  if (after !== undefined && after > there) {
-    complain(there ? `Version ${there} stands there, and no version ${after}.` : `Nothing stands there that has a number, so leave out --after ${after}.`);
-    return false;
-  }
-  const again = ["npx system-map-wiki link", talk === "none" && "--without-questions", talk === "all" && "--with-answers", toTry && "--to-try", hub && `--hub ${hub}`].filter(Boolean).join(" ");
-  const isOlder = before !== null && stands !== null && insteadOf === undefined && its !== null && isBefore(its, before, stands);
-  if (isOlder && there) {
-    complain(`Version ${there} stands there by now, and this folder ${after === undefined ? "has" : "knows only"} version ${its}. So nothing was sent, because what is new in version ${there} would be gone. To bring that one here, type this in an empty folder: npx system-map-wiki fetch ${short(before)}\nAs soon as everything of it stands in this map, too: ${again} --after ${there}`);
-    return false;
-  }
-  const { inside, leaves, hub: where } = await whatLies(me, before, boxes);
-  const goes = withIts(sent, inside);
-  say(whatWouldGo(map, goes, { withAnswers: talk === "all", goAlong: goAlongIn(look), hub: me.hub.address, boxes, leaves }));
-  if (before && stands) say(`\n${whatItReplaces(before, stands)}`);
-  // whoever copies a project to begin another map has its address there too, and a folder can come from somebody else. A yes behind the command says nothing about that
-  const isAnother = before !== null && insteadOf === undefined && before.name !== name;
-  if (isAnother) say(`${before.name ? `That one is called "${before.name}", and this one "${name}".` : "Nobody can tell what that one is called, because it can't be opened."} When it is another map, it needs a link of its own: delete ${files.addressStands}, and send it then.`);
-  if (isOlder) say(`\nSomebody has sent it again since this folder has it, from another folder or from another computer with your key. What is new in that version would be gone. To bring that one here first, type this in an empty folder: npx system-map-wiki fetch ${short(before)}`);
-  for (const same of before ? [] : all.filter((m) => m.name === name))
-    say(`\nYou have sent a map with this name before: ${short(same)}, on ${dayInWords(same.day)}. This one gets a link of its own. To put it in the place of that one: ${again} --instead-of ${short(same)}`);
-  if (itsKey === null) say(`\n${firstKeyHere("Only with it can you change this map later, or take it back.")}`);
-  const mark = await markOf(JSON.stringify([me.hub.address, before?.address, stands?.number ?? before?.version, sent.map, sent.questions, toTry]));
-  const isLate = isYes && yesTo !== undefined && yesTo !== mark;
-  if (isLate) say("\nThis isn't what the yes was for: something is different since then. So nothing was sent.");
-  const toDoIt = `${again}${after === undefined ? "" : ` --after ${after}`}${before && (isAnother || isOlder || insteadOf !== undefined) ? ` --instead-of ${short(before)}` : ""} --yes ${mark}`;
-  const isSaid = isYes && !isAnother && !isOlder && !isLate;
-  const page = !isSaid && around.ask ? await openHere(goes, around, { hub: where, withOwn: false }) : null; // it stands open as long as somebody is asked
-  if (!isSaid) say(`\nTo see the page as they will: ${page ? `it stands here until you have answered:\n\n  ${page.address}` : `${again} --look`}`);
-  const agreed = await isAgreed(around, isSaid, "\nSend it?", { no: "Nothing was sent.", toDoIt }).finally(() => page?.close());
-  if (agreed !== "yes") return agreed === "no";
-
-  const from = itsKey === null ? sender(around, file.place, await file.make(key)) : me;
-  const address = before?.address ?? (await from.newAddress());
-  await files.keepAddress(address, its); // first, so a line that breaks leads to the same address the next time
-  const went = await from.send(address, name, goes, { instead: stands?.number ?? null, isOlder: stands?.is === "something else" });
-  await files.keepAddress(address, went.number === null ? went.version : `${went.number}`);
-  say(`\n${itStands(went, address, before && stands, before?.as !== undefined)}`);
-  for (const says of await theyLeave(from, leaves)) say(`\n${says}`);
-  if (!before) say(`When the map changes, the same command sends the new version to the same link. To take it away: npx system-map-wiki take-back\nIt goes by itself when nobody has opened it for two years.`);
-  if (!before) say(`\nWith this link people can only read. For one with which they can also ask you something there: npx system-map-wiki links ${address.slice(0, SHORT)} --to-ask`);
-  if (!before && boxes.length) say(`To let everybody look inside ${namesOf(boxes)} who has a link to this map: npx system-map-wiki inside`);
-  if (itsKey === null) say(`\nThis was the first map from this computer, so you have a key of your own now: ${file.place}\nOnly with it can you change what you have sent, or take it back. ${WRITE_IT_DOWN}`);
-  return true;
-}
-
-/** What somebody reads before they send a map again. "stands" is what the hub has there now. */
-function whatItReplaces(before: Found, stands: Looked): string {
-  const { is, number, isBack, isForgotten } = stands;
-  const theLast = `What you have sent before isn't there now: ${sentOn(before)}. ${NEVER_CAME}`;
-  if (isForgotten) return `${theLast} This computer doesn't know who has a link to it. So this gets a new one, and an older link opens nothing any more. When you have sent it from another computer, send it from there: that one still knows them.`;
-  if (is === "nothing") return `${theLast} This goes to the same address, and opens again for everybody who has a link to it.`;
-  if (is === "something else") return `${whatIsWrong(stands, before)} This takes the place of what stands there: ${sentOn({ ...before, ...(number && { number }) })}.`;
-  return `This takes the place of what ${before.as ? "stands there now" : "you have sent before"}: ${sentOn({ ...before, ...(before.as && number && { number }) })}. Everybody who has a link to it sees this version from then on.${isBack ? ` ${CAME_BACK}` : ""}`;
-}
-
-/** Has this folder an older version than the one that was sent last? "its" is what the folder knows: a number, or for a map from before there were numbers a longer name. */
-const isBefore = (its: string, { number, version }: Kept, stands: Looked): boolean =>
-  /^\d{1,9}$/.test(its) ? Number(its) < Math.max(number ?? 0, stands.number ?? 0) : version === undefined ? number !== undefined : version !== its;
-
-function itStands({ link, number }: Went, address: string, before: Looked | null, isTheirs: boolean): string {
-  const its = number === null ? "The new version" : `Version ${number}`;
-  if (!link && isTheirs) return `${its} stands there now, for everybody who gets in at this map.`;
-  if (!link) return `${its} stands there now, for everybody who has a link to it. The usual one to read has ended. All that there are: npx system-map-wiki links ${address.slice(0, SHORT)}`;
-  const says = before && !before.isForgotten ? `${its} stands at the same ${number === null ? "link" : "links"} now. The usual one to read:` : "Whoever has this link can open the map:";
-  return `${says}\n\n  ${link}\n\nGive them all of it. Without what stands behind the #, nobody can open the map.`;
-}
-
-type How = { withAnswers: boolean; goAlong: string[] };
-
-/** "boxes" are those that have a map of their own, and "leaves" are the ones whose links don't go along. */
-function whatWouldGo(map: SystemMap, sent: Sent, { hub, boxes, leaves, ...how }: How & { hub: string; boxes: readonly Box[]; leaves: readonly Open[] }): string {
-  return [
-    "This is what would go. Whoever has the link can read all of it:",
-    "",
-    ...whatIsIn(map, sent, how),
-    ...whoLooksInside(boxes, sent.inside, leaves),
-    "",
-    `It would stand at ${hostOf(hub)}. It is locked on this computer before it goes, and the key stands only in the link. So nobody there can read it.`,
-  ].join("\n");
-}
-
-function whoLooksInside(boxes: readonly Box[], inside: Inside = {}, leaves: readonly Open[]): string[] {
-  const [open, closed] = [boxes.filter(({ page }) => inside[page]), boxes.filter(({ page }) => !inside[page])];
-  return [
-    ...(open.length ? [`Whoever opens it can also look inside ${namesOf(open)}, because a link lies there.`] : []),
-    ...(closed.length ? [`${namesOf(closed)} ${closed.length === 1 ? "has a map of its" : "have maps of their"} own, and only whoever has a place there can look inside.`] : []),
-    ...leaves.map(({ box }) => `The link in "${box.title}" wouldn't go along, because that box ${boxes.some(({ page }) => page === box.page) ? "leads somewhere else now" : "has no map of its own any more"}.`),
-  ];
-}
-
-/** Where people have written how they know something in the middle of their words, so that it goes along. */
-export const goAlongIn = (look: readonly Remark[]): string[] => look.filter(({ says }) => says === GOES_ALONG).map(({ file, line }) => `${file}:${line}`);
-
-/** What stands in a map that leaves the house, who is named in it, and what stays here. */
-export function whatIsIn(map: SystemMap, sent: Pick<Sent, "map" | "questions" | "toTry">, { withAnswers, goAlong }: How): string[] {
-  const { questions } = readQuestions(sent.questions);
-  const { people, addresses, code } = whatItNames(map, questions, [sent.map, sent.questions]);
-  const has = [some(map.parts.length, "part"), some(map.arrows.length, "arrow"), some(map.events.length, "event"), ...(map.words.length ? [some(map.words.length, "explained word")] : []), some(questions.length, "question")];
-  const talk = talkAt(questions);
-  const stays = [...whatStays(map, { withInstructions: sent.toTry }), ...(withAnswers ? [] : talk)];
-  return [
-    `  ${map.name}`,
-    `  ${inARow(has)}${questions.length && withAnswers ? `, with ${inARow(talk)}` : ""}`,
-    "",
-    ...(sent.toTry ? ["Whoever opens it can try to ask and answer there. That stays on their own page: nobody else sees it, and you don't get it.", ...(map.instructions ? ["The instructions for whoever keeps the map go along, too."] : []), ""] : []),
-    `Who is named: ${inARow(people)}`,
-    ...(addresses.length ? [`Addresses in it: ${inARow(addresses)}`] : []),
-    ...(code.length ? [`Places in the code: ${inARow(code)}`] : []),
-    ...(goAlong.length ? [`How you know something goes along here, because it stands among the words: ${inARow(goAlong)}. In a point of its own it stays with you: "- Known from: ...".`] : []),
-    "The words themselves can give away more, and only a person can tell. So read them once with the eyes of whoever gets it.",
-    ...(stays.length ? [`What stays here: ${inARow(stays)}`] : []),
-    ...(questions.length ? [`${withAnswers ? "" : `To send ${inARow(talk)}, too: --with-answers. `}To leave the questions out: --without-questions`] : []),
-  ];
-}
-
 /* ---------- what was sent ---------- */
 
 export const NOTHING_YET = "Nobody has sent a map from this computer yet. To do it, in a project with a map: npx system-map-wiki link";
-const NEVER_CAME = "Either it never arrived, or nobody has opened it for two years, or the hub has lost it.";
-const CAME_BACK = "The hub had lost your last version, and it stands there again now, with all its links.";
+export const NEVER_CAME = "Either it never arrived, or nobody has opened it for two years, or the hub has lost it.";
+export const CAME_BACK = "The hub had lost your last version, and it stands there again now, with all its links.";
 /** "number" is the one that the hub says, and an older hub says none. */
 const SAYS = ({ number, signIn, silent }: Looked, one: Pick<Kept, "address" | "as">) => ({
   "as sent": "",

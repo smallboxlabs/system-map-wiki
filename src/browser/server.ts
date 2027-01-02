@@ -16,7 +16,7 @@ import { useThisPage } from "./this-page.ts";
  * day is empty and nobody has counted, and there are no pictures: each is drawn when somebody looks at it. "texts" are the files of such a map, and of a
  * project's own the server has them. "link" is there only when somebody has opened a link to ask, and "file" when the map came in a file.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; sent: string; number: number | null; toTry: boolean; drawings: Drawings | null; texts: Texts | null; inside: Inside; link: ItsLink | null; file: ItsFile | null };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; /** A window opens on this computer, in which somebody can send the map. */ canShare: boolean; sent: string; number: number | null; toTry: boolean; drawings: Drawings | null; texts: Texts | null; inside: Inside; link: ItsLink | null; file: ItsFile | null };
 /** What the server says. When somebody has opened a link or a file with it, on their own computer, it has only the texts, and the page reads them. */
 type Said = Omit<Everything, "sent" | "number" | "toTry" | "drawings" | "texts" | "inside" | "link" | "file"> | { theirs: Opens };
 /** What was said last, and why there is nothing newer. */
@@ -132,6 +132,15 @@ export async function whatIsInside(box: string): Promise<{ to: string } | { cann
     return await saidBy<{ to: string }>(await fetch("/api/inside", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ box }) }), "to");
   } catch {
     return { cannot: "System Map Wiki doesn't answer. Try it again when it runs." };
+  }
+}
+
+/** A window opens on this computer, for whoever sits there alone, in which they send the map. Or why none has opened. Nothing goes by this. */
+export async function openToShare(): Promise<{ isOpen: true } | { cannot: string }> {
+  try {
+    return await saidBy<{ isOpen: true }>(await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), "isOpen");
+  } catch {
+    return { cannot: "System Map Wiki doesn't answer, so nothing was sent. Try it again when it runs." };
   }
 }
 

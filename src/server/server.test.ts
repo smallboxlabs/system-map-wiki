@@ -41,6 +41,31 @@ const rooms = askedIn("examples/room-booking");
 const TEN = "nobody-comes-at-ten-mxmzv340"; // nobody has answered it
 const FREE = "room-2-was-free-and-somebody-sat-in-it-mxor0qyo"; // one has
 
+describe("Share [system-map: parts/server, arrows/is-there-anything-new, arrows/open-the-wiki]", () => {
+  const its = { files: pretend(roomBooking), today: () => "2026-12-31" };
+  const canShare = async (how: object) => ((await (await door({ ...its, page, ...how }).request("/api/map", { headers: { host: HOST } })).json()) as Everything).canShare;
+  const ask = async (how: Partial<Parameters<typeof door>[0]>, headers: Record<string, string> = {}) => {
+    const answer = await door({ ...its, page, ...how }).request("/api/share", { method: "POST", headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", ...headers }, body: "{}" });
+    return [answer.status, await answer.json()] as [number, { cannot?: string }];
+  };
+  const opens = vi.fn(async () => ({ isOpen: true as const }));
+
+  test("whoever has started the wiki opens the window, and the page hears only whether it is open", async () => {
+    expect([await canShare({ share: opens }), opens.mock.calls.length]).toEqual([true, 0]);
+    expect(await ask({ share: opens })).toEqual([200, { isOpen: true }]);
+    expect(await ask({ share: async () => ({ cannot: "No window has opened." }) })).toEqual([503, { cannot: "No window has opened." }]);
+  });
+  test("where nobody can send the map, the page hears that, too. And a strange page opens nothing", async () => {
+    opens.mockClear();
+    for (const how of [{}, { shared: true }]) expect([await canShare(how), await ask(how)]).toEqual([false, [404, { cannot: "This map can't be sent from here." }]]);
+    expect((await ask({ share: opens }, { origin: "https://a-stranger.example" }))[0]).toBe(403);
+    expect((await ask({ share: opens }, { "sec-fetch-site": "cross-site" }))[0]).toBe(403);
+    expect((await ask({ share: opens }, { "content-type": "text/plain" }))[0]).toBe(415);
+    expect((await ask({ share: opens, sent: { day: "2026-12-30" } }))[0]).toBe(403); // what somebody else has sent isn't theirs to send
+    expect(opens).not.toHaveBeenCalled();
+  });
+});
+
 describe("what is inside this box? [system-map: parts/server, arrows/is-there-anything-new, arrows/open-the-wiki]", () => {
   const TO = "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#4hA3gDjHv5HPTZp6xE1aLT";
   const asked: string[] = [];

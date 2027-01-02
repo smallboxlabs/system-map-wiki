@@ -213,7 +213,7 @@ describe("somebody on the list of such a map [system-map: parts/commands, arrows
     for (const [args, where, says] of [
       [["questions", "to-ask.json", "--of", short], office, `${how()}\nAfter that, type this once more.`],
       [["questions", "--of", short], nowhere(), `${how()}\nAfter that, type this once more.`],
-      [["link", "--yes"], hers, `Nothing was sent. ${how()}\nAfter that, type this once more.`],
+      [["link", "--yes"], hers, `Nothing was sent. ${how()}\nAfter that, try it once more.`],
       [["links", short], nowhere(), once],
       [["links", short, "--copy"], nowhere(), once],
       [["people", short], nowhere(), once],

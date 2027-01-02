@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { codeToScan } from "../links/index.ts";
 import { Does, Line, type No, Part, Typed } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
+import { asks, untilItIsOver } from "./one-visit.ts";
 import { keyboardTo } from "./sight.ts";
 import { TheSpareKey, WithTheKey } from "./spare-key.tsx";
 
@@ -25,29 +26,6 @@ type Sentence = { says: string; type?: string };
 type AtOneMap = { name: string; short: string; is: "moved" | "no way in" | "not yet" | "given up"; says: Sentence[]; people: string[]; knows: number };
 /** "says" is about all maps, and what stands at one of them only about that one. "tookOver": until now they had only a browser, and that one is out. */
 type HowItWent = { you: You; maps: AtOneMap[]; says: string[]; tookOver?: true };
-
-/** Only the browser that was led here has it. It stands behind the #, so it is in nothing that the browser asks for. */
-const ITS_KEY = { Authorization: `Bearer ${location.hash.slice(1)}` };
-
-async function asks<Its extends object>(deed: string, said: object = {}): Promise<Its | No> {
-  try {
-    const answer = await fetch(`/you/${deed}`, { method: "POST", cache: "no-store", headers: { ...ITS_KEY, "Content-Type": "application/json" }, body: JSON.stringify(said) });
-    return (await answer.json()) as Its | No;
-  } catch {
-    return { cannot: "This window is over." };
-  }
-}
-
-/** The app sees by this that the page is still open, and the page that the app is still there. */
-async function untilItIsOver(): Promise<void> {
-  try {
-    const { ok, body } = await fetch("/you/here", { cache: "no-store", headers: ITS_KEY });
-    const reads = ok ? body!.getReader() : null;
-    while (reads && !(await reads.read()).done);
-  } catch {
-    // the app has gone, and that is what this waits for
-  }
-}
 
 /* ---------- the window ---------- */
 

@@ -69,7 +69,7 @@ export const Instead = ({ children }: { children: ReactNode }) => (
 
 type It = { all: Everything; trouble: string; signIn: SignIn | null; computer: TheirComputer | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, computer, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, computer, askNow, ways }: It) {
   const itsPlace = ADDRESS || (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -98,11 +98,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
   const onLooks = useCallback((its: Looks) => (setLooks(its), keepLooks(itsPlace, its)), [itsPlace]);
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
+      map, questions, shared, you, canShare, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, sent, number, toTry, link, file, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
+    [map, questions, shared, you, canShare, sent, number, toTry, link, file, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 

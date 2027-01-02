@@ -1538,7 +1538,7 @@ article .along {
   flex: 1;
 }
 
-.for-ai [aria-disabled="true"] {
+:is(.for-ai, .alone, .tools) [aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
 }
@@ -1571,7 +1571,7 @@ article .along {
   margin-bottom: 13px;
 }
 
-.give .link {
+:is(.give, .alone) .link {
   display: block;
   padding: 11px 15px;
   border: 1.3px solid var(--line);
@@ -1669,6 +1669,62 @@ article .along {
 
 .alone .line {
   white-space: nowrap;
+}
+
+/* what would go, each thing beside its name */
+.alone dl > div {
+  display: grid;
+  grid-template-columns: 145px 1fr;
+  gap: 0 19px;
+  padding: 7px 0;
+}
+
+.alone dl > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.alone dt {
+  color: var(--quiet);
+}
+
+.alone dd {
+  margin: 0;
+}
+
+.alone fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.alone legend {
+  margin-bottom: 5px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.one-of {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.one-of input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+  translate: 0 3px;
+}
+
+/* something else is being looked up in this moment */
+.alone [aria-busy="true"] :is(dl, p) {
+  opacity: 0.5;
 }
 
 /* somebody copies it by hand, letter by letter */

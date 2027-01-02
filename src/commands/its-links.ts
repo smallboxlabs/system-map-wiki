@@ -89,7 +89,7 @@ export async function showLinkToAsk(around: Around, name: string): Promise<boole
 }
 
 /** Null, when there can be none, and then they have read why. */
-async function itsUsualLink(around: Around, me: Them, one: Found, mayAsk: boolean): Promise<string | null> {
+export async function itsUsualLink(around: Around, me: Them, one: Found, mayAsk: boolean): Promise<string | null> {
   const link = await me.usualLink(one.address, mayAsk);
   if (!link) around.complain(`The hub at ${hostOf(me.hub.address)} can't keep questions yet, so there is no link to ask.`);
   return link;

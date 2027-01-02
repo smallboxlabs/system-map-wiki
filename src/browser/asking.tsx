@@ -1,5 +1,5 @@
-// A button, or a field with a button, for what has to be asked somewhere else before it is done. Both pages for one person are made of them: the window for their
-// spare key, and the one with all of their maps.
+// A button, or a field with a button, for what has to be asked somewhere else before it is done. The pages for one person are made of them: the windows that the
+// app opens for them alone, and the one with all of their maps.
 
 import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Cannot } from "./Fields.tsx";
@@ -9,6 +9,13 @@ type Asking<Its extends object> = { does: string; ask: (typed: string) => Promis
 
 /** A line for a terminal. */
 export const Line = ({ says }: { says: string }) => <code className="line">npx system-map-wiki {says}</code>;
+
+/** What the app says, as it stands in a terminal too: each line by itself, and what somebody can type there stands out in it. */
+export const Says = ({ says }: { says: string }) =>
+  says.split("\n").filter((line) => line.trim()).map((line, nth) => {
+    const at = line.indexOf("npx system-map-wiki");
+    return <p key={nth}>{at < 0 ? line : <>{line.slice(0, at)}<code className="says">{line.slice(at)}</code></>}</p>;
+  });
 
 /** One thing that somebody can do here. It is one line until they open it. */
 export const Part = ({ title, isOpen = false, children }: { title: string; isOpen?: boolean; children: ReactNode }) => (
@@ -43,11 +50,12 @@ export function Typed<Its extends object>({ label, most, digits = false, capital
   );
 }
 
-export function Does<Its extends object>({ does, says = does, isQuiet = false, ask, then }: Omit<Asking<Its>, "ask"> & { /** The same with what it is about, for whoever hears the page. */ says?: string; isQuiet?: boolean; ask: () => Promise<Its | No> }) {
+/** "waits": what it is about is being looked up, and a click before that does nothing. */
+export function Does<Its extends object>({ does, says = does, isQuiet = false, waits = false, ask, then }: Omit<Asking<Its>, "ask"> & { /** The same with what it is about, for whoever hears the page. */ says?: string; isQuiet?: boolean; waits?: boolean; ask: () => Promise<Its | No> }) {
   const { isBusy, cannot, go } = useAsking(ask, then);
   return (
     <>
-      <button className={isQuiet ? "or" : "do"} aria-label={says === does ? undefined : says} aria-disabled={isBusy} onClick={() => void go()}>
+      <button className={isQuiet ? "or" : "do"} aria-label={says === does ? undefined : says} aria-disabled={isBusy || waits} onClick={() => waits || void go()}>
         {isBusy ? "One moment" : does}
       </button>
       <Cannot says={cannot} />

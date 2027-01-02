@@ -3,7 +3,7 @@
 export { type AtALink, atALink, type Piece, type Step, stepsFor } from "./at-a-link.ts";
 export { explanationOf, groupsOf, NOT_WHOLE, overTheArrows, wordsOnPage } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
-export { forOthers, type Names, questionsSent, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
+export { forOthers, hasTheTalk, type Names, questionsSent, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
 export { howToReadIt, influenceInShort, influenceOf, kindsOn, SIGNS, underTheNames } from "./influence.ts";
 export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {

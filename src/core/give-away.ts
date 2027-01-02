@@ -61,6 +61,9 @@ export function forOthers({ map: texts, questions }: Files, { withAnswers, withN
   };
 }
 
+/** Were these sent with who has asked them, and what people have answered? */
+export const hasTheTalk = (questions: readonly Question[]): boolean => questions.some((q) => [q, ...q.answers].some(({ who }) => who !== SOMEBODY));
+
 const withoutNames = (q: Question): Question => ({ ...q, who: SOMEBODY, answers: q.answers.map((a) => ({ ...a, who: SOMEBODY })) });
 const withoutTalk = (q: Question): Question => ({ ...q, who: SOMEBODY, answers: q.answers.map(({ day }) => ({ who: SOMEBODY, day, words: LEFT_OUT })) });
 const said = ({ who, day, words }: Answer): Answer => ({ who: onlySeen(who), day, words: onlySeen(words) });

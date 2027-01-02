@@ -5,7 +5,8 @@ import { dayInWords, forOthers, inOneFile, type InOneFile, nameOfOneFile, OPENS_
 import { type Files, oneFile } from "../files/index.ts";
 import { type Around, some } from "./around.ts";
 import { whatIsInside } from "./inside.ts";
-import { goAlongIn, nameOf, oneThatOpens, whatIsIn, withTheTalk } from "./links.ts";
+import { nameOf, oneThatOpens, withTheTalk } from "./links.ts";
+import { goAlongIn, whatIsIn } from "./sending.ts";
 
 /** "as" is what they want to call the file. "talk" says what goes in of what people have asked: only the questions, everything, or nothing. */
 export type Wanted = { as: string | undefined; talk: "questions" | "all" | "none" };
@@ -14,7 +15,7 @@ export async function save(files: Files, around: Around, wanted: Wanted): Promis
   const { map, questions } = await files.read();
   const { wrong } = read(map);
   if (wrong.length) {
-    around.complain(`${some(wrong.length, "thing")} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it isn't saved. What it is: npx system-map-wiki check`);
+    around.complain(`${some(wrong.length, "thing")} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it isn't saved. What ${wrong.length === 1 ? "it is" : "they are"}: npx system-map-wiki check`);
     return false;
   }
   return write(around, { day: around.today(), map, questions }, wanted, "npx system-map-wiki save <name>");

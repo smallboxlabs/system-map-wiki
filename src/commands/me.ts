@@ -5,7 +5,7 @@
 import { dayInWords } from "../core/index.ts";
 import { keyFileIn, rememberedIn } from "../files/index.ts";
 import { aMeeting, changedKey, type Comes, dayOn, fromPaper, getReady, goOn, hasCome, type Hub, HUB, isGoodHere, isLockedOut, isOnPaper, type KeysHere, keysIn, letItWait, linkToConnect, type List, type Meeting, newestFrom, newKey, newSpare, nextFrom, nobodyWaits, NOT_THIS_ONE, onPaper, type OwnKey, ownList, readKey, SHORT, signerOf, textOfKey, whatIsMine, whereItWaits, whoHasCome, whyItIsOver, SOMEBODY_ENDED_IT, stillWaits } from "../links/index.ts";
-import { type Deeds, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
+import { type Deeds, type ForOne, type HowItWent, leadOnce, openForOne, type You } from "../server/index.ts";
 import type { Around } from "./around.ts";
 import { howItWent } from "./news.ts";
 
@@ -63,18 +63,26 @@ export async function withTheSpareKey(around: Around, only: NonNullable<You["onl
   return isDone || null;
 }
 
-async function inAWindow({ browse, say, complain, window: waits }: Around, deeds: Deeds, what: string): Promise<boolean> {
-  const window = await openForOne(deeds, waits);
-  const { address, came, close } = await leadOnce(window.address); // the key of the window stands behind no command
-  await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
-  if (!(await came)) {
-    window.close();
+async function inAWindow(around: Around, deeds: Deeds, what: string): Promise<boolean> {
+  const { say, complain } = around;
+  const window = await aWindow(around, deeds);
+  if (!window) {
     complain(NO_BROWSER_HERE);
     return false;
   }
   say(`A window for you alone is open in your browser. ${what} Close it when you are done, and this command ends.`);
   await window.over;
   return true;
+}
+
+/** A window for them alone, in their browser, and what they can do in it. Null: no browser has come for it. */
+export async function aWindow({ browse, window: waits }: Around, deeds: Deeds, shows: "you" | "send" = "you"): Promise<ForOne | null> {
+  const window = await openForOne(deeds, { ...waits, shows });
+  const { address, came, close } = await leadOnce(window.address); // the key of the window stands behind no command
+  await (browse?.(address) ?? Promise.reject(new Error("no browser"))).catch(close);
+  if (await came) return window;
+  window.close();
+  return null;
 }
 
 /* ---------- what lies on this computer ---------- */

@@ -14,7 +14,7 @@ import { type Deed, forOthers, forPrograms, inOneFile, nameIn, nameOfOneFile, ty
 import type { Files } from "../files/index.ts";
 import { HERE, keepsToItself, NOT_BUILT, PAGE, THIS_COMPUTER } from "./this-computer.ts";
 
-export { type AtOneMap, type Deeds, type HowItWent, openForOne, type Sentence, type You } from "./for-one.ts";
+export { type AtOneMap, type Deeds, type ForOne, type HowItWent, openForOne, type Sentence, type Sharing, type You } from "./for-one.ts";
 export { THIS_COMPUTER } from "./this-computer.ts";
 
 /** The moment it is now, in eight letters. Two never get the same, also when a program asks many things at once. */
@@ -25,9 +25,9 @@ export function moments(): () => string {
 
 /**
  * What the page gets: the whole map, what is wrong with it, everything that people have asked, and whether others can open this wiki too. "you" is
- * the name that the team's login gives whoever asks. It is empty when names are typed.
+ * the name that the team's login gives whoever asks. It is empty when names are typed. "canShare": a window opens here in which somebody sends the map.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; canShare: boolean };
 
 type Behind = {
   files: Files;
@@ -47,15 +47,17 @@ type Behind = {
   sent?: { day: string; number?: number; toTry?: true; /** It came in a file, and not with a link. */ isFile?: true; /** And this is the last thing in that file, when its end is missing. */ cutIn?: string };
   /** Which address opens the map inside a box, or why it opens nowhere. Whoever opens this door knows the way there, and the server doesn't. */
   inside?: (box: string) => Promise<{ to: string } | { cannot: string }>;
+  /** Opens a window for whoever sits at this computer, in which they send the map and get its links. The server hears only whether one has opened. */
+  share?: () => Promise<{ isOpen: true } | { cannot: string }>;
 };
 
 const FIRST_PORT = 4747;
 const MOST_BYTES = 256 * 1024;
 const IN_NUMBERS = /^\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?$/;
 
-export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent, inside }: Behind): Hono {
+export function door({ files, today, moment = moments(), page = PAGE, shared = false, namesFrom = "", sent, inside, share }: Behind): Hono {
   const app = new Hono();
-  const now = readingWhenNew(files, shared);
+  const now = readingWhenNew(files, { shared, canShare: share !== undefined });
   const you = (c: Context) => (namesFrom ? nameFrom(c, namesFrom) : "");
 
   keepsToItself(app);
@@ -148,6 +150,13 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     return c.json(its, "to" in its ? 200 : 404, { "Cache-Control": "no-store" });
   });
 
+  /** Nothing goes by this. Whoever asks for it here gets a window on this computer, and only a click in that one sends anything. */
+  app.post("/api/share", async (c) => {
+    if (!share) return c.json({ cannot: "This map can't be sent from here." }, 404);
+    const its = await share();
+    return c.json(its, "isOpen" in its ? 200 : 503);
+  });
+
   const index = serveStatic({ root: page, path: "index.html" });
   const notBuilt = (c: Context) => c.text(NOT_BUILT, 500);
   for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
@@ -196,7 +205,7 @@ const tagOf = (text: string) => `"${createHash("sha256").update(text).digest("ba
 type Now = { stamp: string; tag: string; everything: string; all: Everything; asked: string };
 
 /** The map and the questions as they stand now. They are read only when a look says that something is different, and once for all who ask in that moment. */
-function readingWhenNew(files: Files, shared: boolean): () => Promise<Now> {
+function readingWhenNew(files: Files, how: Pick<Everything, "shared" | "canShare">): () => Promise<Now> {
   let last: Now | null = null;
   let reading: Promise<Now> | null = null;
 
@@ -205,7 +214,7 @@ function readingWhenNew(files: Files, shared: boolean): () => Promise<Now> {
     const texts = await files.read();
     const [onMap, asked] = [read(texts.map), readQuestions(texts.questions)];
     const wrong = [...inFolder("system-map", onMap.wrong), ...inFolder(".system-map-wiki", asked.wrong)];
-    const all: Everything = { map: onMap.map, wrong, questions: asked.questions, shared, you: "" };
+    const all: Everything = { map: onMap.map, wrong, questions: asked.questions, ...how, you: "" };
     const everything = JSON.stringify(all);
     return (last = { stamp, tag: tagOf(everything), everything, all, asked: `${forPrograms(all.map.name, all.questions)}\n` });
   };

@@ -1,5 +1,5 @@
-// A window for whoever sits at this computer, and for nobody else. It is for what no terminal may show, because an AI reads there too: somebody's spare key.
-// The page comes from the app itself, and what stands in it comes only to whoever has the key of this one visit.
+// A window for whoever sits at this computer, and for nobody else. It is for what no terminal may show, because an AI reads there too: somebody's spare key. And it
+// is for a yes that has to be somebody's own click, such as when they share a map. The page comes from the app itself, and what stands in it comes only to whoever has the key of this one visit.
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
@@ -38,6 +38,32 @@ export type AtOneMap = { name: string; /** Its short name, for a command. */ sho
 /** "says" is about all of it: which maps aren't on their list any more, and why one still waits. "tookOver": until now they had only a browser, and that one is out. */
 export type HowItWent = { you: You; maps: AtOneMap[]; says: string[]; tookOver?: true };
 
+/**
+ * What stands in the window in which somebody shares a map: what would go, and the links. Nothing goes before their click.
+ * "map" is what it is called, and "short" its short name for a command. That one is empty when it was never sent.
+ */
+export type Sharing = {
+  map: string;
+  short: string;
+  /** What goes along of what people have asked: only the questions, everything, or nothing of it. Null: nobody has asked anything. */
+  talk: "questions" | "all" | "none" | null;
+  /** When nothing is different from what stands there, this says so, and since when. */
+  stands: string;
+  /** What would go, when something is different, and what it "replaces" there. A click counts for what its "mark" stands for, and for nothing that comes later. */
+  goes: { replaces: string[]; facts: [what: string, is: string][]; says: string[]; /** What the button says. */ does: string; mark: string } | null;
+  /** Why nothing can go now. Empty, when something can, or when there is nothing to send. */
+  why: string;
+  /**
+   * The links to what stands there, when something does: the usual one to read, and the one with which people can also ask. Null, when there is none yet, or when somebody has ended it.
+   * "others" says how many more there are. "signIn": whoever opens one of them has to sign in at the login of a company, too.
+   */
+  links: { read: string | null; ask: string | null; others: number; canMake: boolean; canAsk: boolean; signIn: boolean } | null;
+  /** What has come up on the lists of their maps in the meantime. It is said once. */
+  news: string[];
+  /** After their click: what has happened by it. */
+  done?: string[];
+};
+
 /** What the page can ask for, by its name. What comes back goes to the page as it is, and an error as a sentence. When "isOver" stands in it, nothing is left to do there, and the window ends with that answer. */
 export type Deeds = Record<string, (said: Record<string, unknown>) => Promise<object>>;
 
@@ -45,8 +71,8 @@ export type ForOne = { /** Where it can be opened, with the key of this visit in
 
 const MOST_BYTES = 4 * 1024;
 
-/** "patience" is how long it waits for the page, and "grace" how long after it has gone. Somebody can load it anew. */
-export async function openForOne(does: Deeds, { page = PAGE, patience = 30_000, grace = 3_000 }: { page?: string; patience?: number; grace?: number } = {}): Promise<ForOne> {
+/** "shows" is the page that stands in it. "patience" is how long it waits for that, and "grace" how long after it has gone. Somebody can load it anew. */
+export async function openForOne(does: Deeds, { shows = "you", page = PAGE, patience = 30_000, grace = 3_000 }: { shows?: "you" | "send"; page?: string; patience?: number; grace?: number } = {}): Promise<ForOne> {
   const key = randomBytes(16).toString("base64url");
   const pages = new Set<ReadableStreamDefaultController>(); // the open ones, and there can be a second one while somebody loads it anew
   let [busy, waiting] = [0, undefined as NodeJS.Timeout | undefined];
@@ -100,7 +126,7 @@ export async function openForOne(does: Deeds, { page = PAGE, patience = 30_000, 
       lookAgain(grace);
     }
   });
-  app.get("/", serveStatic({ root: page, path: "you.html" }), (c: Context) => c.text(NOT_BUILT, 500));
+  app.get("/", serveStatic({ root: page, path: `${shows}.html` }), (c: Context) => c.text(NOT_BUILT, 500));
   app.get("/assets/*", serveStatic({ root: page }));
   app.notFound((c) => c.json({ cannot: "There is nothing here." }, 404));
 
