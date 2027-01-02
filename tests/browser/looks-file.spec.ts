@@ -163,8 +163,10 @@ atTheHub.describe("at the hub, where a map from a file opens", () => {
     await expect(page).toHaveURL(`${hub.address}/open#map`);
 
     await button(page, "Open another map").click();
-    await pastes(page, written({ name: "The web shop" }, { arrowStyle: "both" }));
+    await place(page).fill(written({ name: "The web shop" }, { arrowStyle: "both" })); // typed, or dropped there by a program
+    await button(page, "Open it").click();
     await expect(page.getByRole("status").filter({ hasText: ONLY_HOW })).toBeVisible();
+    await expect(place(page)).toHaveValue("");
     await pastes(page, asAMap(webShop));
     await expect(page).toHaveURL(`${hub.address}/open#map?signs=both`);
   });
