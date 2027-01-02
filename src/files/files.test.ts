@@ -14,8 +14,8 @@ afterAll(() => made.forEach((f) => rmSync(f, { recursive: true, force: true, max
 
 const MAP = { "system-map/map.json": "{}", "system-map/parts/desk.md": "# Desk\n", "system-map/parts/page.md": "# Page\r\n", "src/deep/er/desk.ts": "" };
 
-function project(files: Record<string, string> = MAP): { folder: string; files: Files } {
-  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), "a map ü ")));
+function project(files: Record<string, string> = MAP, called = "a map ü "): { folder: string; files: Files } {
+  const folder = realpathSync.native(mkdtempSync(path.join(tmpdir(), called)));
   made.push(folder);
   put(folder, files);
   return { folder, files: openProject(folder) };
@@ -250,6 +250,18 @@ describe.concurrent("several programs at the same moment", () => {
       p.stderr.on("data", (d) => (wrong += d));
       p.on("close", (status) => (status === 0 ? done(said) : failed(new Error(wrong || `It ended with ${status}`))));
     });
+
+  test("on Windows, somebody else has the files open that have to go: it waits until they are done, also in a folder with letters of any language", async (t) => {
+    if (process.platform !== "win32") return t.skip();
+    for (const called of ["a map ü ", "地図 карта "]) {
+      const { folder } = project({ ...MAP, ".system-map-wiki/.link": "an address\n", ".system-map-wiki/why-1.json": "[]" }, called);
+      const theirs = [".link", "why-1.json"].map((name) => path.join(folder, ".system-map-wiki", name));
+      const holds = spawn("powershell", ["-NoProfile", "-Command", "$open = $env:ITS.Split('|') | % { [IO.File]::Open($_, 'Open', 'Read', 'None') }; [Console]::Out.WriteLine('open'); Start-Sleep -Milliseconds 900; $open | % { $_.Close() }"], { env: { ...process.env, ITS: theirs.join("|") }, stdio: ["ignore", "pipe", "inherit"] });
+      await new Promise((done) => holds.stdout.once("data", done));
+      await program(`const files = openProject(process.argv.at(-1)); await files.keepAddress(null); await files.keep(() => ({ change: { file: "why-1.json", becomes: null } }));`, folder);
+      expect([called, inWiki(folder)]).toEqual([called, [".gitignore"]]);
+    }
+  });
 
   test("four answer one question 15 times each, no answer is lost, and nobody reads half a file [system-map: arrows/keep-this, arrows/save-this]", async () => {
     const { folder, files } = project({ ...MAP, ".system-map-wiki/why-1.json": "[]" });

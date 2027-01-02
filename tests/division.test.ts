@@ -46,6 +46,8 @@ describe("and it would notice", () => {
     ["src/browser/x.tsx", `import { openProject } from "../files/index.ts";`, /no arrow from browser to files/],
     ["src/server/x.ts", `import { parse } from "../core/markdown.ts";`, /behind the door of core/],
     ["src/server/x.ts", `import { readFileSync } from "node:fs";`, /only files opens a file/],
+    ["src/files/x.ts", `import { rmSync } from "node:fs";`, /can end the whole program/],
+    ["src/files/x.ts", `import * as disk from "node:fs/promises"; await disk.cp(a, b);`, /can end the whole program/],
     ["src/files/x.ts", `import { spawn } from "node:child_process";`, /nothing else here starts another program/],
     ["src/commands/run.ts", `import { spawnSync } from "node:child_process";`, /nothing else here starts another program/],
     ["src/commands/x.ts", `import { createServer } from "node:http";`, /only server listens/],

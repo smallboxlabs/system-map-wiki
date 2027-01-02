@@ -2,7 +2,7 @@
 // somebody's own key.
 
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 /** The file of one question, and what it will say. Null: it goes. */
@@ -37,18 +37,18 @@ export async function keep<Made extends { change: Change } | { cannot: string }>
     if (!QUESTION.test(file)) throw new Error(`${JSON.stringify(file)} is no name for a question, so nothing is written.`);
     if (becomes !== null) writeDown(mine, becomes);
     if ((await textOf(hold)) !== me) return await keep(folder, make); // it took so long that somebody else has taken over
-    await whileBusy(() => (becomes === null ? rmSync(path.join(folder, file), { force: true }) : renameSync(mine, path.join(folder, file))));
+    await whileBusy(() => (becomes === null ? takeAway(path.join(folder, file)) : renameSync(mine, path.join(folder, file))));
     return made;
   } finally {
-    rmSync(mine, { force: true });
-    if ((await textOf(hold)) === me) await whileBusy(() => rmSync(hold, { force: true }));
+    await whileBusy(() => takeAway(mine));
+    if ((await textOf(hold)) === me) await whileBusy(() => takeAway(hold));
   }
 }
 
 /** What stands beside the questions and is none, in a file of its own that begins with a dot. Null: it goes. "mode" says who may read it. */
 export async function keepBeside(folder: string, name: string, text: string | null, mode?: number): Promise<void> {
   const place = path.join(folder, name);
-  if (text === null) return whileBusy(() => rmSync(place, { force: true }));
+  if (text === null) return whileBusy(() => takeAway(place));
   makeReady(folder);
   const mine = path.join(folder, `${HOLD}-${randomUUID()}`);
   writeDown(mine, text, mode);
@@ -58,7 +58,7 @@ export async function keepBeside(folder: string, name: string, text: string | nu
 /** A file that another program has written for this one. "leave" says what still stands in it afterwards. When that is nothing, the file goes. Null, when there is none. */
 export async function handedOver(place: string): Promise<{ text: string; leave: (rest: string | null) => Promise<void> } | null> {
   const text = await textOf(place);
-  return text === null ? null : { text, leave: (rest) => whileBusy(() => (rest === null ? rmSync(place, { force: true }) : writeFileSync(place, rest))) };
+  return text === null ? null : { text, leave: (rest) => whileBusy(() => (rest === null ? takeAway(place) : writeFileSync(place, rest))) };
 }
 
 /** One file that somebody has named. There is none where a folder stands, either. "make" writes it only where nothing is yet, and says whether it did. */
@@ -84,6 +84,23 @@ export function writeDown(file: string, text: string, mode?: number): void {
   } finally {
     closeSync(to);
   }
+}
+
+/**
+ * Takes a file away, when there is one. Node's own rmSync isn't good enough for that: on Windows it ends the whole program without a word, when somebody else has the
+ * file open and there are letters in its name that this Windows can't write in its old alphabet.
+ */
+export function takeAway(file: string): void {
+  try {
+    unlinkSync(file);
+  } catch (e) {
+    if (codeOf(e) !== "ENOENT") throw e;
+  }
+}
+/** The same with a folder, and everything in it. */
+export function takeAwayAll(folder: string): void {
+  for (const its of readdirSync(folder, { withFileTypes: true })) (its.isDirectory() ? takeAwayAll : takeAway)(path.join(folder, its.name));
+  rmdirSync(folder);
 }
 
 export const codeOf = (e: unknown) => (e instanceof Error && "code" in e ? e.code : undefined);
@@ -141,6 +158,6 @@ function tidyUp(hold: string): void {
   for (const name of readdirSync(folder).filter((n) => n.startsWith(`${HOLD}-`))) {
     const file = path.join(folder, name);
     const since = statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Infinity;
-    if (file === away || Date.now() - since > LEFT_BEHIND) rmSync(file, { force: true });
+    if (file === away || Date.now() - since > LEFT_BEHIND) takeAway(file);
   }
 }

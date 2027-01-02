@@ -12,6 +12,9 @@ const ONLY: [RegExp, string, string][] = [
 const PURE = ["core", "drawing"];
 const OUTSIDE = /\bnew Date\(\s*\)|\bDate\.now\b|\bMath\.random\b|\bperformance\.now\b|\bprocess\.|\bfetch\(|\bdocument\.|\bwindow\.|\blocalStorage\b/;
 
+/** On Windows these end the whole program without a word, when a name has letters that it can't write in its old alphabet. */
+const ENDS_IT = /\b(?:rm|rmSync|cp|cpSync)\b/;
+
 /** Whoever wants to know what leaves this computer has one place to look. The page only asks the server that it came from. */
 const SENDS = ["links", "browser"];
 
@@ -38,6 +41,8 @@ export function againstTheMap(files: Record<string, string>, map: SystemMap): st
     for (const wanted of importsIn(code)) {
       if (!wanted.startsWith(".")) {
         if (/^node:(?:child_process|cluster|worker_threads)$/.test(wanted) && !START_A_PROGRAM.includes(file)) out.push(`${file} uses ${wanted}, and nothing else here starts another program`); // so it never needs git
+        const ends = /^node:fs/.test(wanted) ? ENDS_IT.exec(code) : null;
+        if (ends) out.push(`${file} uses ${ends[0]} of Node, and that can end the whole program on Windows`);
         for (const [modules, only, does] of ONLY) if (modules.test(wanted) && part !== only) out.push(`${file} uses ${wanted}, and only ${only} ${does}`);
         if (PURE.includes(part) && wanted.startsWith("node:")) out.push(`${file} uses ${wanted}, and ${part} has only plain functions`);
         if (part === "drawing") out.push(`${file} uses ${wanted}, and drawing uses nothing`);

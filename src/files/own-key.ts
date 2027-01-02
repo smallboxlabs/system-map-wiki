@@ -3,9 +3,9 @@
 // project, so it can't get into git with one. What the texts mean, this part doesn't know.
 
 import { randomUUID } from "node:crypto";
-import { existsSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, renameSync } from "node:fs";
 import path from "node:path";
-import { codeOf, keepBeside, pause, textOf, whileBusy, writeDown } from "./keep.ts";
+import { codeOf, keepBeside, pause, takeAway, textOf, whileBusy, writeDown } from "./keep.ts";
 
 export type KeyFile = {
   /** Where it stands, so somebody can copy it. */
@@ -43,7 +43,7 @@ function keyFile(place: string): KeyFile {
       await whileBusy(() => renameSync(mine, place));
       return true;
     } finally {
-      rmSync(mine, { force: true });
+      await whileBusy(() => takeAway(mine));
     }
   };
   return { place, read, make, replace };
