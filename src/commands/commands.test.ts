@@ -405,6 +405,31 @@ describe.concurrent("as a real program", () => {
     expect([wrong.status, wrong.says]).toEqual([2, ""]);
   });
 
+  test("each map keeps its address, whatever else is open, so a browser still knows what somebody has seen there [system-map: arrows/open-the-wiki]", async () => {
+    const [home, one, two, third] = [nowhere(), copy(), copy(), copy()];
+    const ports = path.join(home, ".system-map-wiki-ports");
+    const open = (folder: string, args: string[] = []) => opened(folder, args, undefined, undefined, { HOME: home, USERPROFILE: home });
+    mkdirSync(ports);
+    for (const [port, folder] of [["47601", one], ["47602", two]] as const) writeFileSync(path.join(ports, port), `${folder}\n`);
+    const second = await open(two); // in another order than before
+    const first = await open(one);
+    const again = await open(one); // and the same one once more, beside it
+    expect([first, second].map(({ address }) => address)).toEqual(["http://127.0.0.1:47601", "http://127.0.0.1:47602"]);
+    expect(Number(new URL(again.address).port)).toBeGreaterThan(47602);
+    await Promise.all([first, second, again].map(({ close }) => close()));
+    expect(readdirSync(ports).filter((name) => /^\d/.test(name))).toEqual(["47601", "47602"]); // what was only for that time isn't kept
+
+    const anew = await open(third);
+    const { port } = new URL(anew.address);
+    await anew.close();
+    expect(["47601", "47602"]).not.toContain(port);
+    expect(readFileSync(path.join(ports, port), "utf8").trim()).toBe(third);
+    const empty = nowhere();
+    const ours = await open(empty); // our own map has none, and takes nobody's
+    await ours.close();
+    expect(readdirSync(ports).filter((name) => /^\d/.test(name)).sort()).toEqual([port, "47601", "47602"].sort());
+  });
+
   test("without anything behind it, it gives the address when the wiki can be opened, and what somebody asks has the day of this computer [system-map: arrows/open-the-wiki]", async () => {
     const folder = copy();
     const wiki = await opened(folder);

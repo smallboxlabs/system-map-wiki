@@ -231,12 +231,16 @@ const inFolder = (folder: string, wrong: Remark[]): Remark[] => wrong.map((w) =>
 
 export const EVERY_WAY_IN = "0.0.0.0";
 
-export type Opened = { /** Where it can be opened, as far as this computer knows. */ addresses: string[]; close: () => Promise<void> };
+export type Opened = { /** Where it can be opened, as far as this computer knows. */ addresses: string[]; port: number; close: () => Promise<void> };
 
-/** Opens the door. On somebody's own computer that is at the first port that is free. A shared wiki stands where everybody looks for it, or it says that it can't. */
-export async function openDoor({ port = FIRST_PORT, host = THIS_COMPUTER, ...behind }: Behind & { port?: number; host?: string }): Promise<Opened> {
+/**
+ * Opens the door. On somebody's own computer that is at "port", or at the next one that is free and doesn't belong to one of the "others". A shared wiki stands where
+ * everybody looks for it, or it says that it can't.
+ */
+export async function openDoor({ port = FIRST_PORT, others = [], host = THIS_COMPUTER, ...behind }: Behind & { port?: number; others?: readonly number[]; host?: string }): Promise<Opened> {
   const server = createAdaptorServer(door(behind));
-  for (let at = port; ; at++)
+  for (let at = port, left = 50; ; at++) {
+    if (others.includes(at)) continue;
     try {
       server.listen(at, host);
       await once(server, "listening");
@@ -244,6 +248,7 @@ export async function openDoor({ port = FIRST_PORT, host = THIS_COMPUTER, ...beh
       const taken = typeof is === "object" && is ? is.port : at;
       return {
         addresses: (host === EVERY_WAY_IN ? inTheNetwork() : [host]).map((name) => `http://${name}:${taken}`),
+        port: taken,
         close: () => new Promise((done) => {
           server.close(() => done());
           if ("closeAllConnections" in server) server.closeAllConnections();
@@ -252,8 +257,9 @@ export async function openDoor({ port = FIRST_PORT, host = THIS_COMPUTER, ...beh
     } catch (e) {
       const isTaken = e instanceof Error && "code" in e && ["EADDRINUSE", "EACCES"].includes(String(e.code));
       if (isTaken && behind.shared) throw new Error(`Port ${at} isn't free on this computer. Close what stands there, or take another one.`, { cause: e });
-      if (!isTaken || at >= port + 50) throw e;
+      if (!isTaken || left-- === 0) throw e;
     }
+  }
 }
 
 /** How a browser comes back from where it was led: "waits" is for how long it can, in thousandths of a second, and "brings" gets what it has with it. When that is good for nothing, somebody reads why. */

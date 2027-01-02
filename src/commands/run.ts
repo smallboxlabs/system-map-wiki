@@ -3,7 +3,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { circlesOf, circlesSaid, notYetAsked, onlySeen, OPENS_AT, read, readQuestions, type Remark, type SystemMap } from "../core/index.ts";
-import { copyOfOurs, type Files, findProject, openProject, whichVersion } from "../files/index.ts";
+import { copyOfOurs, type Files, findProject, openProject, portsIn, whichVersion } from "../files/index.ts";
 import { RIGHTS_IN_WORDS } from "../links/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
 import { type Around, some } from "./around.ts";
@@ -200,7 +200,8 @@ async function does(args: string[], around: Around): Promise<number> {
     if (word === "save" && options.of !== undefined) return (await saveWhatIsSent(folder === null ? null : openProject(folder), told, options.of, { as: behind[0], talk: talkIn(options) })) ? FINE : WRONG;
     if (word === "questions" && isAtALink(options)) return (await questionsAtTheLink(folder === null ? null : openProject(folder), told, behind[0], { of: options.of, isYes, yesTo: behind[1] })) ? FINE : WRONG;
     if (folder === null && word === "") {
-      const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today });
+      const { others } = await portsIn(around.home).of("");
+      const { addresses } = await openDoor({ files: openProject(copyOfOurs()), today: around.today, others });
       say(`There is no map in this folder yet. So this is the one of the app itself, and it says how the app works. It is a copy, so you can try everything there:\n\n  ${addresses[0]}\n\nOnly this computer can open it, and what you write there is gone when you close it with Ctrl+C.\n${BEGIN}`);
       return FINE;
     }
@@ -219,7 +220,10 @@ async function does(args: string[], around: Around): Promise<number> {
     const texts = await files.read();
     const { map, wrong, look: atThePages } = read(texts.map);
     if (word === "") {
-      const { addresses } = await openDoor({ files, today: around.today, inside: insideAWiki(files, told, { isShared: false }), share: sharing(files, told) });
+      const ports = portsIn(around.home);
+      const { its, others } = await ports.of(folder);
+      const { addresses, port } = await openDoor({ files, today: around.today, inside: insideAWiki(files, told, { isShared: false }), share: sharing(files, told), others, ...(its !== null && { port: its }) });
+      await ports.keep(folder, port).catch(() => {}); // where nothing can be written it opens all the same, and only the next time maybe at another one
       say(`${map.name}\n\n  ${addresses[0]}\n\nOnly this computer can open it. How to share it with your team, with a login or without one: npx system-map-wiki help\nWhen a file of the map changes, the page follows by itself. Ctrl+C closes it.`);
       return FINE;
     }

@@ -744,6 +744,15 @@ describe("on a real network", () => {
     });
   });
 
+  test("each map has a port of its own, and nobody else gets it, also when it is free [system-map: arrows/open-the-wiki]", async () => {
+    const open = (its: { port: number; others: number[] }) => openDoor({ files: pretend(newspaper), today: () => "", page, ...its });
+    const first = await open({ port: 47500, others: [47501, 47502, 47504] });
+    const beside = await open({ port: 47500, others: [47501, 47502, 47504] }); // somebody stands there already
+    const third = await open({ port: 47501, others: [47500] });
+    expect([first, beside, third].map(({ port, addresses }) => [port, ...addresses])).toEqual([[47500, "http://127.0.0.1:47500"], [47503, "http://127.0.0.1:47503"], [47501, "http://127.0.0.1:47501"]]);
+    await Promise.all([first, beside, third].map(({ close }) => close()));
+  });
+
   test("when the port is taken, it takes the next free one, also after many", async () => {
     const warned = vi.fn();
     process.on("warning", warned);

@@ -1,7 +1,7 @@
 // The page of a map that was sent, on this computer: as somebody gets it who has the link, and without the page of the hub. When a box of it has a map of its own,
 // that one opens here, too.
 
-import type { Files } from "../files/index.ts";
+import { type Files, portsIn } from "../files/index.ts";
 import type { Sent } from "../links/index.ts";
 import { openDoor } from "../server/index.ts";
 import type { Around } from "./around.ts";
@@ -32,7 +32,8 @@ export async function openHere(sent: Sent, around: Around, { hub, withOwn, file 
     beside.set(page, next);
     return { to: next.address };
   };
-  const { addresses, close } = await openDoor({ files: onlyToLookAt(sent), today: around.today, sent: { ...its, ...(file && { isFile: true }), ...(file?.cutIn && { cutIn: file.cutIn }) }, inside: looksInside });
+  const { others } = await portsIn(around.home).of("");
+  const { addresses, close } = await openDoor({ files: onlyToLookAt(sent), today: around.today, others, sent: { ...its, ...(file && { isFile: true }), ...(file?.cutIn && { cutIn: file.cutIn }) }, inside: looksInside });
   return { address: addresses[0]!, close: async () => void (await Promise.all([close(), ...[...beside.values()].map((one) => one.close())])) };
 }
 

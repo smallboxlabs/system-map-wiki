@@ -1,7 +1,8 @@
 // The only part that opens a file. It reads the map, and keeps the questions, and doesn't know what the words in either of them mean.
 
-import { realpathSync, type Stats, statSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
+import { hasAMap, MAP } from "./a-map.ts";
 import { type Change, handedOver, keep, keepBeside, oneFile, pause, textOf } from "./keep.ts";
 import { onDisk, type Texts, textsIn } from "./texts.ts";
 
@@ -9,6 +10,7 @@ export type { Change } from "./keep.ts";
 export { handedOver, oneFile };
 export { type KeyFile, keyFileIn, type LinkFile, linkFileIn, type Remembered, rememberedIn, ticketsFileIn } from "./own-key.ts";
 export { type Brought, bringMap, copyOfOurs, forAProject, whichVersion } from "./ours.ts";
+export { type Ports, portsIn } from "./ports.ts";
 export type { Texts } from "./texts.ts";
 export { isSomebodyElse } from "./whose-program.ts";
 
@@ -37,7 +39,6 @@ export type Files = {
   keepAskAt(address: string): Promise<void>;
 };
 
-const MAP = "system-map";
 const QUESTIONS = ".system-map-wiki";
 const [ADDRESS, ASK] = [".link", ".ask"]; // they begin with a dot, so they are never read as a question
 const MOST_TRIES = 50;
@@ -45,15 +46,10 @@ const MOST_TRIES = 50;
 /** The folder of the project whose map is here, or the nearest one above. */
 export function findProject(from: string): string | null {
   for (let folder = realpathSync.native(from); ; folder = path.dirname(folder)) {
-    if (isThere(path.join(folder, MAP, "map.json"), (s) => s.isFile()) || isThere(path.join(folder, MAP, "parts"), (s) => s.isDirectory())) return folder;
+    if (hasAMap(folder)) return folder;
     if (path.dirname(folder) === folder) return null;
   }
 }
-
-const isThere = (place: string, is: (s: Stats) => boolean) => {
-  const s = statSync(place, { throwIfNoEntry: false });
-  return s !== undefined && is(s);
-};
 
 export function openProject(folder: string): Files {
   const [map, questions] = [path.join(folder, MAP), path.join(folder, QUESTIONS)];
