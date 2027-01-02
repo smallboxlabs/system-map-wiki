@@ -189,8 +189,8 @@ test.describe("the wiki becomes a newer one", () => {
 
 test.describe("on a large map", () => {
   test.use({ from: "examples/old-and-new" });
-  /** How far each of these was moved: to the side, and down. */
-  const moved = (page: Page, ...of: string[]) => page.evaluate((of) => of.map((its) => [document.querySelector(its)!.scrollLeft, document.querySelector(its)!.scrollTop].map(Math.round)), of);
+  /** How far each of these was moved: to the side, and down. Null: it isn't there yet. */
+  const moved = (page: Page, ...of: string[]) => page.evaluate((of) => of.map((its) => document.querySelector(its)).map((its) => its && [its.scrollLeft, its.scrollTop].map(Math.round)), of);
 
   test("everybody stays where they were, also when they have moved the picture or the page [system-map: arrows/what-can-i-count-on-here]", async ({ page, wiki, its }) => {
     await page.setViewportSize({ width: 1000, height: 360 });
