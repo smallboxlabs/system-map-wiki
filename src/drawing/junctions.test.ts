@@ -49,6 +49,7 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     const d = met(picture([a, b, c, m, n], [arrow("x", "m", "system"), arrow("y", "n", "system")]));
     expect(d.junctions.map((j) => [j.arrows, j.line.to[1]])).toEqual([[["x", "y"], d.frame.y]]);
     expect(met(picture([a, b, c], [arrow("x", "system", "c"), arrow("y", "a", "c"), arrow("z", "a", "system"), arrow("w", "b", "system")])).junctions).toEqual([]);
+    expect(met(picture([a, b, c], ["a", "b", "c"].map((id) => arrow(`from ${id}`, id, "system")))).junctions).toEqual([]);
     const sideBySide = picture([a, box("b", [70, 70]), box("c", [24, 24]), box("d", [0, 30])], [arrow("x", "system", "c"), arrow("y", "d", "c")]); // both arrive at the left of it
     expect(met(sideBySide)).toEqual(draw(sideBySide));
   });
@@ -65,6 +66,7 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     const [more, less] = [{ sign: "+" }, { sign: "−" }];
     const d = met(picture([box("a", [0, 20]), box("b", [70, 12]), box("c", [30, 40]), box("e", [28, 25])], [arrow("x", "a", "c", "More", "", null, more), arrow("y", "b", "c", "Less", "", null, less), arrow("z", "e", "c", "Here it is", "", null, { ...more, meets: "z" })]));
     expect([d.junctions.length, wrong(d)]).toEqual([1, []]);
+    expect(met(withSigns(madeUp(4059, { isSmall: true }))).junctions).toHaveLength(1); // the words go out of the way of the square
     for (const n of [13, 37, 87, 90]) expect([n, met(madeUp(n, { isSmall: true })).junctions.length]).toEqual([n, 1]); // an arrow keeps off the place where another one ends at its box, so there is room for its number
     expect(met(withSigns(madeUp(32, { isSmall: true }))).junctions).toEqual([]); // one of them would be so short that its number stood on its mark
   });

@@ -75,7 +75,7 @@ test.describe("a map that somebody sees in another way", () => {
     await expect(canteen.locator("svg .coloured")).toHaveCount(9);
     await expect(kitchen.locator("svg .coloured")).toHaveCount(4); // two inside it, and two around it
     await expect(canteen).toContainText('Minus: when "Waiting" goes up or down, "Guests" goes the other way.');
-    await expect(canteen).toContainText("It belongs to the group");
+    await expect(canteen.locator('[id="parts/queue"]')).toContainText('It belongs to the group "What guests notice".');
     await expect(canteen.locator(".duty + p")).toHaveText('It belongs to the group "What it takes".');
     await expect(canteen.locator("h3").filter({ hasText: "The arrows, and what they say" })).toHaveCount(1); // some ask, and some change something
   });

@@ -234,6 +234,12 @@ test.describe("in a wide window", () => {
     await expect(on(page, "Colours")).toBeChecked();
     await page.keyboard.press("ArrowRight");
     await expect(colourOf(page, GROUPS.at(-1)!, "green")).toBeChecked();
+
+    // and so is whoever comes back to it later
+    await open(page, `${copy.address}/looks`);
+    await colourOf(page, GROUPS.at(-1)!, "green").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(colourOf(page, GROUPS.at(-1)!, "no colour")).toBeFocused();
   });
 
   test("a colour for a group that isn't there any more is none", async ({ page, copy }) => {
