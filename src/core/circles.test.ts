@@ -61,6 +61,9 @@ describe("circles [system-map: arrows/what-does-this-map-mean]", () => {
 
   test("an arrow that comes from several boxes is on one for each of them, and the shortest counts", () => {
     expect(found(mapOf("a, b + c", "c + a", "c + d", "d - b"))).toEqual(["+ a → c → a", "- c → d → b → c"]);
+    const through = (arrow: string, ...says: string[]) => wayRound(mapOf(...says), circleThrough(circlesOf(mapOf(...says)), arrow)!);
+    expect(through("b-and-a-to-c", "b, a + c", "c + a", "c + d", "d - b")).toBe("a → c → a"); // also when the longer way is the one of the box that stands first there
+    expect(through("x-and-a-to-c", "x, a + c", "c + a")).toBe("a → c → a"); // or when that box is on none
   });
 
   test("an arrow from outside to a box that holds others changes each of them, and one that goes out of it comes from each", () => {

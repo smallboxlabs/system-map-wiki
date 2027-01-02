@@ -21,8 +21,8 @@ export type Circle = {
 export function circlesOf(map: SystemMap): Circle[] {
   const circles = new Map<string, Circle>();
   const shortest = shortestWays(map);
-  for (const { name, sign } of map.arrows) {
-    const legs = sign ? shortest(name) : null;
+  for (const { name } of map.arrows) {
+    const legs = shortest(name);
     if (!legs) continue;
     const its = JSON.stringify(legs.map(({ arrow, from }) => [arrow.name, from]).sort());
     circles.set(its, circle(map, [...(circles.get(its)?.through ?? []), name], legs));
