@@ -74,6 +74,21 @@ inTwo("somebody looks inside a box that has a map of its own, and comes back, on
   await expect(page).toHaveTitle(`Desk · ${NAME}`); // so nothing has opened by itself
 });
 
+inTwo("whoever gives the link on reads that others can look inside that box, too, and hears nothing of a link that opens nothing there [system-map: parts/browser]", async ({ page, context, two }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const [lies, says] of [
+    [(link: string) => link, ' They can also look inside "The rooms", because a link lies there.'],
+    [(link: string) => link.replace(/[^/]+#/, "6Tn4GkBybTYQUi2Vr2ZREa#"), ""],
+    [() => "", ""],
+  ] as const) {
+    const { outer } = await two(lies);
+    await page.goto(outer);
+    await expect(page).toHaveTitle("The office");
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await expect(page.getByRole("dialog").getByRole("paragraph")).toHaveText([`Whoever has it can read the whole map, also when somebody passes it on.${says}`]);
+  }
+});
+
 inTwo("everything goes from the keyboard, and the map inside can be one in which people ask", async ({ page, two }) => {
   const { outer, inner } = await two((link) => link, true);
   await page.goto(outer);

@@ -103,15 +103,33 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     await elsewhere.context().close();
   });
 
-  test("whoever has signed in can give the link on, and reads that others have to sign in, too", async ({ page, context, sendsIt }) => {
+  test("whoever gives a link on reads where others have to sign in, also when they didn't have to do it themselves, because the map is theirs", async ({ page, context, mine, sendsIt }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    const { toRead } = await sendsIt();
-    await page.goto(toRead);
+    const { toRead, toAsk, address } = await sendsIt();
+    const [read, ask] = ["Whoever has it can read the whole map, also when somebody passes it on.", "Whoever has it can read the whole map, and ask and answer there, also when somebody passes it on."];
+    for (const [link, says, gives] of [[toRead, read, toRead], [toAsk, ask, toAsk], [(await mine.linkToOpen(address)).link, read, toRead]] as const) {
+      await page.goto("about:blank");
+      await page.goto(link);
+      if (link === gives) await signsIn(page, "Maria");
+      await expect(page).toHaveTitle(NAME, within(15));
+      await press(page, "Share");
+      await expect(page.getByRole("dialog")).toContainText(`${says} Before the map opens, they have to sign in at ${WHERE}.`);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(gives);
+    }
+  });
+
+  test("when the twelve hours are over while somebody reads the map as text, they sign in from there, and come back to it", async ({ page, hub, sendsIt }) => {
+    const { toAsk } = await sendsIt();
+    await page.goto(`${toAsk}/sm`);
     await signsIn(page, "Maria");
-    await expect(page).toHaveTitle(NAME, within(15));
-    await press(page, "Share");
-    await expect(page.getByRole("dialog")).toContainText("Whoever has it can read the whole map, also when somebody passes it on. They have to sign in first, as you did.");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(toRead);
+    await expect(page).toHaveTitle(`As text · ${NAME}`, within(15));
+    await expect(above(page)).toHaveCount(0);
+    hub.later(12);
+    await expect(above(page)).toContainText(`Nothing new comes here, and nothing that you write is sent, until you have signed in at ${WHERE}.`, within(15));
+    await seesNothingWrong(page, "the text, when the hours are over", ["skip-link"]);
+    await signsIn(page, "Maria");
+    await expect(page.locator("pre")).toContainText("system map in one file", within(15));
+    await expect(above(page)).toHaveCount(0);
   });
 
   test("when it doesn't work, they read why, and get back to the map to try it again, on a phone", async ({ page, company, sendsIt }) => {

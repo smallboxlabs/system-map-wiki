@@ -28,9 +28,9 @@ export type Stands = "as sent" | "something else" | "nothing" | "taken away" | "
  * "number": which version that is, when the hub says it. "may": what they may do there, when it has a list that says so. "asked": what people ask there, or null
  * when nobody can yet. "isBack": the hub had lost something, and this computer has just brought it there again. "isForgotten": nothing stands there, and this
  * computer doesn't know who got in, so the next version has other links. "waits": another spare key of theirs counts there from this day on, in days since 1970.
- * "signIn": the server at which they sign in. "silent": the hub that doesn't answer.
+ * "signIn": the server at which they sign in first. "login": the one at which others do, when the map asks for that. "silent": the hub that doesn't answer.
  */
-export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true; waits?: number; signIn?: string; silent?: string };
+export type Looked = { is: Stands; number: number | null; may?: number; asked: Asked | null; isBack?: true; isForgotten?: true; waits?: number; signIn?: string; login?: string; silent?: string };
 
 /** Who is on the list of a map, as this one sees it. "isAll": they look after it, and see everybody. Everybody else sees only themselves and whom they have let in. "me" is what they may do there. "login" is the one for which the map asks: only whoever looks after the list hears that. */
 export type People = { login?: Login | null | undefined; all: (Omit<Somebody, "secret"> & { /** Of an invitation that is still open. */ link?: string })[]; isAll: boolean; me: { is: "owner" | "person"; may: number } };
@@ -236,7 +236,7 @@ export function whatIsMine(own: Key, hub: Hub, { memory = NO_MEMORY, day = () =>
     const known = { number: Math.max(kept.number ?? 0, copy?.number ?? 0), lock: nth, changes: there.changes !== null && copy?.lock === nth ? copy.changes : 0 }; // their own list doesn't count the changes, and the hub tells them only to whoever looks after the one of the map
     const isOlder = there.number !== null && isBehind({ number: there.number, lock: there.lock, changes: there.changes ?? 0 }, known);
     const isOther = there.lock === 0 && Boolean(there.version && kept.version) && there.version !== kept.version; // before there were numbers, only this said which one it is
-    return { is: isOlder || isOther ? "something else" : "as sent", number: there.number, ...(there.changes !== 0 && there.may !== null && { may: there.may }), asked: there.asked, isDue: there.isDue, waits: there.waits };
+    return { is: isOlder || isOther ? "something else" : "as sent", number: there.number, ...(there.changes !== 0 && there.may !== null && { may: there.may }), ...(there.login && { login: there.login }), asked: there.asked, isDue: there.isDue, waits: there.waits };
   }
 
   /** A map can get another owner, and only its list says who that is. So somebody's own list follows as soon as they look. */

@@ -563,6 +563,22 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     expect((await sayTo({}, folder, "links")).says).toContain("30 December 2026, from this project\n           The hub has taken it away, because somebody has reported it. Take it back, and it goes from this list.\n");
   });
 
+  test("when the hub has lost a version that was sent from another folder, an older folder says that it isn't the last one [system-map: parts/commands]", async () => {
+    const [folder, other] = [copy(), empty("another folder")];
+    const { address } = linkIn((await sayTo({}, folder, "link", ...ours(), "--yes")).says);
+    const setBack = hub.asItIs();
+    expect((await sayTo({}, other, "fetch", address.slice(0, 7))).status).toBe(0);
+    expect((await sayTo({}, other, "link", "--yes")).says).toContain("Version 2 stands at the same links now.");
+    const list = [...hub.there].find(([at]) => at.startsWith("lists/"))!;
+    setBack();
+    hub.there.set(...list); // only the map is older there
+    const there = empty("another home"); // a computer that can't bring it back, because it hasn't seen it
+    cpSync(path.join(home, KEY_FILE), path.join(there, KEY_FILE));
+    const no = await sayTo({ at: there }, folder, "link", "--yes");
+    expect(no.says).toContain("\nVersion 2 of this map was sent from another folder, or from another computer with your key, and the hub has lost it. What is new in it isn't in this folder. So send it from there.\n");
+    expect([no.status, lineIn(no.complains)]).toEqual([1, ["link", "--instead-of", address.slice(0, 7), "--yes", expect.stringMatching(MARK)]]);
+  });
+
   test("when the hub has lost the last version, this computer brings it back, and another one with the same key says it [system-map: parts/links]", async () => {
     const folder = copy();
     const { address } = linkIn((await sayTo({}, folder, "link", ...ours(), "--yes")).says);
@@ -576,7 +592,7 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     cpSync(path.join(home, KEY_FILE), path.join(there, KEY_FILE));
     const older = await sayTo({ at: there }, folder, "links");
     expect(older.says).toContain(", version 2, sent on 4 January 2027, from this project\n           What stands there is older than what you have sent last, so the hub has lost something. Send the map again, and look at its links then: one that you have ended can be good again.\n");
-    expect(await sayTo({ at: there }, folder, "link", "--yes")).toMatchObject({ status: 0, complains: "", says: expect.stringContaining(`This takes the place of what stands there: ${NAME}, version 1, sent on 4 January 2027.`) });
+    expect(await sayTo({ at: there }, folder, "link", "--yes")).toMatchObject({ status: 0, complains: "", says: expect.stringContaining(`This takes the place of what stands there: ${NAME}, version 1, sent on 30 December 2026.`) });
     again();
     expect((await sayTo({}, folder, "links")).says).toContain(", version 2, sent on 4 January 2027, from this project\n           The hub had lost your last version, and it stands there again now, with all its links.\n");
     expect([(await them().get(address)).number, (await sayTo({}, folder, "links")).says.includes("lost")]).toEqual([2, false]);

@@ -130,6 +130,17 @@ describe("a link in a box [system-map: parts/commands, arrows/give-me-a-link]", 
     expect((await type(its.folder, ["link"], anna!)).complains).toContain("Version 3 stands there by now, and this folder has version 1. So nothing was sent,");
   });
 
+  test("when the line breaks after the link has gone into the box, this folder still has the version that stands there", async () => {
+    const { its } = await both();
+    const line = lineIn((await type(its.folder, ["inside", BOX, "--to-read"], anna!)).complains)!;
+    const heal = hub.break("after", Infinity, (method, to) => method === "PUT" && to === `/api/maps/${new URL(its.link).pathname.slice(1)}`);
+    expect((await type(its.folder, line, anna!)).status).toBe(1);
+    heal();
+    expect(await lies(its.link)).toBeDefined(); // it has arrived, and nobody here has heard that
+    change(its.folder, "parts/reception.md", (text) => `${text}\nIt opens at eight.\n`);
+    expect((await withAYes(its.folder, ["link"], anna!)).after).toContain("Version 3 stands at the same links now.");
+  });
+
   test("a yes to reading is none to asking", async () => {
     const { its } = await both();
     const mark = lineIn((await type(its.folder, ["inside", BOX, "--to-read"], anna!)).complains)!.at(-1)!;

@@ -26,7 +26,7 @@ People who never open the code read the map here, and ask here. So it has to be 
   - Turned down: the wiki makes the file. For that it would need a whole browser of its own, or everything would have to be drawn a second time.
 - At `/sm` the whole map stands as plain text, with the same words as that file, and nothing else stands on that page. Only a browser can open it there: a map that was sent is locked, so a program that only gets the address gets no map.
   - Why: an AI that has a browser of its own reads what stands on a page. A picture tells it little, and it would have to open every box.
-- With Share somebody gives the map to others. At a link it copies that link, and says what whoever gets it can do. On a phone it opens the phone's own list of ways to send something. Whoever has opened one of their own maps gives away the link to read with it, and never their own way in.
+- With Share somebody gives the map to others. At a link it copies that link, and says what whoever gets it can do, into which boxes they can look, and where they have to sign in first. On a phone it opens the phone's own list of ways to send something. Whoever has opened one of their own maps gives away the link to read with it, and never their own way in.
 - In the wiki on your own computer, Share opens [a window for you alone](../arrows/open-the-wiki.md). There you see what would go, and send it with a click. Then you get the link to read, and the one with which people can also ask, when you want that.
   - Turned down: a button that sends the map at once, in the wiki itself. Every program on this computer can open the wiki, and could press it.
 - What somebody typed is never lost. If it can't be saved, it stays where they typed it.

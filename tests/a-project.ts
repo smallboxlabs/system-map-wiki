@@ -24,6 +24,7 @@ export function pretend(map: Texts, questions: Texts = {}): Pretended {
     },
     address: async () => project.sentTo,
     version: async () => null,
+    onItsWay: async () => null,
     keepAddress: async (address) => void (project.sentTo = address),
     askAt: async () => null,
     keepAskAt: async () => {},

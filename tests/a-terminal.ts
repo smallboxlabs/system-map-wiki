@@ -44,5 +44,15 @@ export const linkIn = (says: string): string => {
   if (!link) throw new Error(`There is no link in this:\n${says}`);
   return link;
 };
+/** What a browser does with the address of a window for one person: it goes there, does what somebody does in it, and stays until they "leave". */
+export async function opensThere(address: string) {
+  const to = (await fetch(address, { redirect: "manual" })).headers.get("location")!;
+  const headers = { Authorization: `Bearer ${new URL(to).hash.slice(1)}`, "Content-Type": "application/json" };
+  const stays = new AbortController();
+  const here = await fetch(new URL("/you/here", to), { headers, signal: stays.signal });
+  await here.body!.getReader().read();
+  const does = async <Its>(deed: string, its: object = {}) => (await fetch(new URL(`/you/${deed}`, to), { method: "POST", headers, body: JSON.stringify(its) })).json() as Promise<Its>;
+  return { to, does, leave: () => stays.abort() };
+}
 /** The line that somebody can type after the yes, word by word. */
 export const lineIn = (complains: string): string[] | undefined => /After somebody has read this and said yes: npx system-map-wiki (.+)$/.exec(complains)?.[1]?.split(" ");

@@ -5,8 +5,11 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aLogin, type ALogin, CLIENT, isOnline } from "../../tests/a-company-login.ts";
 import { aHub, type Hub } from "../../tests/a-hub.ts";
-import { aProject, type By, empty, lineIn, linkIn, type, works } from "../../tests/a-terminal.ts";
+import { aProject, type By, empty, lineIn, linkIn, opensThere, type, works } from "../../tests/a-terminal.ts";
+import { openProject } from "../files/index.ts";
 import { comesBackTo, type Link, newKey, readLink, signIn, wayToSignIn, whatItSaid } from "../links/index.ts";
+import type { Sharing } from "../server/index.ts";
+import { sharing } from "./share.ts";
 
 const NAME = "An example: booking a meeting room";
 const WHERE = "login.example.com";
@@ -164,6 +167,20 @@ describe("somebody on the list of such a map [system-map: parts/commands, arrows
     expect([(await nextDay.went()).asked, await works(nowhere(), ["links"], marta!)]).toEqual([false, expect.not.stringContaining("It asks for the login")]); // they are asked only once
   });
   const OPEN = `"${NAME}" is open in your browser. It asks for the login of a company. So before you see it, sign in at ${WHERE} there. That counts for twelve hours. The first time, the page also asks whether it should count on this computer, and with a yes it does.`;
+
+  test("whoever shares the map from their own computer reads that others have to sign in there first, also when they don't look after its list", async () => {
+    await works(nowhere(), ["people", short, "--change", "Marta", "--may", "ask, change, links", "--yes"], anna!);
+    await opensAndSignsIn(marta!, "Maria");
+    const theirs = empty("Marta's folder");
+    await works(theirs, ["fetch", short], marta!);
+    for (const [where, { home }] of [[folder, anna!], [theirs, marta!]] as const) {
+      let its!: Awaited<ReturnType<typeof opensThere>>;
+      const silent = { say: () => {}, complain: () => {}, paste: async () => "", today: () => "2026-12-31", window: { grace: 30 } };
+      await sharing(openProject(where), { ...silent, folder: where, home, browse: async (address) => void (its = await opensThere(address)) })();
+      expect((await its.does<Sharing>("look")).links).toMatchObject({ signIn: WHERE, canMake: true });
+      its.leave();
+    }
+  });
 
   test("as long as they don't say yes to that in their browser, it counts only there", async () => {
     const its = { ...aBrowser("Ben", { saysYes: false }), window: { signsIn: 50 } }; // a colleague who was sent this window, and reads whose computer it is

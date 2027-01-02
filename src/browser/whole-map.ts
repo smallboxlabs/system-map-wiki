@@ -5,7 +5,7 @@ import { forOthers, givenBack, inOneFile, nameOfOneFile } from "../core/index.ts
 import { saveWords } from "./clipboard.ts";
 import { inFiles } from "./from-a-file.ts";
 import type { Here } from "./here.ts";
-import { fileFromTheServer } from "./server.ts";
+import { fileFromTheServer, type OneFile } from "./server.ts";
 
 function asOneFile({ map, questions, sent, number, toTry, texts, isWhole, file }: Here): string {
   const asked = inFiles(questions);
@@ -15,7 +15,7 @@ function asOneFile({ map, questions, sent, number, toTry, texts, isWhole, file }
 }
 
 /** What stands in the file, and what it is called. Or why there is none. */
-export async function wholeMap(here: Here): Promise<{ name: string; text: string } | { cannot: string }> {
+export async function wholeMap(here: Here): Promise<OneFile> {
   const { map, sent, number, texts } = here;
   return texts ? { name: nameOfOneFile({ name: map.name, day: sent, ...(number && { number }) }), text: asOneFile(here) } : fileFromTheServer();
 }

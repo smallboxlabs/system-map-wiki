@@ -77,6 +77,27 @@ test.describe("in the wiki on somebody's own computer", () => {
     await expect(text(page)).toContainText("# The printer", within(2));
   });
 
+  test("when the wiki doesn't answer, it says so, and the text comes by itself as soon as it does. What stands there stays [system-map: parts/browser]", async ({ page, copy }) => {
+    await page.goto(copy.address);
+    await expect(theMap(page)).toBeVisible();
+    page.removeAllListeners("console"); // the browser says there that nobody answers
+    await page.route("**/api/file", (route) => route.abort());
+    await fromTheWindow(page);
+    await expect(page.getByRole("main")).toContainText("System Map Wiki doesn't answer. The text comes by itself when it does.");
+    await expect(page.getByRole("main")).not.toContainText("saved");
+    await page.unroute("**/api/file");
+    await expect(text(page)).toContainText("system map in one file", within(3));
+    await expect(page.getByRole("main")).not.toContainText("System Map Wiki doesn't answer");
+
+    await page.route("**/api/**", (route) => route.abort());
+    await expect(page.getByRole("alert")).toContainText("System Map Wiki doesn't answer. What you see is the map as it was.", within(3));
+    await copy.program.ask("parts/backend", "Ben", "Who takes the pictures on Sunday?");
+    await expect(text(page)).toContainText("system map in one file");
+    await page.unroute("**/api/**");
+    await expect(text(page)).toContainText("Who takes the pictures on Sunday?", within(3));
+    await expect(page.getByRole("alert")).toBeEmpty();
+  });
+
   test("when something on the map is wrong, it says so, and where that stands [system-map: parts/browser]", async ({ page, copy }) => {
     rmSync(path.join(copy.folder, "system-map/parts/backend.md"));
     await page.goto(`${copy.address}/sm`);

@@ -45,11 +45,11 @@ export type AtThisLink = {
 /** The map asks for the login of a company, and nobody has signed in there with what this page has, or not in the last twelve hours. "at" is the server where they do that, and "goes" leads there. */
 export type SignIn = { at: string; goes: (how: { withAnother: boolean }) => Promise<object | No> };
 /**
- * The app on a computer has opened this window for somebody on the list, and waits there. "of" is the name of whoever that is, and "left" for how long it still
- * waits. Whoever stands on a list can send others such a window, too. So only the one who has signed in here can say whether that computer is theirs: "yes" leads
+ * The app on a computer has opened this window for somebody on the list, and waits there. "of" is the name of whoever that is, and "until" the moment up to
+ * which it waits. Whoever stands on a list can send others such a window, too. So only the one who has signed in here can say whether that computer is theirs: "yes" leads
  * there, and back to the map.
  */
-export type TheirComputer = { of: string; left: number; yes: () => void; no: () => void };
+export type TheirComputer = { of: string; until: number; yes: () => void; no: () => void };
 
 /** Why nobody can ask here any more. */
 export const whyShut = ({ isOnTheList }: Pick<ItsLink, "isOnTheList">): string =>
@@ -97,7 +97,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     const waits = backHere(address);
     if (!waits || !forAll || asksAt !== null) return null;
     const said = () => (forgetBack(address), tell({ computer: null }));
-    return { of: me, left: waits.until - Date.now(), yes: () => (said(), window.location.assign(`${waits.to}?${forAll}`)), no: said };
+    return { of: me, until: waits.until, yes: () => (said(), window.location.assign(`${waits.to}?${forAll}`)), no: said };
   };
   const show = (trouble: string) => {
     if (!canAsk) return tell({ all: sent, trouble, signIn: null, computer: computer() });
@@ -165,7 +165,7 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     isTheirs ||= isOnTheList && !opened.isOver && !opened.name;
     if (!canAsk) rememberNothing();
     const [its] = await Promise.all([readBeside(opened.sent), is !== "shut" && canAsk && meanwhile()]);
-    if (its.all) [sent, isOld] = [its.all, false];
+    if (its.all) [sent, isOld] = [{ ...its.all, login: opened.login ?? "" }, false];
     return its.trouble;
   }
 

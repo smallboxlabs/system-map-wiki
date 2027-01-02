@@ -299,6 +299,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       ETag: etagOf(is.locked), "Hub-Number": `${is.number}`, "Hub-Lock": `${is.lock}`, "Hub-May": `${who.may}`,
       ...(who.way && { "Hub-Way": who.way, "Hub-Box": who.box }),
       ...(who.its?.waits && { "Hub-Waits": `${who.its.counts} ${who.its.waits}` }), // a window and a phone of somebody hear it, too
+      ...(is.login && { "Hub-Sign-In": signInAt(is.login) }),
       ...((who.may & MAY.manage || !is.changes) && { "Hub-Changes": `${is.changes}`, "Hub-Due": is.isDue ? "1" : "0" }),
       ...(method === "HEAD" && who.may & MAY.ask && { "Hub-Questions": `${is.said.filter((s) => !s.at.includes("/")).length}`, ...(who.kind !== "link" && { "Hub-New": `${is.said.filter((s) => s.nth > who.its!.seen).length}` }) }),
     };

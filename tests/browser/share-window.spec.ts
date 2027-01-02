@@ -18,6 +18,7 @@ import { expect, seesNothingWrong } from "./open.ts";
 
 const NAME = "An example: booking a meeting room";
 const [SEND, NEW_VERSION] = ["Send it, and get a link", "Send the new version"];
+const INSIDE = 'They can also look inside "The rooms", because a link lies there.';
 type Wiki = { folder: string; /** Changes a file of its map, as a colleague does. */ change: (file: string, from: string, to: string) => void; /** Somebody presses Share there, and this is the window that opens. */ share: () => Promise<Page>; types: (...args: string[]) => Promise<string>; close: () => Promise<void> };
 
 const test = plain.extend<{ hub: Hub; wiki: Wiki }>({
@@ -127,22 +128,28 @@ test("the link is copied, and a second one lets people ask, too [system-map: par
   await seesNothingWrong(again, "when nothing is different");
 });
 
-test("when people have to sign in first, or somebody can't make links to this map, it says so [system-map: parts/browser]", async ({ wiki, context }) => {
+test("when people have to sign in first, when they can look inside a box, and when somebody can't make links to this map, it says so [system-map: parts/browser]", async ({ wiki, context }) => {
   const window = await wiki.share();
   await press(window, SEND);
   await expect(window.getByRole("button", { name: "Make this link: the link to read and ask" })).toBeVisible();
   await expect(window.locator("main")).not.toContainText("sign in");
+  await expect(window.locator("main")).not.toContainText("look inside");
+  await expect(part(window, "End a link, or take the map back")).toContainText("To see all links,");
+  await expect(part(window, "End a link, or take the map back")).not.toContainText("Others can have made more.");
 
   // as the app answers somebody who is on the list and can change this map, when it asks for the login of a company
   await context.route("**/you/look", async (route) => {
     const response = await route.fetch();
     const its = (await response.json()) as { links: object };
-    await route.fulfill({ response, json: { ...its, links: { ...its.links, signIn: true, canMake: false } } });
+    await route.fulfill({ response, json: { ...its, links: { ...its.links, signIn: "login.example.com", inside: INSIDE, canMake: false, seesAll: false } } });
   });
   const again = await wiki.share();
-  await expect(section(again, "The link to read")).toContainText("They have to sign in first.");
-  await expect(section(again, "The link to read and ask")).toContainText("They have to sign in first.");
-  await expect(section(again, "The link to read and ask")).toContainText("There is none, and you can't make links to this map. Whoever looks after the list of this map can allow it.");
+  const more = `${INSIDE} Before the map opens, they have to sign in at login.example.com.`;
+  await expect(section(again, "The link to read")).toContainText(`Whoever has it can read the whole map, also when somebody passes it on. ${more}`);
+  await expect(section(again, "The link to read and ask")).toContainText(`and reads what others have asked and answered. ${more}`);
+  await expect(section(again, "The link to read and ask")).toContainText("You can't see whether there is one, and you can't make one. Whoever looks after the list of this map can give you one, or allow you to make your own.");
+  await expect(part(again, "End a link, or take the map back")).toContainText("Here you see only the links that you have made. Others can have made more.");
+  await expect(part(again, "End a link, or take the map back")).toContainText("To see your links,");
   await expect(again.getByRole("button", { name: /^Make this link/ })).toHaveCount(0);
 });
 
@@ -230,7 +237,7 @@ test.describe("on a narrow window", () => {
 });
 
 test("without a browser the wiki says what to type, and where nobody can send the map there is no button [system-map: parts/browser, parts/server, arrows/is-there-anything-new]", async ({ page, wiki }) => {
-  await page.route("**/api/share", (route) => route.fulfill({ status: 503, json: { cannot: "No window has opened, so nothing was sent. In the folder of the map this does the same in a terminal: npx system-map-wiki link" } }));
+  await page.route("**/api/share", (route) => route.fulfill({ status: 503, json: { cannot: "No window has opened, so nothing was sent. To send the map from a terminal, type this in its folder: npx system-map-wiki link" } }));
   await theButton(page).click();
   const says = page.getByRole("dialog");
   await expect(says.getByRole("heading")).toHaveText("No window has opened");

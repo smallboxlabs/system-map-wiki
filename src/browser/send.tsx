@@ -17,8 +17,11 @@ import { keyboardTo } from "./sight.ts";
 type Talk = "questions" | "all" | "none";
 /** What would go, when something is different from what stands there, and what it "replaces". "mark" stands for exactly that, and a click counts for nothing else. "does" is what the button says. */
 type Goes = { replaces: string[]; facts: [what: string, is: string][]; says: string[]; does: string; mark: string };
-/** The usual links to what stands there. Null: there is none yet, or somebody has ended it. "others" says how many more there are. */
-type Links = { read: string | null; ask: string | null; others: number; canMake: boolean; canAsk: boolean; signIn: boolean };
+/**
+ * The usual links to what stands there. Null: there is none yet, or somebody has ended it. "others" says how many more there are, and "seesAll" whether they see what somebody else
+ * has made. "signIn" is the server at which whoever opens one has to sign in, too, or empty, and "inside" says in which boxes they can also look inside.
+ */
+type Links = { read: string | null; ask: string | null; others: number; seesAll: boolean; canMake: boolean; canAsk: boolean; signIn: string; inside: string };
 /** "talk" is null when nobody has asked anything. "stands" says it when nothing is different, and "why" when nothing can go. "done" is what has happened by their click. */
 type Sharing = { map: string; short: string; talk: Talk | null; stands: string; goes: Goes | null; why: string; links: Links | null; news: string[]; done?: string[] };
 
@@ -126,7 +129,7 @@ function Alone() {
           <Questions talk={talk} choose={look} />
         </Part>
       )}
-      {its?.links && <More short={its.short} others={its.links.others} />}
+      {its?.links && <More short={its.short} links={its.links} />}
     </>
   );
 }
@@ -150,16 +153,16 @@ const Questions = ({ talk, choose }: { talk: Talk; choose: (talk: Talk) => Promi
 
 /* ---------- the links ---------- */
 
-function TheLinks({ links: { read, ask, canMake, canAsk, signIn }, made }: { links: Links; made: (mayAsk: boolean) => (its: { link: string; news: string[] }) => void }) {
-  const first = signIn ? " They have to sign in first." : "";
+function TheLinks({ links: { read, ask, canMake, canAsk, signIn, inside }, made }: { links: Links; made: (mayAsk: boolean) => (its: { link: string; news: string[] }) => void }) {
+  const more = `${inside && ` ${inside}`}${signIn && ` Before the map opens, they have to sign in at ${signIn}.`}`;
   return (
     <>
       <TheLink title="The link to read" link={read} canMake={canMake} mayAsk={false} made={made(false)}>
-        Whoever has it can read the whole map, also when somebody passes it on.{first}
+        Whoever has it can read the whole map, also when somebody passes it on.{more}
       </TheLink>
       {canAsk && (
         <TheLink title="The link to read and ask" link={ask} canMake={canMake} mayAsk made={made(true)}>
-          Whoever has this one can also ask and answer there, and reads what others have asked and answered.{first}
+          Whoever has this one can also ask and answer there, and reads what others have asked and answered.{more}
         </TheLink>
       )}
     </>
@@ -195,16 +198,17 @@ function TheLink({ title, children, link, canMake, mayAsk, made }: { title: stri
       ) : canMake ? (
         <Does does="Make this link" says={`Make this link: ${title.toLowerCase()}`} isQuiet ask={() => asks<{ link: string; news: string[] }>("link", { mayAsk })} then={made} />
       ) : (
-        <p>There is none, and you can't make links to this map. Whoever looks after the list of this map can allow it.</p>
+        <p>You can't see whether there is one, and you can't make one. Whoever looks after the list of this map can give you one, or allow you to make your own.</p>
       )}
     </section>
   );
 }
 
-const More = ({ short, others }: { short: string; others: number }) => (
+const More = ({ short, links: { others, seesAll } }: { short: string; links: Links }) => (
   <Part title="End a link, or take the map back">
     {others > 0 && <p>{others === 1 ? "There is one more link to this map, with a name of its own." : `There are ${others} more links to this map, each with a name of its own.`}</p>}
-    <p>To see all links, to end one, or to make one more, type this in a terminal: <Line says={`links ${short}`} /></p>
+    {!seesAll && <p>Here you see only the links that you have made. Others can have made more.</p>}
+    <p>To see {seesAll ? "all" : "your"} links, to end one, or to make one more, type this in a terminal: <Line says={`links ${short}`} /></p>
     <p>To take the map back, so that none of its links opens anything any more: <Line says={`take-back ${short}`} /></p>
     <p>It goes by itself when nobody has opened it for two years.</p>
   </Part>

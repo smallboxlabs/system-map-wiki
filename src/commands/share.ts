@@ -4,18 +4,17 @@
 import { isDeepStrictEqual } from "node:util";
 import { dayInWords, hasTheTalk, type Question, read, readQuestions, type Texts } from "../core/index.ts";
 import type { Files } from "../files/index.ts";
-import { ALL, type Looked, MAY, type No, type Sent, SHORT } from "../links/index.ts";
+import { ALL, type Found, type Looked, MAY, type No, type Sent, SHORT } from "../links/index.ts";
 import type { Deeds, ForOne, Sharing } from "../server/index.ts";
 import { type Around, short } from "./around.ts";
-import { theyLeave } from "./boxes.ts";
+import { alsoInside, openBoxes, theyLeave } from "./boxes.ts";
 import { itsUsualLink } from "./its-links.ts";
-import { asItIsNow, nameOf, ofThisProject, type Them, whoSends } from "./links.ts";
+import { asItIsNow, nameOf, type Them } from "./links.ts";
 import { aWindow, firstKeyHere, WRITE_IT_DOWN } from "./me.ts";
 import { leftUnsaid, newsOf } from "./news.ts";
-import { asItWouldGo, factsOf, getReady, hasThisName, IT_IS_YOURS, itGoesAlong, itIsAnother, itWouldStandAt, ONLY_WITH_IT, READ_IT, type Ready, sentAgain, type Talk, type There, TO_TRY, toLookInside, whatItReplaces, whatStandsThere, whoLooksInside } from "./sending.ts";
+import { asItWouldGo, factsOf, getReady, hasThisName, IT_IS_YOURS, itGoesAlong, itIsAnother, itWouldStandAt, ONLY_WITH_IT, READ_IT, type Ready, sentAgain, type Talk, type There, toBeTried, toLookInside, typeToSend, whatItReplaces, whatStandsThere, whoLooksInside } from "./sending.ts";
 
-const SEND = "npx system-map-wiki link";
-const NO_BROWSER = `No window has opened, so nothing was sent. In the folder of the map this does the same in a terminal: ${SEND}`;
+const NO_BROWSER = "No window has opened, so nothing was sent. To send the map from a terminal, type this in its folder: npx system-map-wiki link";
 const NOT_THERE = "This map doesn't stand there now, so there is no link to it. Press Share once more to see why.";
 const LATE = "Something is different than what you have seen here. So nothing was sent, and this is how it would go now.";
 
@@ -43,7 +42,7 @@ function deedsOf(files: Files, around: Around): Deeds {
     const there = await whatStandsThere(files, told);
     const { me, before, stands, last } = there;
     const talk = TALKS.find((one) => one === wanted) ?? asLastTime(last, asked);
-    const links = before && stands ? await linksThere(me, before.address, stands) : null;
+    const links = before && stands && !isAnotherMap(before, texts.map) ? await linksThere(me, before, stands, last) : null;
     const its = (rest: Partial<Sharing>, ready: Ready | null = null) => {
       const sharing = { map: nameOf(read(texts.map).map), short: before ? short(before) : "", talk: asked.length ? talk : null, stands: "", goes: null, why: "", links, ...rest, news: news(before) };
       return { sharing, there, ready };
@@ -52,9 +51,9 @@ function deedsOf(files: Files, around: Around): Deeds {
     const here = asItWouldGo(texts, { day: around.today(), talk, toTry: last?.toTry ?? false });
     if ("cannot" in here) return its({ why: here.cannot });
     if (before && last && isTheSame(last, here.sent)) return its({ stands: `Everybody who has a link to it sees the map as it is here${asked.length && talk === "none" ? ", without its questions" : ""}: ${last.number ? `version ${last.number}, ` : ""}sent on ${dayInWords(last.day)}.` });
-    const ready = await getReady(files, told, here, there, { again: SEND });
+    const ready = await getReady(files, told, here, there, { again: typeToSend({ talk, toTry: last?.toTry ?? false }) });
     if ("cannot" in ready) return its({ why: ready.cannot });
-    return ready.isOlder ? its({ why: sentAgain(before!) }) : its({ goes: whatGoes(files, ready, there) }, ready);
+    return ready.isOlder ? its({ why: sentAgain(before!, stands!) }) : its({ goes: whatGoes(files, ready, there) }, ready);
   };
 
   return {
@@ -74,17 +73,16 @@ function deedsOf(files: Files, around: Around): Deeds {
         ...(!before && ready.boxes.length ? [toLookInside(ready.boxes)] : []),
         ...(isFirst ? [`This was the first map from this computer, so you have a key of your own now. ${IT_IS_YOURS} ${WRITE_IT_DOWN}`] : []),
       ];
-      const links = await linksNow(from, address).catch(() => ({ ask: null, others: 0, canMake: true, canAsk: went.number !== null, signIn: false, ...its.links, read: went.link || null })); // it has gone, whether the hub says more now or not
+      const links = await linksNow(from, address, ready.goes).catch(() => ({ ask: null, others: 0, seesAll: true, canMake: true, canAsk: went.number !== null, signIn: "", inside: "", ...its.links, read: went.link || null })); // it has gone, whether the hub says more now or not
       return { ...its, short: address.slice(0, SHORT), goes: null, links, done } satisfies Sharing;
     },
     /** One of the two usual links, when there is none yet. */
     link: async ({ mayAsk }) => {
-      const me = await whoSends(told);
-      const one = me && (await ofThisProject(files, me, await me.all()));
-      if (!me || !one || !isOpen(await asItIsNow(me, one))) throw new Error(NOT_THERE);
-      const link = await itsUsualLink(told, me, one, mayAsk === true);
-      if (!link) throw new Error(news(one).join("\n"));
-      return { link, news: news(one) };
+      const { me, before, stands } = await whatStandsThere(files, told);
+      if (!before || !stands || !isOpen(stands) || isAnotherMap(before, (await files.read()).map)) throw new Error(NOT_THERE);
+      const link = await itsUsualLink(told, me, before, mayAsk === true);
+      if (!link) throw new Error(news(before).join("\n"));
+      return { link, news: news(before) };
     },
   };
 }
@@ -92,17 +90,23 @@ function deedsOf(files: Files, around: Around): Deeds {
 /* ---------- what stands there ---------- */
 
 const isOpen = ({ is }: Looked): boolean => is === "as sent" || is === "something else";
+/** Whoever copies a folder to begin another map has the address of the first one there, too. So its links aren't those of this map. */
+const isAnotherMap = ({ name }: Found, texts: Texts): boolean => name !== nameOf(read(texts).map);
 
-async function linksThere(me: Them, address: string, stands: Looked): Promise<Sharing["links"]> {
+/** "sent" is what stands there, and null when nobody here can open it. */
+async function linksThere(me: Them, { address, hub }: Found, stands: Looked, sent: Sent | null): Promise<Sharing["links"]> {
   if (!isOpen(stands)) return null;
-  const [all, people] = await Promise.all([me.links(address), me.people(address)]);
+  const [all, may] = [await me.links(address), stands.may ?? ALL];
   const usual = (mayAsk: boolean) => all.find((one) => !one.name && one.mayAsk === mayAsk)?.link ?? null;
   const [read, ask] = [usual(false), usual(true)];
-  return { read, ask, others: all.length - [read, ask].filter(Boolean).length, canMake: ((stands.may ?? ALL) & MAY.link) !== 0, canAsk: stands.asked !== null, signIn: Boolean(people?.login) };
+  return {
+    read, ask, others: all.length - [read, ask].filter(Boolean).length, seesAll: (may & MAY.manage) !== 0, canMake: (may & MAY.link) !== 0, canAsk: stands.asked !== null,
+    signIn: stands.login ?? "", inside: sent ? alsoInside(openBoxes(sent, hub || me.hub.address)).trim() : "",
+  };
 }
-async function linksNow(me: Them, address: string): Promise<Sharing["links"]> {
-  const one = (await me.all()).find((its) => its.address === address);
-  return linksThere(me, address, await asItIsNow(me, one!));
+async function linksNow(me: Them, address: string, sent: Sent): Promise<Sharing["links"]> {
+  const one = (await me.all()).find((its) => its.address === address)!;
+  return linksThere(me, one, await asItIsNow(me, one), sent);
 }
 
 const TALKS: readonly Talk[] = ["questions", "all", "none"];
@@ -119,15 +123,15 @@ const isTheSame = (one: Sent, other: Sent): boolean => isDeepStrictEqual(...([on
 
 /* ---------- what would go ---------- */
 
-function whatGoes(files: Files, { map, name, goes, leaves, boxes, goAlong, talk, isAnother, same, mark }: Ready, { me, isFirst, before, stands }: There): NonNullable<Sharing["goes"]> {
+function whatGoes(files: Files, { map, name, sent, goes, leaves, boxes, goAlong, talk, isAnother, same, mark }: Ready, { me, isFirst, before, stands, last }: There): NonNullable<Sharing["goes"]> {
   const { inIt, named, addresses, code, stays } = factsOf(map, goes, { withAnswers: talk === "all" });
   const facts: [string, string][] = [["In it", inIt], ["Who is named", named], ["Addresses in it", addresses], ["Places in the code", code], ["What stays here", stays]];
   return {
-    replaces: [...(before && stands ? [whatItReplaces(before, stands)] : []), ...(isAnother ? [itIsAnother(before!, name, files)] : [])],
+    replaces: [...(before && stands ? [whatItReplaces(before, stands, last)] : []), ...(isAnother ? [itIsAnother(before!, name, files)] : [])],
     facts: facts.filter(([, is]) => is),
     says: [
-      ...same.map((one) => hasThisName(one, SEND)),
-      ...(goes.toTry ? [TO_TRY] : []),
+      ...same.map((one) => hasThisName(one, typeToSend({ talk, toTry: sent.toTry ?? false }))),
+      ...toBeTried(map, goes),
       ...(goAlong.length ? [itGoesAlong(goAlong)] : []),
       ...whoLooksInside(boxes, goes.inside, leaves),
       READ_IT,

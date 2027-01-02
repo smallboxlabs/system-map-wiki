@@ -102,8 +102,10 @@ export class TakenAway extends Error {}
 export class Silent extends Error {}
 
 const A_SERVER = /^[\w.-]{1,255}(?::\d{1,5})?$/;
-/** Where somebody has to sign in first, when the hub says that with its no. */
-const loginIn = ({ status, headers }: Response): string | null => (status === 401 && A_SERVER.test(headers.get("hub-sign-in") ?? "") ? headers.get("hub-sign-in") : null);
+/** The server at which a map asks people to sign in. Whoever gets in hears it, too. */
+const loginIn = (headers: Headers): string | null => (A_SERVER.test(headers.get("hub-sign-in") ?? "") ? headers.get("hub-sign-in") : null);
+/** And when it is the hub's no, whoever has come has to do that first. */
+const signInFirst = ({ status, headers }: Response): string | null => (status === 401 ? loginIn(headers) : null);
 
 /** The map asks for the login of a company, and whoever comes hasn't signed in there, or it was more than twelve hours ago. "signIn" is the server where somebody does that. Only a browser can. */
 export class AsksForLogin extends Error {
@@ -116,7 +118,7 @@ export class AsksForLogin extends Error {
 
 /** Why the hub says no: in its own words, on one line, and behind its name. Something else can answer in its place, such as a page that wants somebody to sign in to a network. */
 async function whyNot(answer: Response, { hub, address }: Place): Promise<Error> {
-  const signIn = loginIn(answer);
+  const signIn = signInFirst(answer);
   if (signIn) return new AsksForLogin(signIn, address);
   const { cannot: why } = await jsonIn(answer, 10_000);
   const { status } = answer;
@@ -155,11 +157,13 @@ export type Door = {
   may: number;
   /** The way by which they come in, and their box. Null: there is no list yet, and everybody gets the map who knows its address. */
   way: { name: string; box: Uint8Array<ArrayBuffer> } | null;
+  /** The server at which everybody but its owner has to sign in, too. Null: the map asks for no login, or an older hub doesn't say it. */
+  login: string | null;
 };
 
 function doorOf(headers: Headers): Door {
   const [name, box] = [headers.get("hub-way"), headers.get("hub-box")];
-  return { number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, may: numberIn(headers, "hub-may") ?? 1, way: isName(name) && box ? { name, box: fromBase64(box) } : null };
+  return { number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, may: numberIn(headers, "hub-may") ?? 1, way: isName(name) && box ? { name, box: fromBase64(box) } : null, login: loginIn(headers) };
 }
 
 export type There = { locked: Uint8Array<ArrayBuffer>; version: string; door: Door };
@@ -177,7 +181,7 @@ export async function whatStandsAt(place: Place, proof?: string): Promise<There 
 /** How many questions are open at a map, and how much has come since whoever has sent it has looked. */
 export type Asked = { questions: number; fresh: number };
 /** What stands there, without getting it. "version" is empty when the hub doesn't say which one it is, "changes" goes up with every change of the map or of its list, and "may" is what they may do there. "isDue": the map needs a new key. "waits" is the guard of another spare key at their place, and the first day on which it counts. "signIn": the map asks for a login, and they haven't signed in there. Then the hub says nothing of it but "waits". */
-export type Seen = { signIn: string | null; version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null; waits: { guard: string; counts: number } | null };
+export type Seen = { signIn: string | null; login: string | null; version: string; number: number | null; lock: number; changes: number | null; may: number | null; isDue: boolean; asked: Asked | null; waits: { guard: string; counts: number } | null };
 const waitsIn = (headers: Headers): Seen["waits"] => {
   const [, counts, guard] = /^(\d{1,9}) ([0-9a-f]{64})$/.exec(headers.get("hub-waits") ?? "") ?? [];
   return guard ? { guard, counts: Number(counts) } : null;
@@ -187,8 +191,8 @@ const waitsIn = (headers: Headers): Seen["waits"] => {
 export async function lookAt(place: Place, proof: string): Promise<Seen | { version: null; isTaken: boolean }> {
   const answer = await ask("HEAD", place, { proof });
   const { headers } = answer;
-  const [questions, fresh, signIn] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new"), loginIn(answer)];
-  if (answer.ok || signIn) return { signIn, version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 }, waits: waitsIn(headers) };
+  const [questions, fresh, signIn] = [numberIn(headers, "hub-questions"), numberIn(headers, "hub-new"), signInFirst(answer)];
+  if (answer.ok || signIn) return { signIn, login: loginIn(headers), version: versionIn(headers), number: numberIn(headers, "hub-number"), lock: numberIn(headers, "hub-lock") ?? 0, changes: numberIn(headers, "hub-changes"), may: numberIn(headers, "hub-may"), isDue: headers.get("hub-due") === "1", asked: questions === null ? null : { questions, fresh: fresh ?? 0 }, waits: waitsIn(headers) };
   if (answer.status === 404 || answer.status === 410) return { version: null, isTaken: answer.status === 410 };
   throw await whyNot(await ask("GET", place, { proof }), place); // such an answer has no words in it, so the hub says it once more
 }

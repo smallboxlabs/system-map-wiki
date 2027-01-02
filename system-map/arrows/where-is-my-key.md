@@ -15,6 +15,6 @@ aside: yes
   - Why it goes: whoever steals the computer would have both.
 - What lets a connected browser in stands on their list in the hub, and not in this file. So every computer of theirs knows which ones there are, and can end each.
 - When a computer was locked out, and that couldn't be done at every map, the file says where it is still to do. So the next command goes on with it, and nobody types the spare key once more.
-- The project knows which address it has in the hub, and which version this folder has sent or brought here last. That stands beside the questions, where git passes it over, so a colleague who sends the same project gets a link of their own.
+- The project knows which address it has in the hub, and which version this folder has sent or brought here last. When the line breaks while one is on its way, it can tell later whether that one has arrived. That stands beside the questions, where git passes it over, so a colleague who sends the same project gets a link of their own.
 - A link to ask that somebody else has sent is kept in the home folder, too, and the project only knows which map it belongs to. So they paste it once, and can ask from that folder ever after. Beside these links stands the key from which the tickets for their questions are made. It has nothing to do with their own one.
 - What this computer has seen last at each map of theirs stands in the home folder as well, locked as it was in the hub. So when the hub shows something older one day, they can tell.

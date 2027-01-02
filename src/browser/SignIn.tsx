@@ -35,9 +35,9 @@ export const SignInFirst = ({ signIn, trouble }: { signIn: SignIn; trouble: stri
 );
 
 /** The map is open here, and the computer that has opened it can't get in yet. "onLeaves" hears that they go there now, and come back. */
-export function OnTheirComputer({ computer: { of, left, yes, no }, onLeaves }: { computer: TheirComputer; onLeaves: (isLeaving: boolean) => void }) {
+export function OnTheirComputer({ computer: { of, until, yes, no }, onLeaves }: { computer: TheirComputer; onLeaves: (isLeaving: boolean) => void }) {
   useEffect(() => {
-    const nobodyWaits = window.setTimeout(no, left);
+    const nobodyWaits = window.setTimeout(no, until - Date.now());
     return () => clearTimeout(nobodyWaits);
   }, []);
   return (

@@ -3,12 +3,13 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { SHORT } from "../links/index.ts";
+import { inARow, nameIn } from "../core/index.ts";
+import { linkInside, SHORT } from "../links/index.ts";
 import { hrefOf } from "./address.ts";
 import { Line, Says } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
-import { useHere } from "./here.ts";
-import { ADDRESS, hasSignedIn, IS_SENT, TO_GIVE } from "./sent.ts";
+import { type Here, useHere } from "./here.ts";
+import { ADDRESS, IS_SENT, TO_GIVE } from "./sent.ts";
 import { openToShare } from "./server.ts";
 
 /** What is open on the map now: its address, and what it is called. Nothing, when somebody sees the first page. */
@@ -98,10 +99,18 @@ function InAWindow({ onClosed, children }: { onClosed: () => void; children: (cl
   );
 }
 
+/** In some boxes lies a link to another map, and whoever can open this one looks inside there, too. And when this one asks for the login of a company, it asks everybody. */
+function whatElse({ map, inside, login }: Here): string {
+  const open = map.parts.filter(({ page, itsMap }) => itsMap && linkInside(inside, { box: page, at: itsMap.at }, window.location.origin));
+  const theyLook = open.length > 0 && ` They can also look inside ${inARow(open.map(({ title }) => `"${nameIn(title)}"`))}, because a link lies there.`;
+  return [theyLook, login && ` Before the map opens, they have to sign in at ${login}.`].filter(Boolean).join("");
+}
+
 const MARKED = "This browser doesn't let a page copy anything. The link is marked, so you can copy it yourself.";
 
 function TheLink({ isCopied, open, close }: { isCopied: boolean; open: Open; close: () => void }) {
-  const { link, toTry } = useHere();
+  const here = useHere();
+  const { link, toTry } = here;
   const [shown, setShown] = useState(TO_GIVE);
   const [says, setSays] = useState("");
   const its = useRef<HTMLElement>(null);
@@ -122,7 +131,7 @@ function TheLink({ isCopied, open, close }: { isCopied: boolean; open: Open; clo
       <p>
         {!isCopied && `${MARKED} `}
         Whoever has it can read the whole map{canAsk ? ", and ask and answer there, also when somebody passes it on." : toTry ? ", and try to ask and answer there. That stays on their own page." : ", also when somebody passes it on."}
-        {hasSignedIn() && " They have to sign in first, as you did."}
+        {whatElse(here)}
       </p>
       <code ref={its} className="link">
         {shown}

@@ -14,11 +14,12 @@ import { useThisPage } from "./this-page.ts";
  * team's login gives whoever sits here. It is empty when names are typed. "sent" is the day on which somebody has sent this map, "number" says which
  * version of it that was, "toTry" whether they have sent it to try, and not only to look at, and "drawings" are its pictures, and "inside" are the links in its boxes. With a project's own map, the
  * day is empty and nobody has counted, and there are no pictures: each is drawn when somebody looks at it. "texts" are the files of such a map, and of a
- * project's own the server has them. "link" is there only when somebody has opened a link to ask, and "file" when the map came in a file.
+ * project's own the server has them. "link" is there only when somebody has opened a link to ask, and "file" when the map came in a file. "login" is the
+ * server at which everybody has to sign in who gets a link to this map, and empty when there is none.
  */
-export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; /** A window opens on this computer, in which somebody can send the map. */ canShare: boolean; sent: string; number: number | null; toTry: boolean; drawings: Drawings | null; texts: Texts | null; inside: Inside; link: ItsLink | null; file: ItsFile | null };
+export type Everything = { map: SystemMap; wrong: Remark[]; questions: Question[]; shared: boolean; you: string; /** A window opens on this computer, in which somebody can send the map. */ canShare: boolean; sent: string; number: number | null; toTry: boolean; drawings: Drawings | null; texts: Texts | null; inside: Inside; login: string; link: ItsLink | null; file: ItsFile | null };
 /** What the server says. When somebody has opened a link or a file with it, on their own computer, it has only the texts, and the page reads them. */
-type Said = Omit<Everything, "sent" | "number" | "toTry" | "drawings" | "texts" | "inside" | "link" | "file"> | { theirs: Opens };
+type Said = Omit<Everything, "sent" | "number" | "toTry" | "drawings" | "texts" | "inside" | "login" | "link" | "file"> | { theirs: Opens };
 /** What was said last, and why there is nothing newer. */
 export type Now = {
   all: Everything | null; trouble: string;
@@ -71,7 +72,7 @@ function follow(tell: (news: Partial<Now>) => void) {
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "", number: null, toTry: false, drawings: null, texts: null, inside: {}, link: null, file: null }, trouble: "" });
+      tell({ all: { ...said, sent: "", number: null, toTry: false, drawings: null, texts: null, inside: {}, login: "", link: null, file: null }, trouble: "" });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });
@@ -117,12 +118,14 @@ async function send(method: "POST" | "DELETE", address: string, said?: object): 
   }
 }
 
-/** The whole map in one file, as the server makes it, or why there is none. */
-export async function fileFromTheServer(): Promise<{ name: string; text: string } | { cannot: string }> {
+/** A whole map in one file, and what the file is called. Or why there is none: something on the map is wrong, or the wiki doesn't answer right now. */
+export type OneFile = { name: string; text: string } | { cannot: string; isSilent?: true };
+/** The one that the server makes. */
+export async function fileFromTheServer(): Promise<OneFile> {
   try {
     return await saidBy<{ name: string; text: string }>(await fetch("/api/file", { cache: "no-store" }), "text");
   } catch {
-    return { cannot: "System Map Wiki doesn't answer, so nothing is saved. Try it again when it runs." };
+    return { cannot: "System Map Wiki doesn't answer, so nothing is saved. Try it again when it runs.", isSilent: true };
   }
 }
 

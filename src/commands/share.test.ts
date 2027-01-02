@@ -6,7 +6,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aLogin, CLIENT, isOnline } from "../../tests/a-company-login.ts";
 import { answersFor, aHub, type Hub } from "../../tests/a-hub.ts";
-import { aProject, type By, empty, linkIn, type, works } from "../../tests/a-terminal.ts";
+import { copyFolder } from "../../tests/a-copy.ts";
+import { aProject, type By, empty, linkIn, opensThere, type, works } from "../../tests/a-terminal.ts";
 import { office, WITH_ITS_OWN as BOX } from "../../tests/inside.ts";
 import { bringMap, openProject } from "../files/index.ts";
 import { comesBackTo, newKey, openLink, readLink, type Sent, textOfKey } from "../links/index.ts";
@@ -41,16 +42,6 @@ const isNewer = (folder: string, more = "once") => change(folder, "parts/desk.md
 type No = { cannot: string };
 const NOT_THERE: No = { cannot: "This map doesn't stand there now, so there is no link to it. Press Share once more to see why." };
 type Does = <Its = Sharing>(deed: string, said?: object) => Promise<Its>;
-/** What a browser does with the address of such a window: it goes there, does what somebody does in it, and stays until they "leave". */
-async function opensThere(address: string): Promise<{ to: string; does: Does; leave: () => void }> {
-  const to = (await fetch(address, { redirect: "manual" })).headers.get("location")!;
-  const headers = { Authorization: `Bearer ${new URL(to).hash.slice(1)}`, "Content-Type": "application/json" };
-  const stays = new AbortController();
-  const here = await fetch(new URL("/you/here", to), { headers, signal: stays.signal });
-  await here.body!.getReader().read();
-  const does = async (deed: string, its: object = {}) => (await fetch(new URL(`/you/${deed}`, to), { method: "POST", headers, body: JSON.stringify(its) })).json() as unknown;
-  return { to, does: does as Does, leave: () => stays.abort() };
-}
 /** The wiki of this folder is open, and somebody presses Share. What comes back does what its page does in the window. "said" is what stood in the terminal. */
 function theWikiOf(folder: string, { home } = anna) {
   const said: string[] = [];
@@ -237,6 +228,27 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     const its = await does("look");
     expect(its).toMatchObject({ map: "Payments", goes: { does: `Send it in the place of "${NAME}"` } });
     expect(its.goes!.replaces.join("\n")).toContain("When it is another map, it needs a link of its own");
+    const { links } = await does("send", { mark: its.goes!.mark, talk: its.talk });
+    expect((await opens(links!.read)).map["map.json"]).toContain("Payments");
+  });
+
+  test("a folder that somebody has copied to begin another map gives no link to the first one, and makes none", async () => {
+    hasAKey();
+    const folder = aProject();
+    const { links } = await sends(await presses(folder));
+    const copied = empty("payments");
+    copyFolder(folder, copied);
+    change(copied, "map.json", (text) => text.replace(NAME, "Payments"));
+    const does = await presses(copied);
+    const before = writes();
+    for (const isWrong of [false, true]) {
+      if (isWrong) change(copied, "parts/desk.md", (text) => text.replace("responsible", "nobody knows this"));
+      const its = await does("look");
+      expect([its.map, its.why !== "", its.links]).toEqual(["Payments", isWrong, null]);
+      expect(JSON.stringify(its)).not.toContain(links!.read!.split("#")[1]);
+      for (const mayAsk of [true, false]) expect(await does<No>("link", { mayAsk })).toEqual(NOT_THERE);
+    }
+    expect(writes()).toEqual(before);
   });
 
   test("when somebody has sent a newer version since this folder has it, nothing goes, and the links still stand there", async () => {
@@ -255,6 +267,43 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     expect(its.why).toContain("Version 2 stands there by now, and this folder has version 1. So nothing was sent");
     expect((await does("send", { mark: "", talk: "questions" })).done).toBeUndefined();
     expect((await opens(links!.read)).number).toBe(2);
+  });
+
+  test("when somebody else has given the map another name, whoever has that version here still sees its links", async () => {
+    hasAKey();
+    const folder = aProject();
+    const toRead = linkIn(await works(folder, ["link", "--yes"], anna));
+    const short = new URL(toRead).pathname.slice(1, 8);
+    const marta: By = { home: empty("Marta's home") };
+    await works(empty("nowhere"), ["open", "--yes"], { ...marta, pastes: linkIn(await works(folder, ["people", short, "--invite", "Marta", "--may", "ask, change"], anna)) });
+    await works(folder, ["people", short], anna);
+    change(folder, "map.json", (text) => text.replace(NAME, "Meeting rooms"));
+    await works(folder, ["link", "--instead-of", short, "--yes"], anna);
+    const theirs = empty("Marta's folder");
+    await works(theirs, ["fetch", short], marta);
+    const does = await presses(theirs, marta);
+    expect(await does("look")).toMatchObject({ map: "Meeting rooms", stands: expect.stringContaining("version 2"), links: { read: null } });
+    isNewer(theirs);
+    const { goes, links } = await does("look");
+    expect([goes!.does, goes!.replaces.length, links]).toEqual(["Send the new version", 1, expect.objectContaining({ canMake: false })]);
+  });
+
+  test("when the line breaks after the new version has gone, this folder still has all of it, and the next one goes", async () => {
+    hasAKey();
+    const folder = aProject();
+    const does = await presses(folder);
+    await sends(does);
+    isNewer(folder);
+    const { goes, talk } = await does("look");
+    const heal = hub.break("after", Infinity, (method, to) => method === "PUT" && to.startsWith("/api/maps/"));
+    const no = await does<No>("send", { mark: goes!.mark, talk });
+    heal();
+    expect(no.cannot).toContain("The hub doesn't answer.");
+    isNewer(folder, "twice");
+    const next = await does("look");
+    expect(next).toMatchObject({ why: "", goes: { does: "Send the new version" } });
+    expect(next.goes!.replaces[0]).toMatch(/^This takes the place of what stands there now: .+, version 2, sent on /);
+    expect((await sends(does)).done![0]).toBe("Version 3 stands there now, for everybody who has a link to it.");
   });
 
   test("a map with a mistake isn't sent, and when the hub doesn't answer, that stands there in a sentence", async () => {
@@ -295,17 +344,22 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     const folder = empty("Marta's folder");
     await works(folder, ["fetch", short], marta);
     const does = await presses(folder, marta);
-    expect((await does("look")).links).toMatchObject({ canMake: false });
+    expect((await does("look")).links).toMatchObject({ canMake: false, seesAll: false });
     isNewer(folder, "from Marta");
     expect((await sends(does)).done![0]).toBe("Version 2 stands there now, for everybody who has a link to it.");
     expect((await opens(links!.read)).map["parts/desk.md"]).toContain("from Marta");
 
     await people("--change", "Marta", "--may", "ask, change, links", "--yes");
-    expect((await does("look")).links).toMatchObject({ canMake: true });
+    expect((await does("look")).links).toMatchObject({ canMake: true, seesAll: false });
     await people("--change", "Marta", "--may", "ask", "--yes");
     isNewer(folder, "once more");
     const its = await does("look");
     expect([its.goes, its.why]).toEqual([null, expect.stringContaining("Nothing was sent, and what you have changed stays in your folder.")]);
+
+    // and when they aren't on the list any more, nothing there takes the place of anything
+    await people("--end", "Marta", "--yes");
+    expect(await does("look")).toMatchObject({ goes: null, links: null, why: expect.stringContaining("You don't get in there any more. Somebody has taken you off its list, or the map was taken back.") });
+    expect((await type(folder, ["link"], marta)).says).toBe("");
   });
 
   test("when people also have to sign in at their company, it says so", async () => {
@@ -318,7 +372,7 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
       const does = await presses(aProject());
       const { links } = await sends(does);
       await works(empty("nowhere"), ["people", new URL(links!.read!).pathname.slice(1, 8), "--company-login", company.issuer, "--client", CLIENT, "--yes"], anna);
-      expect([links!.signIn, (await does("look")).links!.signIn]).toEqual([false, true]);
+      expect([links!.signIn, (await does("look")).links!.signIn]).toEqual(["", new URL(company.issuer).host]);
     } finally {
       end();
     }
@@ -332,6 +386,7 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     isNewer(folder);
     const { goes, talk } = await does("look");
     expect(goes!.says.join("\n")).toContain("Whoever opens it can try to ask and answer there.");
+    expect(goes!.says).toContain("The instructions for whoever keeps the map go along, too.");
     expect(await opens((await does("send", { mark: goes!.mark, talk })).links!.read)).toMatchObject({ number: 2, toTry: true });
   });
 
@@ -341,8 +396,13 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     const folder = empty("the office");
     bringMap(folder, { "system-map": office(rooms.split("#")[0]!), ".system-map-wiki": {} });
     const does = await presses(folder);
-    expect((await sends(does)).done!.join("\n")).toContain("npx system-map-wiki inside");
+    const first = await sends(does);
+    expect([first.done!.join("\n"), first.links!.inside]).toEqual([expect.stringContaining("npx system-map-wiki inside"), ""]);
     await works(folder, ["inside", BOX, "--to-read", "--yes"], anna);
+    const inside = 'They can also look inside "The rooms", because a link lies there.';
+    expect(await does("look")).toMatchObject({ goes: null, links: { inside } }); // whoever gives a link to somebody reads it each time
+    change(folder, "parts/reception.md", (text) => `${text}\nIt opens at eight.\n`);
+    expect((await sends(does)).links!.inside).toBe(inside);
     change(folder, `${BOX}.md`, (text) => text.replace(/^map: .*\n/m, ""));
     const { done, goes } = await sends(does);
     expect([goes, done!.join("\n")]).toEqual([null, expect.stringContaining('The link that lay in "The rooms"')]);
@@ -406,6 +466,24 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     isNewer(folder, "here");
     const its = await does("look");
     expect([its.goes, its.why]).toEqual([null, expect.stringContaining("Somebody has sent it again since this folder has it")]);
+  });
+
+  test("a line that it gives them to type sends the same as they have chosen in the window", async () => {
+    hasAKey();
+    for (const toTry of [false, true]) {
+      const folder = aProject();
+      await works(folder, ["link", ...(toTry ? ["--to-try"] : []), "--yes"], anna);
+      const theirs = empty("another folder");
+      const short = readFileSync(linkFile(folder), "utf8").slice(0, 7);
+      await works(theirs, ["fetch", short], anna);
+      await works(theirs, ["link", ...(toTry ? ["--to-try"] : []), "--yes"], anna);
+      isNewer(folder);
+      const does = await presses(folder);
+      for (const [talk, more] of [["questions", ""], ["all", " --with-answers"], ["none", " --without-questions"]])
+        expect((await does("look", { talk })).why).toContain(`: npx system-map-wiki link${more}${toTry ? " --to-try" : ""} --after 2`);
+    }
+    const { goes } = await (await presses(aProject()))("look", { talk: "none" });
+    expect(goes!.says.join("\n")).toContain("npx system-map-wiki link --without-questions --instead-of ");
   });
 
   test("there is one window at a time, and without a browser it says what to type", async () => {

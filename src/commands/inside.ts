@@ -8,6 +8,7 @@ import { type Around, isAgreed, short } from "./around.ts";
 import { type Box, boxesOf, boxesThere, FOR_A_BOX, itLeaves, openBoxes } from "./boxes.ts";
 import { LONGEST_NAME } from "./its-links.ts";
 import { hostOf, nameIt, oneThatOpens, sentOn, type Them, whatIsWrong, whoSends } from "./links.ts";
+import { sendFromHere } from "./sending.ts";
 
 const HOW = "npx system-map-wiki inside";
 const NOT_THERE = "This map doesn't stand in the hub, so nobody opens it with a link. To send it: npx system-map-wiki link";
@@ -191,8 +192,9 @@ async function sendsWith(files: Files, { today }: Around, { me, one, sent, numbe
   const { inside: _, ...its } = sent;
   const others = openBoxes(sent, hub).filter((open) => open.box.page !== box.page).map((open): [string, string] => [open.box.page, linkTo(open.link)]);
   const inside = Object.fromEntries(link ? [...others, [box.page, link]] : others);
-  const went = await me.send(one.address, nameIt(sent), { ...its, day: today(), ...(Object.keys(inside).length && { inside }) }, { instead: number });
-  if ((await files.version()) === `${number}`) await files.keepAddress(one.address, `${went.number}`);
+  const goes: Sent = { ...its, day: today(), ...(Object.keys(inside).length && { inside }) };
+  const sends = () => me.send(one.address, nameIt(sent), goes, { instead: number });
+  const went = (await files.version()) === `${number}` ? await sendFromHere(files, one.address, `${number}`, goes, sends) : await sends();
   return went.number!; // a hub that has said a number has one for the next version
 }
 

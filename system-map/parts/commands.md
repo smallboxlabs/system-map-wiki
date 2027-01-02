@@ -27,12 +27,15 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: somebody else's computer, or one in the cloud, can be gone afterwards, and the key with it. Then you can't change that map any more, or take it back.
 - An older folder never takes the place of a newer version. When somebody has sent the map again since, nothing goes, and you read how to bring that version here. When everything of it stands in this folder, too, `link --after 15` says so. Is there a version 16 by then, nothing goes again.
   - Why: otherwise the last one wins, and nobody notices what is gone.
+  - When the line breaks while a version goes, this folder still knows its own one the next time, and nothing holds it back.
 - The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
   - Why: a talk has names in it, and things that somebody said only to their team.
 - `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.
   - Why: whoever tries a map wants to see how one is made and kept, too.
 - When somebody presses Share in the wiki on their own computer, a window for them alone does what `link` does, and shows the two usual links. What they read there are the same sentences. Their click is the yes, and it counts for what they have seen: when something is different by then, nothing goes, and they see it anew.
   - Why: whoever reads a map in a browser may never have typed a command.
+  - When the map here has another name than the one that was sent from this folder, the window shows no link, and makes none, until they have sent this one.
+  - Why: whoever copies a folder to begin another map has the address of the first one there, too. They would give somebody the wrong map.
 - `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
   - When somebody has sent a newer version since you have sent yours, it says so, and how that one comes to you when this project has an older one.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.

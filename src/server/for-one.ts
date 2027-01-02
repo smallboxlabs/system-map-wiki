@@ -54,10 +54,11 @@ export type Sharing = {
   /** Why nothing can go now. Empty, when something can, or when there is nothing to send. */
   why: string;
   /**
-   * The links to what stands there, when something does: the usual one to read, and the one with which people can also ask. Null, when there is none yet, or when somebody has ended it.
-   * "others" says how many more there are. "signIn": whoever opens one of them has to sign in at the login of a company, too.
+   * The links to what stands there, when something does, and when it is the map of this folder: the usual one to read, and the one with which people can also ask. Null, when there is none yet,
+   * or when somebody has ended it. "others" says how many more there are, and "seesAll" whether they see those that somebody else has made. "signIn" is the server at which whoever
+   * opens one of them has to sign in, too, and empty when there is none. "inside" says in which boxes they can also look inside.
    */
-  links: { read: string | null; ask: string | null; others: number; canMake: boolean; canAsk: boolean; signIn: boolean } | null;
+  links: { read: string | null; ask: string | null; others: number; seesAll: boolean; canMake: boolean; canAsk: boolean; signIn: string; inside: string } | null;
   /** What has come up on the lists of their maps in the meantime. It is said once. */
   news: string[];
   /** After their click: what has happened by it. */

@@ -40,5 +40,5 @@ export async function openHere(sent: Sent, around: Around, { hub, withOwn, file 
 const onlyToLookAt = ({ map, questions }: Sent): Files => ({
   folder: "", addressStands: "", look: () => "", read: async () => ({ map, questions }),
   keep: () => Promise.reject(new Error("This map was sent to look at, and nothing here can be changed.")),
-  address: async () => null, version: async () => null, keepAddress: async () => {}, askAt: async () => null, keepAskAt: async () => {},
+  address: async () => null, version: async () => null, onItsWay: async () => null, keepAddress: async () => {}, askAt: async () => null, keepAskAt: async () => {},
 });

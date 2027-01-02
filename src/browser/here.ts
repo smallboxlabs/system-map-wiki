@@ -32,6 +32,8 @@ export type Here = {
   onTaken: () => void;
   /** The links that lie in its boxes, when it was opened with one. */
   inside: Inside;
+  /** The server at which everybody has to sign in who gets a link to this map. Empty, when there is none. */
+  login: string;
   /** The box whose door somebody has just clicked, when a map of its own is behind it. Its page goes there at once, and says so, because that happens only once. */
   enters: string;
   onEntered: () => void;

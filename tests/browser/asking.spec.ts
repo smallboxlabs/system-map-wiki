@@ -168,6 +168,37 @@ test.describe("with a link to ask", () => {
     await expect(page.getByRole("button", { name: /^Questions/ })).toHaveText(`Questions ${Object.keys(rooms).length + 1}`);
   });
 
+  test("whoever gives on the link to what is open never gives one to a question that is gone by now [system-map: parts/browser]", async ({ page, context, sendToAsk }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { toAsk, toOpen } = await sendToAsk();
+    const sender = whoever(toOpen);
+    const asked = await sender.asks(BOOK, "Marta", DAY);
+    const its = page.getByRole("dialog");
+    await page.goto(`${toAsk}/questions/${asked.id}`);
+    await expect(theQuestion(page, DAY)).toBeVisible();
+    await press(page, "Share");
+    await expect(its.getByRole("button")).toHaveText([`Copy the link to "${DAY}"`, "Close"]);
+    await press(page, "Close");
+    await sender.deletes(asked);
+    await comesBack(page);
+    await expect(page.getByRole("article")).toContainText(`"${DAY}" isn't there any more.`);
+    await press(page, "Share");
+    await press(page, 'Copy the link to "Can they have this room?"');
+    await expect(its.locator(".link")).toHaveText(`${toAsk}/${BOOK}`);
+    await press(page, "Close");
+
+    await page.goto("about:blank");
+    await page.goto(`${toAsk}/questions/who-knows-this-12ab`); // and nobody here knows what it was about
+    await expect(page.getByRole("heading", { level: 2, name: "This question isn't there any more" })).toBeVisible();
+    await press(page, "Share");
+    await expect(its.getByRole("button")).toHaveText(["Close"]);
+    await press(page, "Close");
+    await page.goto(`${toAsk}/parts/nobody`); // nor to a page that isn't on the map
+    await expect(page).toHaveURL(/nobody$/);
+    await press(page, "Share");
+    await expect(its.getByRole("button")).toHaveText(["Close"]);
+  });
+
   test("the browser remembers their name and what they have asked. When the map has the answer, an open page gets the new map, and whoever comes later reads that their question is gone [system-map: events/somebody-asks-at-a-link, parts/browser]", async ({ page, context, mine, watched, sendToAsk }) => {
     const { address, toRead, toAsk, toOpen } = await sendToAsk();
     await page.goto(`${toAsk}/${BOOK}`);

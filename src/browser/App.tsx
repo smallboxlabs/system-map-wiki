@@ -70,7 +70,7 @@ export const Instead = ({ children }: { children: ReactNode }) => (
 
 type It = { all: Everything; trouble: string; signIn: SignIn | null; computer: TheirComputer | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, number, toTry, drawings, texts, inside, link, file }, trouble, signIn, computer, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, number, toTry, drawings, texts, inside, login, link, file }, trouble, signIn, computer, askNow, ways }: It) {
   const itsPlace = ADDRESS || (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -100,11 +100,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const onLooks = useCallback((its: Looks) => (setLooks(its), keepLooks(itsPlace, its)), [itsPlace]);
   const here = useMemo<Here>(
     () => ({
-      map, questions, shared, you, canShare, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
+      map, questions, shared, you, canShare, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, login, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
       isNew: (q) => q.answers.length > (first.get(q.id) ?? -1),
       isMine: (q) => mine.some(({ id, at, words }) => id === q.id && at === q.at && words === q.words),
     }),
-    [map, questions, shared, you, canShare, sent, number, toTry, link, file, inside, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
+    [map, questions, shared, you, canShare, sent, number, toTry, link, file, inside, login, enters, ways, drawings, texts, isWhole, open, question, part, lit, looks, first, mine],
   );
   const seen = useMemo(() => (part === null ? null : level(map, part)), [map, part]);
 
@@ -302,10 +302,22 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const [wanted, wantedHere] = [known.questions.find((q) => q.id === question), questions.find((q) => q.id === question)];
   const isUnknown = link !== null && link.is !== "open"; // then nobody knows whether it is gone
   const isGone = question !== "" && !wantedHere && !isUnknown && !stay.some((q) => q.id === question);
+  const toIt = isUnknown ? wanted : wantedHere; // whoever gets a link to a question that is gone finds nothing there
+  const toGive = toIt ? { at: itself, name: inShort(toIt.words) } : { at: addressOf(known, page ? open : "", part), name: (page ?? partNamed(map, part))?.title ?? map.name };
+  /** This comes before everything else, whatever the page shows. */
+  const toKnow = (
+    <>
+      <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
+      {signIn && <SignInAgain signIn={signIn} onLeaves={leavesForTheLogin} />}
+      {computer && <OnTheirComputer computer={computer} onLeaves={leavesForTheLogin} />}
+    </>
+  );
   if (isAsText)
     return (
       <HereContext value={here}>
-        <AsText trouble={trouble} under={under} back={leaveTheText} />
+        <AsText under={under} back={leaveTheText}>
+          {toKnow}
+        </AsText>
       </HereContext>
     );
   return (
@@ -347,12 +359,10 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
                 <span>Copy</span> <b>AI</b>
               </button>
             )}
-            <Share open={itself === "/" ? null : { at: itself, name: wanted ? inShort(wanted.words) : (page ?? partNamed(map, part))?.title ?? map.name }} />
+            <Share open={toGive.at === "/" ? null : toGive} />
           </div>
         </header>
-        <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
-        {signIn && <SignInAgain signIn={signIn} onLeaves={leavesForTheLogin} />}
-        {computer && <OnTheirComputer computer={computer} onLeaves={leavesForTheLogin} />}
+        {toKnow}
         {!isWhole && (
           <section aria-label="What can't be read on this map">
             <Mistakes of={wrong} />
