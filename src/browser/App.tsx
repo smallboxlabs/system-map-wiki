@@ -11,6 +11,7 @@ import { type ItsLink, type SignIn, type TheirComputer, whyShut } from "./at-thi
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
 import { hasGoneAlong, waitsToGoAlong } from "./from-a-file.ts";
+import { Edge, itsWidth, withSide } from "./Edge.tsx";
 import { type Here, HereContext, useHere } from "./here.ts";
 import { HOW_IT_LOOKS, HowItLooks, useCanChoose } from "./HowItLooks.tsx";
 import { List } from "./List.tsx";
@@ -18,7 +19,7 @@ import { IS_OPEN, type Looks } from "./looks.ts";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
-import { askedHere, keepAsked, keepLooks, keepName, keepTyped, looksHere, nameHere, takeTyped } from "./remembered.ts";
+import { askedHere, keepAsked, keepLooks, keepName, keepTyped, keepWidth, looksHere, nameHere, takeTyped } from "./remembered.ts";
 import { ADDRESS } from "./sent.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
 import { type Since, useSince } from "./since.ts";
@@ -142,6 +143,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const news = useMemo(() => newsSince(before, questions).slice(-3).reverse(), [before, questions]);
   const [goTo, setGoTo] = useState({ place: "", see: ".page" }); // where the keyboard goes now, and what has to be in sight. Without a place it stays where it is
 
+  const [width, setWidth] = useState(itsWidth); // of the page beside the map
   const [isCopying, setIsCopying] = useState(false);
 
   const title = onlyText ? onlyText.title : beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
@@ -340,7 +342,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     );
   return (
     <HereContext value={here}>
-      <div className={isFolded ? "wiki folded" : "wiki"} onClick={follow}>
+      <div className={isFolded ? "wiki folded" : "wiki"} style={withSide(width)} onClick={follow}>
         <header>
           <Back />
           {/* Chrome doesn't move a name into sight when a sliver of it can be seen */}
@@ -393,6 +395,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
             {view === "map" && <div className={looks.whole && !isPhone ? "picture whole" : "picture"}>{seen ? <Picture level={seen} /> : <p>There is no part on this map yet, so there is no picture.</p>}</div>}
           </div>
           <div className="page" key={beside || open} onMouseOver={light} onMouseLeave={() => setLit([])} onFocus={light} onBlur={() => setLit([])}>
+            {!isNarrow && <Edge width={width} onWidth={(now) => (setWidth(now), keepWidth(now))} />}
             {isNarrow && (
               <button type="button" className="fold" aria-expanded={!isFolded} aria-label={`Under the map: ${inOneLine}`} title={isFolded ? "Open again" : "Fold away"} onClick={() => foldAway(!isFolded)}>
                 <span>{inOneLine}</span>

@@ -62,6 +62,14 @@ const looks = (where: string) => `system-map-wiki: how somebody sees ${where}`;
 export const looksHere = (where: string): Looks => looksFrom(get(looks(where)) ?? get(looks(where), here));
 export const keepLooks = (where: string, its: Looks): void => [always, here].forEach((to) => keep(looks(where), its, to));
 
+/** How wide somebody has made the page beside the map. That is the same for every map. */
+const WIDTH = "system-map-wiki: how wide the page is";
+export const widthHere = (): number | null => {
+  const its = get(WIDTH) ?? get(WIDTH, here);
+  return typeof its === "number" && Number.isFinite(its) ? its : null;
+};
+export const keepWidth = (width: number | null): void => [always, here].forEach((to) => keep(WIDTH, width, to));
+
 /* ---------- how a map was when somebody saw it last ---------- */
 
 /** "day" is the last one on which nothing on the map was different to them, and "was" how each of its pages was when they saw it. "asked" are the questions that stood there, and how many answers each of them had. */

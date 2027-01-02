@@ -71,6 +71,7 @@ pre {
 
 .wiki {
   --side: clamp(330px, 30vw, 440px);
+  --for-the-map: 420px; /* as much stays, however wide somebody makes the page */
   display: flex;
   flex-direction: column;
   height: 100dvh; /* nothing here is longer than the window, so nothing jumps. What is longer scrolls in its own place */
@@ -85,6 +86,39 @@ pre {
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--line);
+}
+
+/* somebody can pull it, to give the page more room, or the map */
+.edge {
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 -6px;
+  width: 11px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.edge::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 4px;
+  border-left: 3px solid transparent;
+}
+
+.edge:is(:hover, :active)::before {
+  border-color: var(--line);
+}
+
+@media (pointer: coarse) {
+  .edge {
+    left: -15px;
+    width: 24px;
+  }
+
+  .edge::before {
+    left: 13px;
+  }
 }
 
 header {
