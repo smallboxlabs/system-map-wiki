@@ -268,7 +268,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     e.preventDefault();
     const next = whereIs(known, to, part);
     if (BESIDE.includes(next.page)) return openBeside(next.page);
-    if (next.page === AS_TEXT) return toTheText();
+    if (named(ONLY_TEXT, next.page)) return toTheText(next.page);
     const isAboutThePicture = link?.closest("header nav") || to.includes("inside=");
     if (!isAboutThePicture) fold("page", false);
     if (next.question) unfold(next.question, true);
@@ -283,10 +283,10 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     leave(`/${what}`, TITLE, ".page", what === "looks" ? "map" : view, beside ? under : itself);
   };
   const closeBeside = () => leave(under, beside === "looks" ? LOOKS : INFO, ".page");
-  /** All of it as text takes the place of everything here. What somebody has typed is still there when they come back. */
-  const toTheText = () => {
+  /** All of it as text takes the place of everything here, and so does how they see it. What somebody has typed is still there when they come back. */
+  const toTheText = (which: string) => {
     setIsCopying(false);
-    leave(`/${AS_TEXT}`, TITLE, ".as-text", view, itself);
+    leave(`/${which}`, TITLE, ".as-text", view, itself);
   };
   const leaveTheText = () => leave(under, TITLE, ".page");
   const leave = (to: string, place: string, see: string, next: View = view, from?: string) => {

@@ -2,7 +2,7 @@
 
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { aColourForEach, asAFile, type Colour, COLOURS, coloursOf, focusOn, hidesItsWords, hidesSomeNames, isDotted, isCrowded, isPlain, type Looks, looksFrom, looksIn, looksInWords, onThisMap, PLAIN, SEEN_AS, showsSigns, standsOut, whatIsChosen, whatIsDifferent, withLooks } from "../src/browser/looks.ts";
+import { aColourForEach, type Colour, COLOURS, coloursOf, focusOn, hidesItsWords, hidesSomeNames, isDotted, isCrowded, isPlain, type Looks, looksFrom, looksIn, looksInWords, onThisMap, PLAIN, SEEN_AS, showsSigns, standsOut, whatIsChosen, whatIsDifferent, withLooks } from "../src/browser/looks.ts";
 import { type Arrow, level, pageAt, partNamed, read, type Texts } from "../src/core/index.ts";
 import { but, canteen, newspaper, roomBooking, webShop } from "./maps.ts";
 
@@ -168,22 +168,6 @@ describe("at the end of an address [system-map: parts/browser]", () => {
     const rooms = read(roomBooking).map; // every name stands there already
     expect(onThisMap({ ...rooms, arrows: rooms.arrows.slice(0, 1) }, { ...all, whole: false })).toEqual(PLAIN); // and one arrow alone meets none
     expect([isPlain(PLAIN), isPlain(looks({ colours: {} })), isPlain(looks({ words: false })), isPlain(looks({ names: true })), isPlain(looks({ focus: "1" })), isPlain(looks({ whole: true })), isPlain(all)]).toEqual([true, true, false, false, false, false, false]);
-  });
-
-  test("as a small file, which names the map and has nothing of it in it but the names of its groups", () => {
-    const of = "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa";
-    expect(JSON.parse(asAFile(of, looks({ junctions: true, signs: "lines", words: false, names: true, colours: { work: "green", money: "blue" } })))).toEqual({
-      map: of,
-      appearance: { junctions: true, arrowStyle: "dotted-lines", arrowWords: false, boxNames: true, groupColours: { work: "green", money: "blue" }, focus: null, circle: null, wholePicture: false },
-    });
-    expect(JSON.parse(asAFile(of, PLAIN))).toEqual({ map: of, appearance: { junctions: false, arrowStyle: "explicit-signs", arrowWords: true, boxNames: false, groupColours: {}, focus: null, circle: null, wholePicture: false } });
-    expect(JSON.parse(asAFile(of, looks({ signs: "both" }))).appearance.arrowStyle).toBe("both");
-    const standsOutIn = (more: Partial<Looks>) => {
-      const { focus, circle } = (JSON.parse(asAFile(of, looks(more))) as { appearance: { focus: unknown; circle: unknown } }).appearance;
-      return [focus, circle];
-    };
-    expect([standsOutIn({ focus: "hands" }), standsOutIn({ focus: "1" }), standsOutIn({ circle: "are-paid" })]).toEqual([["hands", null], [null, null], [null, "are-paid"]]); // nothing is open there
-    expect(JSON.parse(asAFile(of, looks({ whole: true }))).appearance.wholePicture).toBe(true);
   });
 
   test("and in a few words, for whoever gives on a link that says it", () => {

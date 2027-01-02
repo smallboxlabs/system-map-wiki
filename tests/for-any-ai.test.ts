@@ -3,10 +3,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
+import { onThisMap, PLAIN } from "../src/browser/looks.ts";
+import { fromALooksFile } from "../src/browser/looks-file.ts";
 import { FACTS } from "../src/core/facts.ts";
-import { filledIn, fromOneFile, HOW_TO_MAKE_ONE, level, OPENS_AT, pictureOf, readSent, withAPicture } from "../src/core/index.ts";
+import { filledIn, fromOneFile, HOW_TO_MAKE_ONE, level, OPENS_AT, pictureOf, read, readSent, withAPicture } from "../src/core/index.ts";
 import { draw, onTheFrame, wrongIn } from "../src/drawing/index.ts";
-import { root } from "./maps.ts";
+import { canteen, root } from "./maps.ts";
 
 const page = readFileSync(path.join(root, "docs/for-any-ai.md"), "utf8").replace(/\r\n/g, "\n");
 const found = fromOneFile(page);
@@ -48,6 +50,15 @@ test("a map of what changes what opens as the page says it, and wants a reason a
   expect([readSent({ map: given, questions: {} })].map(({ wrong, look }) => [wrong, look])).toEqual([[[], []]]);
   const silent = { ...given, "arrows/shorten-it.md": page(["from: hands", "to: waiting", "sign: minus"], "# Shorten it") };
   expect(readSent({ map: silent, questions: {} }).look.map(({ file }) => file)).toEqual(["system-map/arrows/shorten-it.md"]);
+});
+
+test("the small file in it opens, and all that it names is on a map like that [system-map: arrows/make-a-map-of-this]", () => {
+  const [, small] = /^## The same map, seen in another way$[^]*?\n```json\n([^]*?)\n```\n/m.exec(page)!;
+  const { name, looks } = fromALooksFile(small!)!;
+  const map = read(canteen).map;
+  expect(name).toBe(map.name);
+  expect(looks).toEqual({ ...PLAIN, junctions: true, signs: "lines", colours: { guests: "blue", work: "yellow" }, focus: "queue" });
+  expect(onThisMap(map, looks)).toEqual(looks); // nothing is passed over
 });
 
 test("it has only plain letters, because whatever opens the address for an AI can take others for something else", () => {

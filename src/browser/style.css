@@ -395,6 +395,20 @@ main {
   margin-top: 6px;
 }
 
+/* how somebody sees the map, as a file. Only some people need that, so it is folded away, too */
+.as-a-file form {
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+.as-a-file textarea {
+  font: 14px/1.5 var(--mono);
+}
+
+.as-a-file .two {
+  align-items: center;
+}
+
 .wait {
   padding: 18px 34px;
   color: var(--quiet);
@@ -1827,6 +1841,10 @@ article .along {
   border-radius: 9px;
   background: #fff;
   overflow-wrap: anywhere;
+}
+
+.as-text p + pre {
+  margin-top: 16px;
 }
 
 @media (max-width: 600px) {

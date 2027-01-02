@@ -121,6 +121,29 @@ function HowFarItGoes() {
   return <>It stays on this computer.{map.wiki && <> To reach your team, write it in <TheTeams at={open} />.</>}</>;
 }
 
+/** A button, because what a browser has for that looks different in each of them. */
+export function ChooseAFile({ onFile }: { onFile: (its: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button type="button" className="or" onClick={() => input.current?.click()}>
+        Choose a file
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        aria-label="The file"
+        onChange={({ target }) => {
+          const [its] = target.files ?? [];
+          if (its) onFile(its);
+          target.value = ""; // so the same file can be chosen once more, when somebody has mended it
+        }}
+      />
+    </>
+  );
+}
+
 export const Cannot = ({ says }: { says: string }) =>
   says && (
     <p role="alert" className="cannot">

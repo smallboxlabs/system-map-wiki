@@ -128,8 +128,8 @@ test.describe("how somebody sees the map, as a small file", () => {
     await page.goto(`${copy.address}/smv`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("A canteen at noon, how it looks");
     await expect(page).toHaveTitle("How it looks, as a file · A canteen at noon");
-    expect(await its(page)).toEqual({ map: copy.address, appearance: PLAIN });
-    await expect(page.getByRole("main")).toContainText("It says which map this is, and how you see it now. Nothing else of the map is in it, and nobody can open the map with it.");
+    expect(await its(page)).toEqual({ map: copy.address, name: "A canteen at noon", appearance: PLAIN });
+    await expect(page.getByRole("main")).toContainText("It says which map this is, and how you see it now. Of the map itself only names are in it, and nobody can open the map with it.");
     await copies(page);
     await expect(page.getByRole("status")).toHaveText("Copied.");
     expect(await clipboard(page)).toBe(await text(page).textContent());
@@ -191,10 +191,21 @@ atALink.describe("at a link", () => {
     await page.goto(`${link}/smv?signs=lines&blue=money`);
     await expect(text(page)).toBeVisible();
     const its = (await text(page).textContent())!;
-    expect(JSON.parse(its)).toEqual({ map: link.split("#")[0], appearance: { junctions: false, arrowStyle: "dotted-lines", arrowWords: true, boxNames: false, groupColours: { money: "blue" }, focus: null, circle: null, wholePicture: false } });
+    expect(JSON.parse(its)).toEqual({ map: link.split("#")[0], name: "A canteen at noon", appearance: { junctions: false, arrowStyle: "dotted-lines", arrowWords: true, boxNames: false, groupColours: { money: "blue" }, focus: null, circle: null, wholePicture: false } });
     expect(its).not.toContain(new URL(link).hash.slice(1));
     expect(heardInWords(hub).filter((all) => /\/smv\b|money|signs/.test(all))).toEqual([]);
     await seesNothingWrong(page, "how it looks, as a file, at a link", NO_SKIPPING);
+  });
+
+  atALink("how somebody sees a map from a file names no place where that map stands, because there is none", async ({ page, send, hub }) => {
+    await page.goto(`${await send({ map: canteen, questions: {} })}/sm`);
+    const its = (await text(page).textContent())!;
+    await page.goto(`${hub.address}/open`);
+    await page.getByRole("textbox").fill(its);
+    await page.getByRole("button", { name: "Open it" }).click();
+    await page.evaluate(() => (window.location.hash = "#map/smv"));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A canteen at noon, how it looks");
+    expect(JSON.parse((await text(page).textContent())!)).toMatchObject({ map: null, name: "A canteen at noon" });
   });
 
   atALink("a map that came in a file stands there, too, and it is taken along when somebody has copied it [system-map: parts/browser]", async ({ page, send, hub }) => {

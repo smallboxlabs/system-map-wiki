@@ -12,7 +12,7 @@ https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#PhNBmk2vAVNU3AbWKavfGF
 
 - **In front of the #** stands the hub, and an address there: 22 letters. The first 7 are by chance, and they are the short name of this map. The other 15 are made from the proof that the address is somebody's, so an address says itself whose it is. All links to one map have the same address.
 - **Behind it** stands the secret of this one link: 16 bytes by chance, or 22 letters. A browser never sends to a server what stands behind a #. A link looks the same whether somebody can only read with it or also ask.
-- Behind the secret there can be a place on the map, as in the wiki's own addresses: `…#PhNBmk2vAVNU3AbWKavfGF/arrows/save-this`. At `…#PhNBmk2vAVNU3AbWKavfGF/sm` the whole map stands as plain text. Only a browser can open it there: a program that fetches the address gets the page, and no map. At `…#PhNBmk2vAVNU3AbWKavfGF/smv` stands how somebody sees it now, as a small file in JSON: `map` is the address without its secret, and `appearance` says the rest.
+- Behind the secret there can be a place on the map, as in the wiki's own addresses: `…#PhNBmk2vAVNU3AbWKavfGF/arrows/save-this`. At `…#PhNBmk2vAVNU3AbWKavfGF/sm` the whole map stands as plain text. Only a browser can open it there: a program that fetches the address gets the page, and no map. At `…#PhNBmk2vAVNU3AbWKavfGF/smv` stands how somebody sees it now, as [a small file](#how-a-map-looks-as-a-small-file).
 - At the very end a link can say how somebody should see the map: `…#PhNBmk2vAVNU3AbWKavfGF?junctions=1&signs=lines&green=guests&green=people`. It opens like that then, for whoever has it, and they can change it for themselves. What they have chosen on their own before stays as it was, and counts again at every link that says nothing of it. The button Share writes that there, when somebody wants it, and everybody else can write it, too:
   - `junctions=1`: arrows that arrive at the same side of a box meet at a small square.
   - `signs=lines`: a minus is a dotted line, and no plus or minus stands there. `signs=both`: it is dotted, and the signs stand there, too.
@@ -26,6 +26,33 @@ https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#PhNBmk2vAVNU3AbWKavfGF
 - **An invitation** has a longer secret: 32 bytes, or 44 letters. So everybody can tell what it is. It works once, and for a week.
 - **When somebody opens a map from their own list,** one more secret stands behind that, after a `~`: 22 letters. It is good for one week, and in that window they ask and answer as the one that they are on the list. It is in no link that they give away, and the page takes it out of its address at once. Whoever doesn't know all links to the map has only this secret, so nothing stands between the # and the `~`. When the map asks for [the login of a company](#the-login-of-a-company), a third part can stand behind another `~`, such as `~51234.` and 22 more letters. It says where the app waits on the computer that has opened this window.
 - Mails and chats put things into a link on its way, such as a slash or `?from=chat` in front of the #, or a full stop behind the secret. All of that is passed over.
+
+### How a map looks, as a small file
+
+The same can stand in a file of its own, such as `booking-a-meeting-room.smv`. So one map can be shown in many ways, and none of them needs a copy of it. The page writes such a file, and another program or an AI can write one, too. It is JSON:
+
+```json
+{
+  "map": "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa",
+  "name": "Booking a meeting room",
+  "appearance": {
+    "junctions": true,
+    "arrowStyle": "dotted-lines",
+    "arrowWords": true,
+    "boxNames": false,
+    "groupColours": { "guests": "green", "people": "green" },
+    "focus": "desk",
+    "circle": null,
+    "wholePicture": false
+  }
+}
+```
+
+- `map` is the address without its secret, so nobody can open the map with this file. Whoever writes one can put a whole link there. Then the file opens that map, and is to be kept as safe as the link. It is `null` for a map that stands nowhere but in a file.
+- `name` is what the map is called.
+- `appearance` says what the end of a link can say, in other words: `arrowStyle` is `explicit-signs`, `dotted-lines` or `both`, `arrowWords` stands for `words`, `boxNames` for `names`, `groupColours` has the colour of each group, and `wholePicture` stands for `whole`.
+- Everything but `appearance` can be left out. What a file doesn't say is plain, and what isn't known is passed over.
+- It opens under "How it looks" beside any map, and at `/open`. There the map opens that it names. When only the secret is missing, the page asks for the link.
 
 Bytes are written in the letters `123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`, which others call base 58: as one large number, and always with as many letters, so there can be a `1` or more in front. 16 bytes are 22 letters, and 32 bytes are 44.
 

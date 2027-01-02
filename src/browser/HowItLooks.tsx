@@ -5,6 +5,7 @@ import { canMeet, circleIn, type Level, named, wayRound, whatItDoes } from "../c
 import { useSaid } from "./address.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, useHere } from "./here.ts";
+import { LooksAsFile } from "./LooksAsFile.tsx";
 import { aColourForEach, circleAt, circlesOn, COLOURS, focusOn, hidesSomeNames, inFocus, IS_OPEN, isCrowded, isPage, isPlain, type Looks, looksInWords, onThisMap, PLAIN, SEEN_AS, standsOut } from "./looks.ts";
 import { Top } from "./Page.tsx";
 import { keyboardTo } from "./sight.ts";
@@ -133,6 +134,7 @@ export function HowItLooks({ level }: { level: Level }) {
           </button>
         </p>
       )}
+      <LooksAsFile />
     </>
   );
 }

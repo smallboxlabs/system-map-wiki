@@ -213,7 +213,7 @@ The title of such an arrow says what the one does to the other, "Keeps people aw
 
 **`.system-map-wiki/`** stands beside `system-map/`, and not in it. It has one file for every open question. `at` is the page that it is about, and `who` is your own name. `words` are the case first, as somebody would meet it, and then what nobody has said. An answer to it stands in `answers`: `{ "who": "ChatGPT", "day": "2026-12-31", "words": "No, not before nine." }`. What others have asked and answered stays there word for word, until the map says it.
 
-**Where the boxes stand** is nothing for you to say. That page finds a good place for each of them.
+**Where the boxes stand** is nothing for you to say, and neither is a colour. That page finds a good place for each box, and whoever reads the map chooses [how it looks](#the-same-map-seen-in-another-way).
 
 **Before you give it to them,** look through it once more. Every arrow has a promise or a question, and an arrow with a sign has its reason or a question. Every name behind `from`, `to`, `inside` and `at`, and every link, is a file that you have written. And `===== end` is there.
 
@@ -225,3 +225,27 @@ The title of such an arrow says what the one does to the other, "Keeps people aw
 - **Change what is different now, and nothing else.** Every other sentence stays word for word as it is. Somebody has read it, and counts on it.
 - **Then look for every sentence that isn't true any more because of it.** Mostly there is one on another page, too: at another arrow, on the first page or among the words.
 - **Always give them the whole file again,** and never only what is different.
+
+## The same map, seen in another way
+
+When they ask what the map looks like for a guest, and then for the cook, the map stays as it is. Write a small file for each of them, in a code block of its own:
+
+```json
+{
+  "name": "A canteen at noon",
+  "appearance": {
+    "junctions": true,
+    "arrowStyle": "dotted-lines",
+    "groupColours": { "guests": "blue", "work": "yellow" },
+    "focus": "queue"
+  }
+}
+```
+
+- `name` is the one in `map.json`.
+- `focus` lets one thing stand out with everything that it deals with, and the rest gets pale. It is a box, an arrow or a group, by the name of its file or of the group.
+- `groupColours` gives each group a colour: `green`, `pink`, `blue`, `yellow` or `violet`.
+- `junctions` lets arrows that arrive at the same side of a box meet in one point. With `"arrowStyle": "dotted-lines"` a minus is a dotted line, and with `"arrowWords": false` what these arrows are called is hidden.
+- Leave out what should stay plain.
+
+They paste it under "How it looks", beside the map, or at https://systemmapwiki.me/open.

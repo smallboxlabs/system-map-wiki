@@ -80,5 +80,10 @@ export function go(address: string, view: View = viewNow(), under?: Under): void
 
 /** At the address for files: does the map stand there, or the place where somebody opens one? */
 export const useIsOnTheMap = (): boolean => useSyncExternalStore(listen, () => here() !== null);
-export const toTheMap = (): void => (window.history.pushState({}, "", hrefOf("/")), tellAll());
+/** And it looks as it did there, or from now on as something has said that came after it. */
+export function toTheMap(looks: Looks | null = said): void {
+  said = looks;
+  window.history.pushState({}, "", hrefOf("/"));
+  tellAll();
+}
 export const toAnotherFile = (): void => (window.history.pushState({}, "", window.location.pathname), tellAll());

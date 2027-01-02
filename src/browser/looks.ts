@@ -33,7 +33,7 @@ export const PLAIN: Looks = { junctions: false, signs: "signs", words: true, nam
 /** What this browser has kept, or what an address says. Anything can stand there, also from a newer version of this page, and what isn't known looks plain. */
 export function looksFrom(kept: unknown): Looks {
   const its = (typeof kept === "object" && kept !== null ? kept : {}) as Partial<Record<keyof Looks, unknown>>;
-  const colours = typeof its.colours === "object" && its.colours !== null ? Object.entries(its.colours) : [];
+  const colours = typeof its.colours === "object" && its.colours !== null && !Array.isArray(its.colours) ? Object.entries(its.colours) : [];
   const nameOf = (one: unknown) => (typeof one === "string" ? one : "");
   return {
     junctions: its.junctions === true,
@@ -144,13 +144,6 @@ export function looksIn(address: string): Looks | null {
     circle: nameAt("circle"),
     whole: isOn("whole"),
   });
-}
-
-/** The same as a small file, for other programs. "of" is the address of the map without its key, so whoever has only this file can't open it. Nothing is open there, so only what always stands out has its name in it. */
-export function asAFile(of: string, looks: Looks): string {
-  const { junctions, signs, words, names, colours, focus, circle, whole } = notOpen(looks);
-  const arrowStyle = { signs: "explicit-signs", lines: "dotted-lines", both: "both" }[signs];
-  return `${JSON.stringify({ map: of, appearance: { junctions, arrowStyle, arrowWords: words, boxNames: names, groupColours: colours, focus: focus || null, circle: circle || null, wholePicture: whole } }, null, 2)}\n`;
 }
 
 /** Only what makes a difference on this map. A colour can be kept for a group that isn't there any more, and arrows can only meet where there are several. */

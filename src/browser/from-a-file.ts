@@ -35,6 +35,13 @@ export function readFile(text: string): Opens | { cannot: string } {
   return sent ? { ...sent, isFile: true, ...(its.cutIn && { cutIn: its.cutIn }) } : { cannot: TOO_LARGE };
 }
 
+const MOST_BYTES = 60_000_000; // no map is that large, and somebody can choose a film
+/** What stands in a file that somebody has chosen or dropped here. */
+export async function wordsIn(its: File): Promise<string | { cannot: string }> {
+  if (its.size > MOST_BYTES) return { cannot: TOO_LARGE };
+  return its.text().catch(() => ({ cannot: "This can't be read here." })); // it can be a folder
+}
+
 /** The questions, each as the file that it is in a project. */
 export const inFiles = (questions: readonly Question[]) => Object.fromEntries(questions.map((q) => [fileOf(q), textOf(q)]));
 

@@ -78,7 +78,7 @@ test.describe("at the hub", () => {
   test("whoever has no map yet gets the words for an AI, also for one that can't read a web page", async ({ page, hub }) => {
     await page.goto(`${hub.address}/open`);
     await button(page, "Copy this").click();
-    await expect(page.getByRole("status")).toHaveText("Copied. Paste it into the chat, and say what the map should be about.");
+    await expect(page.getByRole("status").filter({ hasText: "Copied." })).toHaveText("Copied. Paste it into the chat, and say what the map should be about.");
     expect(await clipboard(page)).toBe("Read https://systemmapwiki.me/make and make me a map the way it says, of ");
     await button(page, "Copy the whole instructions").click();
     const how = readFileSync(path.join(root, "docs/for-any-ai.md"), "utf8").replace(/\r\n/g, "\n");

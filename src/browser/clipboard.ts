@@ -39,7 +39,7 @@ export async function copyPicture(picture: Promise<HTMLCanvasElement>): Promise<
 export const savePicture = (picture: HTMLCanvasElement, file: string) => Object.assign(document.createElement("a"), { href: picture.toDataURL(PNG), download: file }).click();
 
 export function saveWords(words: string, file: string): void {
-  const address = URL.createObjectURL(new Blob([words], { type: "text/plain" }));
+  const address = URL.createObjectURL(new Blob([words], { type: file.endsWith(".txt") ? "text/plain" : "application/octet-stream" })); // otherwise Safari puts an ending of its own behind the name
   Object.assign(document.createElement("a"), { href: address, download: file }).click();
   setTimeout(() => URL.revokeObjectURL(address), 60_000); // a browser can ask somebody first where it should go
 }

@@ -125,6 +125,16 @@ async function send(method: "POST" | "DELETE", address: string, said?: object): 
   }
 }
 
+/** What the map is called that this wiki keeps. Null at a hub, which keeps none of its own, and when nobody answers. */
+export async function nameOfItsMap(): Promise<string | null> {
+  try {
+    const answer = await fetch("/api/map", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    return answer.ok ? ((await answer.json()) as Everything).map.name : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A whole map in one file, and what the file is called. Or why there is none: something on the map is wrong, or the wiki doesn't answer right now. */
 export type OneFile = { name: string; text: string } | { cannot: string; isSilent?: true };
 /** The one that the server makes. */

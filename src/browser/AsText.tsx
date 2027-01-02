@@ -3,11 +3,10 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { hrefOf } from "./address.ts";
-import { copyWords } from "./clipboard.ts";
+import { copyWords, saveWords } from "./clipboard.ts";
 import { useHere } from "./here.ts";
 import { whileInSight } from "./in-sight.ts";
-import { asAFile, onThisMap } from "./looks.ts";
-import { ADDRESS } from "./sent.ts";
+import { useLooksFile } from "./LooksAsFile.tsx";
 import type { OneFile } from "./server.ts";
 import { wholeMap } from "./whole-map.ts";
 
@@ -38,17 +37,17 @@ export function AsText({ under, back, children }: Around) {
 
 /** How somebody sees the map now, as a small file: for a program that shows it in the same way, or in another one. */
 export function AsSeen({ under, back, children }: Around) {
-  const { map, looks } = useHere();
-  const of = window.location.origin + (ADDRESS && `/${ADDRESS}`);
+  const { map } = useHere();
+  const { name, text } = useLooksFile();
   return (
-    <OnlyText under={under} back={back} first={children} title={`${map.name}, how it looks`} text={asAFile(of, onThisMap(map, looks))} isCopied="Copied.">
-      <p>It says which map this is, and how you see it now. Nothing else of the map is in it, and nobody can open the map with it.</p>
+    <OnlyText under={under} back={back} first={children} title={`${map.name}, how it looks`} text={text} isCopied="Copied." file={name}>
+      <p>It says which map this is, and how you see it now. Of the map itself only names are in it, and nobody can open the map with it.</p>
     </OnlyText>
   );
 }
 
-/** What both of them are made of: the way back, a button that copies all of it, and the words. "first" has to be known before them, and "children" stand right above them. */
-function OnlyText({ title, text, isCopied, onCopied, under, back, first, children }: Omit<Around, "children"> & { title: string; text: string | null; isCopied: string; onCopied?: () => void; first?: ReactNode; children: ReactNode }) {
+/** What both of them are made of: the way back, a button that copies all of it, and the words. "first" has to be known before them, and "children" stand right above them. With "file" it can also be saved under that name. */
+function OnlyText({ title, text, isCopied, onCopied, file, under, back, first, children }: Omit<Around, "children"> & { title: string; text: string | null; isCopied: string; onCopied?: () => void; file?: string; first?: ReactNode; children: ReactNode }) {
   const [says, setSays] = useState("");
   const words = useRef<HTMLPreElement>(null);
   const copies = async () => {
@@ -72,6 +71,11 @@ function OnlyText({ title, text, isCopied, onCopied, under, back, first, childre
         {text !== null && (
           <button type="button" className="or" onClick={() => void copies()}>
             Copy all of it
+          </button>
+        )}
+        {text !== null && file && (
+          <button type="button" className="or" onClick={() => saveWords(text, file)}>
+            Save it
           </button>
         )}
         <p role="status">{says}</p>

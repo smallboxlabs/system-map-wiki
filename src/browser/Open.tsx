@@ -2,21 +2,24 @@
 
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { fromOneFile, HOW_TO_MAKE_ONE, nameIn, NO_FILE, read } from "../core/index.ts";
-import { TOO_LARGE } from "../links/index.ts";
+import { isInvitation, type Link, linkTo, NO_KEY, readLink } from "../links/index.ts";
 import { toTheMap, useIsOnTheMap } from "./address.ts";
 import { Shown } from "./App.tsx";
 import { copyWords } from "./clipboard.ts";
-import { Cannot } from "./Fields.tsx";
-import { keepOpen, readFile, useFile, waitsToGoAlong, whatIsOpen } from "./from-a-file.ts";
+import { Cannot, ChooseAFile } from "./Fields.tsx";
+import { keepOpen, readFile, useFile, waitsToGoAlong, whatIsOpen, wordsIn } from "./from-a-file.ts";
+import { type Looks, withLooks } from "./looks.ts";
+import { fromALooksFile, leadsTo, type LooksFile } from "./looks-file.ts";
 import type { Opened } from "./remembered.ts";
+import { nameOfItsMap } from "./server.ts";
 import { keyboardTo } from "./sight.ts";
 
 export function Open() {
   const isOnTheMap = useIsOnTheMap();
   const its = whatIsOpen();
-  const opens = (text: string) => {
+  const opens = (text: string, looks: Looks | null) => {
     keepOpen({ text });
-    toTheMap();
+    toTheMap(looks);
   };
   return isOnTheMap && its ? <ItsMap its={its} /> : <Place before={its} opens={opens} />;
 }
@@ -31,7 +34,6 @@ function ItsMap({ its }: { its: Opened }) {
 }
 
 const IN_A_CHAT = "In a chat, copy it with the button at its block, and not with the mouse. When there is no block, ask your AI to write the whole file in one.";
-const MOST_BYTES = 60_000_000; // no map is that large, and somebody can choose a film
 const SAY = `Read ${HOW_TO_MAKE_ONE} and make me a map the way it says, of `;
 
 /** The name of the map in a text that was open here. */
@@ -40,28 +42,47 @@ function nameOf({ text }: Opened): string {
   return "cannot" in its ? "" : nameIn(read({ "map.json": its.map["map.json"] ?? "" }).map.name);
 }
 
-function Place({ before, opens }: { before: Opened | null; opens: (text: string) => void }) {
+function Place({ before, opens }: { before: Opened | null; opens: (text: string, looks: Looks | null) => void }) {
   const [text, setText] = useState("");
   const [cannot, setCannot] = useState("");
-  const [field, file] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLInputElement>(null)];
+  const [waits, setWaits] = useState<LooksFile | null>(null); // it says how somebody sees a map, and only that map is missing
+  const field = useRef<HTMLTextAreaElement>(null);
 
-  /** It opens at once. When it is no map, the reason stands under the field. */
+  const goTo = (link: Link, looks: Looks | null) => window.location.assign(isInvitation(link.secret) ? linkTo(link) : withLooks(linkTo(link), looks));
+  /** The map for which a small file was made, in that way. When nobody knows yet where it is, the file waits for it. */
+  const showAs = async (its: LooksFile) => {
+    setCannot("");
+    const leads = leadsTo(its, { origin: window.location.origin, own: await nameOfItsMap(), inHand: before && nameOf(before) });
+    if ("says" in leads) return setCannot(leads.says);
+    if ("link" in leads) return goTo(leads.link, its.looks);
+    if ("at" in leads) return leads.at === "in hand" ? toTheMap(its.looks) : window.location.assign(withLooks("/", its.looks));
+    setWaits(its);
+    setText("");
+    field.current?.focus();
+  };
+
+  /** It opens at once: a map, how somebody sees one, or a link to one. When it is none of them, the reason stands under the field. */
   const take = (its: string, isFile = false): boolean => {
     const map = readFile(its);
-    if (!("cannot" in map)) return opens(its), true;
-    setCannot(!its.trim() ? "There is nothing in it." : map.cannot === NO_FILE && !isFile ? `${NO_FILE} ${IN_A_CHAT}` : map.cannot);
+    if (!("cannot" in map)) return opens(its, waits?.looks ?? null), true;
+    const looks = fromALooksFile(its);
+    if (looks) return void showAs(looks), true;
+    const link = readLink(its);
+    if (!("cannot" in link) && link.hub === window.location.origin) return goTo(link, waits?.looks ?? null), true;
+    setCannot(whyNot(its, map.cannot, link, isFile));
     return false;
   };
   const takeFile = async (its: File) => {
-    if (its.size > MOST_BYTES) return setCannot(TOO_LARGE);
-    const words = await its.text().catch(() => null); // it can be a folder
-    if (words === null) setCannot("This can't be read here.");
-    else take(words, true);
+    const words = await wordsIn(its);
+    if (typeof words === "string") take(words, true);
+    else setCannot(words.cannot);
   };
 
   useEffect(() => {
     document.title = "Open a map · System Map Wiki";
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname); // somebody has the address of a page on a map that isn't open here
+  }, []);
+  useEffect(() => {
     /** Wherever the keyboard is: in the field, or beside it. */
     const pastes = (e: ClipboardEvent) => {
       const [its] = e.clipboardData?.files ?? [];
@@ -82,7 +103,7 @@ function Place({ before, opens }: { before: Opened | null; opens: (text: string)
       document.removeEventListener("dragover", drags);
       document.removeEventListener("drop", drops);
     };
-  }, []);
+  });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -96,7 +117,7 @@ function Place({ before, opens }: { before: Opened | null; opens: (text: string)
     <main className="alone">
       {before && (
         <p className="back">
-          <button type="button" onClick={toTheMap}>
+          <button type="button" onClick={() => toTheMap()}>
             <span aria-hidden>←</span> Back to {nameOf(before) || "the last one"}
           </button>
         </p>
@@ -104,6 +125,13 @@ function Place({ before, opens }: { before: Opened | null; opens: (text: string)
       {before && waitsToGoAlong() && <p className="note">What you have asked there stands nowhere else, and it is gone when you open another map. Go back and copy the map for your AI first, or save it.</p>}
       <h1>Open a map</h1>
       <p>A whole map fits into one file of text. An AI can write one for you in a chat, and people can send you one.</p>
+      <div role="status">
+        {waits && (
+          <p>
+            This is how somebody sees {waits.name ? `"${waits.name}"` : "a map"}. No map is in this file, so paste the link to that map here now, or the map itself.
+          </p>
+        )}
+      </div>
       <form onSubmit={submit}>
         <label htmlFor="the-file">Paste all of it here, and it opens</label>
         {/* a browser can send what somebody types to its maker, to look for mistakes in it */}
@@ -112,27 +140,23 @@ function Place({ before, opens }: { before: Opened | null; opens: (text: string)
           <button type="submit" className="do">
             Open it
           </button>
-          <button type="button" className="or" onClick={() => file.current?.click()}>
-            Choose a file
-          </button>
+          <ChooseAFile onFile={(its) => void takeFile(its)} />
         </div>
-        <input
-          ref={file}
-          type="file"
-          hidden
-          aria-label="The file"
-          onChange={({ target }) => {
-            const [its] = target.files ?? [];
-            if (its) void takeFile(its);
-            target.value = ""; // so the same file can be chosen once more, when somebody has mended it
-          }}
-        />
         <Cannot says={cannot} />
       </form>
-      <p className="quiet">Nothing of it is sent. It stays in this window, and when you close that, it is gone.</p>
+      <p className="quiet">Nothing of it is sent. It stays in this window, and when you close that, it is gone. A small file that only says how somebody sees a map opens here, too.</p>
       <LetOneBeMade />
     </main>
   );
+}
+
+/** Why something that somebody has pasted, chosen or dropped here opens nothing. */
+function whyNot(its: string, cannot: string, link: ReturnType<typeof readLink>, isFile: boolean): string {
+  if (!its.trim()) return "There is nothing in it.";
+  if (cannot !== NO_FILE) return cannot;
+  if (!("cannot" in link)) return `This is a link to a map at ${link.hub}. Open the link itself, and the map is there.`;
+  if (link.cannot === NO_KEY) return NO_KEY;
+  return isFile ? NO_FILE : `${NO_FILE} ${IN_A_CHAT}`;
 }
 
 const COPIED = "Copied. Paste it into the chat, and say what the map should be about.";
