@@ -2,7 +2,7 @@
 
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { aColourForEach, asAFile, type Colour, COLOURS, coloursOf, hidesItsWords, hidesSomeNames, isDotted, isCrowded, isPlain, type Looks, looksFrom, looksIn, looksInWords, onThisMap, PLAIN, SEEN_AS, showsSigns, standsOut, whatIsChosen, whatIsDifferent, withLooks } from "../src/browser/looks.ts";
+import { aColourForEach, asAFile, type Colour, COLOURS, coloursOf, focusOn, hidesItsWords, hidesSomeNames, isDotted, isCrowded, isPlain, type Looks, looksFrom, looksIn, looksInWords, onThisMap, PLAIN, SEEN_AS, showsSigns, standsOut, whatIsChosen, whatIsDifferent, withLooks } from "../src/browser/looks.ts";
 import { type Arrow, level, pageAt, partNamed, read, type Texts } from "../src/core/index.ts";
 import { but, canteen, newspaper, roomBooking, webShop } from "./maps.ts";
 
@@ -64,6 +64,25 @@ describe("how somebody sees a map", () => {
     expect(seen({ circle: "nobody", focus: "hands" })).toEqual(HANDS);
   });
 
+  test("a whole group can stand out, with everything that its boxes deal with [system-map: arrows/what-can-i-count-on-here]", () => {
+    const seen = (focus: string, part = "canteen") => {
+      const its = standsOut(map, level(map, part), looks({ focus }), "parts/weather"); // whatever else is open
+      return its && [...its].sort();
+    };
+    const GUESTS = [
+      ...["eat-outside", "fill-the-line", "how-many-will-come", "keep-people-away", "make-everybody-wait", "pay-for-their-lunch", "shorten-the-line"].map((name) => `arrows/${name}`),
+      ...["guests", "kitchen", "pace", "queue", "takings", "waiting", "weather"].map((name) => `parts/${name}`),
+    ];
+    expect(seen("groups/guests")).toEqual(GUESTS);
+    expect(seen("guests")).toEqual(["arrows/eat-outside", "arrows/fill-the-line", "arrows/how-many-will-come", "arrows/keep-people-away", "arrows/pay-for-their-lunch", ...["guests", "kitchen", "queue", "takings", "waiting", "weather"].map((name) => `parts/${name}`)]); // a box has that name, too, and comes first
+    expect(seen("groups/work")).toEqual(seen("work"));
+    expect(seen("work")).toContain("parts/kitchen"); // one of its boxes stands in there
+    expect([seen("work", "kitchen")!.includes("parts/dishes"), seen("groups/guests", "kitchen"), seen("money", "kitchen")]).toEqual([true, ["arrows/how-many-will-come", "parts/guests"], null]); // none of the last ones is in that picture
+    expect([seen("groups/nobody"), seen("groups/"), seen("groups/hands")]).toEqual([null, null, null]);
+    expect(map.groups.map((its) => focusOn(map, its))).toEqual(["groups/guests", "work", "money"]); // so an address says what somebody means
+    for (const its of map.groups) expect(onThisMap(map, looks({ focus: focusOn(map, its) })).focus).toBe(focusOn(map, its));
+  });
+
   test("on a small picture everybody sees what belongs together, so only on a larger one it is offered", () => {
     expect([newspaper, roomBooking, webShop, canteen].map((texts) => isCrowded(read(texts).map))).toEqual([false, false, true, true]);
   });
@@ -101,7 +120,7 @@ describe("at the end of an address [system-map: parts/browser]", () => {
   test("stands what somebody has chosen, and nothing of what is plain anyway", () => {
     expect(says({ junctions: true, signs: "lines", words: false, names: true, colours: { work: "green", guests: "blue", money: "green" }, focus: "hands", whole: true })).toBe("/?junctions=1&signs=lines&words=0&names=1&focus=hands&whole=1&green=work&green=money&blue=guests");
     expect([says({ signs: "both" }), says({ words: false }), says({ names: true }), says({ colours: { work: "pink" } })]).toEqual(["/?signs=both", "/?words=0", "/?names=1", "/?pink=work"]);
-    expect([says({ focus: "1" }), says({ circle: "are-paid" }), says({ whole: true })]).toEqual(["/?focus=1", "/?circle=are-paid", "/?whole=1"]);
+    expect([says({ focus: "1" }), says({ focus: "groups/guests" }), says({ circle: "are-paid" }), says({ whole: true })]).toEqual(["/?focus=1", "/?focus=groups/guests", "/?circle=are-paid", "/?whole=1"]);
     expect(says({})).toBe("/?signs=signs"); // that it should be plain, an address can say, too
   });
 
@@ -128,7 +147,7 @@ describe("at the end of an address [system-map: parts/browser]", () => {
 
   test("however somebody sees a map, it comes back from there as it was", async () => {
     const group = fc.oneof(fc.constantFrom("work", "money", "green", "inside", "junctions", "names", "constructor", "a-2"), fc.string({ minLength: 1 }));
-    const name = fc.constantFrom("", "1", "hands", "are-paid", "a-2", "focus");
+    const name = fc.constantFrom("", "1", "hands", "are-paid", "a-2", "focus", "groups/guests");
     const any = fc.record({ junctions: fc.boolean(), signs: fc.constantFrom(...SEEN_AS), words: fc.boolean(), names: fc.boolean(), colours: fc.dictionary(group, fc.constantFrom(...COLOURS)), focus: name, circle: name, whole: fc.boolean() });
     await fc.assert(
       fc.property(any, fc.constantFrom("/", "/looks", "/parts/hands?inside=kitchen"), (its, address) => {
@@ -214,6 +233,7 @@ describe("what looks different, in sentences", () => {
     expect(now({ focus: "hands" })).toEqual(['Only "Hands at the counter" and its arrows stand out. The rest is pale.']);
     expect([now({ focus: "1" }, { open: "parts/hands" }), now({ focus: "are-paid" })]).toEqual([now({ focus: "hands" }), ['Only the arrow "Are paid" and its ends stand out. The rest is pale.']]);
     expect(now({ focus: "1" }, { open: "events/somebody-is-hired" })).toEqual(['Only the steps of "Somebody is hired" stand out. The rest is pale.']);
+    expect(now({ focus: "groups/guests" })).toEqual(['Only the group "What guests notice" and its arrows stand out. The rest is pale.']);
     expect([now({ focus: "1" }), now({ focus: "1" }, { open: "events/nothing" })]).toEqual(Array(2).fill(["Whatever is open stands out, and the rest is pale then."]));
     for (const its of [{ focus: "1" }, { focus: "hands" }, { circle: "slow-people-down" }]) expect(now(its, { open: "parts/hands", isPale: false })).toEqual([]); // on a picture where none of it is seen
     expect([now({ focus: "gone" }), now({ circle: "are-paid" })]).toEqual([[], []]);

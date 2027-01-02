@@ -23,17 +23,18 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
   - Why: months later somebody doubts it. Then they can look there, and don't have to begin again.
   - Turned down: show it right at the sentence. Most people never ask, and the picture and its words have to stay simple.
 - They can see the same map in another way: give a group a colour, let arrows meet at a small square that arrive at the same box, see a minus as a dotted line, with the signs or in place of them, hide the words of the arrows that have a sign, or have the names of everything that stands in a box. That is theirs alone. It stays in their browser, changes nothing on the map, and nobody else sees it.
-  - Until somebody does that, every map is plain. Nothing on a map can switch it on, only a link that says so.
-- On a large map they can let one thing stand out, and the rest gets pale: whatever they have open, with its arrows and what is at their other ends, or a circle, where arrows with a sign lead back to where they began. What is pale can still be opened, and shows its words to whoever points at it.
+  - Until somebody does that, every map is plain. Nothing on a map can switch it on, only a link that says so, or a small file that they open themselves.
+  - They can save how they see it as such a file, and an AI can write one. So one map can be there for a household and for a bank, and nobody needs a copy of it.
+- On a large map they can let one thing stand out, and the rest gets pale: whatever they have open, with its arrows and what is at their other ends, a whole group in the same way, or a circle, where arrows with a sign lead back to where they began. What is pale can still be opened, and shows its words to whoever points at it.
   - Why: where sixty arrows cross each other, nobody sees which of them belong to one box.
 - They can pull the edge between the map and the page, when one of the two needs more room. Their browser remembers it, for every map.
 - With a link only to read, the browser keeps nothing of all this for longer than the window is open: not what they have seen, not how they like to see the map, and not where the edge stands. With a map from a file it is the same, but for the edge.
-- On a large map they can look for a word, on top of the list. They find every place that says it, with the words around it, and every question in which it stands. What they type goes nowhere.
+- On a large map they can look for a word, on top of the list. They find every place that says it, with the words around it, and every question in which it stands. They also find each box of a group by the name of that group, and a page by how somebody knows what it says. What they type goes nowhere.
   - Why: in a picture they see the names, and not what the pages behind them say.
   - Turned down: a field above every picture. On a small map everything is in sight, and it would be one more thing to understand.
 - When they give on a link, they can let it say how they see the map. Whoever opens that one sees the same, and can change it for themselves. What they have chosen on their own before stays as it was, and comes back with every link that says nothing about it.
   - Turned down: every link says it by itself. Whoever opens a map should find it plain, unless somebody has meant it otherwise.
-  - What they copy for an AI, and what they print, looks as they see it, and says in words what the colours mean.
+  - What they copy for an AI, and what they print, looks as they see it, and says in words what the colours and the dotted lines mean. Under a picture that they copy or save, these words stand in the picture itself.
 - What a colour, a sign, a dotted line or two strokes across a line say stands in words, too: on the page of the box or the arrow, and in the list.
   - Why: not everybody sees colours, and some hear the page.
 - The first page says how many questions have an answer. Whether the map has that answer already, the wiki can't know.

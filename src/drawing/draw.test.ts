@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, madeUp, picture, pictures, withSigns } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
-import { broken, draw, type Drawn, hidesNames, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
+import { broken, draw, type Drawn, hidesNames, LOOKS, onTheFrame, type Picture, placesIn, widthOf, withSentences } from "./index.ts";
 import type { Rect, Spot } from "./shapes.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;
@@ -502,6 +502,31 @@ describe("with the names of everything that a box holds [system-map: arrows/wher
       }),
       { numRuns: Number(process.env.RUNS ?? 200) },
     );
+  });
+});
+
+describe("sentences under a picture [system-map: arrows/where-does-it-all-stand]", () => {
+  const SAYS = ["A dotted line is a minus.", 'Green boxes belong to the groups "What guests notice" and "What it brings in, and what it costs", to one of them or to several.'];
+
+  test("stand below everything in it, each from a line of its own, and none of their words is missing", () => {
+    for (const narrow of [false, true]) {
+      const its = draw({ ...picture([box("a", null), box("b", null)], [arrow("x", "a", "b")]), narrow });
+      const { height, under } = withSentences(its, SAYS);
+      expect(under.map(({ lines }) => lines.join(" "))).toEqual(SAYS);
+      let last = Math.max(...[its.frame, ...its.boxes].map((b) => b.y + b.h));
+      for (const { x, y, look, lines } of under) {
+        expect(y - LOOKS[look].size).toBeGreaterThan(last);
+        last = y + (lines.length - 1) * LOOKS[look].line;
+        for (const line of lines) expect([x >= Math.min(its.frame.x, ...its.boxes.map((b) => b.x)), x + widthOf(line, look) <= its.width - 8]).toEqual([true, true]);
+      }
+      expect(height).toBeGreaterThan(last + 8);
+      expect(height).toBeLessThan(last + 40);
+    }
+  });
+
+  test("and without one the picture is as high as it was", () => {
+    const its = draw(picture([box("a", null)]));
+    expect(withSentences(its, [])).toEqual({ height: its.height, under: [] });
   });
 });
 

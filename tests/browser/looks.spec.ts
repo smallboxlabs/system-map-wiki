@@ -14,9 +14,10 @@ const on = (page: Page, what: "Junctions" | "Colours" | "Words at the arrows" | 
 const seenAs = (page: Page, how: string) => theChoices(page).getByRole("group", { name: "How one thing changes another" }).getByRole("radio", { name: how });
 const colourOf = (page: Page, group: string, colour: string) => theChoices(page).getByRole("group", { name: group }).getByRole("radio", { name: colour });
 
-/** What can stand out, and which circle. */
+/** What can stand out, and which group or circle. */
 const out = (page: Page, what: string) => theChoices(page).getByRole("group", { name: "What stands out" }).getByRole("radio", { name: what });
 const circles = (page: Page) => theChoices(page).getByRole("group", { name: "Which circle" }).getByRole("radio");
+const groups = (page: Page) => theChoices(page).getByRole("group", { name: "Which group" }).getByRole("radio");
 
 const picture = (page: Page) => page.locator(".left .picture");
 /** What is counted in the picture is counted when it is there. */
@@ -326,6 +327,50 @@ test.describe("in a wide window", () => {
     await open(page, `${copy.address}/looks?focus=nobody-has-drawn-it`);
     await expect(out(page, "Everything")).toBeChecked();
     await expect(picture(page).locator(".pale")).toHaveCount(0);
+  });
+
+  test("a whole group can stand out with what it deals with, for whoever chooses it, and for whoever gets a link that says it [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+    const WITH_GUESTS = ["eat-outside", "fill-the-line", "guests", "how-many-will-come", "keep-people-away", "kitchen", "make-everybody-wait", "pace", "pay-for-their-lunch", "queue", "shorten-the-line", "takings", "waiting", "weather"];
+    await open(page, `${copy.address}/looks`);
+    const before = await whereItStands(page);
+    await expect(groups(page)).toHaveCount(0);
+    await out(page, "A group").check();
+    await expect(groups(page)).toHaveCount(3);
+    await expect(groups(page).first()).toBeChecked();
+    for (const [i, name] of GROUPS.entries()) await expect(groups(page).nth(i)).toHaveAccessibleName(name);
+    expect(await clear(page)).toEqual(WITH_GUESTS);
+    expect(await whereItStands(page)).toBe(before);
+    await seesNothingWrong(page, "a group that stands out");
+    await page.keyboard.press("Tab");
+    await expect(groups(page).first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(groups(page).nth(1)).toBeChecked();
+    const WITH_WORK = await clear(page);
+    expect([WITH_WORK.includes("tiredness"), WITH_WORK.includes("kitchen"), WITH_WORK.includes("waiting")]).toEqual([true, true, false]); // some of it stands in the kitchen
+    await toTheMap(page).click();
+    await expect(page.getByRole("article", { name: "How to read this map" })).toContainText('Only the group "What it takes" and its arrows stand out. The rest is pale.');
+
+    // in the address, a group is never taken for the box that is called the same
+    await open(page, `${copy.address}/?focus=groups/guests`);
+    expect(await clear(page)).toEqual(WITH_GUESTS);
+    await theButton(page).click();
+    await expect(out(page, "A group")).toBeChecked();
+    await expect(groups(page).first()).toBeChecked();
+    await groups(page).last().check();
+    await expect(page).toHaveURL(`${copy.address}/looks?focus=money`);
+    await groups(page).first().check();
+    await expect(page).toHaveURL(`${copy.address}/looks?focus=groups/guests`);
+
+    // where none of its boxes is in the picture, nothing is pale
+    await open(page, `${copy.address}/parts/kitchen?inside=kitchen&focus=money`);
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+    await theButton(page).click();
+    await expect(theChoices(page).getByRole("status").last()).toHaveText("It isn't in this picture, so nothing is pale here.");
+    await expect(groups(page)).toHaveCount(2);
+    for (const [i, name] of GROUPS.slice(0, 2).entries()) await expect(groups(page).nth(i)).toHaveAccessibleName(name);
+    await expect(groups(page).first()).not.toBeChecked();
+    await out(page, "Everything").check();
+    await expect(groups(page)).toHaveCount(0);
   });
 
   test("the app finds where arrows lead back to where they began, and one such circle can stand out [system-map: arrows/what-does-this-map-mean, parts/browser]", async ({ page, copy }) => {
@@ -648,6 +693,7 @@ test.describe("in a window that is smaller than the picture", () => {
   });
 });
 
+const COLOURS_TOO = "Boxes can have colours, too: tell Claude which of them belong together as a group.";
 test.describe("on a map without signs and groups", () => {
   test.use({ from: "examples/room-booking" });
 
@@ -656,7 +702,10 @@ test.describe("on a map without signs and groups", () => {
     await theButton(page).click();
     await expect(theChoices(page).getByRole("switch")).toHaveCount(1);
     await expect(theChoices(page).getByRole("radio")).toHaveCount(0);
-    await expect(theChoices(page)).toContainText("Boxes can have colours, too: tell Claude which of them belong together as a group.");
+    await expect(theChoices(page)).toContainText(COLOURS_TOO);
+    await toTheMap(page).click();
+    await expect(page.getByRole("article", { name: "How to read this map" })).not.toContainText("Boxes can have colours"); // it stands behind the button already
+    await theButton(page).click();
     await on(page, "Junctions").check();
     await expect(theChoices(page).getByRole("status")).toHaveText("1 junction on this picture."); // two questions of the page to the bookings
     await seesNothingWrong(page, "two arrows from the same box");
@@ -681,6 +730,25 @@ test.describe("on a map without signs and groups", () => {
       await expect(theButton(page)).toHaveCount(0);
       await page.goto(`${copy.address}/looks`); // somebody can still have that address
       await expect(theChoices(page).getByRole("switch")).toHaveCount(0);
+      await expect(theChoices(page)).toContainText(COLOURS_TOO);
+    });
+    test("how to read the map says that boxes can have colours, too, because nobody finds the button that would [system-map: parts/browser]", async ({ page, copy }) => {
+      await open(page, `${copy.address}/about`);
+      await expect(page.getByRole("article", { name: "How to read this map" })).toContainText(COLOURS_TOO);
+      const map = path.join(copy.folder, "system-map/map.json");
+      writeFileSync(map, readFileSync(map, "utf8").replace(/"format": 1/, '"format": 2').replace(/"keptBy": "([^"]+)"/, '"keptBy": "$1",\n  "groups": { "inside": "Who makes it" }'));
+      await expect(theButton(page)).toBeVisible(within(4)); // and there it stands, as soon as there is a group
+      await expect(page.getByRole("article")).not.toContainText("Boxes can have colours");
+    });
+    test("when a link says how it looks, the button is there, and somebody can change it [system-map: parts/browser]", async ({ page, copy }) => {
+      await open(page, `${copy.address}/?focus=readers`);
+      await expect(picture(page).locator(".pale").first()).toBeVisible();
+      await theButton(page).click();
+      await out(page, "Everything").check();
+      await expect(picture(page).locator(".pale")).toHaveCount(0);
+      await theButton(page).click();
+      await expect(theButton(page)).toHaveCount(0); // with nothing left to choose it goes again, and the keyboard comes to the page
+      await expect(page.locator(".page h2")).toBeFocused();
     });
   });
 });

@@ -32,6 +32,7 @@ aside: yes
   - Three arrows or more between two boxes that stand beside each other stay one under the other. There each of them has its words above it.
 - When somebody wants it, a box that holds others has the names of all of them in it, and not only how many there are. Only one that is longer than a row of the box is cut. It gets as large as it has to be for that, and what stands beside it or under it moves on by as much. So two boxes that didn't touch still don't, and boxes that began on one line still do.
 - A picture without any of this stands where it always stood, to the last point. Only boxes that nobody has placed can get better places with a newer version of the app, when there are many of them.
+- Sentences that somebody takes along with a picture stand under it, in lines as wide as the picture, and nothing in it moves for them.
 - The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.
 

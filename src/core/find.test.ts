@@ -76,6 +76,15 @@ describe("finding a word on a map [system-map: parts/core]", () => {
     expect(found(ownMap, "src/links").slice(0, 1)).toEqual(["Links: [src/links]"]);
   });
 
+  test("the boxes of a group, by what the group is called, and a page, by how somebody knows what it says. Each says where that stands", () => {
+    const guests = read(canteen).map.parts.filter(({ groups }) => groups.includes("guests"));
+    expect([guests.length, found(canteen, "guests notice")]).toEqual([3, guests.map(({ title }) => `${title}: In the group "What [guests notice"]`)]);
+    const known = and(tiny, DESK, "\n- Nobody gets it twice.\n  - Known from: Marta, 2 January 2027\n");
+    expect(read(known).map.parts.find(({ name }) => name === "desk")?.knownFrom).toHaveLength(1);
+    expect(found(known, "marta")).toEqual(["Desk: How we know this: [Marta,] 2 January 2027"]);
+    for (const word of ["group", "how we know", "in the"]) expect([word, found(known, word), found(canteen, word).filter((its) => /In the group|How we know this/.test(its))]).toEqual([word, [], []]); // these words are ours
+  });
+
   test("a question, by its words, by what somebody has answered, and by who has said it", () => {
     const question = (id: string, words: string, who: string, answers: Question["answers"] = []): Question => ({ id, at: "parts/desk", who, day: "2027-01-02", words, answers });
     const all = questionsToFind([question("a", "Who says no?", "Ben", [{ who: "Nora", day: "2027-01-02", words: "The desk does." }]), question("b", "For how long?", ""), question("c", `${"Nobody knows. ".repeat(20)}It was a long day. And the desk?`, "Ida")]);

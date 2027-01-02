@@ -17,3 +17,4 @@ Everything that can go wrong with a disk goes wrong here, and the rest can be tr
 - A link to ask that somebody else has sent stands in the home folder, beside one's own key. The project only knows which map it belongs to.
   - Why: a project gets into git, or to somebody else, and whoever has the link can open the map.
 - What this computer has seen at your own maps in the hub stands there, too, locked as it is in the hub. It goes when a map is taken back.
+- And so does the port of every map whose wiki somebody has opened here. When its folder is gone, another map can have that port.

@@ -5,7 +5,7 @@ import { canMeet, circleIn, type Level, named, wayRound, whatItDoes } from "../c
 import { useSaid } from "./address.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, useHere } from "./here.ts";
-import { aColourForEach, circleAt, circlesOn, COLOURS, hidesSomeNames, inFocus, IS_OPEN, isCrowded, isPlain, type Looks, looksInWords, onThisMap, PLAIN, SEEN_AS, standsOut } from "./looks.ts";
+import { aColourForEach, circleAt, circlesOn, COLOURS, focusOn, hidesSomeNames, inFocus, IS_OPEN, isCrowded, isPage, isPlain, type Looks, looksInWords, onThisMap, PLAIN, SEEN_AS, standsOut } from "./looks.ts";
 import { Top } from "./Page.tsx";
 import { keyboardTo } from "./sight.ts";
 import { usePhone } from "./window.ts";
@@ -21,10 +21,21 @@ function useChoices(): { junctions: boolean; signs: boolean; names: boolean; col
   return useMemo(() => ({ junctions: !isPhone && canMeet(map), signs: map.arrows.some((a) => a.sign), names: hidesSomeNames(map), colours: map.groups.length > 0 }), [map, isPhone]);
 }
 
-export const useCanChoose = (): boolean => Object.values(useChoices()).includes(true);
+/** Does anything behind the button help on this map? One thing can stand out on every large picture. And what somebody sees already, they can change. */
+export function useCanChoose(): boolean {
+  const { map, looks } = useHere();
+  const can = Object.values(useChoices()).includes(true);
+  return useMemo(() => can || isCrowded(map) || !isPlain(onThisMap(map, looks)), [can, map, looks]);
+}
+
+/** In a wiki of their own somebody hears how boxes get colours: where they choose how the map looks, and without a button for that, where they read how to read it. */
+export function ColoursToo() {
+  const { map, sent } = useHere();
+  return map.groups.length > 0 || sent ? null : <p className="quiet">Boxes can have colours, too: tell {map.keptBy} which of them belong together as a group.</p>;
+}
 
 export function HowItLooks({ level }: { level: Level }) {
-  const { map, looks, onLooks, sent } = useHere();
+  const { map, looks, onLooks } = useHere();
   const can = useChoices();
   const change = (its: Partial<Looks>) => onLooks({ ...looks, ...its });
   const { junctions, boxes } = useDrawn(level);
@@ -106,7 +117,7 @@ export function HowItLooks({ level }: { level: Level }) {
             ))}
         </section>
       )}
-      {!can.colours && !sent && <p className="quiet">Boxes can have colours, too: tell {map.keptBy} which of them belong together as a group.</p>}
+      <ColoursToo />
 
       {isTooLarge && (
         <Switch on={looks.whole} onChange={(whole) => change({ whole })} says="The whole picture at once">
@@ -131,12 +142,15 @@ function WhatStandsOut({ level, onChange }: { level: Level; onChange: (its: Part
   const { map, looks, open } = useHere();
   const all = circlesOn(map);
   const here = useMemo(() => all.filter((its) => circleIn(level, its)), [all, level]);
+  const groups = useMemo(() => map.groups.filter((its) => standsOut(map, level, { ...PLAIN, focus: focusOn(map, its) }, "")), [map, level]);
   const circle = circleAt(map, looks);
   const focus = circle ? undefined : inFocus(map, looks, open);
+  const group = focus && !isPage(focus) ? focus : null;
   const isNamed = looks.focus !== IS_OPEN;
-  const [always] = useState(isNamed ? focus : undefined); // a link has said it. It can be chosen again, as long as this stands here
+  const [said] = useState(isNamed ? focus : undefined); // by a link, mostly. It can be chosen again, as long as this stands here
+  const always = said && isPage(said) ? said : null;
   const isNowhere = (circle || looks.focus) && !standsOut(map, level, looks, open);
-  if (!isCrowded(map) && !all.length && !focus) return null;
+  if (!isCrowded(map) && !all.length && !focus && !said) return null;
   return (
     <fieldset>
       <legend>What stands out</legend>
@@ -145,13 +159,25 @@ function WhatStandsOut({ level, onChange }: { level: Level; onChange: (its: Part
         A box or an arrow with what it deals with, or a story with its steps. The rest gets pale.
       </OneOf>
       {always && <OneOf is={focus === always} onChoose={() => onChange({ focus: always.name, circle: "" })} says={`"${always.title}"`} />}
+      {map.groups.length > 0 && (
+        <OneOf is={group !== null} onChoose={() => onChange({ focus: focusOn(map, groups[0]!), circle: "" })} isOff={!groups.length} says="A group">
+          {groups.length ? "All boxes that belong together, with what they deal with." : "On this picture no box belongs to a group."}
+        </OneOf>
+      )}
+      {group && groups.length > 0 && (
+        <fieldset className="which" aria-label="Which group">
+          {groups.map((its) => (
+            <OneOf key={its.name} is={its === group} name="group" onChoose={() => onChange({ focus: focusOn(map, its) })} says={its.title} />
+          ))}
+        </fieldset>
+      )}
       {all.length > 0 && (
         <OneOf is={circle !== null} onChoose={() => onChange({ circle: here[0]!.through[0]! })} isOff={!here.length} says="A circle">
           {here.length ? "Arrows that lead back to where they began, a feedback loop." : "On this picture no arrows lead back to where they began."}
         </OneOf>
       )}
       {circle && here.length > 0 && (
-        <fieldset className="circles" aria-label="Which circle">
+        <fieldset className="which" aria-label="Which circle">
           {here.map((its) => (
             <OneOf key={its.through[0]} is={its === circle} name="circle" onChoose={() => onChange({ circle: its.through[0]! })} says={wayRound(map, its)}>
               {its === circle && whatItDoes(its)}

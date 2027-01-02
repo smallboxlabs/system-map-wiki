@@ -18,7 +18,7 @@ https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#PhNBmk2vAVNU3AbWKavfGF
   - `signs=lines`: a minus is a dotted line, and no plus or minus stands there. `signs=both`: it is dotted, and the signs stand there, too.
   - `words=0`: the words of every arrow with a plus or a minus are hidden, until somebody points at it.
   - `names=1`: a box that holds others has the names of all of them, however many there are.
-  - `focus=desk`: only this box stands out, with its arrows and what is at their other ends, and the rest is pale. It can be an arrow or a story, too, each by the name of its file. `focus=1`: whatever somebody opens stands out.
+  - `focus=desk`: only this box stands out, with its arrows and what is at their other ends, and the rest is pale. It can be an arrow or a story, too, each by the name of its file, or a whole group by the name that it has in `map.json`. When something else on the map has that name, too, `focus=groups/guests` says that the group is meant. `focus=1`: whatever somebody opens stands out.
   - `circle=save-this`: a circle stands out, where arrows with a plus or a minus lead back to where they began. It is the shortest one through the arrow with this name.
   - `whole=1`: the whole picture is there at once, however small it has to be for that.
   - `green=guests`: the boxes of the group `guests` are green. The names of the groups stand in the map's `map.json`. The other colours are `pink`, `blue`, `yellow` and `violet`, and each of them can stand there several times.

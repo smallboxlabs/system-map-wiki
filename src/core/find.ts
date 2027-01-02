@@ -3,7 +3,7 @@
 import { allPages, type AnyPage, type SystemMap } from "./map.ts";
 import { inShort, type Question } from "./questions.ts";
 import { COUNTS_ON } from "./read.ts";
-import { type Thing, thingsOn } from "./things.ts";
+import { type Thing, thingsIn, thingsOn } from "./things.ts";
 
 /** These only name other places of the map, and whoever looks for one of those finds it itself. */
 const NAMES_OTHERS = ["inside", "group", "map", "from", "to", "sign"];
@@ -13,7 +13,13 @@ const saysIt = ({ fact, words }: Thing) => !NAMES_OTHERS.includes(fact) && !(fac
 const simply = (words: string) => words.normalize("NFKD").replace(/\p{M}+/gu, "").toLowerCase();
 
 type Words = { words: string; simply: string };
-const asBoth = (words: string): Words => ({ words, simply: simply(words) });
+/** "before" and "behind" say where the words stand, and nobody finds them with these. */
+const asBoth = (words: string, before = "", behind = ""): Words => ({ words: before + words + behind, simply: simply(words) });
+/** What its page shows of a place besides its own words: the groups of a box, and how somebody knows a sentence. */
+const besides = (map: SystemMap, page: AnyPage): Words[] => [
+  ...(page.kind === "parts" ? map.groups.filter(({ name }) => page.groups.includes(name)).map(({ title }) => asBoth(title, 'In the group "', '"')) : []),
+  ...page.knownFrom.flatMap(({ from }) => thingsIn(from).map(({ words }) => asBoth(words, "How we know this: "))),
+];
 
 /** What can be found: everything with its name, and what stands there. */
 export type ToFind<Its> = readonly { its: Its; name: Words; says: readonly Words[] }[];
@@ -22,13 +28,13 @@ export const placesToFind = (map: SystemMap): ToFind<AnyPage | SystemMap["words"
   ...allPages(map).map((page) => ({
     its: page,
     name: asBoth(page.title),
-    says: thingsOn(page).filter(saysIt).map(({ words }) => asBoth(words)),
+    says: [...thingsOn(page).filter(saysIt).map(({ words }) => asBoth(words)), ...besides(map, page)],
   })),
   ...map.words.map((its) => ({ its, name: asBoth(its.word), says: [asBoth(its.means)] })),
 ];
 /** A question has its first words for a name, and everybody is in it who has said something about it. */
 export const questionsToFind = (questions: readonly Question[]): ToFind<Question> =>
-  questions.map((q) => ({ its: q, name: asBoth(inShort(q.words)), says: [q, ...q.answers].flatMap(({ who, words }) => [words, who]).filter(Boolean).map(asBoth) }));
+  questions.map((q) => ({ its: q, name: asBoth(inShort(q.words)), says: [q, ...q.answers].flatMap(({ who, words }) => [words, who]).filter(Boolean).map((words) => asBoth(words)) }));
 
 /** What has all of the words that somebody has typed. "says" is where they stand there, when they aren't all in its name: "isIt" are the words themselves. */
 export type Found<Its> = { its: Its; name: string; says: { words: string; isIt: boolean }[] };

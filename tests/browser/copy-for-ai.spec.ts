@@ -59,12 +59,13 @@ const copied = (page: Page): Promise<Its> =>
 /**
  * How far the copied picture is from the one on the page, at the place where they differ most: 0 is the same, and 255 is black for white. Both are cut
  * into small squares, because letters that are painted by hand have slightly softer edges. The page is opened once more for it: a screenshot brings a
- * style of its own along, and Safari complains about that.
+ * style of its own along, and Safari complains about that. With sentences under it, the picture on the page is the one in the window.
  */
-async function furthest(its: Page, { png }: Its): Promise<number> {
+async function furthest(its: Page, { png }: Its, hasWords = false): Promise<number> {
   const page = await its.context().newPage();
   await page.goto(its.url());
-  const clip = await page.locator(".left .picture svg").evaluate((svg: SVGSVGElement) => {
+  if (hasWords) await theButton(page).click();
+  const clip = await page.locator(hasWords ? ".for-ai .picture svg" : ".left .picture svg").evaluate((svg: SVGSVGElement) => {
     const { width, height } = svg.viewBox.baseVal;
     Object.assign(svg.style, { position: "fixed", inset: "0 auto auto 0", zIndex: "9", width: `${width}px`, height: `${height}px`, minWidth: "0", maxWidth: "none", maxHeight: "none", background: "var(--paper)" });
     return { x: 0, y: 0, width, height };
@@ -217,8 +218,13 @@ for (const [from, texts] of [["examples/newspaper", newspaper], ["examples/room-
 test.describe("a map that somebody sees in another way", () => {
   test.use({ from: "tests/maps/canteen", viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
 
-  test("the picture is copied as they see it, and the words say what that means [system-map: parts/browser]", async ({ page, copy, browserName }) => {
+  test("the picture is copied as they see it, and the words say what that means. They stand under the picture, too, because it can go on alone [system-map: parts/browser]", async ({ page, copy, browserName }) => {
+    const under = theWindow(page).locator("svg .under text");
     await page.goto(`${copy.address}/looks`);
+    await theButton(page).click();
+    await expect(theWindow(page).locator("svg .frame")).toBeVisible();
+    await expect(under).toHaveCount(0); // nothing looks different yet
+    await does(page, "Close").click();
     for (const name of ["Junctions", "Colours"]) await page.getByRole("switch", { name }).check();
     await page.getByRole("radio", { name: "Both" }).check();
     await theButton(page).click();
@@ -226,16 +232,20 @@ test.describe("a map that somebody sees in another way", () => {
     await expect(theWords(page)).toContainText(
       '- In that picture: The line of a minus is dotted, too. Green boxes belong to the group "What guests notice". Pink boxes belong to the group "What it takes". Blue boxes belong to the group "What it brings in, and what it costs". A box with several colours belongs to several groups. Where arrows meet at a small black square, they go on to the same box as one.',
     );
+    await expect(under).toHaveText([
+      "The line of a minus is dotted, too.", 'Green boxes belong to the group "What guests notice".', 'Pink boxes belong to the group "What it takes".', 'Blue boxes belong to the group "What it brings in, and what it costs".',
+      "A box with several colours belongs to several groups.", "Where arrows meet at a small black square, they go on to the same box as one.",
+    ]);
     await does(page, "Copy the picture").click();
     await says(page, "Copy the picture", COPIED);
-    expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
+    expect(await furthest(page, await copied(page), true)).toBeLessThan(SAME[browserName]);
     await does(page, "Close").click();
     await page.getByRole("switch", { name: "Words at the arrows" }).uncheck(); // what they don't see isn't in the copy either
     await theButton(page).click();
     await expect(theWords(page)).toContainText("What an arrow with a plus or a minus is called doesn't stand in the picture.");
     await does(page, "Copy the picture").click();
     await says(page, "Copy the picture", COPIED);
-    expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
+    expect(await furthest(page, await copied(page), true)).toBeLessThan(SAME[browserName]);
     await does(page, "Close").click();
     await page.getByRole("button", { name: "Plain again" }).click();
     await theButton(page).click();
@@ -252,9 +262,10 @@ test.describe("a map that somebody sees in another way", () => {
     await expect(theWords(page)).toContainText('- In that picture: Only "Hands at the counter" and its arrows stand out. The rest is pale.');
     await expect(theWords(page)).toContainText("Where arrows lead back to where they began");
     await expect(theWindow(page).locator("svg a.arrow.pale")).toHaveCount(12);
+    await expect(under).toHaveText(['Only "Hands at the counter" and its arrows stand out. The rest is pale.']);
     await does(page, "Copy the picture").click();
     await says(page, "Copy the picture", COPIED);
-    expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
+    expect(await furthest(page, await copied(page), true)).toBeLessThan(SAME[browserName]);
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { type CSSProperties, Fragment, useMemo } from "react";
 import { type Arrow, ended, influenceInShort, influenceOf, type Level, numbersIn, opensAt, pageAt, partNamed, partsIn, type Question, questionsAt, SIGNS, stepsIn, underItsName } from "../core/index.ts";
-import { areaOf, type Holds, LOOKS, SQUARE, type Words } from "../drawing/index.ts";
+import { areaOf, type Holds, LOOKS, SQUARE, withSentences, type Words } from "../drawing/index.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, titleOf, useHere, useLinks } from "./here.ts";
 import { type Colour, coloursOf, hidesItsWords, isDotted, showsSigns, standsOut } from "./looks.ts";
@@ -15,11 +15,14 @@ const SIGN = { size: 18, down: 6 }; // from the middle of a plus to the line on 
 const BESIDE = 6;
 const ROUND = 8; // the corners of a box
 
-export function Picture({ level }: { level: Level }) {
+const NOTHING: readonly string[] = [];
+/** "says" are sentences under it, for whoever takes it along without what stands beside it. */
+export function Picture({ level, says = NOTHING }: { level: Level; says?: readonly string[] }) {
   const { map, questions, open, lit, paper, looks } = useHere();
   const leadsTo = useLinks();
   const drawn = useDrawn(level);
   const { frame } = drawn;
+  const { height, under } = useMemo(() => withSentences(drawn, says), [drawn, says]);
   const atFrame = questionsAt(questions, [`parts/${frame.id}`]);
   // the page that is open tells a story: its steps have their numbers here too
   const told = open ? pageAt(map, open) : partNamed(map, opensAt(map));
@@ -38,7 +41,7 @@ export function Picture({ level }: { level: Level }) {
   });
 
   return (
-    <svg viewBox={`0 0 ${drawn.width} ${drawn.height}`} style={{ "--w": drawn.width, "--h": drawn.height } as CSSProperties} role="group" aria-label={`${titleOf(map, frame.id)} as a picture. ${paper ? "Its words stand under it." : 'The same stands under "List".'}`}>
+    <svg viewBox={`0 0 ${drawn.width} ${height}`} style={{ "--w": drawn.width, "--h": height } as CSSProperties} role="group" aria-label={`${titleOf(map, frame.id)} as a picture. ${paper ? "Its words stand under it." : 'The same stands under "List".'}`}>
       {!partNamed(map, frame.id)?.overview && <rect className="frame" x={frame.x} y={frame.y} width={frame.w} height={frame.h} rx={11} />}
       <a {...link(`parts/${frame.id}`, [titleOf(map, frame.id)], "", atFrame)} className="title">
         <rect className="hit" x={frame.title.x - 8} y={frame.title.y - 20} width={frame.mark[0] - frame.title.x + 24} height={30 + Math.max(0, frame.title.lines.length - 1) * LOOKS.name.line} rx={6} />
@@ -115,6 +118,14 @@ export function Picture({ level }: { level: Level }) {
           numbersAt(id).map((n, i) => steps[i] && <Number key={n} at={steps[i]} n={n} isPale={isPale(id)} />),
         )}
       </g>
+
+      {under.length > 0 && (
+        <g className="under">
+          {under.map((its) => (
+            <Text key={its.y} of={its} />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }

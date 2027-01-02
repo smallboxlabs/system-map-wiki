@@ -103,7 +103,7 @@ function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: str
         </div>
         <div>
           <div ref={picture} className="picture" inert>
-            <Picture level={level} />
+            <Picture level={level} says={looks} />
           </div>
           <div className="does">
             <button type="button" className="or" onClick={() => void takePicture()}>

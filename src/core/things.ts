@@ -15,14 +15,15 @@ export const factAs = (fact: string, words: string): string => `${fact}: ${words
 const facts = (...all: (readonly [fact: string, words: string | readonly string[] | null])[]): Thing[] =>
   all.flatMap(([fact, words]) => [words ?? []].flat().filter(Boolean).map((one) => ({ its: factAs(fact, one), fact, words: one })));
 
-const inWords = (of: readonly Block[]): Thing[] =>
+/** The words of these blocks, one thing after the other. */
+export const thingsIn = (of: readonly Block[]): Thing[] =>
   of.flatMap((block): Thing[] => {
     const one = (its: object, words: string): Thing[] => (words ? [{ its, fact: "", words }] : []);
     switch (block.is) {
       case "list":
-        return block.items.flatMap((item) => inWords(item.of));
+        return block.items.flatMap((item) => thingsIn(item.of));
       case "quote":
-        return inWords(block.of);
+        return thingsIn(block.of);
       case "table":
         return block.rows.flatMap((row) => one(row, row.map(wordsOf).join(" | ")));
       case "code":
@@ -42,5 +43,5 @@ export function thingsOn(page: AnyPage): Thing[] {
       : page.kind === "arrows"
         ? facts(["from", page.from], ["to", page.to], ["sign", page.sign], ["delay", page.delay], ["note", page.note], ["when", page.when], ["gets", page.gets])
         : [];
-  return [...facts(["title", page.title]), ...top, ...inWords(page.before), ...page.sections.flatMap((s) => [...facts(["heading", s.name]), ...inWords(s.of)])];
+  return [...facts(["title", page.title]), ...top, ...thingsIn(page.before), ...page.sections.flatMap((s) => [...facts(["heading", s.name]), ...thingsIn(s.of)])];
 }

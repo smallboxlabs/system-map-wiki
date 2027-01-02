@@ -6,7 +6,7 @@ export { explanationOf, groupsOf, LEADS_BACK, NOT_WHOLE, overTheArrows, wordsOnP
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
 export { forOthers, hasTheTalk, type Names, questionsSent, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
 export { howToReadIt, influenceInShort, influenceOf, kindsOn, SIGNS, underTheNames } from "./influence.ts";
-export { aroundIt, inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
+export { aroundThem, inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Known, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
   around, named, pageAt, partNamed, partsIn, placeOf, underItsName,

@@ -10,7 +10,9 @@ aside: yes
 ## What the commands can count on
 
 - They get the address when the page can be opened, and not before.
-- On your own computer it is the next address that is free. A shared wiki has a fixed one. When something else stands there, it doesn't open, and says so.
+- On your own computer each map has an address of its own. It gets the first one that no other map has, and keeps it, so it is the same one every time, whatever else is open. Only when another program stands there, the wiki opens beside it for that time.
+  - Why: a browser keeps apart what two addresses have stored in it. At another address it wouldn't know any more what you have seen on that map.
+- A shared wiki has a fixed address. When something else stands there, it doesn't open, and says so.
 - A map that somebody else has sent opens here like any other, and nobody can change it. So does one that you are about to send, as others will see it.
 - When somebody looks inside a box that has a map of its own, the server asks them what opens that one. It doesn't know it itself.
 - When somebody presses Share, the server asks them for that, too, and hears only whether a window has opened for it. It passes on how they see the map at that moment, so a link from that window can say it.

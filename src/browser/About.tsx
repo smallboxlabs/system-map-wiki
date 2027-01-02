@@ -5,6 +5,7 @@ import { hrefOf } from "./address.ts";
 import { whyShut } from "./at-this-link.ts";
 import { isLarge } from "./Find.tsx";
 import { type Here, useHere } from "./here.ts";
+import { ColoursToo, useCanChoose } from "./HowItLooks.tsx";
 import { COLOURS, type Different, whatIsDifferent } from "./looks.ts";
 import { Sections, Top } from "./Page.tsx";
 import { Said } from "./Said.tsx";
@@ -49,6 +50,7 @@ export function About() {
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
   const { asks, changes } = kindsOn(map);
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
+  const hasTheButton = useCanChoose();
   return (
     <>
       <Top above="about this map" title={HOW_TO_READ} />
@@ -107,6 +109,7 @@ export function About() {
           </p>
         </>
       )}
+      {!hasTheButton && <ColoursToo />}
       <h3>{sent ? "Where it comes from" : "How it stays up to date"}</h3>
       <p>
         {sent

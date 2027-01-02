@@ -61,6 +61,21 @@ export function drawBoth(given: Picture): { wide: Drawn; narrow: Drawn } {
   return { wide, narrow: column(picture) ?? wide };
 }
 
+const UNDER = { look: "say", widest: 760, apart: 6, foot: 20 } as const;
+/** Sentences that go along under a picture, and how high it is with them. They are as wide as it, but no wider than somebody reads well. */
+export function withSentences({ width, height, frame, boxes }: Pick<Drawn, "width" | "height" | "frame" | "boxes">, says: readonly string[]): { height: number; under: Words[] } {
+  const { size, line } = LOOKS[UNDER.look];
+  const x = Math.min(frame.x, ...boxes.map((box) => box.x));
+  const under: Words[] = [];
+  let top = height;
+  for (const one of says) {
+    const lines = broken(one, UNDER.look, { letters: Infinity, width: Math.min(width - 2 * x, UNDER.widest), lines: Infinity });
+    under.push({ x, y: top + size, look: UNDER.look, lines });
+    top += lines.length * line + UNDER.apart;
+  }
+  return { height: says.length ? top + UNDER.foot : height, under };
+}
+
 /** So the same map always gives the same picture. */
 function inOrder(given: Picture): Picture {
   const byName = <T extends { id: string }>(all: readonly T[]) => [...all].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

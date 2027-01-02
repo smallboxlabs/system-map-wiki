@@ -747,12 +747,12 @@ article fieldset legend {
   color: var(--quiet);
 }
 
-article .circles {
+article .which {
   margin: 0 0 0 28px;
 }
 
 /* a way round can be long. The one that somebody has chosen shows all of it, and the others stand in one line */
-.circles .one-of:not(:has(:checked)) > span {
+.which .one-of:not(:has(:checked)) > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -892,6 +892,11 @@ article .colours legend {
 .picture .mark.new text {
   fill: #fff;
   font-weight: 700;
+}
+
+/* what the picture needs to say when it goes on alone */
+.picture .under text {
+  fill: var(--ink-soft);
 }
 
 /* ---------- the numbers of the story that is open ---------- */

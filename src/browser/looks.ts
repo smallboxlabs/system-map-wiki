@@ -1,6 +1,6 @@
 // How somebody wants to see the picture. It is only theirs: the map stays the same, and nobody else hears of it, until they give on a link that says it.
 
-import { type AnyPage, aroundIt, type Arrow, canMeet, type Circle, circleIn, circlesOf, circleThrough, inARow, type Level, level, named, pageAt, type Part, pictureOf, stepsIn, type SystemMap, wayRound, withAPicture } from "../core/index.ts";
+import { type AnyPage, aroundThem, type Arrow, canMeet, type Circle, circleIn, circlesOf, circleThrough, inARow, type Level, level, named, pageAt, type Part, pictureOf, stepsIn, type SystemMap, wayRound, withAPicture } from "../core/index.ts";
 import { hidesNames } from "../drawing/index.ts";
 
 /** So pale that every word on them can be read. What they are stands in style.css. */
@@ -17,7 +17,7 @@ export type Looks = {
   names: boolean;
   /** By the name of a group. */
   colours: Readonly<Record<string, Colour>>;
-  /** What stands out with everything that it deals with, while the rest is pale: whatever is open, or always the same box, arrow or story, by its name. Empty: nothing is pale. */
+  /** What stands out with everything that it deals with, while the rest is pale: whatever is open, or always the same box, arrow, story or group, by its name. Empty: nothing is pale. */
   focus: string;
   /** Or a circle, by the name of an arrow on it. Then that one stands out, whatever the focus is. */
   circle: string;
@@ -76,9 +76,16 @@ export const isCrowded = (map: SystemMap): boolean => withAPicture(map).some(({ 
 /** The same where nothing is open, as on paper. */
 export const notOpen = (looks: Looks): Looks => (looks.focus === IS_OPEN ? { ...looks, focus: "" } : looks);
 
-/** The page that stands out, when there is one. */
-export const inFocus = (map: SystemMap, { focus }: Pick<Looks, "focus">, open = ""): AnyPage | undefined =>
-  focus === IS_OPEN ? pageAt(map, open) : focus ? [map.parts, map.arrows, map.events].flatMap((all) => all.find(({ name }) => name === focus) ?? [])[0] : undefined;
+type Group = SystemMap["groups"][number];
+const GROUP = "groups/"; // before its name, where a box, an arrow or a story is called the same
+const pageCalled = (map: SystemMap, its: string): AnyPage | undefined => [map.parts, map.arrows, map.events].flatMap((all) => all.find(({ name }) => name === its) ?? [])[0];
+
+/** The focus with which this group stands out. */
+export const focusOn = (map: SystemMap, { name }: Group): string => (pageCalled(map, name) ? GROUP + name : name);
+/** What stands out, when there is something: a page, or a group. */
+export const inFocus = (map: SystemMap, { focus }: Pick<Looks, "focus">, open = ""): AnyPage | Group | undefined =>
+  focus === IS_OPEN ? pageAt(map, open) : focus ? (pageCalled(map, focus) ?? map.groups.find(({ name }) => [name, GROUP + name].includes(focus))) : undefined;
+export const isPage = (its: AnyPage | Group): its is AnyPage => "kind" in its;
 
 const withCircles = new WeakMap<SystemMap, readonly Circle[]>();
 /** Where arrows with a sign lead back to where they began, the short ones first. */
@@ -94,7 +101,8 @@ export function standsOut(map: SystemMap, level: Level, looks: Looks, open: stri
   const circle = circleAt(map, looks);
   if (circle) return circleIn(level, circle);
   const its = inFocus(map, looks, open);
-  return its ? aroundIt(map, level, its, stepsIn(its.before)) : null;
+  if (!its) return null;
+  return isPage(its) ? aroundThem(map, level, [its], stepsIn(its.before)) : aroundThem(map, level, map.parts.filter(({ groups }) => groups.includes(its.name)));
 }
 
 const ALSO = { parts: (title: string) => `"${title}" and its arrows`, arrows: (title: string) => `the arrow "${title}" and its ends`, events: (title: string) => `the steps of "${title}"` };
@@ -104,7 +112,7 @@ function inWords(map: SystemMap, looks: Looks, open: string): string {
   if (circle) return `Only one circle stands out: ${wayRound(map, circle)}. The rest is pale.`;
   const its = inFocus(map, looks, open);
   if (!its) return looks.focus === IS_OPEN ? "Whatever is open stands out, and the rest is pale then." : "";
-  return `Only ${ALSO[its.kind](its.title)} stand out. The rest is pale.`;
+  return `Only ${isPage(its) ? ALSO[its.kind](its.title) : `the group "${its.title}" and its arrows`} stand out. The rest is pale.`;
 }
 
 /* ---------- in an address ---------- */
@@ -116,7 +124,7 @@ export function withLooks(address: string, looks: Looks | null): string {
   if (!looks) return address;
   const { junctions, signs, words, names, colours, focus, circle, whole } = looks;
   const groups = COLOURS.flatMap((colour) => Object.keys(colours).flatMap((group) => (named(colours, group) === colour ? `${colour}=${encodeURIComponent(group)}` : [])));
-  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", names && "names=1", focus && `focus=${encodeURIComponent(focus)}`, circle && `circle=${encodeURIComponent(circle)}`, whole && "whole=1", ...groups].filter(Boolean);
+  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", names && "names=1", focus && `focus=${encodeURIComponent(focus).replaceAll("%2F", "/")}`, circle && `circle=${encodeURIComponent(circle)}`, whole && "whole=1", ...groups].filter(Boolean);
   return `${address}${address.includes("?") ? "&" : "?"}${its.join("&") || `signs=${PLAIN.signs}`}`;
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { and, but, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "../../tests/maps.ts";
-import { aroundIt, inOneRow, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo, whereSeen } from "./level.ts";
+import { aroundThem, inOneRow, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo, whereSeen } from "./level.ts";
 import { allPages, pageAt, partsIn, type Texts } from "./map.ts";
 import { read, stepsIn } from "./read.ts";
 
@@ -292,7 +292,7 @@ describe("what something deals with in a picture [system-map: arrows/what-does-t
   const its = (texts: Texts, part: string, page: string) => {
     const map = mapOf(texts);
     const open = pageAt(map, page)!;
-    const at = aroundIt(map, level(map, part), open, stepsIn(open.before));
+    const at = aroundThem(map, level(map, part), [open], stepsIn(open.before));
     return at && [...at].sort();
   };
 
