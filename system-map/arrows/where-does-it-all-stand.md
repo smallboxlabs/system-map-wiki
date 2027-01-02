@@ -22,9 +22,12 @@ aside: yes
 - No arrow runs through a box, and no words stand on a box, an arrow or other words, as long as there is room for them.
 - The sign of an arrow stands beside its line, near the head, and two short strokes across the line say that it takes time. Both have room of their own, like words, and keep it when somebody hides the signs. So no box and no line moves then.
 - When somebody wants it, arrows that arrive at the same side of a box meet at a small black square, and go on from there as one line. Each of them keeps its words, its sign, its number and its place to click.
-  - Only arrows of the same kind meet, and only when they really end at the same part. Behind a closed box two arrows can lead to two different parts, and then they stay apart.
-  - Where there is no room for a square, or something would stand on something else because of it, its arrows stay as they are. On a phone they always do, and in a picture with more than 80 boxes or 80 lines, too.
+  - What somebody sees counts: one box, and one side of it. So it doesn't matter what the arrows say, whether two of them come from the same box, or whether they lead to different parts inside a closed one.
+    - Why: whoever lets arrows meet expects one head at each side of a box. Where two stayed apart, it looked like a mistake.
+  - Where there is no room for one of them, or something would stand on something else because of it, that one stays as it is, and the others still meet. On a phone none of them do, and in a picture with more than 80 boxes or 80
+    lines neither.
     - Why: nobody finds their way in such a picture, and it would take too long.
+  - Three arrows or more between two boxes that stand beside each other stay one under the other. There each of them has its words above it.
 - A picture without any of this stands where it always stood, to the last point.
 - The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.

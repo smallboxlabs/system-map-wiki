@@ -43,7 +43,7 @@ export function HowItLooks({ level }: { level: Level }) {
       {can.junctions && (
         <section>
           <Switch on={looks.junctions} onChange={(junctions) => change({ junctions })} says="Junctions">
-            Arrows that arrive at the same side of a box meet at a small square, and go on as one.
+            Where there is room, arrows that arrive at the same side of a box meet at a small square, and go on as one.
           </Switch>
           <p role="status" className="quiet">
             {looks.junctions && (meet ? `${some(meet, "junction")} on this picture.` : "On this picture no arrows meet.")}

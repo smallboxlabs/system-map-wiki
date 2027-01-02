@@ -4,6 +4,7 @@ import { oneUnderTheOther } from "./many.ts";
 import { areNear, cross, FROM_A_CORNER, hit, isFlat, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
 
 export const SIDE_BY_SIDE = 30;
+const NEAR_A_CORNER = 10; // so near to one a line can begin, when two of them only have room side by side like that
 
 export type End = Rect & { id: string };
 export type Wire = {
@@ -12,8 +13,6 @@ export type Wire = {
   b: End;
   line: Line;
   room: number;
-  /** Only those that say the same here may meet on their way. */
-  meets: string;
   /** It is one of many between the same two, and has its place already. */
   isSet?: true;
   /** It ends where it meets others, and has no head there. */
@@ -21,24 +20,22 @@ export type Wire = {
 };
 
 /** A line for every start of every arrow. Each looks for the cheapest one, and does it again when the others are known. "room" is what the words of an arrow need above its line, when there are many between the same two. */
-export function lay(arrows: readonly { id: string; from: readonly End[]; to: End; room: number; meets: string }[], boxes: readonly End[], taken: readonly Rect[]): Wire[] {
+export function lay(arrows: readonly { id: string; from: readonly End[]; to: End; room: number }[], boxes: readonly End[], taken: readonly Rect[]): Wire[] {
   const wires: Wire[] = [];
-  for (const { id, from, to, room, meets } of arrows)
+  for (const { id, from, to, room } of arrows)
     for (const start of from) {
       const [first] = ways(start, to);
-      if (first) wires.push({ arrow: id, a: start, b: to, line: first, room, meets });
+      if (first) wires.push({ arrow: id, a: start, b: to, line: first, room });
     }
+  const pairOf = (w: Wire) => [w.a.id, w.b.id].sort().join(" ");
   const pairs = new Map<string, Wire[]>();
-  for (const w of wires) {
-    const pair = [w.a.id, w.b.id].sort().join(" ");
-    pairs.set(pair, [...(pairs.get(pair) ?? []), w]);
-  }
+  for (const w of wires) pairs.set(pairOf(w), [...(pairs.get(pairOf(w)) ?? []), w]);
   for (const its of pairs.values()) for (const [i, line] of oneUnderTheOther(its.map(({ a, b, room }) => ({ from: a, to: b, room }))).entries()) Object.assign(its[i]!, { line, isSet: true });
   for (let round = 0; round < 3; round++)
     for (const [i, w] of wires.entries()) {
       if (w.isSet) continue;
       const others = wires.filter((_, j) => j !== i && (round > 0 || j < i));
-      w.line = cheapest(ways(w.a, w.b), (line, least) => cost(line, w, others, boxes, taken, least));
+      w.line = cheapest(ways(w.a, w.b, pairs.get(pairOf(w))!.length > 1), (line, least) => cost(line, w, others, boxes, taken, least));
     }
   return wires;
 }
@@ -93,9 +90,9 @@ function apart(a: Line, b: Line): number {
 }
 
 /** Every straight way from one box to the other: down, up, to the side, and slanted. */
-function ways(a: Rect, b: Rect): Line[] {
-  const upright = shared(a.x, a.w, b.x, b.w);
-  const level = shared(a.y, a.h, b.y, b.h);
+function ways(a: Rect, b: Rect, areMany = false): Line[] {
+  const upright = shared(a.x, a.w, b.x, b.w, areMany);
+  const level = shared(a.y, a.h, b.y, b.h, areMany);
   if (hit(a, b)) return [...fromTheFrame(a, b, upright, level), ...fromTheFrame(b, a, upright, level).map(({ from, to }) => ({ from: to, to: from }))];
   const [below, right] = [a.y + a.h <= b.y, a.x + a.w <= b.x];
   const apartUpright = below || b.y + b.h <= a.y;
@@ -109,7 +106,9 @@ function ways(a: Rect, b: Rect): Line[] {
       ? { from: [a.x + a.w * s, below ? a.y + a.h : a.y], to: [b.x + b.w * t, below ? b.y : b.y + b.h] }
       : { from: [right ? a.x + a.w : a.x, a.y + a.h * s], to: [right ? b.x : b.x + b.w, b.y + b.h * t] },
   ));
-  return isFlat(a, b) ? [...slanted(false), ...slanted(true)] : slanted(apartUpright);
+  if (!isFlat(a, b)) return slanted(apartUpright);
+  const between = below ? b.y - a.y - a.h : a.y - b.y - b.h; // where there is hardly anything between the lower edge of one and the upper edge of the other, a line from there to there runs along both
+  return between < SIDE_BY_SIDE ? slanted(false) : [...slanted(false), ...slanted(true)];
 }
 
 /** From the edge of the frame to a box that stands in it. */
@@ -121,10 +120,12 @@ function fromTheFrame(frame: Rect, box: Rect, upright: number[], level: number[]
   ];
 }
 
-/** Where a straight line can meet both of them, the middle first. */
-function shared(a: number, along: number, b: number, alongB: number): number[] {
-  const [low, high] = [Math.max(a, b) + FROM_A_CORNER, Math.min(a + along, b + alongB) - FROM_A_CORNER];
-  if (high < low) return [];
+/** Where a straight line can meet both of them, the middle first. When there are many between the two, nowhere, unless two of them have room side by side. */
+function shared(a: number, along: number, b: number, alongB: number, areMany: boolean): number[] {
+  const [from, to] = [Math.max(a, b), Math.min(a + along, b + alongB)];
+  const corner = areMany ? Math.max(NEAR_A_CORNER, Math.min(FROM_A_CORNER, (to - from - SIDE_BY_SIDE) / 2)) : FROM_A_CORNER;
+  const [low, high] = [from + corner, to - corner];
+  if (high - low < (areMany ? SIDE_BY_SIDE : 0)) return [];
   const middle = Math.round((low + high) / 2);
   const out = [middle];
   const step = Math.max(5, Math.ceil((high - low) / 40)); // forty places are enough to choose from, also along a long frame

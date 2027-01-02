@@ -1,7 +1,7 @@
 // What a map can say besides who asks whom: which boxes belong together, what a box is when it does nothing itself, and how one thing changes another.
 
 import { describe, expect, test } from "vitest";
-import { and, but, canteen, lineOf, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "../../tests/maps.ts";
+import { and, but, canteen, lineOf, webShop } from "../../tests/maps.ts";
 import { type Arrow, canMeet, explanationOf, forOthers, influenceInShort, influenceOf, inOneFile, level, pageAt, paperOf, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
 
 const mapOf = (texts: Texts) => read(texts).map;
@@ -164,37 +164,16 @@ describe("what the picture hears of it", () => {
     expect([drawn(canteen, "fill-the-line"), drawn(canteen, "keep-people-away"), drawn(canteen, "how-many-will-come")].map(({ sign, isLate }) => [sign, isLate])).toEqual([["+", false], ["−", true], ["", false]]);
   });
 
-  test("which arrows may meet: the same kind, and only when they really end at the same box", () => {
-    const meets = (texts: Texts, ...names: string[]) => new Set(names.map((name) => drawn(texts, name).meets)).size === 1;
-    expect(meets(canteen, "bring-in", "take-away")).toBe(true); // a plus and a minus
-    expect(meets(canteen, "keep-people-away", "how-many-will-come")).toBe(false); // the second one is no influence, and is beside the main way
-    const inside = (one: string, other: string) => but(but(canteen, "arrows/bring-in.md", "to: left-over", `to: ${one}`), "arrows/take-away.md", "to: left-over", `to: ${other}`);
-    expect(meets(inside("dishes", "dishes"), "bring-in", "take-away")).toBe(true);
-    expect(meets(inside("dishes", "pots"), "bring-in", "take-away")).toBe(false); // both are seen at the kitchen, and lead to two boxes in it
-  });
-
-  test("whether some can meet at all: they come from two parts, and neither stands in the one to which they go", () => {
+  test("whether arrows can meet at all: two of them arrive at the same box in some picture, and don't come from the frame around it, or go there", () => {
     const boxes = Object.entries(canteen).filter(([file]) => !file.startsWith("arrows/"));
     const can = (...arrows: [from: string, to?: string, more?: string][]) =>
       canMeet(mapOf({ ...Object.fromEntries(boxes), ...Object.fromEntries(arrows.map(([from, to = "queue", more = ""], i) => [`arrows/a${i}.md`, `---\nfrom: ${from}\nto: ${to}\nsign: plus${more}\n---\n# Change it\n\nSo it is.\n`])) }));
     expect([can(["[guests, weather]"]), can(["guests"], ["weather"]), can(["dishes"], ["pots"])]).toEqual([true, true, true]); // the last two in the picture of the kitchen
-    expect(can(["kitchen"], ["dishes"])).toBe(true); // there, too: from its frame, and from a box in it
-    expect([can(), can(["guests"]), can(["guests"], ["guests"]), can(["guests"], ["weather", "waiting"])]).toEqual([false, false, false, false]);
-    expect(can(["guests"], ["weather", "queue", "\naside: yes"])).toBe(false);
+    expect(can(["guests"], ["guests"])).toBe(true); // both from the same box
+    expect(can(["guests"], ["weather", "queue", "\naside: yes"])).toBe(true); // whatever they say
+    expect(can(["weather", "dishes"], ["guests", "pots"])).toBe(true); // to two parts in the kitchen, which is closed
+    expect([can(), can(["guests"]), can(["guests"], ["weather", "waiting"])]).toEqual([false, false, false]);
     expect([can(["guests", "canteen"], ["waiting", "canteen"]), can(["canteen", "dishes"], ["kitchen", "dishes"])]).toEqual([false, false]); // from the inside to a frame, and from a frame to its inside
-  });
-
-  test("and the pictures show the same, looked at one by one", () => {
-    for (const texts of [canteen, webShop, newspaper, roomBooking, oldAndNew, ownMap]) {
-      const map = mapOf(texts);
-      const inAPicture = ({ name }: { name: string }) => {
-        const { frame, boxes, arrows } = pictureOf(map, level(map, name));
-        const isInside = (id: string) => boxes.some((b) => b.id === id && b.inside);
-        const ways = arrows.flatMap((a) => a.from.map((from) => ({ from, to: a.to, meets: a.meets }))).filter(({ from, to }) => !(from === frame.id && isInside(to)) && !(to === frame.id && isInside(from)));
-        return ways.some((w) => ways.some((o) => o.to === w.to && o.meets === w.meets && o.from !== w.from));
-      };
-      expect([map.name, canMeet(map)]).toEqual([map.name, map.parts.some(inAPicture)]);
-    }
   });
 });
 

@@ -307,7 +307,17 @@ test.describe("on a map without signs and groups", () => {
     await expect(theChoices(page).getByRole("switch")).toHaveCount(1);
     await expect(theChoices(page).getByRole("radio")).toHaveCount(0);
     await expect(theChoices(page)).toContainText("Boxes can have colours, too: tell Claude which of them belong together as a group.");
+    await on(page, "Junctions").check();
+    await expect(theChoices(page).getByRole("status")).toHaveText("1 junction on this picture."); // two questions of the page to the bookings
+    await seesNothingWrong(page, "two arrows from the same box");
+  });
+
+  test("where no arrows meet, it says so, and the picture stays as it is", async ({ page, copy }) => {
+    await open(page, copy.address);
+    await page.getByRole("link", { name: /^Bookings, look inside/ }).click();
+    await expect(box(page, "calendar")).toBeVisible();
     const before = await whereItStands(page);
+    await theButton(page).click();
     await on(page, "Junctions").check();
     await expect(theChoices(page).getByRole("status")).toHaveText("On this picture no arrows meet.");
     expect(await whereItStands(page)).toBe(before);

@@ -19,9 +19,9 @@ export type Picture = {
   boxes: { id: string; title: string; duty: string; note: string; holds: string[]; inside: boolean; at: At | null }[];
   /**
    * An arrow goes from boxes to a box. Both can be the frame too. "nth" is its place in the story that the first page tells, when it has one. "sign" stands beside its line, and when it is late, two
-   * strokes go across it. Only those that say the same under "meets" can meet on their way to a box.
+   * strokes go across it.
    */
-  arrows: { id: string; from: string[]; to: string; title: string; note: string; nth: number | null; sign: string; isLate: boolean; meets: string }[];
+  arrows: { id: string; from: string[]; to: string; title: string; note: string; nth: number | null; sign: string; isLate: boolean }[];
   /** The words at the door of a box that holds something, and what stands behind their number when there isn't room for all of their names. */
   says: { door: string; parts: string };
   /** Is it for a window as narrow as a phone's? */
@@ -83,32 +83,42 @@ const wrong = (its: Drawn): Wrong[] => [...onTheFrame(its).map((says) => ({ says
 const MOST = 80; // boxes, or lines. In a larger picture nobody finds their way, and it would take too long
 
 /**
- * With arrows that meet. It is drawn in a few ways, until nothing stands on anything that doesn't do so without them either. When no way is as good, the square goes whose arrows have most to do with what
- * is wrong, and then always twice as many as before. So it is soon done. When none of them meet, and in a very large picture, it is the same one as without.
+ * With arrows that meet. It is drawn in a few ways, until nothing stands on anything that doesn't do so without them either. When no way is as good, an arrow stays alone for everything that is wrong,
+ * and each time at least twice as many as before. So it is soon done. When none of them meet, and in a very large picture, it is the same one as without.
  */
 function together(picture: Picture, places: ReadonlyMap<string, At>, alone: Drawn): Drawn {
   if (Math.max(picture.boxes.length, picture.arrows.flatMap((a) => a.from).length) > MOST) return alone;
-  const most = wrong(alone).length;
-  const way = (meeting: Meeting) => {
-    const its = drawn(picture, places, meeting);
-    return { meeting, its, wrong: its.junctions.length ? wrong(its) : [] };
-  };
-  const ways: ReturnType<typeof way>[] = [];
-  for (const fars of FAR) {
-    const next = way({ fars, without: new Set() });
-    if (!next.its.junctions.length) continue;
-    if (next.wrong.length <= most) return next.its;
-    ways.push(next);
+  const before = wrong(alone).map(({ says }) => says);
+  const without = new Set<string>();
+  for (let many = 1; ; many *= 2) {
+    const ways: { its: Drawn; what: Wrong[] }[] = [];
+    for (const fars of FAR) {
+      const its = drawn(picture, places, { fars, without });
+      if (!its.junctions.length) continue;
+      const what = wrong(its);
+      if (what.length <= before.length) return its;
+      ways.push({ its, what: what.filter(({ says }) => !before.includes(says)) });
+    }
+    if (!ways.length) return alone;
+    const { its, what } = cheapest(ways, (way) => way.what.length);
+    for (const name of inTheWay(its.junctions, what, many)) without.add(name);
   }
-  if (!ways.length) return alone;
-  let best = cheapest(ways, (w) => w.wrong.length);
-  for (let many = 1; best.wrong.length > most; many *= 2) {
-    const { meeting: { fars, without }, its, wrong: what } = best;
-    const inTheWay = ({ arrows }: Junction) => what.filter(({ about }) => about.some((id) => arrows.includes(id))).length;
-    const these = [...its.junctions].sort((a, b) => inTheWay(b) - inTheWay(a)).slice(0, many);
-    best = way({ fars, without: new Set([...without, ...these.map(({ id }) => id)]) });
+}
+
+/** For everything that is wrong one of those that meet, always the one that has most to do with what is left. At least so many, when there are as many. */
+function inTheWay(junctions: readonly Junction[], what: readonly Wrong[], many: number): string[] {
+  const all = junctions.flatMap(({ id, arrows }) => arrows.map((arrow) => ({ arrow, name: `${id} ${arrow}` })));
+  const out: string[] = [];
+  let left = [...what];
+  while (all.length) {
+    const count = (arrow: string) => left.filter(({ about }) => about.includes(arrow)).length;
+    const next = all.reduce((best, one) => (count(one.arrow) > count(best.arrow) ? one : best));
+    if (!count(next.arrow) && out.length >= many) break;
+    out.push(next.name);
+    all.splice(all.indexOf(next), 1);
+    left = left.filter(({ about }) => !about.includes(next.arrow));
   }
-  return best.its.junctions.length ? best.its : alone;
+  return out;
 }
 
 /** With "meeting" arrows meet. */
@@ -242,7 +252,8 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Signed
   const edges = corners.map((from, i): Line => ({ from, to: corners[(i + 1) % 4]! }));
   const everyLine = [...[...lines].flatMap(([id, its]) => its.map((line) => ({ id, line }))), ...more.lines.map((line) => ({ id: "", line }))];
   const boxMarks = boxes.map((b) => around([b.x + b.w, b.y], MARK));
-  const firstSteps = [...steps.values(), ...boxes.map(stepsAt)].map(([first]) => around(first!, MARK));
+  const numbers = [...steps.values(), ...boxes.map(stepsAt)].map(([first]) => first!);
+  const firstSteps = numbers.map((first) => around(first, MARK));
 
   /** What it costs when words stand here. */
   const cost = (area: Rect, own: string, isInside: boolean, me: Placed | undefined, least: number, sum: number): number => {
@@ -268,14 +279,17 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Signed
 
   const roomFor = (note: string) => breaks(note, "note", ARROW_NOTE).slice(0, 1).reduce((_, text) => text.h + 9, 0);
   const places = new Map(picture.arrows.map((a) => [a.id, beside(a.id, breaks(a.title, "say", [30, 22, 16, 12]), roomFor(a.note))]));
-  const placeTitle = (a: Signed) => {
+  const placeMark = (a: Signed, taken: readonly Rect[]) => {
     const its = lines.get(a.id);
-    if (places.get(a.id)!.length) titles.set(a.id, best(places.get(a.id)!, a.id, a.inside, titles.get(a.id)));
     if (!its?.length) return;
-    const others = { lines: everyLine.filter((l) => l.id !== a.id).map((l) => l.line), marks: [...marks].filter(([id]) => id !== a.id).map(([, spot]) => spot), taken: more.taken };
+    const others = { lines: everyLine.filter((l) => l.id !== a.id).map((l) => l.line), marks: [...marks].filter(([id]) => id !== a.id).map(([, spot]) => spot), taken };
     const spots = its.flatMap((line) => spotsOn(line, a.sign || a.isLate ? FINE : 6));
     const title = titles.get(a.id)?.area;
     marks.set(a.id, markOn(spots, title ? [title.x + title.w / 2, title.y + title.h / 2] : along(its[0]!, 0.5), boxes, steps.get(a.id)!, others));
+  };
+  const placeTitle = (a: Signed) => {
+    if (places.get(a.id)!.length) titles.set(a.id, best(places.get(a.id)!, a.id, a.inside, titles.get(a.id)));
+    placeMark(a, more.taken);
   };
   for (let round = 0; round < 2; round++) picture.arrows.forEach(placeTitle);
   for (const b of picture.boxes) {
@@ -298,6 +312,10 @@ function placeWords(picture: { boxes: readonly Titled[]; arrows: readonly Signed
     const besideIt = [...beside(a.id, texts), ...(title ? texts.flatMap((text, i) => placesUnder(title, text, i * 4)) : [])].map((p) => ({ ...p, extra: from(p) })).sort((p, q) => p.extra - q.extra);
     if (besideIt.length) notes.set(a.id, best(besideIt, a.id, a.inside));
   }
+  // and when a mark stands on words by now, or on a number, it goes somewhere else on its line
+  const everything = [...more.taken, ...[titles, notes, boxNotes].flatMap((all) => [...all.values()].map(({ area }) => area))];
+  const isOnSomething = (mark: Spot) => everything.some((area) => hit(area, around(mark, MARK))) || numbers.some((number) => long({ from: number, to: mark }) < 2 * MARK);
+  for (const a of picture.arrows) if (marks.has(a.id) && isOnSomething(marks.get(a.id)!)) placeMark(a, [...everything, ...firstSteps]);
 
   const only = (all: Map<string, Placed>) => new Map([...all].map(([id, p]) => [id, wordsOf(p)]));
   const none: Words = { x: frame.x, y: frame.y, look: "say", lines: [] };

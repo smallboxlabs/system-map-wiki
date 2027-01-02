@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { arrow, box, madeUp, picture, pictures } from "../../tests/a-picture.ts";
+import { arrow, box, madeUp, picture, pictures, withSigns } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
 import { broken, draw, type Drawn, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
 import type { Rect, Spot } from "./shapes.ts";
@@ -183,11 +183,30 @@ describe("an arrow", () => {
     expect([line(p, "y").from[0] === frame.x, line(p, "y").from[1] === frame.y, line(p, "y").from[1] === frame.y + frame.h]).toContain(true);
     expect(draw(p).arrows.find((a) => a.id === "z")!.lines).toHaveLength(2);
   });
+  test("and another one between the same two are always two lines, wherever the two boxes stand, and neither goes through one of them", () => {
+    const far = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!);
+    const wrong: string[] = [];
+    for (const back of [false, true])
+      for (let x = 0; x <= 80; x += 4)
+        for (let y = 0; y <= 40; y++) {
+          if (x < 20 && y < 9) continue; // there they would stand on each other
+          const d = draw(picture([box("a", [0, 0]), box("b", [x, y])], [arrow("x", "a", "b", "More"), back ? arrow("y", "b", "a", "Done") : arrow("y", "a", "b", "Done")]));
+          const [one, other] = d.arrows.map((a) => a.lines[0]!);
+          const [from, to] = back ? [other!.to, other!.from] : [other!.from, other!.to];
+          const isOne = far(one!.from, from) + far(one!.to, to) < 50;
+          if (isOne || wrongIn(d).some((w) => w.includes(" goes through "))) wrong.push(`${x}, ${y}${back ? ", there and back" : ""}`);
+        }
+    expect(wrong).toEqual([]);
+  });
   test("has room for its question mark also beside another arrow between the same two", () => {
     for (const to of [[2, 30], [48, 28], [60, 30], [50, 2]] as [number, number][]) {
       const p = picture([box("a", [0, 0]), box("b", to)], [arrow("x", "a", "b", "Please pay the shop"), arrow("y", "a", "b", "Can you get my money back?"), arrow("z", "b", "a", "Here it is")]);
       expect(wrongIn(draw(p)).filter((its) => its.startsWith("the marks of"))).toEqual([]);
     }
+  });
+  test("has its question mark free of words that come there later, and of the number of another arrow", () => {
+    const isOnAMark = (w: string) => / stands on the mark of a\d/.test(w);
+    for (const n of [81, 123, 280, 290, 304, 352, 447]) for (const p of [madeUp(n, { isSmall: true }), withSigns(madeUp(n, { isSmall: true }))]) expect([n, wrongIn(draw(p)).filter(isOnAMark)]).toEqual([n, []]);
   });
   test("has its words and its note beside it, and room for a question mark", () => {
     const p = picture([box("backend", [0, 0], { note: "keeps each article until its day" }), box("pipeline", [44, 0], { note: "one at a time" })], [arrow("x", "backend", "pipeline", "Which articles are ready?", "ready means good enough, not that readers can see it")]);

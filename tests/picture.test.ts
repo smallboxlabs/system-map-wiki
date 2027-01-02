@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import { level, pictureOf, read, type Texts, withAPicture } from "../src/core/index.ts";
+import { canMeet, level, pictureOf, read, type Texts, withAPicture } from "../src/core/index.ts";
 import { boxesOnEachOther, draw, type Drawn, LOOKS, onTheFrame, wordsOutside, type Words, wrongIn } from "../src/drawing/index.ts";
 import { damaged } from "./damage.ts";
 import { canteen, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "./maps.ts";
@@ -59,6 +59,14 @@ describe("the picture of an example [system-map: arrows/where-does-it-all-stand]
           expect([a.id, a.signs.length, a.strokes.length]).toEqual([a.id, sign ? a.lines.length : 0, delay ? 2 * a.lines.length : 0]);
         }
     }
+  });
+
+  test("somebody can let arrows meet where some picture of the map has room for that, and nowhere else", () => {
+    for (const texts of [canteen, webShop, newspaper, roomBooking, oldAndNew, ownMap]) {
+      const { map } = read(texts);
+      expect([map.name, canMeet(map)]).toEqual([map.name, map.parts.some(({ name }) => drawn(texts, name, false, true).picture.junctions.length > 0)]);
+    }
+    expect(canMeet(read(newspaper).map)).toBe(false); // and there isn't even a button
   });
 
   test("its letters are about as large on every level, in an ordinary window", () => {
