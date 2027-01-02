@@ -13,6 +13,7 @@ aside: yes
   - Why: so nobody learns from the hub which of these it is, or whether a map stands there at all.
 - What comes with one answer belongs together: the version, its key, the boxes that are made for it, and everybody on the list. It is all from one moment, also when somebody is changing the map right then.
   - Why: the boxes of one moment don't open what was locked in the next. Somebody would read that their map is broken, only because two people were quick.
+- Whoever has a place on the list also gets who has sent the version that stands there: they have done it themselves, or the owner, or somebody whose name comes along, locked. When nobody knows it any more, nobody is named. Whoever comes with a link doesn't hear it.
 - When the map asks for the login of a company, they get nothing of it before somebody has signed in there. They hear which login it is, and what they need for it. After twelve hours they hear that again.
   - Whoever is in hears it, too, also the owner, who doesn't have to sign in. So whoever gives a link to somebody can say what it asks for.
 - With a link to ask they also get everything that people have asked and answered, in the order in which it came. The number of the newest version comes along, so a page that stands open can say that there is a newer one.

@@ -37,10 +37,11 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - Each question and each answer is a piece of its own, and is locked by itself. Only those who may ask can put one there, or see what stands there. They show it with a proof that is made from their link, or from their own key. And nobody but the owner can do it before there is such a link, or such a person.
 - Nobody can change or replace what somebody has asked or answered, also not whoever has sent the map.
 - Whoever owns the map, or may change it, can take a question away. Its answers go with it. When somebody has answered since they read it, it stays, and they hear that.
-- Whoever has asked a question can take it back, as long as nobody has answered. They show a ticket for it, and nobody has to know who they are. The hub only knows which ticket fits which question. Each has another one, so none of them says which questions come from the same person.
+- Whoever has asked a question can take it back, as long as nobody has answered. They show a ticket for it, and nobody has to know who they are. The hub only knows which ticket fits which question. Each has another one, so none of them says which questions come from the same person. Whoever has a place on the list needs no ticket. There the hub knows from which place a question came, so they can take it back on each of their computers and phones.
 - Nobody else can take one away.
 - A new version of the map changes nothing about its questions. When the map is taken back, or its time is over, they go with it.
-- A hundred questions can be open at one map. As soon as one is resolved, there is room for the next. All of them together, with their answers, can be five hundred, and have 256 kB. When that is full, nobody can answer either.
+- A hundred questions that came by links can be open at one map, and a hundred from people on its list. As soon as one is resolved, there is room for the next. Together with the answers from the same side, each of the two can have five hundred pieces and 256 kB. When that is full, nobody can answer from that side either.
+  - Why two sides: a stranger with a link could fill all of it, and then the people who work on the map couldn't ask there any more.
   - Why there is an end: it is a place where questions are resolved, and no collection of them.
 - Nothing more is asked or answered there while something is still locked with thirty keys from before. As soon as an old question is resolved, there is room again.
   - Why: everybody who may ask needs each of these keys. With many more of them nobody could write the list any more.
