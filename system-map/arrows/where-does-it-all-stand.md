@@ -28,6 +28,7 @@ aside: yes
     lines neither.
     - Why: nobody finds their way in such a picture, and it would take too long.
   - Three arrows or more between two boxes that stand beside each other stay one under the other. There each of them has its words above it.
+- When somebody wants it, a box that holds others has the names of all of them in it, each whole, and not only how many there are. It gets as large as it has to be for that, and what stands beside it or under it moves on by as much. So two boxes that didn't touch still don't, and boxes that began on one line still do.
 - A picture without any of this stands where it always stood, to the last point.
 - The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.

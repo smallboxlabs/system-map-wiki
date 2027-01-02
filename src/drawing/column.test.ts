@@ -88,6 +88,16 @@ describe("in a window as narrow as a phone's [system-map: arrows/where-does-it-a
     expect(wrongIn(onAPhone(p))).toEqual([]);
   });
 
+  test("with all names a box gets as high as they need, and the ones under it stand further down", () => {
+    const holds = ["Resource management", "Automation & mechanization", "Composability", "Preservation", "Durability"];
+    const [few, all] = [false, true].map((names) => draw({ ...picture([box("a", null, { holds, note: "nobody has decided this" }), box("b", null)], [arrow("x", "a", "b")]), narrow: true, names }));
+    const [a, b] = all!.boxes;
+    expect([few!.boxes[0]!.holds!.names, a!.holds!.names].map((names) => names.map((n) => n.lines.join()))).toEqual([["5 parts"], holds]);
+    const higher = a!.h - few!.boxes[0]!.h;
+    expect([higher > 40, b!.y - few!.boxes[1]!.y]).toEqual([true, higher]);
+    expect(wrongIn(all!)).toEqual([]);
+  });
+
   test("with many arrows it gets a little wider, and with too many it is the picture of a wide window", () => {
     const ids = ["a", "b", "c", "d", "e", "f"];
     /** From every box to the next two, and so many arrows more that are longer. */

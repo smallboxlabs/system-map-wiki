@@ -1,6 +1,7 @@
 // How somebody wants to see the picture. It is only theirs: the map stays the same, and nobody else hears of it, until they give on a link that says it.
 
-import { type Arrow, canMeet, inARow, named, type Part, type SystemMap } from "../core/index.ts";
+import { type Arrow, canMeet, inARow, level, named, type Part, pictureOf, type SystemMap, withAPicture } from "../core/index.ts";
+import { hidesNames } from "../drawing/index.ts";
 
 /** So pale that every word on them can be read. What they are stands in style.css. */
 export const COLOURS = ["green", "pink", "blue", "yellow", "violet"] as const;
@@ -12,12 +13,14 @@ export type Looks = {
   signs: (typeof SEEN_AS)[number];
   /** Do the words of an arrow with a sign stand in the picture, too? */
   words: boolean;
+  /** Does a box have the names of everything that stands in it, also when there are many? */
+  names: boolean;
   /** By the name of a group. */
   colours: Readonly<Record<string, Colour>>;
 };
 
 /** How every map looks until somebody chooses something else. */
-export const PLAIN: Looks = { junctions: false, signs: "signs", words: true, colours: {} };
+export const PLAIN: Looks = { junctions: false, signs: "signs", words: true, names: false, colours: {} };
 
 /** What this browser has kept, or what an address says. Anything can stand there, also from a newer version of this page, and what isn't known looks plain. */
 export function looksFrom(kept: unknown): Looks {
@@ -27,6 +30,7 @@ export function looksFrom(kept: unknown): Looks {
     junctions: its.junctions === true,
     signs: SEEN_AS.find((s) => s === its.signs) ?? PLAIN.signs,
     words: its.words !== false,
+    names: its.names === true,
     colours: Object.fromEntries(colours.filter((one): one is [string, Colour] => COLOURS.includes(one[1]))),
   };
 }
@@ -43,16 +47,24 @@ export const isDotted = ({ signs }: Looks, { sign }: Pick<Arrow, "sign">): boole
 /** Where an arrow has no sign, only its words say what it does. So these stay. */
 export const hidesItsWords = ({ words }: Looks, { sign }: Pick<Arrow, "sign">): boolean => !words && Boolean(sign);
 
+const withHidden = new WeakMap<SystemMap, boolean>();
+/** Is there a box on this map that says only how many stand in it, or cuts a name, as long as nobody wants all of them? */
+export function hidesSomeNames(map: SystemMap): boolean {
+  const its = withHidden.get(map) ?? withAPicture(map).some(({ name }) => hidesNames(pictureOf(map, level(map, name))));
+  withHidden.set(map, its);
+  return its;
+}
+
 /* ---------- in an address ---------- */
 
-const THERE = ["junctions", "signs", "words", ...COLOURS];
+const THERE = ["junctions", "signs", "words", "names", ...COLOURS];
 
 /** An address that says how the map should look, at its very end: "junctions=1&signs=lines&green=desired-outcomes". A colour comes before its group, so a group can have any name. */
 export function withLooks(address: string, looks: Looks | null): string {
   if (!looks) return address;
-  const { junctions, signs, words, colours } = looks;
+  const { junctions, signs, words, names, colours } = looks;
   const groups = COLOURS.flatMap((colour) => Object.keys(colours).flatMap((group) => (named(colours, group) === colour ? `${colour}=${encodeURIComponent(group)}` : [])));
-  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", ...groups].filter(Boolean);
+  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", names && "names=1", ...groups].filter(Boolean);
   return `${address}${address.includes("?") ? "&" : "?"}${its.join("&") || `signs=${PLAIN.signs}`}`;
 }
 
@@ -60,35 +72,38 @@ export function withLooks(address: string, looks: Looks | null): string {
 export function looksIn(address: string): Looks | null {
   const { searchParams: says } = new URL(`http://map${address}`);
   if (!THERE.some((one) => says.has(one))) return null;
+  const isOn = (one: string) => /^(?:1|true)$/.test(says.get(one) ?? "");
   return looksFrom({
-    junctions: /^(?:1|true)$/.test(says.get("junctions") ?? ""),
+    junctions: isOn("junctions"),
     signs: says.get("signs"),
     words: !/^(?:0|false)$/.test(says.get("words") ?? ""),
+    names: isOn("names"),
     colours: Object.fromEntries(COLOURS.flatMap((colour) => says.getAll(colour).map((group) => [group, colour]))),
   });
 }
 
 /** The same as a small file, for other programs. "of" is the address of the map without its key, so whoever has only this file can't open it. */
-export function asAFile(of: string, { junctions, signs, words, colours }: Looks): string {
+export function asAFile(of: string, { junctions, signs, words, names, colours }: Looks): string {
   const arrowStyle = { signs: "explicit-signs", lines: "dotted-lines", both: "both" }[signs];
-  return `${JSON.stringify({ map: of, appearance: { junctions, arrowStyle, arrowWords: words, groupColours: colours } }, null, 2)}\n`;
+  return `${JSON.stringify({ map: of, appearance: { junctions, arrowStyle, arrowWords: words, boxNames: names, groupColours: colours } }, null, 2)}\n`;
 }
 
 /** Only what makes a difference on this map. A colour can be kept for a group that isn't there any more, and arrows can only meet where there are several. */
-export function onThisMap(map: SystemMap, { junctions, signs, words, colours }: Looks): Looks {
+export function onThisMap(map: SystemMap, { junctions, signs, words, names, colours }: Looks): Looks {
   const hasSigns = map.arrows.some((a) => a.sign);
   return {
     junctions: junctions && canMeet(map),
     signs: hasSigns ? signs : PLAIN.signs,
     words: words || !hasSigns,
+    names: names && hidesSomeNames(map),
     colours: Object.fromEntries(Object.entries(colours).filter(([group]) => map.groups.some((g) => g.name === group))),
   };
 }
 export const isPlain = (looks: Looks): boolean => withLooks("/", looks) === withLooks("/", PLAIN);
 
 /** What somebody has chosen, in a few words: "with junctions and colours". */
-export function whatIsChosen({ junctions, signs, words, colours }: Looks): string {
-  const has = [junctions && "junctions", signs !== "signs" && "dotted lines", Object.keys(colours).length > 0 && "colours"].filter((one) => one !== false);
+export function whatIsChosen({ junctions, signs, words, names, colours }: Looks): string {
+  const has = [junctions && "junctions", signs !== "signs" && "dotted lines", Object.keys(colours).length > 0 && "colours", names && "all names in the boxes"].filter((one) => one !== false);
   return [has.length > 0 && `with ${inARow(has)}`, !words && "without words at the arrows"].filter(Boolean).join(", and ");
 }
 

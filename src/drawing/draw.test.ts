@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 import { arrow, box, madeUp, picture, pictures, withSigns } from "../../tests/a-picture.ts";
 import { boxesOnEachOther, wordsOutside, wrongIn } from "./look-again.ts";
-import { broken, draw, type Drawn, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
+import { broken, draw, type Drawn, hidesNames, onTheFrame, type Picture, placesIn, widthOf } from "./index.ts";
 import type { Rect, Spot } from "./shapes.ts";
 
 const boxOf = (p: Picture, id: string) => draw(p).boxes.find((b) => b.id === id)!;
@@ -389,6 +389,113 @@ describe("a note under a box", () => {
   });
 });
 
+describe("with the names of everything that a box holds [system-map: arrows/where-does-it-all-stand]", () => {
+  const MANY = ["Reusability", "Durability", "Preservation", "Resource management", "Integration", "Sharing", "Composability", "Automation & mechanization"];
+  const withNames = (p: Picture): Picture => ({ ...p, names: true });
+  const withoutThem = (p: Picture): Picture => ({ ...p, names: false });
+  const namesIn = (b: Drawn["boxes"][number]) => b.holds!.names.map((n) => n.lines.join());
+  /** What was on the left of another one, or above it, and isn't any more. */
+  const wentPast = (before: Drawn, after: Drawn) => {
+    const now = new Map(after.boxes.map((b) => [b.id, b]));
+    return before.boxes.flatMap((a) => before.boxes.flatMap((b) => {
+      const [x, y] = [now.get(a.id)!, now.get(b.id)!];
+      return [...(a.x + a.w <= b.x && x.x + x.w > y.x ? [`${a.id} was on the left of ${b.id}`] : []), ...(a.y + a.h <= b.y && x.y + x.h > y.y ? [`${a.id} was above ${b.id}`] : [])];
+    }));
+  };
+
+  test("each of them has a small box, in as many rows as they need, and the door stands in the last one or under it", () => {
+    for (const holds of [MANY, MANY.slice(0, 3), MANY.slice(0, 7)]) {
+      const p = picture([box("a", [0, 0], { holds })]);
+      expect(namesIn(boxOf(p, "a"))).toEqual([`${holds.length} parts`]);
+      const a = boxOf(withNames(p), "a");
+      expect(namesIn(a)).toEqual(holds);
+      expect(a.w).toBeLessThanOrEqual(270);
+      expect(new Set(a.holds!.boxes.map((b) => b.y)).size).toBeGreaterThan(1);
+      expect(a.holds!.door.y).toBeGreaterThanOrEqual(Math.max(...a.holds!.names.map((n) => n.y)));
+      const beside = a.holds!.boxes.filter((b) => b.y >= a.holds!.lastRow); // where somebody clicks to go in
+      for (const b of beside) expect(b.x + b.w).toBeLessThan(a.holds!.door.x);
+      expect([a.holds!.lastRow < a.holds!.door.y, a.holds!.boxes.filter((b) => !beside.includes(b)).every((b) => b.y + b.h <= a.holds!.lastRow)]).toEqual([true, true]);
+      expect(wrongIn(draw(withNames(p)))).toEqual([]);
+      expect([hidesNames(p), hidesNames(withNames(p))]).toEqual([true, true]); // somebody can have them, and has them already
+      expect([boxOf(p, "a").holds!.isOpened, a.holds!.isOpened]).toEqual([false, true]);
+    }
+  });
+
+  test("a name is whole there, and only one that is longer than a row is cut", () => {
+    const a = boxOf(withNames(picture([box("a", [0, 0], { holds: ["Subscription management", "Desk", "W".repeat(60)] })])), "a");
+    expect(namesIn(a).slice(0, 2)).toEqual(["Subscription management", "Desk"]);
+    expect(namesIn(a)[2]).toMatch(/^W{10,} …$/);
+  });
+
+  test("where all of them have room in one row, or nothing stands in a box, the picture is the same one", () => {
+    const p = picture([box("a", [0, 0], { holds: ["Desk", "Calendar"] }), box("b", [60, 0])], [arrow("x", "a", "b")]);
+    expect(draw(withNames(p))).toEqual(draw(p));
+    expect(boxOf(withNames(p), "a").holds).toMatchObject({ isOpened: false, lastRow: boxOf(p, "a").holds!.y });
+    expect([hidesNames(p), hidesNames(picture([box("a", [0, 0])]))]).toEqual([false, false]);
+  });
+
+  test("what stands beside that box or under it moves on by as much, and everything else stays", () => {
+    const p = picture([box("many", [50, 40], { holds: MANY }), box("above", [50, 0]), box("left", [0, 40]), box("beside", [100, 40]), box("under", [50, 80]), box("under-the-left", [0, 80]), box("corner", [100, 80])]);
+    const [before, after] = [draw(p), draw(withNames(p))].map(({ boxes }) => new Map(boxes.map((b) => [b.id, b])));
+    const [small, large] = [before!.get("many")!, after!.get("many")!];
+    const [wider, higher] = [large.w - small.w, large.h - small.h];
+    expect(higher).toBeGreaterThan(50);
+    const moved = (id: string) => [after!.get(id)!.x - before!.get(id)!.x, after!.get(id)!.y - before!.get(id)!.y];
+    expect(["many", "above", "left"].map(moved)).toEqual([[0, 0], [0, 0], [0, 0]]);
+    expect(moved("beside")).toEqual([wider, 0]);
+    expect(moved("under")).toEqual([0, higher]);
+    expect(moved("under-the-left")).toEqual([0, higher]); // so a row stays a row
+    expect(moved("corner")).toEqual([wider, higher]);
+  });
+
+  test("of two such boxes in one row only the larger one counts for what stands under them, and of two under each other both", () => {
+    const row = picture([box("a", [0, 0], { holds: MANY }), box("b", [50, 0], { holds: MANY.slice(0, 4) }), box("c", [0, 40], { holds: MANY }), box("d", [0, 80])]);
+    const [before, after] = [draw(row), draw(withNames(row))].map(({ boxes }) => new Map(boxes.map((b) => [b.id, b])));
+    const higher = (id: string) => after!.get(id)!.h - before!.get(id)!.h;
+    const down = (id: string) => after!.get(id)!.y - before!.get(id)!.y;
+    expect(higher("a")).toBeGreaterThan(higher("b"));
+    expect([down("a"), down("b"), down("c"), down("d")]).toEqual([0, 0, higher("a"), higher("a") + higher("c")]);
+  });
+
+  test("boxes that nobody has placed make room, too, and don't look for other places", () => {
+    for (const number of [1, 28, 35, 38]) {
+      const p = madeUp(number);
+      const full = { ...p, boxes: p.boxes.map((b, i) => ({ ...b, holds: i % 2 ? MANY : [] })) };
+      expect([number, wentPast(draw(full), draw(withNames(full)))]).toEqual([number, []]);
+    }
+  });
+
+  test("a frame in which nothing stands moves on, too", () => {
+    const p = picture([box("a", [0, 0], { inside: false, holds: MANY }), box("b", [60, 0], { inside: false })], [arrow("x", "a", "system"), arrow("y", "b", "system")]);
+    const written = { ...p, boxes: p.boxes.map((b) => ({ ...b, at: placesIn(draw(p), () => null)[b.id]! })) };
+    for (const its of [p, written]) {
+      const d = draw(withNames(its));
+      expect([...boxesOnEachOther(d), ...onTheFrame(d)]).toEqual([]);
+    }
+  });
+
+  test("whatever somebody puts on a map, two boxes that didn't touch still don't, and what was on one side of another one still is", async () => {
+    const names = fc.array(fc.oneof(fc.constantFrom(...MANY), fc.string({ unit: "grapheme", maxLength: 40 })), { maxLength: 9 });
+    await fc.assert(
+      fc.property(pictures, fc.array(names, { minLength: 8, maxLength: 8 }), fc.boolean(), (given, holds, junctions) => {
+        // with two arrows, because with three between the same two boxes these get higher, too, wherever there is room for that
+        const p = { ...given, junctions, arrows: given.arrows.slice(0, 2), boxes: given.boxes.map((b, i) => ({ ...b, holds: holds[i]! })) };
+        const [before, after] = [draw(withoutThem(p)), draw(withNames(p))];
+        expect([...boxesOnEachOther(after), ...wordsOutside(after)]).toEqual([]);
+        expect(onTheFrame(after).length).toBeLessThanOrEqual(onTheFrame(before).length);
+        for (const b of after.boxes) {
+          if (!b.holds) continue;
+          expect(b.holds.names).toHaveLength(p.boxes.find((o) => o.id === b.id)!.holds.length);
+          const [left, right] = [b.holds.boxes[0]!.x - b.x, b.holds.boxes.map((s) => b.x + b.w - s.x - s.w)];
+          expect(Math.min(...right)).toBeGreaterThanOrEqual(left); // as much room on their right as on their left
+        }
+        expect(wentPast(before, after)).toEqual([]);
+      }),
+      { numRuns: Number(process.env.RUNS ?? 200) },
+    );
+  });
+});
+
 describe("whatever somebody puts on a map [system-map: arrows/where-does-it-all-stand]", () => {
   test("no box stands on another one, every box holds its words, and the picture is the same twice", async () => {
     await fc.assert(
@@ -397,7 +504,7 @@ describe("whatever somebody puts on a map [system-map: arrows/where-does-it-all-
         expect([...boxesOnEachOther(d), ...wordsOutside(d)]).toEqual([]);
         expect(JSON.stringify(d)).not.toMatch(/null,null|NaN/);
         for (const b of d.boxes) {
-          const h = b.h - (b.holds ? 40 : 0);
+          const h = b.h - (b.holds ? b.holds.h - 6 : 0);
           const others = p.arrows.flatMap((a) => a.from.flatMap((from) => (from === b.id ? [a.to] : a.to === b.id ? [from] : [])));
           const hasManyWithOne = others.some((id) => others.filter((o) => o === id).length > 2);
           expect([b.w >= 170 && b.w <= 270, h >= 70 && (h <= 110 || hasManyWithOne)]).toEqual([true, true]);

@@ -28,6 +28,8 @@ export type Picture = {
   narrow?: boolean;
   /** Do arrows meet that arrive at the same side of a box? In a narrow window they never do. */
   junctions?: boolean;
+  /** Does a box have the names of everything that it holds, in as many rows as they need? Otherwise it says how many there are, when they have no room in one. */
+  names?: boolean;
 };
 
 /** Every box and every arrow has a place where a mark can stand, and places for the numbers of a story's steps. So nothing moves when there are some. */
@@ -72,8 +74,8 @@ function spread(picture: Picture): Drawn {
   return picture.junctions ? together(picture, places, alone) : alone;
 }
 
-/** Where the boxes stand is the same whether arrows meet or not. So nobody has to look for them again. */
-function bestPlaces(picture: Picture): ReadonlyMap<string, At> {
+/** Where the boxes stand is the same whether arrows meet or not, and with all names they only move on from there. So nobody has to look for them again. */
+function bestPlaces({ names: _, ...picture }: Picture): ReadonlyMap<string, At> {
   const ways = arrange(picture);
   return ways.length === 1 ? ways[0]! : cheapest(ways.map((places) => ({ places, its: drawn(picture, places) })), ({ its }) => wrong(its).length).places;
 }
@@ -190,12 +192,17 @@ const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
 function standing(picture: Picture, places: ReadonlyMap<string, At>): { boxes: Box[]; frame: Frame } {
   const boxes: Box[] = [];
   for (const b of picture.boxes) {
-    const [x, y] = places.get(b.id)!;
-    const box = { ...sized(b, picture.says), x: x * STEP, y: y * STEP };
+    const box = { ...sized(b, { says: picture.says }), ...cornerOf(places.get(b.id)!) };
     for (let other; (other = boxes.find((o) => hit(o, box))); ) box.x = other.x + other.w + BESIDE_ANOTHER;
     boxes.push(box);
   }
-  const around = (high: number) => frameAround(boxes, picture.frame, places.get(picture.frame.id), high);
+  const empty = boxes.some((b) => b.inside) ? null : { ...cornerOf(places.get(picture.frame.id) ?? [0, 0]), ...EMPTY };
+  if (picture.names) {
+    const larger = picture.boxes.map((b) => sized(b, picture));
+    makeRoom([...boxes, ...(empty ? [empty] : [])], [...larger, ...(empty ? [empty] : [])]);
+    for (const [i, { rows, isOpened }] of larger.entries()) Object.assign(boxes[i]!, { rows, isOpened });
+  }
+  const around = (high: number) => frameAround(boxes, picture.frame, empty, high);
   let frame = around(0);
   for (const { ends, high } of manyBetween(picture.arrows)) {
     const [a, b] = ends.map((id) => (id === frame.id ? frame : boxes.find((o) => o.id === id)));
@@ -209,13 +216,25 @@ function standing(picture: Picture, places: ReadonlyMap<string, At>): { boxes: B
   return { boxes, frame };
 }
 
+const cornerOf = ([x, y]: At) => ({ x: x * STEP, y: y * STEP });
+
+/**
+ * Some of them get as large as this. What begins behind the end of one moves on by as much as that one grows, and by as much as it moves itself. So how far something moves depends only on where it
+ * began, and the further it stood, the further it moves: two that were beside each other still are, with at least as much between them, and what began on one line still does.
+ */
+function makeRoom(all: Rect[], sizes: readonly { w: number; h: number }[]): void {
+  for (const [at, long] of [["x", "w"], ["y", "h"]] as const) {
+    const were = all.map((its, i) => ({ i, from: its[at], to: its[at] + its[long], grows: sizes[i]![long] - its[long], moves: 0 })).sort((a, b) => a.from - b.from);
+    for (const one of were) one.moves = Math.max(0, ...were.filter(({ to }) => to <= one.from).map(({ grows, moves }) => grows + moves)); // all of these began before it, so they are done
+    for (const { i, moves } of were) Object.assign(all[i]!, { [at]: all[i]![at] + moves, [long]: sizes[i]![long] });
+  }
+}
+
 type Frame = End & { title: Words; name: Rect; mark: Spot };
 
-/** The frame holds every box that is inside, and is at least as high as its own arrows need. Its name stands in its upper left corner, with room for a mark behind it. "place" is its own, when nothing stands in it. */
-function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"], place: At | undefined, high: number): Frame {
-  const inside = boxes.filter((b) => b.inside);
-  const [x, y] = place ?? [0, 0];
-  const all = inside.length ? holding(inside) : { x: x * STEP + IN_THE_FRAME.side, y: y * STEP + IN_THE_FRAME.top, w: EMPTY.w - 2 * IN_THE_FRAME.side, h: EMPTY.h - IN_THE_FRAME.top - IN_THE_FRAME.side };
+/** The frame holds every box that is inside, and is at least as high as its own arrows need. Its name stands in its upper left corner, with room for a mark behind it. "empty" is where it stands by itself, when nothing stands in it. */
+function frameAround(boxes: readonly Box[], { id, title }: Picture["frame"], empty: Rect | null, high: number): Frame {
+  const all = empty ? { x: empty.x + IN_THE_FRAME.side, y: empty.y + IN_THE_FRAME.top, w: empty.w - 2 * IN_THE_FRAME.side, h: empty.h - IN_THE_FRAME.top - IN_THE_FRAME.side } : holding(boxes.filter((b) => b.inside));
   const w = all.w + 2 * IN_THE_FRAME.side;
   const lines = broken(title.toUpperCase(), "name", { letters: Infinity, width: w - 80, lines: 3 });
   const top = IN_THE_FRAME.top + (lines.length > 2 ? LOOKS.name.line : 0); // there is room for two lines over the boxes, and the third one needs more

@@ -354,7 +354,7 @@ function drawnAs(picture: Picture, plan: Plan, blocks: ReadonlyMap<Arrow, Block[
 /** A box in a row that is at least as high as this, with its note in it. */
 function boxAt(picture: Picture, id: string, { x, y, w, h: row }: Rect): Drawn["boxes"][number] {
   const given = picture.boxes.find((b) => b.id === id)!;
-  const box = sized(given, picture.says, w);
+  const box = sized(given, picture, w);
   const note = broken(given.note, "note", { letters: Infinity, width: w - 2 * BESIDE, lines: 3 });
   const h = box.h + (note.length ? note.length * LOOKS.note.line + 3 : 0);
   const at: Rect = { x, y: y + Math.max(0, Math.floor((row - h) / 2)), w, h };

@@ -5,7 +5,7 @@ import { canMeet, type Level, named } from "../core/index.ts";
 import { useSaid } from "./address.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, useHere } from "./here.ts";
-import { aColourForEach, COLOURS, isPlain, type Looks, looksInWords, onThisMap, PLAIN, SEEN_AS } from "./looks.ts";
+import { aColourForEach, COLOURS, hidesSomeNames, isPlain, type Looks, looksInWords, onThisMap, PLAIN, SEEN_AS } from "./looks.ts";
 import { Top } from "./Page.tsx";
 import { keyboardTo } from "./sight.ts";
 import { usePhone } from "./window.ts";
@@ -15,10 +15,10 @@ export const HOW_IT_LOOKS = "How it looks";
 const SIGNS: Record<Looks["signs"], string> = { signs: "Plus and minus", lines: "Dotted lines", both: "Both" };
 
 /** What somebody can choose on this map: whatever makes a difference somewhere on it. On a phone arrows never meet. */
-function useChoices(): { junctions: boolean; signs: boolean; colours: boolean } {
+function useChoices(): { junctions: boolean; signs: boolean; names: boolean; colours: boolean } {
   const { map } = useHere();
   const isPhone = usePhone();
-  return useMemo(() => ({ junctions: !isPhone && canMeet(map), signs: map.arrows.some((a) => a.sign), colours: map.groups.length > 0 }), [map, isPhone]);
+  return useMemo(() => ({ junctions: !isPhone && canMeet(map), signs: map.arrows.some((a) => a.sign), names: hidesSomeNames(map), colours: map.groups.length > 0 }), [map, isPhone]);
 }
 
 export const useCanChoose = (): boolean => Object.values(useChoices()).includes(true);
@@ -27,7 +27,8 @@ export function HowItLooks({ level }: { level: Level }) {
   const { map, looks, onLooks, sent } = useHere();
   const can = useChoices();
   const change = (its: Partial<Looks>) => onLooks({ ...looks, ...its });
-  const meet = useDrawn(level).junctions.length;
+  const { junctions, boxes } = useDrawn(level);
+  const meet = junctions.length;
   const hasColours = map.groups.some((g) => named(looks.colours, g.name)); // one can be kept for a group that isn't there any more
   const [isAtColours, setIsAtColours] = useState(false); // whoever takes the last colour away can still give another one
   const plain = () => {
@@ -68,6 +69,17 @@ export function HowItLooks({ level }: { level: Level }) {
         <Switch on={looks.words} onChange={(words) => change({ words })} says="Words at the arrows">
           What each of these arrows is called. Without that the picture is calmer, and an arrow says it when you point at it, or open it.
         </Switch>
+      )}
+
+      {can.names && (
+        <section>
+          <Switch on={looks.names} onChange={(names) => change({ names })} says="All names in the boxes">
+            A box that holds others shows the name of each one, however many there are.
+          </Switch>
+          <p role="status" className="quiet">
+            {looks.names && !boxes.some(({ holds }) => holds?.isOpened) && "On this picture every box does that anyway."}
+          </p>
+        </section>
       )}
 
       {can.colours && (

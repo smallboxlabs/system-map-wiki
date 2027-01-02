@@ -10,7 +10,7 @@ import { expect, inThePicture, look, seesNothingWrong, test, theList, within } f
 const theButton = (page: Page) => page.getByRole("button", { name: "How it looks" });
 const toTheMap = (page: Page) => page.getByRole("button", { name: "How to read this map" });
 const theChoices = (page: Page) => page.getByRole("article", { name: "How it looks" });
-const on = (page: Page, what: "Junctions" | "Colours" | "Words at the arrows") => theChoices(page).getByRole("switch", { name: what });
+const on = (page: Page, what: "Junctions" | "Colours" | "Words at the arrows" | "All names in the boxes") => theChoices(page).getByRole("switch", { name: what });
 const seenAs = (page: Page, how: string) => theChoices(page).getByRole("group", { name: "How one thing changes another" }).getByRole("radio", { name: how });
 const colourOf = (page: Page, group: string, colour: string) => theChoices(page).getByRole("group", { name: group }).getByRole("radio", { name: colour });
 
@@ -33,6 +33,10 @@ const all = async (page: Page) => (await picture(page).innerHTML()).replaceAll('
 const filled = (box: Locator) => box.locator("rect, .slice").evaluateAll((all) => all.map((e) => getComputedStyle(e).fill).filter((fill) => fill !== "none"));
 const [GREEN, PINK, BLUE, YELLOW, WHITE] = ["rgb(211, 230, 200)", "rgb(246, 214, 222)", "rgb(210, 225, 242)", "rgb(245, 230, 180)", "rgb(255, 255, 255)"];
 const box = (page: Page, name: string) => inThePicture(page, `parts/${name}`);
+/** With these, six stand in the kitchen. So many names have no room in one row. */
+const MORE = Object.fromEntries([["Plates", "guests"], ["Stoves", "work"], ["Knives", "work"], ["Spoons and forks", "guests"]].map(([title, group]) =>
+  [`parts/${title!.toLowerCase().replaceAll(" ", "-")}.md`, `---\ninside: kitchen\nwhat it is: how many there are\ngroup: ${group}\n---\n# ${title}\n`]));
+const inTheKitchen = (page: Page) => picture(page).getByRole("link", { name: /, inside Kitchen$/ });
 
 test.describe("in a wide window", () => {
   test.use({ from: "tests/maps/canteen", viewport: { width: 1600, height: 900 } });
@@ -174,6 +178,56 @@ test.describe("in a wide window", () => {
     await legend.getByRole("link", { name: "Change how it looks" }).click();
     await on(page, "Colours").uncheck();
     expect(await filled(box(page, "queue"))).toEqual([WHITE]);
+  });
+
+  test("a box can have the names of everything in it, and each of them leads to its own page [system-map: arrows/what-can-i-count-on-here, arrows/where-does-it-all-stand]", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    await expect(inTheKitchen(page)).toHaveText(["Dishes", "Full pots"]);
+    await expect(on(page, "All names in the boxes")).toHaveCount(0); // every name stands there already
+
+    for (const [file, text] of Object.entries(MORE)) writeFileSync(path.join(copy.folder, "system-map", file), text);
+    await open(page, `${copy.address}/looks`);
+    const door = page.getByRole("link", { name: /^Kitchen, look inside/ });
+    await expect(door).toHaveAccessibleName("Kitchen, look inside: 6 parts");
+    await expect(inTheKitchen(page)).toHaveCount(0);
+    const before = await whereItStands(page);
+    await on(page, "All names in the boxes").check();
+    const ALL = ["Dishes", "Knives", "Plates", "Full pots", "Spoons and forks", "Stoves"]; // in the order of their files
+    await expect(inTheKitchen(page)).toHaveText(ALL);
+    await expect(theChoices(page)).not.toContainText("On this picture every box does that anyway.");
+    const areas = await inTheKitchen(page).evaluateAll((all) => all.map((a) => a.querySelector("rect")!.getBoundingClientRect().toJSON() as DOMRect));
+    expect(new Set(areas.map(({ y }) => y)).size).toBeGreaterThan(1);
+    const kitchen = (await box(page, "kitchen").locator("rect").first().boundingBox())!;
+    for (const { x, y, width, height } of areas) expect([x > kitchen.x, y > kitchen.y, x + width < kitchen.x + kitchen.width, y + height < kitchen.y + kitchen.height]).toEqual([true, true, true, true]);
+    const way = (await door.locator(".hit").boundingBox())!; // where a click goes in: beside the names of the last row, and on none of them
+    for (const { x, y, width, height } of areas) expect(x + width <= way.x || y + height <= way.y + 1).toBe(true);
+    expect(way.width).toBeGreaterThan((await door.locator("> text").boundingBox())!.width);
+    await seesNothingWrong(page, "all names in the boxes");
+
+    await on(page, "Colours").check();
+    expect(await Promise.all(["Plates", "Stoves"].map((name) => filled(inTheKitchen(page).filter({ hasText: name }))))).toEqual([[GREEN], [PINK]]);
+    await on(page, "Colours").uncheck();
+
+    // it stays. A click on a name opens its page, inside the kitchen, and so does the door without one
+    await open(page, copy.address);
+    await expect(inTheKitchen(page)).toHaveText(ALL);
+    await inTheKitchen(page).first().click();
+    await expect(page.getByRole("heading", { level: 2, name: "Dishes" })).toBeVisible();
+    await expect(box(page, "knives")).toBeVisible();
+    await page.goBack();
+    await expect(inTheKitchen(page)).toHaveText(ALL);
+    await door.click();
+    await expect(page.getByRole("heading", { level: 2, name: "Kitchen" })).toBeVisible();
+    await expect(box(page, "knives")).toBeVisible();
+    await theButton(page).click();
+    await expect(theChoices(page)).toContainText("On this picture every box does that anyway.");
+
+    await open(page, copy.address);
+    await theButton(page).click();
+    await expect(inTheKitchen(page)).toHaveText(ALL);
+    await on(page, "All names in the boxes").uncheck();
+    await expect(inTheKitchen(page)).toHaveCount(0);
+    expect(await whereItStands(page)).toBe(before);
   });
 
   test("arrows that arrive at the same side of a box meet at a square, and each of them still opens its own page", async ({ page, copy }) => {
@@ -445,6 +499,18 @@ test.describe("on a phone", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await seesNothingWrong(page, "how it looks on a phone");
     });
+    test("and every name in a box, when they want that", async ({ page, copy }) => {
+      for (const [file, text] of Object.entries(MORE)) writeFileSync(path.join(copy.folder, "system-map", file), text);
+      await page.goto(copy.address);
+      await expect(page.getByRole("link", { name: "Kitchen, look inside: 6 parts" })).toBeVisible();
+      await theButton(page).tap();
+      await on(page, "All names in the boxes").tap();
+      await expect(inTheKitchen(page)).toHaveCount(6);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await seesNothingWrong(page, "all names on a phone");
+      await inTheKitchen(page).filter({ hasText: "Knives" }).tap();
+      await expect(page.getByRole("heading", { level: 2, name: "Knives" })).toBeInViewport();
+    });
   });
 
   test.describe("without them", () => {
@@ -484,4 +550,13 @@ atTheHub("a map that somebody has sent can be seen in another way, too, and the 
   await page.goto(link);
   await expect(picture(page).locator(".junction")).toHaveCount(1);
   expect(plain).not.toBe(await all(page));
+
+  // its pictures were drawn beside the page, and that one wasn't: a box with all of its names
+  const full = await send({ map: { ...canteen, ...MORE }, questions: {} });
+  await open(page, full);
+  await expect(inTheKitchen(page)).toHaveCount(0);
+  hub.heard.length = 0;
+  await open(page, `${full}?names=1`);
+  await expect(inTheKitchen(page)).toHaveCount(6);
+  expect(everythingHeard(hub).filter((all) => /names=/i.test(all))).toEqual([]);
 });

@@ -314,7 +314,7 @@ test.describe("on a phone", () => {
       await page.setViewportSize({ width, height: 664 });
       await page.goto(copy.address);
       await expect(page.getByRole("button", { name: "Questions" })).toHaveText(`Questions ${many}`);
-      await haveRoom(page, 5);
+      await haveRoom(page, 6);
     }
   });
 

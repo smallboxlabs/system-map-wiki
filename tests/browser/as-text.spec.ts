@@ -121,7 +121,7 @@ test.describe("in the wiki on somebody's own computer", () => {
 
 test.describe("how somebody sees the map, as a small file", () => {
   test.use({ from: "tests/maps/canteen", permissions: ["clipboard-read", "clipboard-write"] });
-  const PLAIN = { junctions: false, arrowStyle: "explicit-signs", arrowWords: true, groupColours: {} };
+  const PLAIN = { junctions: false, arrowStyle: "explicit-signs", arrowWords: true, boxNames: false, groupColours: {} };
   const its = async (page: Page) => JSON.parse((await text(page).textContent())!) as { map: string; appearance: object };
 
   test("stands at an address of its own, as they see it now, and all of it can be copied [system-map: parts/browser]", async ({ page, copy }) => {
@@ -142,7 +142,7 @@ test.describe("how somebody sees the map, as a small file", () => {
 
     // and when the address says how the map should look, that stands there, as far as this map has it
     await page.goto(`${copy.address}/smv?signs=both&words=0&green=guests&pink=nobody-knows-it`);
-    expect((await its(page)).appearance).toEqual({ junctions: false, arrowStyle: "both", arrowWords: false, groupColours: { guests: "green" } });
+    expect((await its(page)).appearance).toEqual({ ...PLAIN, arrowStyle: "both", arrowWords: false, groupColours: { guests: "green" } });
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(`${copy.address}/?signs=both&words=0&green=guests&pink=nobody-knows-it`);
     await expect(theMap(page).locator(".coloured").first()).toBeVisible();
@@ -185,7 +185,7 @@ atALink.describe("at a link", () => {
     await page.goto(`${link}/smv?signs=lines&blue=money`);
     await expect(text(page)).toBeVisible();
     const its = (await text(page).textContent())!;
-    expect(JSON.parse(its)).toEqual({ map: link.split("#")[0], appearance: { junctions: false, arrowStyle: "dotted-lines", arrowWords: true, groupColours: { money: "blue" } } });
+    expect(JSON.parse(its)).toEqual({ map: link.split("#")[0], appearance: { junctions: false, arrowStyle: "dotted-lines", arrowWords: true, boxNames: false, groupColours: { money: "blue" } } });
     expect(its).not.toContain(new URL(link).hash.slice(1));
     expect(everythingHeard(hub).filter((all) => /smv|money|signs/.test(all))).toEqual([]);
     await seesNothingWrong(page, "how it looks, as a file, at a link", NO_SKIPPING);

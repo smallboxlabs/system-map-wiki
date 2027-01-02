@@ -1,6 +1,6 @@
 // This runs beside the page, for a map that somebody has sent. A stranger can make one with which reading it, or drawing one of its pictures, never ends.
-// Here that holds up nobody, and the page stops it after a while. The page gets the map with all of its pictures drawn, so it never has to do that itself. Only where arrows meet it does: that comes
-// when somebody wants to see it, and it has an end, because a very large picture stays as it is.
+// Here that holds up nobody, and the page stops it after a while. The page gets the map with all of its pictures drawn, so it never has to do that itself. Only where arrows meet, or boxes have all of their names, it does: that comes
+// when somebody wants to see it, and it has an end, because in a very large picture no arrows meet.
 
 import { fileOf, forOthers, level, onThePictures, type Part, pictureOf, placeOf, readSent, type Remark, type SystemMap, type Texts, withAPicture } from "../core/index.ts";
 import { type Drawn, drawBoth, onTheFrame, placesIn, wrongIn } from "../drawing/index.ts";

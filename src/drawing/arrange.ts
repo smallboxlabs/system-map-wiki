@@ -40,7 +40,7 @@ export function arrange(picture: Picture): Map<string, At>[] {
     const its = wires.filter((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a));
     return [{ a, b, high, downs: new Map(its.map((w, i) => [w, downs[i]!])) }];
   });
-  const known: Known = { inside: boxes.map((b) => b.inside), sizes: [...sorted.map((b): Rect => sized(b, picture.says)), ...(isEmpty ? [{ x: 0, y: 0, ...EMPTY }] : [])], wires, many, title: Math.min(widthOf(picture.frame.title.toUpperCase(), "name"), 270) };
+  const known: Known = { inside: boxes.map((b) => b.inside), sizes: [...sorted.map((b): Rect => sized(b, { says: picture.says })), ...(isEmpty ? [{ x: 0, y: 0, ...EMPTY }] : [])], wires, many, title: Math.min(widthOf(picture.frame.title.toUpperCase(), "name"), 270) };
   const given = boxes.map((b) => b.at);
   const own = given.filter((at, i) => at && boxes[i]!.inside) as At[];
   const placed = own.length ? own : (given.filter((at) => at !== null) as At[]);

@@ -17,6 +17,7 @@ https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa#PhNBmk2vAVNU3AbWKavfGF
   - `junctions=1`: arrows that arrive at the same side of a box meet at a small square.
   - `signs=lines`: a minus is a dotted line, and no plus or minus stands there. `signs=both`: it is dotted, and the signs stand there, too.
   - `words=0`: the words of every arrow with a plus or a minus are hidden, until somebody points at it.
+  - `names=1`: a box that holds others has the names of all of them, however many there are.
   - `green=guests`: the boxes of the group `guests` are green. The names of the groups stand in the map's `map.json`. The other colours are `pink`, `blue`, `yellow` and `violet`, and each of them can stand there several times.
   - `signs=signs` alone: the map is plain, however somebody likes to see it. A group that isn't on the map, and everything else that isn't known, is passed over. The same can stand at the end of every address in the wiki itself, such as `/arrows/save-this?junctions=1`.
 - **An invitation** has a longer secret: 32 bytes, or 44 letters. So everybody can tell what it is. It works once, and for a week.

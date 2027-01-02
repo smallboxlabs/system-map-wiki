@@ -13,8 +13,9 @@ const words = fc.oneof(fc.string({ unit: "grapheme", maxLength: 60 }), fc.consta
 const place = fc.option(fc.tuple(fc.integer({ min: -30, max: 120 }), fc.integer({ min: -30, max: 120 })), { nil: null });
 const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
 
-/** Whatever somebody puts on a map. */
+/** Whatever somebody puts on a map, and with all names in the boxes or without. */
 export const pictures = fc.record({
+  names: fc.boolean(),
   frame: fc.record({ id: fc.constant("system"), title: words }),
   boxes: fc.integer({ min: 0, max: ids.length }).chain((n) => fc.tuple(...ids.slice(0, n).map((id) => fc.record({ id: fc.constant(id), title: words, duty: words, note: words, inside: fc.boolean(), at: place, holds: fc.array(words, { maxLength: 9 }) })))),
   arrows: fc.array(fc.record({ from: fc.uniqueArray(fc.constantFrom("system", ...ids), { minLength: 1, maxLength: 3 }), to: fc.constantFrom("system", ...ids), title: words, note: words, nth: fc.option(fc.nat(5), { nil: null }), sign: fc.constantFrom("", "+", "−"), isLate: fc.boolean() }), { maxLength: 10 }),
