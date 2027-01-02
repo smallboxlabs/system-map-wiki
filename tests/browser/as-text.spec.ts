@@ -102,6 +102,8 @@ atALink.describe("at a link", () => {
     const inIt = fromOneFile(its) as InOneFile;
     expect([inIt.day, inIt.number, read(inIt.map)]).toEqual(["2026-12-28", 1, read(roomBooking)]);
     expect(its).not.toContain(new URL(link).hash.slice(1));
+    const said = readQuestions(inIt.questions).questions.flatMap((q) => [q, ...q.answers].map(({ who }) => who));
+    expect([said.length, ...new Set(said)]).toEqual([3, "Somebody"]); // two questions and an answer, and nobody is named
     await seesNothingWrong(page, "the whole map as text, at a link", NO_SKIPPING);
     await copies(page);
     expect(await clipboard(page)).toBe(its);

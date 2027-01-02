@@ -45,12 +45,12 @@ test.describe("at a link", () => {
     await theButton(page).click();
     await expect(title(page)).toHaveText(COPIED);
     await expect(title(page)).toBeFocused();
-    await expect(theWindow(page)).toContainText(READS);
+    await expect(theWindow(page).getByRole("paragraph")).toHaveText([READS]);
     await expect(theWindow(page).locator(".link")).toHaveText(link);
     expect(await clipboard(page)).toBe(link);
     await expect(theWindow(page).getByRole("button")).toHaveText(["Close"]); // nothing is open, so there is no other place
     await seesNothingWrong(page, "the window with the link", NO_SKIPPING);
-    await page.keyboard.press("Escape");
+    await press(page, "Close");
     await expect(theWindow(page)).toHaveCount(0);
     await expect(theButton(page)).toBeFocused();
 
@@ -65,6 +65,23 @@ test.describe("at a link", () => {
     expect(await clipboard(page)).toBe(`${link}/arrows/which-rooms-are-free`);
     await press(page, "Close");
     await expect(page).toHaveURL(`${link}/arrows/which-rooms-are-free`);
+
+    // Escape closes the window, and nothing under it
+    await page.getByRole("button", { name: "How to read this map" }).click();
+    await theButton(page).click();
+    await expect(title(page)).toHaveText(COPIED);
+    await page.keyboard.press("Escape");
+    await expect(theWindow(page)).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "How to read this map" })).toBeVisible();
+  });
+
+  test("on a computer it copies the link, also when the browser there has a list of ways to send something", async ({ page, send }) => {
+    await aPhonesList(page, "sent");
+    const link = await send();
+    await page.goto(link);
+    await theButton(page).click();
+    await expect(title(page)).toHaveText(COPIED);
+    expect([await clipboard(page), await given(page)]).toEqual([link, []]);
   });
 
   test("with a link to ask, it says that others can ask with it, too", async ({ page, sendsAll }) => {
