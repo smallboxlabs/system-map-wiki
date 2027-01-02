@@ -186,8 +186,8 @@ delay: about a week, until people have told each other
 - **The title says what the one does to the other,** "Keeps people away", and a sentence under it says why. That sentence has to be there, or somebody has to ask for
   it. Nobody promises anything here, so `gets` can be left out, and no heading says what somebody can count on.
 - **Both kinds of arrow can stand on one map.** One without a sign says who asks whom, as always.
-- **Where arrows with a sign lead back to where they began,** nobody writes it down. The wiki finds each such circle, and says whether it makes itself stronger or
-  holds itself back. `check` names them. An arrow from outside to a box that holds others counts for each of them, and so does one that goes out of it.
+- **Where arrows with a sign lead back to where they began,** nobody writes it down. For every arrow the wiki finds the shortest such circle, and says whether it makes
+  itself stronger or holds itself back. `check` names them. An arrow from outside to a box that holds others counts for each of them, and so does one that goes out of it.
 - **How it is drawn, everybody chooses for themselves:** a minus as a sign, as a dotted line, or as both. None of that stands on the map.
 - **Such a map is written in format 2,** too.
 
@@ -253,8 +253,8 @@ meaning is one click away. When people use one word for two things, say both, an
 `name` stands in the tab of the browser. `opens` is the part that stands open when the map opens: the whole system that the team is building. It can
 stand inside of a wider one. Then the map still opens here, and the names above the picture lead out. The words under its title are the first thing
 people read, so they say in everyday words what the system is about. What stands outside of it is not ours. `responsible` is one person, never two.
-When nobody has said who it is, write that, `nobody has said yet`, and don't guess. `keptBy` is who writes in what was decided. All of them have to be there but `format`,
-which is 1 when it is left out.
+When nobody has said who it is, write that, `nobody has said yet`, and don't guess. `keptBy` is who writes in what was decided, and when there are several, all of them: `Claude and Codex`.
+All of these have to be there but `format`, which is 1 when it is left out.
 
 When the whole team shares one wiki, one more line says where: `"wiki": "http://192.168.1.20:4747"`. It is the address that people open, with nothing
 behind it. When a login stands in front of the wiki, it is the login's. Claude gets the questions from there, and the shared wiki lets people in under this name.
@@ -324,8 +324,8 @@ thing its open questions belong, also for a colleague who gets it through git. T
 
 What is sent is JSON, and says so: `Content-Type: application/json`. When something can't be done, the answer says why, under `cannot`.
 
-**When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. An AI signs all the same, as Claude or as Codex: then it
-says for whom, `Claude, for Anna`, and doesn't look as if Anna had written it.
+**When the names come from the team's login,** `who` can be left out, because the wiki takes the name from there. An AI signs all the same, with
+its name as it stands behind `keptBy`: then it says for whom, `Claude, for Anna`. With any other name it looks as if Anna had written it.
 
 ### In a terminal
 
@@ -349,8 +349,8 @@ at the link of this map. With a file behind `questions`, it does there what stan
 first, and nothing goes before somebody has said yes. Whoever has sent the map can delete there, or may change it. Everybody else can only take back what was asked from
 their own computer, as long as nobody has answered.
 
-A name there was typed, and nobody has checked it. When it stands on the list of the map, `"by": "list"` stands beside it, and nobody else can use it. With
-`"by": "owner"` it is whoever the map belongs to. Whoever is on that list asks with their own name, whatever stands in the file.
+A name there was typed, and nobody has checked it. Only with `"by": "list"` beside it does it come from the list of the map, and with `"by": "owner"` it is whoever
+the map belongs to. With `"by": "typed"` somebody has typed a name that looks like one of theirs. Whoever is on that list asks with their own name, whatever stands in the file.
 
 What it gives also says which `version` of the map stands there. When you have read an older one, say so beside your words, with `"version": 14`. Without
 it, your question or your answer is about the version that stands there now.
@@ -424,7 +424,7 @@ Each of these comes with the file, the line, and what to write instead. **They a
 3. A name of a part, a page or a group that doesn't exist: in a fact, in a link, or in `places.json`. An arrow that begins or ends at an overview.
 4. A part that stands inside itself. An `opens` that names no part. A box with a map of its own that has parts inside it here, that the map opens at, or
    that is an overview.
-5. A promise under a heading that names nobody at this arrow.
+5. A promise under a heading that names nobody at this arrow, or a part that stands around both its ends.
 6. An event with fewer than two steps, or a step that doesn't say where.
 7. A word that stands in `words.md` twice.
 

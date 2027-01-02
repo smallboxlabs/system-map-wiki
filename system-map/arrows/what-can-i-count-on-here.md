@@ -9,7 +9,7 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 ## What people can count on
 
 - The page shows what the map says now. When the map changes, an open page follows by itself, within two seconds.
-  - At a link to ask that takes a few seconds more. At one only to read, the page looks again when somebody comes back to it after an hour.
+  - At a link to ask that takes a few seconds more, and up to a minute when nothing has happened there for a while. At one only to read, the page looks again when somebody comes back to it after an hour.
 - When the wiki itself becomes a newer one, or the hub, a page that has been open all day does, too, and everybody stays where they were. As long as something stands there that somebody has typed and not sent, it waits, and says so.
   - Why: many never load a page again, and an older one could ask a newer wiki for something that isn't there any more.
 - When somebody comes back, the first page says what has changed on the map since they were here last, and leads there. On each of those pages a line stands beside every sentence that is new. What they have opened counts as seen, and the rest is still there the next time.
@@ -27,6 +27,7 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 - On a large map they can let one thing stand out, and the rest gets pale: whatever they have open, with its arrows and what is at their other ends, or a circle, where arrows with a sign lead back to where they began. What is pale can still be opened, and shows its words to whoever points at it.
   - Why: where sixty arrows cross each other, nobody sees which of them belong to one box.
 - They can pull the edge between the map and the page, when one of the two needs more room. Their browser remembers it, for every map.
+- With a link only to read, the browser keeps nothing of all this for longer than the window is open: not what they have seen, not how they like to see the map, and not where the edge stands. With a map from a file it is the same, but for the edge.
 - On a large map they can look for a word, on top of the list. They find every place that says it, with the words around it, and every question in which it stands. What they type goes nowhere.
   - Why: in a picture they see the names, and not what the pages behind them say.
   - Turned down: a field above every picture. On a small map everything is in sight, and it would be one more thing to understand.

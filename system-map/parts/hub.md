@@ -26,5 +26,5 @@ Everything else on this map runs on computers of yours. The hub runs on ours. So
 - A map stays until nobody has opened it for two years, and nobody has sent a new version. Then it goes by itself. The list of what you have sent stays for five years after you last used it.
   What people have asked stays until it is resolved, or until the map goes.
   - Why: people put a link into a document, and somebody opens it much later. And a list that went as early as a map would leave you with maps that you can't find any more.
-- What was reported to us, and shouldn't be there, we can take away. Whoever sent it reads why, the next time they send it.
-- Whoever runs a hub of their own can ask for a pass. Then only people who have it can send something there. Nobody needs one to open a link.
+- What was reported to us, and shouldn't be there, we can take away. Whoever opens its link then reads why, and so does whoever sends it again.
+- Whoever runs a hub of their own can ask for a pass. Then only people who have it can put a new map there. Whoever was let in at a map needs none, and nobody needs one to open a link.

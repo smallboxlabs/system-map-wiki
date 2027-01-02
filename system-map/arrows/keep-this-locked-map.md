@@ -14,18 +14,18 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 
 - Only the owner can do everything there: put a map there, replace it, say who gets in, and take it away. That holds also when it is gone again. The first owner is whoever has made the address. They show it with a proof, which fits this one address and no other.
 - Everybody else can do what stands at their place on the list, and nothing else. It is looked at each time, so a change counts from the next request on. And nobody gives more than they have.
-- Only the owner can say that their map asks for the login of a company, and take that away again. From then on everybody else gets in only when they have signed in there, too. That counts for twelve hours, in the browser in which they have done it. A person on the list can let their computers in with it, too, once, and from then on it counts wherever they are.
+- A map can ask for the login of a company. Only the owner can change for which one, or take that away again. Where there is none, the hub takes one from whoever looks after the list as well, so they can bring back what it has lost. From then on everybody but the owner gets in only when they have signed in there, too. That counts for twelve hours, in the browser in which they have done it. A person on the list can let their computers in with it, too, once, and from then on it counts wherever they are.
   - Why: whoever gets a colleague to sign in for them has nothing of it.
 - Whoever hasn't signed in can still look after their own place: say yes to an invitation, connect a browser of theirs, lock out a lost computer, and go.
-- With one yes an invitation becomes a person on the list. When two come with the same one, only the first gets in, and the second hears that somebody was there.
+- With one yes an invitation becomes a person on the list. When two come with the same one, only the first gets in. The second hears that somebody was there, as long as the first one is on the list and has used no newer one.
 - Somebody can say yes more than once, and give their place another key as well, before anybody has looked after the list. All of it stays there in its order, until the list is written. There is room for five at one place.
 - Whoever says yes can take less than the invitation allows, and never more.
 - When the hub says that it has a map, it can be opened from everywhere.
-- Somebody's own list, with all of their maps, stands there, too. What stood on it in the last thirty days stays beside it, and nobody can take that away, also not with the key that belongs to it.
+- Somebody's own list, with all of their maps, stands there, too. What stood on it in the last thirty days stays beside it, and nobody can take that away, also not with the key that belongs to it. Only a hub that is nearly full keeps nothing more of what is replaced, and still what is deleted.
   - Why: whoever has found their computer could delete it. With the spare key they still find all of their maps.
 - Every version has a number. When something newer stands there than somebody has read, they hear that, and nothing is written over.
 - Each link and each person stands on the list alone: what they may do, and until when. One more comes, or one ends, and nothing happens to the others. There is room for two hundred.
-- A browser of somebody, such as the one on their phone, has a line of its own there as well. It can read and ask, and never more. It ends when they end it, when they go themselves, or when it hasn't come for thirty days.
+- A browser of somebody, such as the one on their phone, has a line of its own there as well. It can read and ask, and never more. It ends when they end it, when they go themselves, or when it hasn't come for about a month.
 - Whoever has lost their spare key makes another one, and says so at each of their places. It counts there after thirty days. Until then the one from before stops it, and they hear that one is waiting, and from which day it counts, on each of their computers and in each browser that they have connected.
   - Why so long: whoever has found their computer could say the same, and would lock them out.
 - From its day on it is as good as the one from before, and with the key of that place alone nobody takes it away any more.
@@ -40,7 +40,7 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - Whoever has asked a question can take it back, as long as nobody has answered. They show a ticket for it, and nobody has to know who they are. The hub only knows which ticket fits which question. Each has another one, so none of them says which questions come from the same person.
 - Nobody else can take one away.
 - A new version of the map changes nothing about its questions. When the map is taken back, or its time is over, they go with it.
-- A hundred questions can be open at one map. As soon as one is resolved, there is room for the next. All of them together, with their answers, can have 256 kB.
+- A hundred questions can be open at one map. As soon as one is resolved, there is room for the next. All of them together, with their answers, can be five hundred, and have 256 kB. When that is full, nobody can answer either.
   - Why there is an end: it is a place where questions are resolved, and no collection of them.
 - Nothing more is asked or answered there while something is still locked with thirty keys from before. As soon as an old question is resolved, there is room again.
   - Why: everybody who may ask needs each of these keys. With many more of them nobody could write the list any more.

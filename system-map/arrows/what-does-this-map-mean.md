@@ -27,7 +27,7 @@ gets: the map, what is wrong with it, and what belongs to each box
 - It can tell one picture in words, to somebody who has never heard of the system: in full what stands in it, in short what stands around it, and of everything else the names. So they know what they haven't got.
 - How to read a map, it says in words that fit this map. Where one thing changes another, they speak of no promise, and of nobody who asks.
 - For somebody who is about to send a map, it says who is named in it, which addresses stand there, and where the words say how somebody knows something.
-- Letters that no screen shows are left out, and `check` names them.
+- Letters that no screen shows are left out as soon as somebody could write with them, and `check` names them. One or two of those that people need stay, such as in the picture of a family. Marks that turn words round go as well, and `check` says nothing of them.
   - Why: somebody can write whole sentences with them. A person who looks at the page never knows, and an AI reads them.
 - What goes out of the house is what the page shows. Of a question that is what somebody wants to know, and who has said something about it only when that is wished. The instructions stay here, unless the map is there to try. How somebody knows a sentence stays here, and so do the address of the team's wiki, remarks among the facts, and whatever else nobody would see: where a link leads that the wiki doesn't follow, for example, or what stands in `words.md` beside its words.
   - Why: whoever sends a map looks at its pages, and says yes to what they have seen there.

@@ -15,7 +15,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: whoever types it for the first time has no map yet, and wants to see one.
 - `npx system-map-wiki init` brings a project the one folder that Claude needs, and with `--codex` behind it the one that Codex needs. It shows the files first, writes them after a yes, and never writes over a file.
 - `npx system-map-wiki add-on` gives Claude Code [the add-on](claude-code.md), or its newest version. Claude Code does that itself, with its own commands. With `--codex` behind it, Codex gets it in the same way. When the one you mean isn't there, or something else is missing, you read what to do.
-  - Why it asks nothing first: whoever types it wants just that. Only `links` starts other programs too: your browser with `--open`, and with `--copy` the one that fills your clipboard.
+  - Why it asks nothing first: whoever types it wants just that. A few others start a program, too: `links --open`, `me`, `open` with an invitation, and the button Share start your browser, and `--copy` starts the one that fills your clipboard.
 - `npx system-map-wiki share` opens it for everybody who can reach this computer. It says so, and at which address. Behind a login it can be told to take the names from there.
 - `npx system-map-wiki check` says what is wrong with a map: which file, which line, and what to write instead. It also says what stands on something else in a picture. It stops a build only when the map itself is wrong.
 - `npx system-map-wiki questions` gives everything that has been asked and answered on this computer. With a file behind it, it asks, answers and deletes what stands in there, all of it or nothing. An open page follows, and no wiki has to be open. When the map says that the team has a wiki of its own, the questions stand there, and the command only says where.
@@ -25,7 +25,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: until somebody answers, a colleague can have changed the map, or asked something in it.
 - On a computer where no key of yours stands yet, `link` says before your yes that it would make one there, and what hangs on it. `open` says so too, when an invitation would make your first key.
   - Why: somebody else's computer, or one in the cloud, can be gone afterwards, and the key with it. Then you can't change that map any more, or take it back.
-- An older folder never takes the place of a newer version. When somebody has sent the map again since, nothing goes, and you read how to bring that version here. When everything of it stands in this folder, too, `link --after 15` says so. Is there a version 16 by then, nothing goes again.
+- An older folder never takes the place of a newer version. When somebody has sent the map again since, nothing goes, and you read how to bring that version here. When everything of it stands in this folder, too, `link --after 15` says so. Is there a version 16 by then, nothing goes again. Only `--instead-of` holds nothing back. That is for a build, which sends what the main branch says, whatever stands there.
   - Why: otherwise the last one wins, and nobody notices what is gone.
   - When the line breaks while a version goes, this folder still knows its own one the next time, and nothing holds it back.
 - The questions go along, because what nobody has decided belongs to understanding a map. Who has asked, and what people have answered, stays here until you say otherwise. Then the page shows how many answers there are, and that they were left out.
@@ -36,13 +36,13 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: whoever reads a map in a browser may never have typed a command.
   - When the map here has another name than the one that was sent from this folder, the window shows no link, and makes none, until they have sent this one.
   - Why: whoever copies a folder to begin another map has the address of the first one there, too. They would give somebody the wrong map.
-- `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
+- `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows the links to that map, each with its name and what people can do with it. At a map of somebody else those are the ones that you have made, unless you look after its list.
   - When somebody has sent a newer version since you have sent yours, it says so, and how that one comes to you when this project has an older one.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - `links --open` and a short name opens that map in your browser, and `links --copy` puts a link to it into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links. It says at which address each map stands, and that opens nothing.
   - Why: a menu can do all of it with these, and never has a key in its hands.
 - With `--to-ask` behind it, `links` gives or copies the usual link with which people can also ask. With `--new` and a name it makes one more, for one person or one group, and with `--until` that one has a last day. With `--end` and a name one link ends, after a yes. What was asked with it stays, or goes along when you say so.
-  - Why names: only you see them, and they tell you later which one to end.
+  - Why names: only you see them, and whoever looks after the list of that map. They say later which one to end.
 - `inside` says which boxes of this map have [a map of their own](map.md), which version stands there now, and who can look inside. With a box behind it, it puts [a link](links.md) into that box: one only to read with `--to-read`, one with which people can also ask with `--to-ask`, or one that somebody has given you with `--with-a-link`. `--without-a-link` takes it out. Each of them waits for a yes.
   - Who could look inside from then on, you read before that yes. You read it again whenever you send the outer map, get a link to it, or invite somebody there.
   - Why each time: whoever lets somebody in at one map lets them in at the other, too, and could have forgotten that.

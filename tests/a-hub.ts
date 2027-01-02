@@ -351,7 +351,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     }
     if (method !== "PUT") return NOBODY_HERE;
     if (!proof) return NO_PROOF;
-    if (is?.changes ? !who : !isTheirs) return is?.changes ? NOTHING : NOT_THEIRS;
+    if (is?.changes ? !who : !isTheirs) return NOT_THEIRS; // so nobody can find out with this whether a map is there
     if (is?.changes && !(who!.may & MAY.manage)) return cannot(who!, "change who gets in");
     if (!is && hasNoPass(headers)) return NO_PASS; // it is for new maps. Whoever is on a list was let in by somebody who had it
     const { number, lock, locked, ways, signed, login } = JSON.parse(body.toString()) as { number: number; lock: number; locked: string; ways: Line[]; signed?: Signed; login?: Login | null };

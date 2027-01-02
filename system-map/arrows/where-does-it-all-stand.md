@@ -15,7 +15,7 @@ aside: yes
   - With more than about twenty of them in one picture that isn't always possible, because every arrow is straight. There it takes the best that it finds in about half a second, and a few arrows run through a box.
     - Why: nobody waits longer for a picture, and looking many times as long found hardly anything better.
 - When three arrows or more go between the same two boxes, and the two stand beside each other, both get higher, and the arrows stand one under the other in the order of the story, each with its words above it. So it reads like a
-  talk between the two.
+  talk between the two. When something else stands too near for that, both stay as high as they were.
   - Why: an AI writes an arrow for every sentence that two people say to each other. Close together there was no room for the words.
 - A frame in which nothing stands has a place like a box, so arrows can go there, and their words have room.
 - In a window as narrow as a phone's all boxes stand under each other instead, as wide as the screen, and every arrow goes straight up or down. So nobody has to place them a second time, or push the picture to the side.
@@ -30,7 +30,7 @@ aside: yes
     lines neither.
     - Why: nobody finds their way in such a picture, and it would take too long.
   - Three arrows or more between two boxes that stand beside each other stay one under the other. There each of them has its words above it.
-- When somebody wants it, a box that holds others has the names of all of them in it, each whole, and not only how many there are. It gets as large as it has to be for that, and what stands beside it or under it moves on by as much. So two boxes that didn't touch still don't, and boxes that began on one line still do.
+- When somebody wants it, a box that holds others has the names of all of them in it, and not only how many there are. Only one that is longer than a row of the box is cut. It gets as large as it has to be for that, and what stands beside it or under it moves on by as much. So two boxes that didn't touch still don't, and boxes that began on one line still do.
 - A picture without any of this stands where it always stood, to the last point. Only boxes that nobody has placed can get better places with a newer version of the app, when there are many of them.
 - The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.

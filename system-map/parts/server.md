@@ -7,7 +7,7 @@ code: src/server
 
 ## Why it is on its own
 
-The questions stand in one place, and everybody comes to them through one door. So two people never write over each other.
+The questions stand in one place, and everybody who has the wiki open comes to them through one door. So it is settled in one place who gets in, and under which name they write.
 
 ## Rules
 
@@ -26,5 +26,5 @@ The questions stand in one place, and everybody comes to them through one door. 
   - Why: the map would go with the key of whoever has started the wiki, and belong to that person.
 - A map that somebody has sent, and that you have opened with the app, opens the ones inside it with the app, too, and not with the page of the hub.
 - It keeps nothing in mind that isn't on the disk. Started again, it knows the same.
-- Claude uses the same addresses as the page. There is no second way in.
+- Claude uses the same addresses as the page. On the computer where the questions stand, a command also writes them without the server, and [what keeps them](../arrows/keep-this.md) sees to it that nobody writes over anybody.
 - The window with somebody's spare key is no part of the wiki. It has [a door of its own](../arrows/open-the-wiki.md), for one visit, and the wiki's door knows nothing of it.

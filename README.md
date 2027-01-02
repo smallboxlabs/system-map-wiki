@@ -109,9 +109,9 @@ npx system-map-wiki links <short name> --to-ask
 npx system-map-wiki people <short name> --invite "Marta" --may "change"
 ```
 
-Send Marta the invitation in a way that only Marta can read. It works once, and for a week. To read, ask and answer, Marta opens it in a browser, says yes there, and needs nothing else. To change the map, Marta needs System Map Wiki on a computer: there `npx system-map-wiki open` says what the invitation is for, and asks for a yes. Without `--may` they can read, ask and answer. `npx system-map-wiki people <short name>` shows who is on the list, and how you change what somebody can do, take them off, or give them the map. When two of you have changed the map, nothing is written over: the second one hears it, and puts the two together first.
+Send Marta the invitation in a way that only Marta can read. It works once, and for a week. To read, ask and answer, Marta opens it in a browser, says yes there, and needs nothing else. To change the map, Marta needs System Map Wiki on a computer: there `npx system-map-wiki open` says what the invitation is for, and asks for a yes. Marta says yes in one of the two, because it works once. Without `--may` they can read, ask and answer. `npx system-map-wiki people <short name>` shows who is on the list, and how you change what somebody can do, take them off, or give them the map. When two of you have changed the map, nothing is written over: the second one hears it, and puts the two together first.
 
-**When different people need the map,** give each group a link of its own. It has a name that only you see, and you can end it alone. All others stay as they are:
+**When different people need the map,** give each group a link of its own. It has a name that nobody sees who opens it, and you can end it alone. All others stay as they are:
 
 ```
 npx system-map-wiki links <short name> --new "For the accountant"
@@ -124,13 +124,13 @@ With `--to-ask` behind the first line they can also ask, and with `--until 2027-
 
 **When somebody else keeps a map of what is inside one of your boxes,** such as a team whose service you use, that box can lead to theirs. [Its page says where that map stands](docs/format.md#a-box-with-a-map-of-its-own), and a click on the box opens it for everybody who has a place there. `npx system-map-wiki inside` says which boxes have one, and how you let everybody look inside who can open your map.
 
-- **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without a link, not by us either: the map is locked on your computer first, and only its links and your own key open it. Nobody can take back what somebody has seen by the time you end one.
+- **Whoever has the link can read the map,** so send it only to people who may. What lies on our server can't be read without a link, not by us either: the map is locked on your computer first, and only its links open it, your own key, and the keys of those whom you have let in. Nobody can take back what somebody has seen by the time you end one.
 - **Whoever has the link to ask can write there, under any name,** and nobody checks it. The page says so where a name looks like the one of somebody whom you have invited. What they write is locked in their browser, like the map, so we can't read it. They can take back a question of their own, as long as nobody has answered, and you can delete every question. When somebody asks nonsense with a link, end that one, and say whether everything goes that was asked with it.
 - **The questions on your map go along,** but not who has asked them, and not what people have answered. When you want that differently, the command says what to type.
 - **When your map changes,** type the same line again. Its links stay the same, and everybody who has one sees the new version. Each version has a number, and a question says which one somebody had read.
 - **To see which maps you have sent,** type `npx system-map-wiki links`. With the short name of one and `--open` behind it, that map opens in your browser, where you can ask and delete, too. With `--copy` a link to it goes into your clipboard. To take a map away, with all of its links, type `npx system-map-wiki take-back`. When you have [the add-on](#a-small-map-of-one-thing), `/maps` in Claude Code is a menu for all of this. When nobody has opened a map for two years, it goes by itself.
 - **To have all of your maps on your phone,** type `npx system-map-wiki me` and scan the code that you see. Your phone shows a number then, and you type it on your computer. From then on all of your maps stand on it, also those that come later. You can read and ask there, and nothing else. When you lose the phone, disconnect it in the same window.
-- **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`.
+- **A link belongs to the key that made it.** When a colleague sends the same map, it gets a link of their own. For one that stays when people come and go, let your build send the map, with a key of the team's: `npx system-map-wiki link --instead-of <short name> --yes`. That sends what your main branch says, whatever stands there.
 - **Write down your spare key.** `npx system-map-wiki me` shows it in your browser, in a window for you alone. Keep it on paper, or with your passwords. There is no account, so this is what brings all of your maps back on a new computer, and what locks out one that you have lost. When you can't find it, make another one in the same window. It counts after thirty days, because whoever has found your computer could ask for one, too. Without a spare key, and without your computer, nobody can change these maps any more. At a map of somebody else, they can let you in again, to your own place. To have one taken away then, [write to us](https://systemmapwiki.me/about).
 
 **When somebody has sent you a link,** a browser is all you need. To go on with that map yourself, type `npx system-map-wiki fetch` in an empty folder. It asks for the link, and brings the files.
@@ -215,7 +215,7 @@ You can change your mind at any time: stop the wiki, and start it the other way.
 
 **If you are Codex,** type `init --codex`, and read `.agents/skills/update-map/SKILL.md`. It is the same page, and says at the top what is different for you. Sign as Codex.
 
-**If you are another AI,** all of this is for you too: a map is a folder of text files, and its format belongs to no program. Only the add-on's menu is made for Claude Code alone. When you can't write files on somebody's computer, [this page](docs/for-any-ai.md) says how you write a whole map as one file.
+**If you are another AI,** all of this is for you too: a map is a folder of text files, and its format belongs to no program. Only two things in the add-on are made for Claude Code alone: its menu, and that some of its lines run without asking. When you can't write files on somebody's computer, [this page](docs/for-any-ai.md) says how you write a whole map as one file.
 
 ## Work on the app
 
