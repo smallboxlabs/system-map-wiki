@@ -43,6 +43,16 @@ const MORE = Object.fromEntries([["Plates", "guests"], ["Stoves", "work"], ["Kni
 /** Every box and arrow in the picture that isn't pale, by its name. */
 const clear = async (page: Page) =>
   (await picture(page).locator("a.arrow:not(.pale), g:not(.pale) > a.box").evaluateAll((all) => all.map((a) => /^\/(?:parts|arrows)\/([^/?]+)/.exec(a.getAttribute("href")!.replace(/^.*#[^/]*/, ""))![1]!))).sort();
+/** How much each word in a pale box stands out from that box, as the rules for the web count it. 4.5 is enough for small letters. */
+const howClear = (page: Page) =>
+  picture(page).locator("g.pale > a.box text").evaluateAll((all) =>
+    all.filter((its) => getComputedStyle(its).visibility === "visible").map((its) => {
+      const [dark, bright] = [its, its.closest("a")!.querySelector("rect")!].map((of) => {
+        const [r, g, b] = getComputedStyle(of).fill.match(/\d+/g)!.map((n) => Number(n) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! + 0.05;
+      });
+      return bright! / dark!;
+    }));
 /** Can somebody move the picture? Then they don't see all of it. */
 const canBeMoved = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".left, .left .picture")].some((its) => its.scrollWidth > its.clientWidth || its.scrollHeight > its.clientHeight));
 const PALE = "rgb(213, 209, 200)";
@@ -362,6 +372,15 @@ test.describe("in a wide window", () => {
     rmSync(path.join(copy.folder, "system-map/arrows/keep-people-away.md"));
     await expect(circles(page)).toHaveCount(0, within(4));
     await expect(picture(page).locator(".pale")).toHaveCount(0);
+  });
+
+  test("the names of pale boxes can still be read, on every colour, too", async ({ page, copy }) => {
+    for (const colours of ["", "&green=guests&pink=work", "&blue=guests&yellow=work", "&violet=guests"]) {
+      await open(page, `${copy.address}/parts/hands?focus=1&names=1${colours}`);
+      await expect(picture(page).locator("g.pale > a.box").first()).toBeVisible();
+      const clear = await howClear(page);
+      expect([colours, clear.length > 5, clear.filter((its) => its < 4.5)]).toEqual([colours, true, []]);
+    }
   });
 
   test("arrows that arrive at the same side of a box meet at a square, and each of them still opens its own page", async ({ page, copy }) => {
