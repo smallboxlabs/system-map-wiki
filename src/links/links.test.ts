@@ -696,7 +696,7 @@ describe("a hub that has lost something [system-map: parts/links, arrows/keep-th
     const { at } = await sends();
     const { keys, me } = (await openList(at, there(at) as never, await mineAt(at)))!;
     const links = Array.from({ length: 196 }, () => aLink({ by: me.way, may: MAY.read, until: null, name: "", day: "2026-12-30", secret: byChance(KEY) }));
-    there(at).ways.push(...(await linesOf(at, links, keys, 1)).map((line) => ({ ...line, lock: 1, came: 1, seen: 0 })));
+    there(at).ways.push(...(await linesOf(at, links, keys, 1)).map((line) => ({ ...line, lock: 1, came: 1, seen: 0, since: [] })));
     there(at).changes++;
     await mine.links(at); // this computer has seen them
     const back = hub.asItIs();

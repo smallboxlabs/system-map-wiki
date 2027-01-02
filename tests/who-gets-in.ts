@@ -14,10 +14,9 @@ const LOOKING_AFTER = CHANGING | MAY.link | MAY.invite | MAY.manage;
 export type Line = { way: string; kind: string; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string | null; name?: string | null; guard?: string | null; waits?: string | null; counts?: number | null };
 /**
  * As it stands on the list: with which key its box is locked, with which change it came, and up to which number somebody has seen what was said. "was" is the
- * proof of the invitation that they have used, "answer" what they have left then, and "used" that invitation, when it led to a line that was there already. "moved" is what
- * they have left with every new key since. With a "guard" only their spare key puts another one there. Another guard that "waits" counts beside it from one day on.
+ * proof of the invitation that they have used last. "since" is what they have left here since the list was written, one after the other: with a yes, and with another key. With a "guard" only their spare key puts another one there. Another guard that "waits" counts beside it from one day on.
  */
-export type OnTheList = Line & { lock: number; came: number; seen: number; was?: string; answer?: string | null; used?: { way: string; by: string; card: string } | null; moved?: string[] | null; takes?: boolean };
+export type OnTheList = Line & { lock: number; came: number; seen: number; was?: string; since: ({ key: string } | { yes: string; way?: string; by?: string; card?: string })[]; takes?: boolean };
 
 /** Who comes: by which way, to whom that belongs, and what they may do. Whoever comes with an invitation may nothing yet. "gets" is what they would get. */
 export type Who = { way: string; belongs: string; kind: string; may: number; gets: number; place: string | null; box: string; its: OnTheList | null };

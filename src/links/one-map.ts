@@ -7,8 +7,8 @@ import { type Key, type Own, ownAt, SHORT, theirs } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { isAddress } from "./link.ts";
 import { lock, NO_MAP, unlock, versionOf } from "./lock.ts";
-import { ALL, type Box, isNumber, MAY, parsed, type Waiting } from "./packets.ts";
-import { firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, stillHolds, type WayIn } from "./ways.ts";
+import { ALL, type Box, isNumber, MAY, parsed, thatHolds, type Waiting } from "./packets.ts";
+import { canBring, firstWays, lineOf, linesOf, newKeys, openBox, type Opened, openList, stillHolds, type WayIn } from "./ways.ts";
 
 /**
  * What this computer remembers of every map of theirs, by its address: what stood in the hub when it has looked last. It is locked there as in the hub, and only
@@ -63,7 +63,7 @@ export async function copyOf(memory: Memory, address: string): Promise<Copy | nu
   const { hub = "", number, lock: nth, changes, version, locked, ways, login } = parsed((await memory.read(address).catch(() => null)) ?? "");
   const areNumbers = [number, nth].every(isNumber) && (changes === 0 || isNumber(changes));
   if (!areNumbers || typeof hub !== "string" || typeof version !== "string" || typeof locked !== "string" || !Array.isArray(ways) || !ways.every((w: Partial<Listed> | null) => isAName(w?.way) && typeof w?.box === "string")) return null;
-  return { hub, number: number as number, lock: nth as number, changes: changes as number, version, locked: fromBase64(locked), ways: ways as Listed[], login: aLogin(login) };
+  return { hub, number: number as number, lock: nth as number, changes: changes as number, version, locked: fromBase64(locked), ways: (ways as Listed[]).map((line) => ({ ...line, since: line.since ?? [] })), login: aLogin(login) }; // a version from before hasn't written "since"
 }
 
 /** What it remembers of the map that stands at this place. What it has seen at another hub is no part of that, because whoever has found a computer can have named that one. */
@@ -101,7 +101,8 @@ export async function inOrder(at: At, memory: Memory, { without = "" } = {}): Pr
   const news = new Map<string, News>();
   let [needsOne, isBack] = [without !== "", false];
   for (let round = 0; round < MOST_TRIES; round++) {
-    const [there, copy] = [await whoGetsIn(place, own.proof), await copyAt(memory, at)];
+    const copy = await copyAt(memory, at); // before the hub is asked. Another program of theirs here can see something newer in between, and then the answer would look old
+    const there = await whoGetsIn(place, own.proof);
     if (!there) return null;
     if ("signIn" in there) throw new AsksForLogin(there.signIn, address); // before anything is remembered: what the hub shows now is less than this computer knows
     const isAll = "changes" in there;
@@ -255,15 +256,18 @@ async function newestText(at: At, memory: Memory, number: number, { isLost = fal
 const MOST_WAYS = 200;
 /**
  * What can still stand on a list: nothing that is over, and no window, browser or invitation of somebody who has gone, or to a place that is gone. A window is
- * over, too, when its person may do less by now than it. A browser that they have connected stays, and does as much as they do.
+ * over, too, when its person may do less by now than it. A browser that they have connected stays, and does as much as they do. An invitation brings no more
+ * than whoever has made it can still give, and it is over when they can't invite anybody any more.
  */
 function thatFit(ways: readonly WayIn[]): WayIn[] {
   const there = new Map(ways.filter((its) => stillHolds(its, today())).map((its) => [its.way, its]));
-  const fit = [...there.values()].flatMap((its) => {
+  const fit = [...there.values()].flatMap((its): WayIn[] => {
     const whose = there.get(its.by);
     if (its.kind === "browser") return whose ? [{ ...its, may: its.may & whose.may }] : [];
     if (its.kind === "window") return whose !== undefined && (its.may & ~whose.may) === 0 ? [its] : [];
-    return its.kind !== "invitation" || (whose !== undefined && (its.place === null || there.has(its.place))) ? [its] : [];
+    if (its.kind !== "invitation") return [its];
+    const may = whose ? thatHolds(its.may & canBring(whose)) : 0;
+    return may && (its.place === null || there.get(its.place)?.kind === "person") ? [{ ...its, may }] : [];
   });
   const [windows, others] = [fit.filter(({ kind }) => kind === "window"), fit.filter(({ kind }) => kind !== "window")];
   return [...others, ...windows.slice(Math.max(0, fit.length - MOST_WAYS))]; // as in the hub, the oldest windows go first
@@ -278,7 +282,7 @@ export async function putAnew({ address, place, own }: At, memory: Memory, { num
   if (is === "written") await remember(memory, address, { hub: place.hub.address, number: numberOf(text, number), lock: nth, changes: (instead ?? 0) + 1, version: await versionOf(locked), locked, ways: lines.map(asListed(nth)), login: login === undefined ? stood : login });
   return is;
 }
-const asListed = (nth: number) => (line: Awaited<ReturnType<typeof lineOf>>): Listed => ({ ...line, questions: 0, nameLock: line.name === undefined ? null : nth, answer: null, used: null, takes: false });
+const asListed = (nth: number) => (line: Awaited<ReturnType<typeof lineOf>>): Listed => ({ ...line, questions: 0, nameLock: line.name === undefined ? null : nth, since: [], takes: false });
 
 /** Puts one more line on the list. When the map gets another key in this moment, the line is made once more. */
 export async function addWay(at: At, memory: Memory, first: State, its: WayIn): Promise<void> {

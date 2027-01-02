@@ -3,10 +3,10 @@
 
 import { dayInWords, inARow, nameIn } from "../core/index.ts";
 import { keyFileIn } from "../files/index.ts";
-import { ALL, ASKING, comesBackTo, type Found, HUB, type Invitation, invitationInWords, type Link, type Login, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
+import { ALL, ASKING, comesBackTo, type Found, HUB, type Invitation, invitationInWords, type Link, type Login, LONGEST_FOR_ONE, MAY, type People, readInvitation, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, textOfNewKey, whatTheyCan } from "../links/index.ts";
 import { type Around, isAgreed, short, some } from "./around.ts";
 import { alsoInside, openBoxesAt, stillInside } from "./boxes.ts";
-import { copied, dayOf, LONGEST_NAME, openOne } from "./its-links.ts";
+import { copied, dayOf, openOne } from "./its-links.ts";
 import { firstKeyHere, withTheSpareKey, WRITE_IT_DOWN } from "./me.ts";
 import { hostOf, NOTHING_YET, oneOf, oneThatOpens, responsibleIn, sentOn, type Them, whoSends } from "./links.ts";
 import { andNews, asTyped, newsOf, whatTheyKnow } from "./news.ts";
@@ -103,8 +103,8 @@ function rightsIn({ complain }: Around, typed: string): number | null {
 /** A name for the list of a map, or null, and then they have read why not. */
 function nameFor({ complain }: Around, typed: string, whatFor: string): string | null {
   const name = nameIn(typed);
-  if (name && [...name].length <= LONGEST_NAME) return name;
-  complain(name ? `A name has ${LONGEST_NAME} letters at most.` : whatFor);
+  if (name && [...name].length <= LONGEST_FOR_ONE) return name;
+  complain(name ? `A name has ${LONGEST_FOR_ONE} letters at most.` : whatFor);
   return null;
 }
 

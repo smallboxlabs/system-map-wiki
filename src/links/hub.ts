@@ -3,7 +3,7 @@
 import { type Guards, type Kind, SHORT } from "./keys.ts";
 import { fromBase64, inBase64, LETTERS } from "./letters.ts";
 import { LARGER, MOST_BYTES, utf8, versionOf } from "./lock.ts";
-import type { Card } from "./packets.ts";
+import { aLastDay, type Card } from "./packets.ts";
 
 export type Hub = {
   /** "https://systemmapwiki.me" */
@@ -248,11 +248,15 @@ export type Signed = { open: string; salt: string; sign: string };
  */
 export type Line = Partial<Guards> & { way: string; kind: Card["kind"]; belongs: string; by: string; proof: string; may: number; until: number | null; box: string; card: string; place?: string; name?: string };
 /**
- * "questions": so many came by this way, and are still there. "nameLock" is the number of the key that the name is locked with. "answer" is what somebody has
- * left who has said yes, and "used" the invitation with which they came, when it led to a line that was there already. "moved" is what they
- * have left with every other key since, one after the other. "takes": they want to be the owner.
+ * What a person has left at their place: with a yes, or with another key. When the invitation has become this line itself, its card stands on the line. Of one
+ * that led to a place which was there already the hub keeps the name, who has made it, and the card.
  */
-export type Listed = Line & { questions: number; nameLock: number | null; answer: string | null; used: { way: string; by: string; card: string } | null; moved?: string[]; takes: boolean };
+export type Left = { key: string } | { yes: string; to?: { way: string; by: string; card: string } };
+/**
+ * "questions": so many came by this way, and are still there. "nameLock" is the number of the key that the name is locked with. "since" is what this person has
+ * left here since the list was written last, one after the other. "takes": they want to be the owner.
+ */
+export type Listed = Line & { questions: number; nameLock: number | null; since: Left[]; takes: boolean };
 /** The login of a company that a map asks for: where it stands, what our page is called there, and what it has to say about somebody, besides that it knows them. Nothing of it is secret. "code" and "id_token" are the two ways in which a login can answer a page. */
 export type Login = { issuer: string; client: string; scope: string; type: "code" | "id_token"; only: Record<string, string> };
 /** Null: none. Nothing: this version can't tell, and then it doesn't change it either. */
@@ -288,22 +292,26 @@ export async function whoGetsIn(place: Place, proof: string): Promise<OnTheList 
 }
 
 function aLine(x: unknown): Listed[] {
-  const { way, kind, belongs, by, proof, may, until, box, card, place, name, guard, nameLock, answer, used, moved, takes, questions } = (x ?? {}) as Record<string, unknown>;
+  const { way, kind, belongs, by, proof, may, until, box, card, place, name, guard, nameLock, since, takes, questions } = (x ?? {}) as Record<string, unknown>;
   const isOne = [way, belongs, by].every(isName) && [kind, proof, box, card].every((its) => typeof its === "string") && typeof may === "number" && (until === null || typeof until === "number");
   if (!isOne) return [];
-  const came = (used ?? {}) as Record<string, unknown>;
   return [{
-    ...({ way, kind, belongs, by, proof, may, until, box, card } as Line),
+    ...({ way, kind, belongs, by, proof, may, until: aLastDay(until), box, card } as Line),
     ...(isName(place) && { place }),
     ...(typeof name === "string" && { name }),
     ...(typeof guard === "string" && { guard }),
     nameLock: typeof nameLock === "number" ? nameLock : null,
-    answer: typeof answer === "string" ? answer : null,
-    used: isName(came.way) && isName(came.by) && typeof came.card === "string" ? { way: came.way, by: came.by, card: came.card } : null,
-    ...(Array.isArray(moved) && { moved: moved.map(String) }),
+    since: Array.isArray(since) ? since.map(aLeft) : [],
     takes: takes === 1,
     questions: typeof questions === "number" ? questions : 0,
   }];
+}
+
+/** What is none of them stays as one that nobody can open. When it went, whoever looks after the list would read the others as if nothing had been there. */
+function aLeft(x: unknown): Left {
+  const { key, yes, way, by, card } = (x ?? {}) as Record<string, unknown>;
+  if (typeof key === "string") return { key };
+  return { yes: typeof yes === "string" ? yes : "", ...(isName(way) && isName(by) && typeof card === "string" && { to: { way, by, card } }) };
 }
 
 /** A map with everybody who gets in, and the key that it is locked with from now on. Without a "login" the one stays that the map asks for, and null takes it away. */

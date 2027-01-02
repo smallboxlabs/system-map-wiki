@@ -6,7 +6,7 @@ import { type Hub, keep, type Place, takeAway, whatStandsAt } from "./hub.ts";
 import { hidden, type Hidden, listName, madeFrom, openOf, theirs } from "./keys.ts";
 import { byChance, inBytes, OWN } from "./letters.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
-import { parsed } from "./packets.ts";
+import { LONGEST_FOR_ONE, parsed } from "./packets.ts";
 
 export type Meeting = { closed: string; open: string };
 export async function aMeeting(): Promise<Meeting> {
@@ -39,7 +39,6 @@ export async function aNewBrowser(hub: Hub, open: string, name: string): Promise
 /** And as long as the computer waits, what it has left stands there. */
 export const isStillThere = async (hub: Hub, open: string): Promise<boolean> => (await whatStandsAt((await placeOf(open, hub)).place)) !== null;
 
-const LONGEST_NAME = 60;
 /** The computer looks. Null: nobody has come yet. */
 export async function whoHasCome(hub: Hub, { closed, open }: Meeting): Promise<Comes | "no browser" | null> {
   const { place, knows } = await placeOf(open, hub);
@@ -48,7 +47,7 @@ export async function whoHasCome(hub: Hub, { closed, open }: Meeting): Promise<C
   const its = await unlock(there.locked, { closed, knows }, place.address, A_PIECE);
   const { key, number, name } = "text" in its ? parsed(its.text) : {};
   if (typeof key !== "string" || !inBytes(key, OWN) || typeof number !== "string" || !new RegExp(`^\\d{${DIGITS}}$`).test(number) || typeof name !== "string") return "no browser";
-  return { key, number, name: [...name.replace(/[\s\p{C}]+/gu, " ").trim()].slice(0, LONGEST_NAME).join("") || "A browser" };
+  return { key, number, name: [...name.replace(/[\s\p{C}]+/gu, " ").trim()].slice(0, LONGEST_FOR_ONE).join("") || "A browser" };
 }
 
 const BROWSERS: [is: RegExp, name: string][] = [[/Edg(?:A|iOS)?\//, "Edge"], [/SamsungBrowser\//, "Samsung Internet"], [/OPR\/|OPT\//, "Opera"], [/Firefox\/|FxiOS\//, "Firefox"], [/Chrome\/|CriOS\//, "Chrome"], [/Safari\//, "Safari"]];

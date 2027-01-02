@@ -62,6 +62,9 @@ export async function lock(text: string, key: Locks, where = "", most = A_MAP): 
   return all;
 }
 
+/** Whether anybody can lock something for whoever has the other half of this one. There are a few with which nobody can, and no app makes those. */
+export const canLockFor = (open: string): Promise<boolean> => lock("", { open, knows: open }).then(() => true, () => false);
+
 export const DOESNT_FIT = "This key doesn't open the map. Perhaps a letter of the link got lost on its way, so ask for the whole link again.";
 const TOO_NEW = "This map was locked by a newer version of System Map Wiki than this one. The newest one opens it.";
 export const NO_MAP = "What stands here isn't a map that this version of System Map Wiki can open. Perhaps the newest one can.";

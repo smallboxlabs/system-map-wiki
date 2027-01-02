@@ -66,12 +66,14 @@ const isWaiting = (x: unknown): x is Waiting => isObject(x) && isSigner(x.signer
 const isBefore = (x: unknown): x is Before => isObject(x) && isOwn(x.key) && isNumber(x.nth) && isSigner(x.signer);
 const isConnected = (x: unknown): x is Connected => isObject(x) && isOwn(x.key) && [x.name, x.day].every(isText);
 
-/** Nobody reads more of a name. */
+/** Nobody reads more of the name of a map. */
 export const LONGEST_NAME = 100;
+/** And this is the longest that somebody gives to a person, or to a link. */
+export const LONGEST_FOR_ONE = 60;
 const A_LITTLE = 1_000;
 const MOST_BROWSERS = 20; // a hub takes five of somebody, and some can still be on their way out
 const LONGEST_WORDS: Record<string, number> = { name: LONGEST_NAME, as: LONGEST_NAME, day: 10, version: 64 };
-const upTo = (text: string, most: number) => [...text.slice(0, 2 * most)].slice(0, most).join("");
+export const upTo = (text: string, most: number) => [...text.slice(0, 2 * most)].slice(0, most).join("");
 /**
  * Whoever has found a computer of somebody can write on the list what they want, and one long name would take the room of everything else. So each thing there
  * has only as much as an app writes. What a newer version has written beside it stays, when that is little.
@@ -154,6 +156,12 @@ const LOOKING_AFTER = CHANGING | MAY.link | MAY.invite | MAY.manage;
  * can take from others.
  */
 export const withAllOfIt = (may: number): number => MAY.read | may | (may & (MAY.change | MAY.clear) && CHANGING) | (may & MAY.manage && LOOKING_AFTER);
+/** So much of it as somebody can have on a list: half of what goes together is none of it, and whoever can't read can do nothing. */
+export function thatHolds(may: number): number {
+  if (!(may & MAY.read)) return 0;
+  const its = (may & CHANGING) === CHANGING ? may : may & ~(MAY.change | MAY.clear);
+  return (its & LOOKING_AFTER) === LOOKING_AFTER ? its : its & ~MAY.manage;
+}
 
 /** Each of them as somebody types it, and what it lets them do with the map. */
 const RIGHTS: readonly (readonly [right: number, word: string, does: string])[] = [
@@ -189,15 +197,19 @@ export type Box = { map: string; ask: Record<string, string>; list: string | nul
 type OnEach = { may: number; /** The last day, in days since 1970. */ until: number | null; /** The usual links have none. */ name: string; day: string };
 /**
  * What a way in is, as whoever has made it wrote it down. The secret of a window or of a connected browser stands nowhere. With "open" and "knows" somebody
- * locks the box of a person, a window or a browser, and "place" is the line of somebody who is on the list already, when an invitation gives their place a new
- * key. "isInABrowser": this person has only a browser, and their key lies there. The last day of a browser stands on no card: the hub moves it whenever that one comes.
+ * locks the box of a person, a window or a browser, and "proof" is the hash of what this one shows, so that the hub can't let in somebody else there. Older
+ * cards don't say it. "place" is the line of somebody who is on the list already, when an invitation gives their place a new key. "isInABrowser": this person has only a browser, and their key lies there. The last day of a browser stands on no card: the hub moves it whenever that one comes.
  */
 export type Card = OnEach &
-  ({ kind: "owner" | "person" | "window" | "browser"; open: string; knows: string; isInABrowser?: true } | { kind: "link"; secret: string } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
+  ({ kind: "owner" | "person" | "window" | "browser"; open: string; knows: string; proof?: string; isInABrowser?: true } | { kind: "link"; secret: string } | ({ kind: "invitation"; secret: string; place: string | null } & Letter));
 
 const are = (size: number) => (x: unknown): x is string => typeof x === "string" && inBytes(x, size) !== null;
 const [isKey, isOwn] = [are(KEY), are(OWN)];
 const isText = (x: unknown): x is string => typeof x === "string";
+const aDay = (text: string) => (DAY.test(text) ? text : "");
+const LAST = 2_932_896; // 31 December 9999. Nobody can read a later one
+/** A last day, in days since 1970, as others have written it. */
+export const aLastDay = (until: number | null): number | null => until && Math.min(until, LAST);
 
 export const textOfBox = (its: Box): string => JSON.stringify(its, (_, value: unknown) => value ?? undefined); // what isn't there doesn't stand there
 export function readBox(text: string): Box | null {
@@ -218,18 +230,23 @@ export function readBox(text: string): Box | null {
 
 export const textOfCard = (its: Card): string => {
   const { kind, may, until, name, day } = its;
-  const more = "open" in its ? { open: its.open, knows: its.knows, ...inABrowser(its) } : kind === "link" ? { secret: its.secret } : kind === "invitation" ? { secret: its.secret, from: its.from, called: its.called, ...(its.place && { place: its.place }) } : {};
+  const more = "open" in its ? { open: its.open, knows: its.knows, ...(its.proof && { proof: its.proof }), ...inABrowser(its) } : kind === "link" ? { secret: its.secret } : kind === "invitation" ? { secret: its.secret, from: its.from, called: its.called, ...(its.place && { place: its.place }) } : {};
   return JSON.stringify({ kind, may, until: kind === "browser" ? null : until, ...(name && { name }), day, ...more });
 };
-/** A link and a connected browser never do more than ask, whatever stands on their card, and a window of somebody never more than ask and take questions away. */
+/**
+ * A link and a connected browser never do more than ask, whatever stands on their card, and a window of somebody never more than ask and take questions away.
+ * Everybody on a list writes some of its cards, and whoever looks after it writes all of them once more with each new key. So nobody has more on a card than an
+ * app writes. Otherwise one long name would make a line that the hub doesn't keep, and with it no list at all.
+ */
 export function readCard(text: string): Card | null {
-  const { kind, may, until, name = "", day, secret, open, knows, key, from, called, place = null } = parsed(text);
-  if (!isNumber(may) || (until !== null && !isNumber(until)) || !isText(name) || !isText(day)) return null;
-  const each = { may, until, name, day };
-  if (kind === "owner" || kind === "person") return isOwn(open) && isOwn(knows) ? { ...each, kind, open, knows, ...isInABrowser(key) } : null;
+  const { kind, may, until, name = "", day, secret, open, knows, proof, key, from, called, place = null } = parsed(text);
+  if (!isNumber(may) || !(may & MAY.read) || (until !== null && !isNumber(until)) || !isText(name) || !isText(day)) return null;
+  const each = { may, until: aLastDay(until), name: upTo(name, LONGEST_FOR_ONE), day: aDay(day) };
+  const comes = isText(proof) && { proof };
+  if (kind === "owner" || kind === "person") return isOwn(open) && isOwn(knows) ? { ...each, kind, open, knows, ...comes, ...isInABrowser(key) } : null;
   if (kind === "link") return isKey(secret) && (may & ~ASKING) === 0 ? { ...each, kind, secret } : null;
-  if (kind === "window" || kind === "browser") return isOwn(open) && isOwn(knows) && (may & ~(kind === "window" ? ASKING | MAY.clear : ASKING)) === 0 ? { ...each, kind, open, knows } : null;
-  return kind === "invitation" && isOwn(secret) && isText(from) && isText(called) && (place === null || isKey(place)) ? { ...each, kind, secret, from, called, place } : null;
+  if (kind === "window" || kind === "browser") return isOwn(open) && isOwn(knows) && (may & ~(kind === "window" ? ASKING | MAY.clear : ASKING)) === 0 ? { ...each, kind, open, knows, ...comes } : null;
+  return kind === "invitation" && isOwn(secret) && isText(from) && isText(called) && (place === null || isKey(place)) ? { ...each, kind, secret, from: upTo(from, LONGEST_FOR_ONE), called: upTo(called, LONGEST_NAME), place } : null;
 }
 
 /** What somebody leaves at their line when they say yes, for whoever looks after the list: the hash of what they show there from now on, with what others lock their box, and whether their key lies in a browser. */
@@ -237,5 +254,5 @@ export type Answer = { proof: string; open: string; knows: string; day: string; 
 export const textOfAnswer = ({ proof, open, knows, day, ...its }: Answer): string => JSON.stringify({ proof, open, knows, day, ...inABrowser(its) });
 export function readAnswer(text: string): Answer | null {
   const { proof, open, knows, day, key } = parsed(text);
-  return isText(proof) && isOwn(open) && isOwn(knows) && isText(day) ? { proof, open, knows, day, ...isInABrowser(key) } : null;
+  return isText(proof) && isOwn(open) && isOwn(knows) && isText(day) ? { proof, open, knows, day: aDay(day), ...isInABrowser(key) } : null;
 }

@@ -78,7 +78,10 @@ export type KeptThere = { address: string; standsAt: Record<string, string>; who
 export function standsAgain(hub: Hub, { address, standsAt, whoGetsIn, others }: KeptThere): void {
   for (const [at, locked] of Object.entries(standsAt)) hub.there.set(at, asBefore(Buffer.from(locked, "base64")));
   for (const [at, its] of Object.entries({ ...others, ...(whoGetsIn && { [address]: whoGetsIn }) }))
-    Object.assign(hub.there.get(`maps/${at}`)!, structuredClone(its), { said: its.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })) });
+    Object.assign(hub.there.get(`maps/${at}`)!, structuredClone(its), {
+      ways: its.ways.map((line) => ({ ...line, since: line.since ?? [] })), // on the first days nobody had left anything there
+      said: its.said.map((s) => ({ ...s, locked: Buffer.from(s.locked, "base64") })),
+    });
 }
 
 /** From now on this hub answers in the place of another one, so that something can be made or opened under that name. What comes back ends it. */
@@ -325,7 +328,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     thatHold(is).filter((w) => whose === null || w.way === whose || w.by === whose).map(({ seen: _, was: __, waits: ___, counts: ____, ...w }) => {
       const name = is.names.find((n) => n.way === w.way);
       const questions = is.said.filter((s) => s.way === w.way && !s.at.includes("/")).length;
-      return { ...w, place: w.place ?? null, answer: w.answer ?? null, used: w.used ?? null, moved: w.moved ?? null, guard: w.guard ?? null, takes: w.takes ? 1 : 0, name: name?.name ?? null, nameLock: name?.lock ?? null, questions };
+      return { ...w, place: w.place ?? null, guard: w.guard ?? null, takes: w.takes ? 1 : 0, name: name?.name ?? null, nameLock: name?.lock ?? null, questions };
     });
   const called = (is: There, { way, name }: Line, lock: number) => void (name && (is.names = [...is.names.filter((n) => n.way !== way), { way, lock, name }]));
 
@@ -373,7 +376,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
       ways: ways.map(({ name: _, ...w }) => {
         const { came = changes, seen = 0, was, takes = false, guard = w.guard ?? null } = before.get(w.way) ?? {};
         const { waits = null, counts = null } = before.get(w.way) ?? w;
-        return { ...w, guard, waits, counts, lock, came, seen, ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
+        return { ...w, guard, waits, counts, lock, came, seen, since: [], ...(was && { was }), takes: takes && w.kind === "person" && (w.may & MAY.own) !== 0 };
       }),
     };
     for (const w of ways) called(next, w, lock);
@@ -417,7 +420,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const letIn = is.ways.filter((w) => w.by === who.way && w.way !== who.way && !areTheirs.includes(w.kind)).length;
     if (!areTheirs.includes(line.kind) && !manages && letIn >= 20) return no(409, "You have let in twenty already, with links and invitations. Whoever looks after the list of this map can let in more.");
     const { name: _, ...its } = line;
-    is.ways.push({ ...its, lock, came: ++is.changes, seen: 0 });
+    is.ways.push({ ...its, lock, came: ++is.changes, seen: 0, since: [] });
     called(is, line, lock);
     const windows = is.ways.filter((w) => w.kind === "window" && w.belongs === line.belongs);
     is.ways = is.ways.filter((w) => !windows.slice(0, -10).includes(w));
@@ -451,11 +454,13 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     const gets = who.gets & (its.may ?? ALL);
     const [to, may] = who.place ? [who.place, gets] : there ? [there.way, there.may | gets] : [who.way, gets];
     const [line, { way, by, card }] = [is.ways.find((w) => w.way === to)!, is.ways.find((w) => w.way === who.way)!];
+    if (way !== to && line.since.length >= 5) return no(409, "There is no more room for a yes at this place, until somebody has looked after the list of this map.");
+    const since = way === to ? [{ yes: its.answer }] : [...line.since, { yes: its.answer, way, by, card }];
     const guard = line.proof === its.proof ? (line.guard ?? its.guard) : its.guard; // whoever comes with the same key can't put another guard there
     const { waits = null, counts = null } = line.proof === its.proof ? line : its;
     const goes = (w: OnTheList) => w !== line && ((w.way === way && way !== to) || (line.kind === "person" && line.proof !== its.proof && w.belongs === to)); // the invitation, and everything that belonged to the key from before
     is.ways = is.ways.filter((w) => !goes(w));
-    Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, waits, counts, moved: null, proof: its.proof, was: sha256(proof), box: its.box, answer: its.answer, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false, used: to === way ? null : { way, by, card } });
+    Object.assign(line, { kind: "person", belongs: to, place: null, guard: guard ?? null, waits, counts, since, proof: its.proof, was: sha256(proof), box: its.box, lock: its.lock, may, until: line.kind === "invitation" ? null : line.until, takes: false });
     Object.assign(is, { changes: is.changes + 1, isDue: true });
     return yes({ way: to, may });
   }
@@ -474,8 +479,8 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (not) return not;
     if (next.lock !== is.lock) return OTHER_KEY;
     if (other) return no(409, "Something else has this key already.");
-    if ((its.moved?.length ?? 0) >= 5) return no(409, "This place has got five new keys since anybody has looked after the list of this map. As soon as somebody has, there is room for the next.");
-    Object.assign(its, { proof: next.proof, box: next.box, lock: next.lock, guard: next.guard ?? null, waits: null, counts: null, moved: [...(its.moved ?? []), next.answer] });
+    if (its.since.filter((left) => "key" in left).length === 5) return no(409, "This place has got five new keys since anybody has looked after the list of this map. As soon as somebody has, there is room for the next.");
+    Object.assign(its, { proof: next.proof, box: next.box, lock: next.lock, guard: next.guard ?? null, waits: null, counts: null, since: [...its.since, { key: next.answer }] });
     Object.assign(is, { ways: is.ways.filter((w) => w === its || w.belongs !== its.way), changes: is.changes + 1, isDue: true });
     return yes();
   }
@@ -532,6 +537,7 @@ export async function aHub({ pass = "", page = "", older = false } = {}): Promis
     if (same) return same.locked.equals(body) ? yes({ nth: same.nth }) : no(409, "Something else has this name already.");
     if (answer && !its) return GONE;
     if (!answer && is.said.filter((s) => !s.at.includes("/")).length >= 100) return no(409, "A hundred questions are open at this map. As soon as one of them is resolved, there is room for the next.");
+    if (new Set(is.said.map((s) => s.lock).filter((lock) => lock !== is.lock)).size >= 30) return no(409, "There is no more room at this map. As soon as a question is resolved, it goes with its answers, and there is room again.");
     if (who.kind !== "link" && who.its!.seen === is.last) who.its!.seen++;
     const ticket = answer ? undefined : headers["hub-takes-back"];
     is.said.push({ nth: ++is.last, at: name, way: who.belongs, lock: is.lock, locked: body, ...(typeof ticket === "string" && { ticket }) });

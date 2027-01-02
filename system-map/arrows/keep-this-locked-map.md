@@ -18,6 +18,7 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
   - Why: whoever gets a colleague to sign in for them has nothing of it.
 - Whoever hasn't signed in can still look after their own place: say yes to an invitation, connect a browser of theirs, lock out a lost computer, and go.
 - With one yes an invitation becomes a person on the list. When two come with the same one, only the first gets in, and the second hears that somebody was there.
+- Somebody can say yes more than once, and give their place another key as well, before anybody has looked after the list. All of it stays there in its order, until the list is written. There is room for five at one place.
 - Whoever says yes can take less than the invitation allows, and never more.
 - When the hub says that it has a map, it can be opened from everywhere.
 - Somebody's own list, with all of their maps, stands there, too. What stood on it in the last thirty days stays beside it, and nobody can take that away, also not with the key that belongs to it.
@@ -41,6 +42,8 @@ What the hub keeps is a locked map, and beside it a list of who gets in there, a
 - A new version of the map changes nothing about its questions. When the map is taken back, or its time is over, they go with it.
 - A hundred questions can be open at one map. As soon as one is resolved, there is room for the next. All of them together, with their answers, can have 256 kB.
   - Why there is an end: it is a place where questions are resolved, and no collection of them.
+- Nothing more is asked or answered there while something is still locked with thirty keys from before. As soon as an old question is resolved, there is room again.
+  - Why: everybody who may ask needs each of these keys. With many more of them nobody could write the list any more.
 - It says how many questions stand there. Whoever has a place on the list also hears how much has come since they looked last. What came by a person or by the owner says so, and with which link the rest came, only those hear who look after the list.
 - When a line breaks and something is sent again, it stands there once.
 

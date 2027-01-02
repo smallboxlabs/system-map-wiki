@@ -1110,7 +1110,7 @@ describe("the hub is on the side of whoever has found the computer [system-map: 
   }
   /** It leaves something out of what it says about who gets in. */
   const shows = (makes: (line: Record<string, unknown>) => Record<string, unknown>) => (...[, path, [status, what, headers]]: [string, string, Says]): Says => [status, path.endsWith("/ways") && "ways" in what ? { ...what, ways: (what.ways as Record<string, unknown>[]).map(makes) } : what, headers ?? {}];
-  const hidesIt = shows(({ moved: _, ...line }) => line);
+  const hidesIt = shows(({ since: _, ...line }) => line);
 
   test("it hides that their place has another key. What lies there from now on opens only for that one, also where they look after the list of somebody else", async () => {
     for (const isTheirOwn of [true, false]) {
@@ -1244,17 +1244,20 @@ describe("what whoever has found the computer has done until then [system-map: p
 });
 
 describe("whoever looks after the list [system-map: parts/links]", () => {
-  test("reads a yes and every other key after it, one after the other, also when nobody has looked in the meantime", async () => {
+  test("reads everything that somebody has left there, one after the other, also when nobody has looked in the meantime: a yes, another key, one more yes, and still another key", async () => {
     const { at } = await aMap(anna!.first);
-    await letsIn(anna!.first, patrick!.first, at, "Patrick", ASK);
+    const invites = async (name: string, may: number) => linkIn((await anna!.first.mine.invite(at, { name, may, from: "Anna", called: "Room booking", place: null }))!);
+    const [first, second] = [await invites("Patrick", ASK), await invites("Patrick, who works on it", CHANGE)];
+    await patrick!.first.mine.sayYes(first);
     const { now } = await locksOut(patrick!.spare, patrick!.first);
+    await now.mine.sayYes(second);
     const again = (await locksOut(patrick!.spare, now)).now;
-    expect(there(at).ways.find(({ kind }) => kind === "person")).toMatchObject({ answer: expect.any(String), moved: [expect.any(String), expect.any(String)] });
-    expect(await newsOf(anna!.first, at)).toEqual([{ came: "Patrick", may: ASK }]);
+    const left = () => there(at).ways.find(({ kind }) => kind === "person")!.since.map((its) => Object.keys(its));
+    expect(left()).toEqual([["yes"], ["key"], ["yes", "way", "by", "card"], ["key"]]);
+    expect(await newsOf(anna!.first, at)).toEqual([{ came: "Patrick", may: CHANGE }]);
     await anna!.first.mine.send(at, "Room booking", later, { instead: 1 });
     expect((await again.mine.get(at)).map).toEqual(later.map);
-    const { answer = null, moved = null } = there(at).ways.find(({ kind }) => kind === "person")!;
-    expect([answer, moved]).toEqual([null, null]); // by now it stands on the card
+    expect(left()).toEqual([]); // by now it stands on the card
   });
 
   test("takes nobody else's word for it: what the hub or a stranger has put there isn't read, and then that place is gone", async () => {
@@ -1266,7 +1269,7 @@ describe("whoever looks after the list [system-map: parts/links]", () => {
     const [to, half] = [await ownAt(stranger.first.keys.own, "https://elsewhere.example", at), await ownAt(newKey(), hub.address, at)];
     const box = { map: "6Tn4GkBybTYQUi2Vr2ZREa", ask: {}, list: null, owner: null, cards: null, half: half.open, name: null, letter: null };
     const forged = await saysTheirKey(at, there(at).lock, { way: line.way, box }, half, to, DAY); // locked for nobody, with a secret that nobody knows
-    Object.assign(line, { proof: forged.proof, box: forged.box, moved: [forged.answer] });
+    Object.assign(line, { proof: forged.proof, box: forged.box, since: [{ key: forged.answer }] });
     Object.assign(there(at), { changes: there(at).changes + 1, isDue: true });
     expect(await newsOf(anna!.first, at)).toEqual([{ gone: "Patrick", knew: [] }, { unread: "Patrick" }]);
     expect((await anna!.first.mine.people(at))!.all.map(({ name }) => name)).toEqual(["", "Maria"]);

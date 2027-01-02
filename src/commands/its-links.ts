@@ -2,7 +2,7 @@
 // the map for whoever has it, so it is said only where somebody asks for it.
 
 import { dayInWords, nameIn } from "../core/index.ts";
-import { type Found, linkAndBack, type OneLink, WAITS } from "../links/index.ts";
+import { type Found, linkAndBack, LONGEST_FOR_ONE, type OneLink, WAITS } from "../links/index.ts";
 import { leadOnce } from "../server/index.ts";
 import { type Around, isAgreed, short, some } from "./around.ts";
 import type { Said } from "./beside.ts";
@@ -11,7 +11,6 @@ import { hostOf, oneThatOpens, sentOn, type Them } from "./links.ts";
 
 /** The two that have no name are called by what people can do with them. So no other one can be called like that. */
 const USUAL = { read: "to read", ask: "to ask" };
-export const LONGEST_NAME = 60;
 
 export const calledOf = ({ name, mayAsk }: OneLink) => name || (mayAsk ? USUAL.ask : USUAL.read);
 const can = (mayAsk: boolean) => (mayAsk ? "to read and ask" : "to read");
@@ -163,9 +162,9 @@ function theOne(links: readonly OneLink[], which: string, one: Found): OneLink {
 export async function addLink(around: Around, name: string, { called: typed, mayAsk, until, isCopied }: { called: string; mayAsk: boolean; until: number | null; isCopied: boolean }): Promise<boolean> {
   const { say, complain } = around;
   const called = nameIn(typed);
-  const isTooLong = [...called].length > LONGEST_NAME;
+  const isTooLong = [...called].length > LONGEST_FOR_ONE;
   const its = called && !isTooLong ? await oneThatOpens(around, name) : null;
-  if (!called || isTooLong) complain(called ? `A name has ${LONGEST_NAME} letters at most.` : "Say for whom it is, so that you know later which one to end.");
+  if (!called || isTooLong) complain(called ? `A name has ${LONGEST_FOR_ONE} letters at most.` : "Say for whom it is, so that you know later which one to end.");
   if (!its) return false;
   const { me, one } = its;
   if ([...Object.values(USUAL), ...(await me.links(one.address)).map(calledOf)].some((other) => other.toLowerCase() === called.toLowerCase())) {

@@ -528,7 +528,7 @@ async function takesAlong(at: (nth: number) => Promise<At>, last: number, memory
     const line = copy.ways.find(({ way }) => way === its.me.way)!;
     const { answer, guard, ...next } = await saysTheirKey(address, copy.lock, { way: line.way, box: await openBox(address, line.way, copy.lock, fromBase64(line.box), own.opens) }, own, to.own, day);
     const { guard: _, ...asItWas } = line;
-    const ways = copy.ways.filter((one) => one === line || one.belongs !== line.way).map((one) => (one === line ? { ...asItWas, ...next, ...(guard && { guard }), moved: [...(line.moved ?? []), answer] } : one));
+    const ways = copy.ways.filter((one) => one === line || one.belongs !== line.way).map((one) => (one === line ? { ...asItWas, ...next, ...(guard && { guard }), since: [...line.since, { key: answer }] } : one));
     await remember(memory, address, { ...copy, ways });
     return its;
   }

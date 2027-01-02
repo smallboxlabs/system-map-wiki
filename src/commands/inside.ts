@@ -3,10 +3,9 @@
 
 import { read } from "../core/index.ts";
 import { type Files, linkFileIn } from "../files/index.ts";
-import { ALL, type AtTheLink, atTheLink, type Found, type Inside, isAddress, isInvitation, type Link, linkInside, linkTo, markOf, MAY, type No, NOTHING_HERE, openLink, readLink, type Sent, whereItStands } from "../links/index.ts";
+import { ALL, type AtTheLink, atTheLink, type Found, type Inside, isAddress, isInvitation, type Link, linkInside, linkTo, LONGEST_FOR_ONE, markOf, MAY, type No, NOTHING_HERE, openLink, readLink, type Sent, whereItStands } from "../links/index.ts";
 import { type Around, isAgreed, short } from "./around.ts";
 import { type Box, boxesOf, boxesThere, FOR_A_BOX, itLeaves, openBoxes } from "./boxes.ts";
-import { LONGEST_NAME } from "./its-links.ts";
 import { hostOf, nameIt, oneThatOpens, sentOn, type Them, whatIsWrong, whoSends } from "./links.ts";
 import { sendFromHere } from "./sending.ts";
 
@@ -200,7 +199,7 @@ async function sendsWith(files: Files, { today }: Around, { me, one, sent, numbe
 
 /** Both names have to fit into the one that the link gets. */
 function nameFor(box: Box, map: string): string {
-  const half = Math.floor((LONGEST_NAME - `${FOR_A_BOX}" of ""`.length) / 2);
+  const half = Math.floor((LONGEST_FOR_ONE - `${FOR_A_BOX}" of ""`.length) / 2);
   const cut = (name: string) => ([...name].length > half ? `${[...name].slice(0, half - 1).join("").trimEnd()}…` : name);
   return `${FOR_A_BOX}${cut(box.title)}" of "${cut(map)}"`;
 }
