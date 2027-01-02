@@ -524,6 +524,14 @@ describe("sentences under a picture [system-map: arrows/where-does-it-all-stand]
     }
   });
 
+  test("are no wider than somebody reads well, also under a picture that is as wide as a wall", () => {
+    const its = { ...draw(picture([box("a", null)])), width: 4000 };
+    const { under } = withSentences(its, SAYS.map((one) => `${one} ${one} ${one}`));
+    const wide = under.flatMap(({ look, lines }) => lines.map((line) => widthOf(line, look)));
+    expect(Math.max(...wide)).toBeLessThanOrEqual(760);
+    expect(Math.max(...wide)).toBeGreaterThan(600);
+  });
+
   test("and without one the picture is as high as it was", () => {
     const its = draw(picture([box("a", null)]));
     expect(withSentences(its, [])).toEqual({ height: its.height, under: [] });

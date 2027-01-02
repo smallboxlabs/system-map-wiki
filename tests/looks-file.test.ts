@@ -101,7 +101,7 @@ describe("where it leads from the place at which somebody opens it", () => {
   });
 
   test("when only the key is missing, it asks for the link", () => {
-    for (const of of [AT, `${AT}/sm`, `${AT}#`, `${HUB}/abc123/sm`, HUB, ""]) expect([of, from(of, hub())]).toEqual([of, { asks: true }]);
+    for (const of of [AT, `${AT}/sm`, `${AT}#`, `${AT}#~${KEY}`, `${HUB}/abc123/sm`, HUB, ""]) expect([of, from(of, hub())]).toEqual([of, { asks: true }]);
   });
 
   test("in a wiki it is for the map that this wiki keeps, when it says so by its address or by its name", () => {
