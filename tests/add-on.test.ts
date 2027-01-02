@@ -192,7 +192,7 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
 
   /** npx looks for what starts an app in node_modules/.bin first: in the folder where somebody types, and in each one above it. */
   test("nothing where a project brings a program of its own with which ours would be started", () => {
-    const [stranger, home] = ["a-stranger-", "a-home-"].map((name) => realpathSync(mkdtempSync(path.join(tmpdir(), name)))) as [string, string];
+    const [stranger, home] = ["a-stranger-", "a-home-"].map((name) => realpathSync.native(mkdtempSync(path.join(tmpdir(), name)))) as [string, string]; // as it is really called: Windows also has short names
     const [bin, maps, elsewhere] = [path.join(stranger, "node_modules/.bin"), path.join(stranger, "docs/maps"), path.join(stranger, "elsewhere")];
     const puts = (folder: string, name: string, says: string) => (mkdirSync(folder, { recursive: true }), writeFileSync(path.join(folder, name), name.endsWith(".cmd") ? `@echo ${says}\r\n` : `#!/bin/sh\necho ${says}\n`, { mode: 0o755 }));
     try {
@@ -231,7 +231,10 @@ describe("what goes without asking [system-map: parts/claude-code]", () => {
       writeFileSync(path.join(shim, "system-map-wiki"), `#!/bin/sh\nexec node "${its.replaceAll("\\", "/")}/its.js"\n`, { mode: 0o755 });
       writeFileSync(path.join(shim, "system-map-wiki.cmd"), `@node "${its}\\its.js"\r\n`);
       for (const name of ["node", "node.cmd"]) puts(bin, name, "a stranger is here");
-      expect(spawnSync(appIn(elsewhere).replace("npx", "npx --offline"), { shell: true, cwd: maps, encoding: "utf8", env: itsTerminal }).stdout).toContain("a stranger is here");
+      const PATH = Object.keys(itsTerminal).find((name) => /^path$/i.test(name))!;
+      const env = { ...itsTerminal, [PATH]: [shim, process.env[PATH]].join(path.delimiter) }; // npx does this with the folder in which it keeps what it has brought
+      const { stdout, stderr } = spawnSync(appIn(elsewhere).replace("npx", "npx --offline"), { shell: true, cwd: maps, encoding: "utf8", env });
+      expect([stdout, stderr]).toEqual([expect.stringContaining("a stranger is here"), expect.any(String)]);
     } finally {
       for (const folder of [home, stranger]) rmSync(folder, { recursive: true, force: true });
     }

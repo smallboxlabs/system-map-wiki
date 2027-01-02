@@ -839,7 +839,8 @@ describe.concurrent("as a real program", () => {
     const [folder, there] = [copy(), empty("a home")];
     const wiki = await opened(folder, ["link", "--look", "--to-try"], undefined, undefined, { HOME: there, USERPROFILE: there });
     try {
-      expect(wiki.says()).toMatch(/^This is the page as others will see it, and nothing was sent:\n\n {2}http:\/\/127\.0\.0\.1:\d+\n\nOnly this computer can open it\. Ctrl\+C closes it\.\n$/);
+      const says = wiki.says().replace(/^serveStatic: root path .+\n/gm, ""); // that comes in a folder where nobody has built the page yet
+      expect(says).toMatch(/^This is the page as others will see it, and nothing was sent:\n\n {2}http:\/\/127\.0\.0\.1:\d+\n\nOnly this computer can open it\. Ctrl\+C closes it\.\n$/);
       const { theirs } = (await (await fetch(`${wiki.address}/api/map`)).json()) as { theirs: Sent };
       expect(theirs).toEqual({ day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), toTry: true, map: textsOf(folder), questions: expect.any(Object) });
       expect(JSON.stringify(theirs.questions)).not.toContain("the bookings developer");
