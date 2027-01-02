@@ -3,6 +3,13 @@
 import { ended } from "./facts.ts";
 import { type Arrow, partNamed, type SystemMap } from "./map.ts";
 
+/** What the arrows of a map say: who asks whom, or how one thing changes another. A map can have both kinds, and one without any arrow is taken for the first. */
+export const kindsOn = ({ arrows }: SystemMap): { asks: boolean; changes: boolean } => ({ asks: !arrows.length || arrows.some((a) => !a.sign), changes: arrows.some((a) => a.sign) });
+
+/** What stands under the names of its boxes, for a sentence about them. */
+export const underTheNames = ({ parts }: SystemMap): string =>
+  !parts.some((p) => p.whatItIs) ? "what it is responsible for" : parts.some((p) => p.responsibleFor) ? "what it is, or what it is responsible for" : "a few words about it";
+
 /** What stands beside the line. */
 export const SIGNS = { plus: "+", minus: "−" } as const;
 

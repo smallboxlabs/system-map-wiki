@@ -38,7 +38,7 @@ function write({ folder, say, complain }: Around, { map: texts, questions, day, 
   const its = { day, ...(number && { number }), ...(toTry && { toTry }), ...forOthers({ map: texts, questions: talk === "none" ? {} : questions }, { withAnswers, withInstructions: toTry ?? false }) };
   const name = as ?? nameOfOneFile({ name: nameOf(map), day, ...(number && { number }) });
   const place = path.resolve(folder, name);
-  if (!oneFile(place).make(inOneFile(its, { isWhole: !wrong.length }))) {
+  if (!oneFile(place).make(inOneFile(its, { isWhole: !wrong.length, meaning: map }))) {
     complain(`There is a file ${name} here already, and nothing is written over it. Say another name: ${again}`);
     return false;
   }

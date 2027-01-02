@@ -1,6 +1,6 @@
 // How it looks: somebody chooses how they want to see the picture. Only what they see changes, and only for them. And what a map says in words that tells what changes what.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { canteen } from "../maps.ts";
@@ -23,6 +23,7 @@ async function open(page: Page, address: string) {
 /** What the picture shows of a plus and a minus. */
 const signs = (page: Page) => picture(page).locator(".changes text");
 const dotted = async (page: Page) => (await picture(page).locator("a.dotted").evaluateAll((all) => all.map((a) => a.getAttribute("href")!.split("/").at(-1)!))).sort();
+const GROUPS = ["What guests notice", "What it takes", "What it brings in, and what it costs"];
 const MINUS = ["eat-outside", "keep-people-away", "shorten-the-line", "slow-people-down", "take-away"];
 /** Where every box and every line stands, and every word at them. */
 const whereItStands = (page: Page) =>
@@ -95,7 +96,11 @@ test.describe("in a wide window", () => {
     await on(page, "Junctions").check();
     await expect(square).toHaveCount(1);
     await expect(theChoices(page).getByRole("status")).toHaveText("1 junction on this picture.");
+    await seenAs(page, "Dotted lines").check();
+    const means = "A dotted line is a minus. Every other line is a plus, or its page says nothing of a plus or a minus.";
+    await expect(theChoices(page).locator("fieldset .quiet")).toHaveText(`${means} Behind a square, a line without dots can stand for both.`); // a plus and a minus can meet
     await seesNothingWrong(page, "junctions");
+    await seenAs(page, "Plus and minus").check();
 
     // the square belongs to both of them, so a click on it opens neither
     const at = (await square.boundingBox())!;
@@ -140,6 +145,7 @@ test.describe("in a wide window", () => {
 
     await theChoices(page).getByRole("button", { name: "Plain again" }).click();
     await expect(theChoices(page).getByRole("button", { name: "Plain again" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 2, name: "How it looks" })).toBeFocused(); // the button that had the keyboard is gone
     await theButton(page).click();
     await expect.poll(() => all(page)).toBe(plain);
     expect(sent).toEqual([]);
@@ -217,6 +223,72 @@ test.describe("in a wide window", () => {
     await expect(colourOf(page, "What guests notice", "green")).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(colourOf(page, "What guests notice", "pink")).toBeChecked();
+
+    // whoever takes one colour after the other away is still there when the last one is gone
+    for (const group of GROUPS) {
+      await colourOf(page, group, "green").focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(colourOf(page, group, "no colour")).toBeFocused();
+    }
+    await expect(picture(page).locator(".coloured")).toHaveCount(0);
+    await expect(on(page, "Colours")).toBeChecked();
+    await page.keyboard.press("ArrowRight");
+    await expect(colourOf(page, GROUPS.at(-1)!, "green")).toBeChecked();
+  });
+
+  test("a colour for a group that isn't there any more is none", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    await on(page, "Colours").check();
+    for (const group of GROUPS.slice(1)) await colourOf(page, group, "no colour").check();
+    const all = ["map.json", ...["guests", "queue", "waiting"].map((name) => `parts/${name}.md`)].map((file) => path.join(copy.folder, "system-map", file));
+    for (const file of all) writeFileSync(file, readFileSync(file, "utf8").replace(/"guests":/, '"visitors":').replace("group: guests", "group: visitors"));
+    await open(page, `${copy.address}/looks`);
+    await expect(on(page, "Colours")).not.toBeChecked();
+    await expect(theChoices(page).getByRole("group", { name: GROUPS[0]! })).toHaveCount(0);
+    await expect(theChoices(page).getByRole("button", { name: "Plain again" })).toHaveCount(0);
+  });
+
+  test("the words of the page fit what the arrows say: whether one asks something, or changes something [system-map: arrows/what-does-this-map-mean]", async ({ page, copy }) => {
+    const says = page.getByRole("article");
+    const under = (heading: string) => says.locator("section", { has: page.getByRole("heading", { name: heading, exact: true }) }).getByRole("link");
+    await page.goto(copy.address);
+    await expect(says).toContainText("Click an arrow, and read what you can count on there, or why the one changes the other.");
+    await toTheMap(page).click();
+    await expect(says).toContainText("An arrow begins at whoever asks or does something, or at what changes something else. Its page says what both sides can count on, or why the one changes the other.");
+    await page.goto(`${copy.address}/parts/guests`);
+    await expect(under("What it changes")).toHaveText(["Fill the line", "Pay for their lunch"]);
+    await expect(under("What changes it")).toHaveText(["Lets people eat outside", "Keeps people away"]);
+    await expect(under("What it is asked or told")).toHaveText(["How many will come?"]);
+    await expect(under("What it asks or tells")).toHaveCount(0);
+
+    rmSync(path.join(copy.folder, "system-map/arrows/how-many-will-come.md")); // and now every arrow has a sign
+    await page.goto(copy.address);
+    await expect(says).toContainText("Click an arrow, and read why the one changes the other.");
+    await toTheMap(page).click();
+    await expect(says).toContainText("An arrow begins at what changes something, and points at what is changed. Its page says why.");
+    await expect(says).not.toContainText("count on");
+  });
+
+  test("whoever looks inside a box sees no square of the picture before [system-map: arrows/where-does-it-all-stand]", async ({ page, copy }) => {
+    // one arrow begins at four boxes: two of them stand above the one to which it goes, and two beside it. So it has two squares
+    const its = path.join(copy.folder, "system-map");
+    rmSync(its, { recursive: true });
+    for (const folder of ["parts", "arrows"]) mkdirSync(path.join(its, folder), { recursive: true });
+    const write = (file: string, text: string) => writeFileSync(path.join(its, file), text);
+    const part = (name: string, inside: string) => write(`parts/${name}.md`, `---\ninside: ${inside}\nwhat it is: how much there is\n---\n# ${name[0]!.toUpperCase()}${name.slice(1)}\n`);
+    write("map.json", JSON.stringify({ format: 2, name: "A yard", opens: "yard", responsible: "Ann", keptBy: "Claude" }));
+    write("places.json", JSON.stringify({ yard: { rain: [22, 0], sun: [62, 0], seeds: [0, 30], care: [0, 50], garden: [44, 40], shed: [84, 40] }, shed: { tools: [0, 0], pots: [40, 0], room: [20, 30] } }));
+    write("parts/yard.md", "---\nwhat it is: what grows, and why\n---\n# Yard\n");
+    for (const name of ["rain", "sun", "seeds", "care", "garden", "shed"]) part(name, "yard");
+    for (const name of ["tools", "pots", "room"]) part(name, "shed");
+    write("arrows/let-it-grow.md", "---\nfrom: [rain, sun, seeds, care]\nto: garden\nsign: plus\n---\n# Let it grow\n\nWithout them nothing comes up.\n");
+    write("arrows/take-room.md", "---\nfrom: [tools, pots]\nto: room\nsign: minus\n---\n# Take room\n\nThey stand on the floor.\n");
+    await open(page, `${copy.address}/looks`);
+    await on(page, "Junctions").check();
+    await expect(picture(page).locator(".junction")).toHaveCount(2);
+    await page.getByRole("link", { name: /^Shed, look inside/ }).click();
+    await expect(box(page, "tools")).toBeVisible();
+    await expect(picture(page).locator(".junction")).toHaveCount(1);
   });
 });
 
@@ -233,6 +305,17 @@ test.describe("on a map without signs and groups", () => {
     await on(page, "Junctions").check();
     await expect(theChoices(page).getByRole("status")).toHaveText("On this picture no arrows meet.");
     expect(await whereItStands(page)).toBe(before);
+  });
+
+  test.describe("and on which no two arrows can meet", () => {
+    test.use({ from: "examples/newspaper" });
+    test("there is nothing to choose, so the button isn't there", async ({ page, copy }) => {
+      await open(page, copy.address);
+      await expect(toTheMap(page)).toBeVisible();
+      await expect(theButton(page)).toHaveCount(0);
+      await page.goto(`${copy.address}/looks`); // somebody can still have that address
+      await expect(theChoices(page).getByRole("switch")).toHaveCount(0);
+    });
   });
 });
 

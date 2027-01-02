@@ -3,11 +3,11 @@
 import { arrange, type At } from "./arrange.ts";
 import { BESIDE, type Box, EMPTY, type Holds, IN_THE_FRAME, inIt, sized } from "./boxes.ts";
 import { column } from "./column.ts";
-import { FAR, type Junction, meet, SQUARE } from "./junctions.ts";
+import { FAR, type Junction, meet, type Meeting, SQUARE } from "./junctions.ts";
 import { cheapest, type End, lay } from "./lines.ts";
-import { onTheFrame, wrongIn } from "./look-again.ts";
+import { onTheFrame, whatIsWrong, type Wrong } from "./look-again.ts";
 import { areTooNear, makeHigher, manyBetween, roomFor } from "./many.ts";
-import { along, around, hit, holding, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
+import { along, around, hit, holding, type Line, long, type Rect, rectOf, type Spot, through } from "./shapes.ts";
 import { FINE, roomOf, signsOn, spotsOn } from "./signs.ts";
 import { MARK, stepsAt, stepsOn } from "./steps.ts";
 import { broken, type Look, LOOKS, widest, type Words } from "./words.ts";
@@ -52,12 +52,11 @@ export function draw(given: Picture): Drawn {
   return (given.narrow && column(picture)) || spread(picture);
 }
 
-/** For a wide window, with every arrow on its own and with those that meet, and for a phone. What is the same is drawn once: when none of them meet, and when a phone has no room for it. */
-export function drawBoth(given: Picture): { wide: Drawn; met: Drawn; narrow: Drawn } {
+/** For a wide window and for a phone. When a phone has no room for it, both are the same one, and it is drawn once. */
+export function drawBoth(given: Picture): { wide: Drawn; narrow: Drawn } {
   const picture = inOrder(given);
-  const places = bestPlaces(picture);
-  const wide = drawn(picture, places);
-  return { wide, met: together(picture, places, wide), narrow: column(picture) ?? wide };
+  const wide = drawn(picture, bestPlaces(picture));
+  return { wide, narrow: column(picture) ?? wide };
 }
 
 /** So the same map always gives the same picture. */
@@ -76,29 +75,49 @@ function spread(picture: Picture): Drawn {
 /** Where the boxes stand is the same whether arrows meet or not. So nobody has to look for them again. */
 function bestPlaces(picture: Picture): ReadonlyMap<string, At> {
   const ways = arrange(picture);
-  return ways.length === 1 ? ways[0]! : cheapest(ways.map((places) => ({ places, its: drawn(picture, places) })), ({ its }) => wrong(its)).places;
+  return ways.length === 1 ? ways[0]! : cheapest(ways.map((places) => ({ places, its: drawn(picture, places) })), ({ its }) => wrong(its).length).places;
 }
 
-const wrong = (its: Drawn): number => onTheFrame(its).length + wrongIn(its).length;
+const wrong = (its: Drawn): Wrong[] => [...onTheFrame(its).map((says) => ({ says, about: [] })), ...whatIsWrong(its)];
 
-/** With arrows that meet. It is drawn in a few ways, until nothing stands on anything that doesn't do so without them either. When none of them meet, it is the same picture. */
+const MOST = 80; // boxes, or lines. In a larger picture nobody finds their way, and it would take too long
+
+/**
+ * With arrows that meet. It is drawn in a few ways, until nothing stands on anything that doesn't do so without them either. When no way is as good, the square goes whose arrows have most to do with what
+ * is wrong, and then always twice as many as before. So it is soon done. When none of them meet, and in a very large picture, it is the same one as without.
+ */
 function together(picture: Picture, places: ReadonlyMap<string, At>, alone: Drawn): Drawn {
-  const ways: Drawn[] = [];
+  if (Math.max(picture.boxes.length, picture.arrows.flatMap((a) => a.from).length) > MOST) return alone;
+  const before = wrong(alone).map(({ says }) => says);
+  const way = (meeting: Meeting) => {
+    const its = drawn(picture, places, meeting);
+    return { meeting, its, wrong: its.junctions.length ? wrong(its) : [] };
+  };
+  const ways: ReturnType<typeof way>[] = [];
   for (const fars of FAR) {
-    const its = drawn(picture, places, fars);
-    if (!its.junctions.length) continue;
-    if (wrong(its) <= wrong(alone)) return its;
-    ways.push(its);
+    const next = way({ fars, without: new Set() });
+    if (!next.its.junctions.length) continue;
+    if (next.wrong.length <= before.length) return next.its;
+    ways.push(next);
   }
-  return ways.length ? cheapest(ways, wrong) : alone;
+  if (!ways.length) return alone;
+  let best = cheapest(ways, (w) => w.wrong.length);
+  for (let many = 1; best.wrong.length > before.length; many *= 2) {
+    const { meeting: { fars, without }, its } = best;
+    const isNew = best.wrong.filter(({ says }) => !before.includes(says));
+    const inTheWay = ({ arrows }: Junction) => isNew.filter(({ about }) => about.some((id) => arrows.includes(id))).length;
+    const these = [...its.junctions].sort((a, b) => inTheWay(b) - inTheWay(a)).slice(0, many);
+    best = way({ fars, without: new Set([...without, ...these.map(({ id }) => id)]) });
+  }
+  return best.its.junctions.length ? best.its : alone;
 }
 
-/** With "fars" arrows meet, so far from their box. */
-function drawn(picture: Picture, places: ReadonlyMap<string, At>, fars?: readonly number[]): Drawn {
+/** With "meeting" arrows meet. */
+function drawn(picture: Picture, places: ReadonlyMap<string, At>, meeting?: Meeting): Drawn {
   let { boxes, frame } = standing(picture, places);
-  let { arrows, lines, junctions, steps, signs, words } = arrowsAndWords(picture, boxes, frame, fars);
+  let { arrows, lines, junctions, steps, signs, words } = arrowsAndWords(picture, boxes, frame, meeting);
   // words that belong inside get room there, and then everything is looked at once more
-  for (let round = 0; round < 2 && widen(frame, boxes, arrows, words); round++) ({ arrows, lines, junctions, steps, signs, words } = arrowsAndWords(picture, boxes, frame, fars));
+  for (let round = 0; round < 2 && widen(frame, boxes, arrows, words); round++) ({ arrows, lines, junctions, steps, signs, words } = arrowsAndWords(picture, boxes, frame, meeting));
 
   const all = holding([...boxes, frame, ...[...lines.values()].flat().map(rectOf), ...words.taken]);
   const [right, down] = [MARGIN - Math.floor(all.x), MARGIN - Math.floor(all.y)];
@@ -119,11 +138,11 @@ function drawn(picture: Picture, places: ReadonlyMap<string, At>, fars?: readonl
         steps: steps.get(id)!.map(move), signs: spots.map(move), strokes: strokes.map(moveLine),
       }];
     }),
-    junctions: junctions.map(({ at, line, arrows }) => ({ at: move(at), line: moveLine(line), arrows })),
+    junctions: junctions.map((j) => ({ ...j, at: move(j.at), line: moveLine(j.line) })),
   };
 }
 
-function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame, fars?: readonly number[]) {
+function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame, meeting?: Meeting) {
   const ends = new Map<string, End & { inside?: boolean }>([...boxes, frame].map((e) => [e.id, e]));
   const arrows = picture.arrows.flatMap((a) => {
     const to = ends.get(a.to);
@@ -131,7 +150,7 @@ function arrowsAndWords(picture: Picture, boxes: Box[], frame: Frame, fars?: rea
     return to && from.length ? [{ ...a, from, to, inside: [...from, to].every((e) => e === frame || e.inside === true), room: roomFor(a) }] : [];
   });
   const wires = lay(arrows, boxes, [frame.name]);
-  const junctions = fars ? meet(wires, boxes, [frame.name], fars) : [];
+  const junctions = meeting ? meet(wires, boxes, [frame.name], meeting) : [];
   const lines = new Map(arrows.map(({ id }) => [id, wires.filter((w) => w.arrow === id).map(({ line, isOpen }): Line & { isOpen?: true } => (isOpen ? { ...line, isOpen } : line))]));
   const steps = new Map([...lines].flatMap(([id, [first]]) => (first ? [[id, stepsOn(first, [...boxes, frame])] as const] : [])));
   const more = { lines: junctions.map((j) => j.line), taken: junctions.map((j) => around(j.at, SQUARE)) };
@@ -154,7 +173,6 @@ function widen(frame: Frame, boxes: readonly Box[], arrows: { id: string; inside
 }
 
 const rect = ({ x, y, w, h }: Rect): Rect => ({ x, y, w, h });
-const rectOf = ({ from, to }: Line): Rect => ({ x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), w: Math.abs(from[0] - to[0]), h: Math.abs(from[1] - to[1]) });
 
 /* ---------- boxes ---------- */
 

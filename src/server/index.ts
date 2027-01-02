@@ -99,7 +99,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
     const { map, wrong } = read(texts.map);
     if (wrong.length) return c.json({ cannot: `${wrong.length} ${wrong.length === 1 ? "thing" : "things"} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it can't be saved as a file. What it is stands on top of this page.` }, 422);
     const day = today();
-    return c.json({ name: nameOfOneFile({ name: map.name, day }), text: inOneFile({ day, ...forOthers(texts, { withAnswers: true, withNames: false }) }) });
+    return c.json({ name: nameOfOneFile({ name: map.name, day }), text: inOneFile({ day, ...forOthers(texts, { withAnswers: true, withNames: false }) }, { meaning: map }) });
   });
 
   app.get("/api/questions", async (c) => c.body((await now()).asked, 200, { "Content-Type": "application/json; charset=utf-8" }));

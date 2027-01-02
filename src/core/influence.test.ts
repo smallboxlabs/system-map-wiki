@@ -1,14 +1,16 @@
 // What a map can say besides who asks whom: which boxes belong together, what a box is when it does nothing itself, and how one thing changes another.
 
 import { describe, expect, test } from "vitest";
-import { and, but, canteen, lineOf, webShop } from "../../tests/maps.ts";
-import { type Arrow, explanationOf, forOthers, influenceInShort, influenceOf, level, pageAt, paperOf, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
+import { and, but, canteen, lineOf, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "../../tests/maps.ts";
+import { type Arrow, canMeet, explanationOf, forOthers, influenceInShort, influenceOf, inOneFile, level, pageAt, paperOf, partNamed, pictureOf, read, readSent, type Texts } from "./index.ts";
 
 const mapOf = (texts: Texts) => read(texts).map;
 const arrowOf = (texts: Texts, name: string) => pageAt(mapOf(texts), `arrows/${name}`) as Arrow;
 const [HANDS, LINE, AWAY] = ["parts/hands.md", "arrows/fill-the-line.md", "arrows/keep-people-away.md"];
 const wrong = (texts: Texts) => read(texts).wrong;
 const look = (texts: Texts) => read(texts).look;
+/** The same one, on which every arrow has a sign. */
+const { "arrows/how-many-will-come.md": _, ...onlyChanges } = canteen;
 
 describe("groups: boxes that belong together, wherever they stand [system-map: arrows/what-does-this-map-mean]", () => {
   test("the map names them, and they come in the order in which they stand there", () => {
@@ -31,6 +33,19 @@ describe("groups: boxes that belong together, wherever they stand [system-map: a
   test("a group in which nothing stands is only worth a look", () => {
     const its = but(canteen, "map.json", `"guests":`, `"taste": "What it tastes like",\n    "guests":`);
     expect(read(its)).toMatchObject({ wrong: [], look: [{ file: "map.json", line: 8, says: `Nothing on this map belongs to the group "taste".` }] });
+  });
+
+  test("a group can be called like a part, and then the line is still its own", () => {
+    const its = but(canteen, "map.json", `"guests":`, `"canteen": "All of it",\n    "guests":`);
+    expect(look(its)).toEqual([{ file: "map.json", line: 8, says: `Nothing on this map belongs to the group "canteen".` }]); // and not the one with "opens"
+    expect(wrong(but(canteen, "map.json", `"guests": "What guests notice"`, `"canteen": 5`))[0]).toMatchObject({ file: "map.json", line: 8 });
+  });
+
+  test("a name that is only a number is worth a look: everything that reads such a file puts it in front of the others", () => {
+    const its = but(but(canteen, "map.json", `"money":`, `"2027":`), HANDS, "money", "2027");
+    const says = `Everything that reads this file puts the group "2027" in front of the others, because its name is only a number. Give it a letter, such as "y2027".`;
+    expect(look(its).filter((l) => l.file === "map.json")).toEqual([{ file: "map.json", line: 10, says }]);
+    expect(look(but(but(canteen, "map.json", `"money":`, `"y2027":`), HANDS, "money", "y2027")).filter((l) => l.file === "map.json")).toEqual([]);
   });
 
   test("names of groups that can't be read", () => {
@@ -157,6 +172,30 @@ describe("what the picture hears of it", () => {
     expect(meets(inside("dishes", "dishes"), "bring-in", "take-away")).toBe(true);
     expect(meets(inside("dishes", "pots"), "bring-in", "take-away")).toBe(false); // both are seen at the kitchen, and lead to two boxes in it
   });
+
+  test("whether some can meet at all: they come from two parts, and neither stands in the one to which they go", () => {
+    const boxes = Object.entries(canteen).filter(([file]) => !file.startsWith("arrows/"));
+    const can = (...arrows: [from: string, to?: string, more?: string][]) =>
+      canMeet(mapOf({ ...Object.fromEntries(boxes), ...Object.fromEntries(arrows.map(([from, to = "queue", more = ""], i) => [`arrows/a${i}.md`, `---\nfrom: ${from}\nto: ${to}\nsign: plus${more}\n---\n# Change it\n\nSo it is.\n`])) }));
+    expect([can(["[guests, weather]"]), can(["guests"], ["weather"]), can(["dishes"], ["pots"])]).toEqual([true, true, true]); // the last two in the picture of the kitchen
+    expect(can(["kitchen"], ["dishes"])).toBe(true); // there, too: from its frame, and from a box in it
+    expect([can(), can(["guests"]), can(["guests"], ["guests"]), can(["guests"], ["weather", "waiting"])]).toEqual([false, false, false, false]);
+    expect(can(["guests"], ["weather", "queue", "\naside: yes"])).toBe(false);
+    expect([can(["guests", "canteen"], ["waiting", "canteen"]), can(["canteen", "dishes"], ["kitchen", "dishes"])]).toEqual([false, false]); // from the inside to a frame, and from a frame to its inside
+  });
+
+  test("and the pictures show the same, looked at one by one", () => {
+    for (const texts of [canteen, webShop, newspaper, roomBooking, oldAndNew, ownMap]) {
+      const map = mapOf(texts);
+      const inAPicture = ({ name }: { name: string }) => {
+        const { frame, boxes, arrows } = pictureOf(map, level(map, name));
+        const isInside = (id: string) => boxes.some((b) => b.id === id && b.inside);
+        const ways = arrows.flatMap((a) => a.from.map((from) => ({ from, to: a.to, meets: a.meets }))).filter(({ from, to }) => !(from === frame.id && isInside(to)) && !(to === frame.id && isInside(from)));
+        return ways.some((w) => ways.some((o) => o.to === w.to && o.meets === w.meets && o.from !== w.from));
+      };
+      expect([map.name, canMeet(map)]).toEqual([map.name, map.parts.some(inAPicture)]);
+    }
+  });
 });
 
 describe("in the text for an AI", () => {
@@ -182,12 +221,50 @@ describe("in the text for an AI", () => {
   });
 
   test("a map without any of it reads as before", () => expect(text(webShop, "shop")).not.toMatch(/group|strokes|plus or a minus/i));
+
+  test("the box whose inside the picture shows belongs to its groups there, too", () => {
+    expect(text(but(canteen, "parts/kitchen.md", "talk to:", "group: work\ntalk to:"), "kitchen")).toContain(`Kitchen belongs to the group "What it takes".`);
+    expect(text(canteen, "kitchen")).not.toContain("Kitchen belongs");
+  });
 });
 
 test("the first page of a PDF says how to read a sign, a delay and a group, when the map has them", () => {
   const how = (texts: Texts, picture: string) => paperOf(read(texts).map, [], [picture]).howToRead.join("\n");
   expect(how(canteen, "canteen")).toMatch(/A plus or a minus at an arrow says[^]*Two short strokes across an arrow say[^]*A group is a name for boxes/);
   expect(how(webShop, "shop")).not.toMatch(/group|strokes|plus or a minus/i);
+});
+
+describe("words that fit what the arrows of a map say", () => {
+  const day = "2027-01-02";
+  const front = (texts: Texts) => inOneFile({ day, map: texts, questions: {} }).split("\n===== ")[0]!;
+  const all = (texts: Texts) => [explanationOf(mapOf(texts), [], { part: "canteen", open: "", day }), paperOf(mapOf(texts), [], ["canteen"]).howToRead.join("\n"), front(texts)];
+  const ASKS = /whoever asks|count on|counted on|a promise, and others build on it/;
+  const CHANGES = "Where one thing changes another, the words at the arrow say why. That is how people see it, and no promise.";
+
+  test("when every arrow has a sign, they speak of nobody who asks, and of no promise", () => {
+    for (const [i, its] of all(onlyChanges).entries()) {
+      expect([i, ASKS.exec(its)?.[0]]).toEqual([i, undefined]);
+      for (const says of [CHANGES, "An arrow begins at what changes something, and points at what is changed.", "The map can't say whether it really is so.", "A plus or a minus at an arrow says", "A box is a part of the system, and what it is, or what it is responsible for."]) expect(its).toContain(says);
+    }
+    expect(all(onlyChanges)[0]).toContain("## The arrows, and why the one changes the other\n");
+    expect(front(onlyChanges)).toContain("one in arrows is how one thing changes another");
+  });
+
+  test("when a map has both kinds of arrow, they speak of both", () => {
+    for (const its of all(canteen)) for (const says of [CHANGES, "An arrow begins at whoever asks or does something, or at what changes something else, and points at the other one.", "is a promise, and others build on it"]) expect(its).toContain(says);
+    expect(all(canteen)[0]).toContain("## The arrows, and what they say\n");
+    expect(front(canteen)).toContain("one in arrows is what one part can count on from another, or how one thing changes another");
+  });
+
+  test("and when it has no sign, or no arrow at all, they are what they always were", () => {
+    for (const its of all(Object.fromEntries(Object.entries(canteen).filter(([file]) => !file.startsWith("arrows/"))))) expect([its.includes("changes another"), ASKS.test(its)]).toEqual([false, true]);
+    for (const its of all({ ...webShop, "map.json": webShop["map.json"]!.replace(/"opens": "[^"]*"/, '"opens": "canteen"'), "parts/canteen.md": "---\nresponsible for: lunch\n---\n# Canteen\n" })) expect([its.includes("changes another"), ASKS.test(its)]).toEqual([false, true]);
+  });
+
+  test("a box that only says what it is, isn't responsible for anything", () => {
+    const texts = Object.fromEntries(Object.entries(onlyChanges).map(([file, text]) => [file, text.replace("responsible for:", "what it is:")]));
+    for (const its of all(texts)) expect(its).toContain("A box is a part of the system, and a few words about it.");
+  });
 });
 
 test("the line at which a mistake stands is the one in the file", () => expect(lineOf(canteen, AWAY, "delay:")).toBe(5));

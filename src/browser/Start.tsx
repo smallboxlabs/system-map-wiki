@@ -1,6 +1,6 @@
 // The first page.
 
-import { dayInWords, inShort, opensAt, partNamed, sentence, underItsName } from "../core/index.ts";
+import { dayInWords, inShort, kindsOn, opensAt, partNamed, sentence, underItsName } from "../core/index.ts";
 import { HOW_TO_READ, Labs, WhatItIs } from "./About.tsx";
 import { hrefOf } from "./address.ts";
 import { whyShut } from "./at-this-link.ts";
@@ -30,6 +30,8 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
   const { map, questions, sent, file } = here;
   const whole = partNamed(map, opensAt(map)); // the part that stands open at first
   const answered = questions.filter((q) => q.answers.length);
+  const { asks, changes } = kindsOn(map);
+  const atAnArrow = [asks && "what you can count on there", changes && "why the one changes the other"].filter(Boolean).join(", or ");
   return (
     <>
       <Top above="start here" title={whole?.title ?? map.name} />
@@ -41,7 +43,7 @@ export function Start({ gone }: { gone: readonly Mine[] }) {
       {whole && <div className="steps">{whole.before.length ? <Said of={whole.before} /> : <p>{sentence(underItsName(whole))}</p>}</div>}
       {whole && <WordsHere on={whole} />}
       <h3>Now try it</h3>
-      <p>Click an arrow, and read what you can count on there. {canAsk(here) && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>
+      <p>Click an arrow, and read {atAnArrow}. {canAsk(here) && "At the foot of its page you can ask. "}A question mark shows where somebody has asked something.</p>
       {answered.length === 1 && (
         <p>
           1 question has an answer: <a href={hrefOf(`/questions/${answered[0]!.id}`)}>{inShort(answered[0]!.words)}</a>

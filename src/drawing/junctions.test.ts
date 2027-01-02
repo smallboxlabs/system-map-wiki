@@ -25,8 +25,8 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
   });
 
   test("no box moves for that, and without the wish every arrow goes to its box alone", () => {
-    for (const p of [two, madeUp(9), madeUp(11), withSigns(madeUp(47))]) {
-      const { wide: alone, met: together } = drawBoth(p);
+    for (const p of [two, madeUp(3), madeUp(44), withSigns(madeUp(56))]) {
+      const [alone, together] = [draw(p), met(p)];
       const places = ({ boxes }: Drawn) => boxes.map(({ id, x, y, w, h }) => [id, x - boxes[0]!.x, y - boxes[0]!.y, w, h]);
       expect(together.junctions.length).toBeGreaterThan(0);
       expect(places(together)).toEqual(places(alone));
@@ -97,10 +97,26 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     expect(draw({ ...two, narrow: true, junctions: true })).toEqual(draw({ ...two, narrow: true }));
   });
 
-  test("something hardly ever stands on something because of them", () => {
-    const all = [false, true].flatMap((isSmall) => Array.from({ length: 30 }, (_, i) => madeUp(i, { isSmall }))).map((p, i) => drawBoth(i % 2 ? p : withSigns(p)));
-    expect(all.reduce((sum, d) => sum + d.met.junctions.length, 0)).toBeGreaterThan(20);
-    expect(all.reduce((sum, d) => sum + wrong(d.met).length - wrong(d.wide).length, 0)).toBeLessThan(8); // the words of a short arrow sometimes have no room beside a slanted one
+  test("nothing ever stands on something because of them: then the arrows of that square stay as they are, and the others meet", () => {
+    const look = (p: Picture) => {
+      const d = met(p);
+      return { meet: d.junctions.length, isWorse: wrong(d).length > wrong(draw(p)).length };
+    };
+    const all = Array.from({ length: 50 }, (_, i) => look(i % 2 ? madeUp(i) : withSigns(madeUp(i))));
+    expect(all.reduce((sum, { meet }) => sum + meet, 0)).toBeGreaterThan(20);
+    expect(all.flatMap(({ isWorse }, i) => (isWorse ? [i] : []))).toEqual([]);
+    const crowded = [98, 118, 143, 538].map((n) => look(madeUp(n))); // in each of these one square stood in the way of some words
+    expect(crowded.map(({ isWorse }) => isWorse)).toEqual([false, false, false, false]);
+    expect(crowded.map(({ meet }) => meet)).toEqual([3, 2, 2, 1]);
+  });
+
+  test("in a very large picture they stay as they are, because nobody finds their way there, and it would take too long", () => {
+    const boxes = (many: number) => picture([a, b, c, ...Array.from({ length: many - 3 }, (_, i) => box(`b${i}`, [120 + (i % 10) * 40, Math.floor(i / 10) * 20]))], two.arrows);
+    expect([80, 81].map((many) => met(boxes(many)).junctions.length)).toEqual([1, 0]);
+    expect(met(boxes(81))).toEqual(draw(boxes(81)));
+    const pairs = Array.from({ length: 20 }, (_, i) => ["d", "e"].map((to, j) => box(`${to}${i}`, [120 + j * 40, i * 30]))).flat();
+    const lines = (many: number) => picture([a, b, c, ...pairs], [...two.arrows, ...Array.from({ length: many - 2 }, (_, i) => arrow(`z${i}`, `d${i % 20}`, `e${i % 20}`))]);
+    expect([80, 81].map((many) => met(lines(many)).junctions.length)).toEqual([1, 0]);
   });
 
   test("whatever somebody puts on a map, every arrow is there, and ends at its box or at a square", async () => {
@@ -108,6 +124,7 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
       fc.property(pictures, (p) => {
         const [alone, d] = [draw(p), met(p)];
         expect(boxesOnEachOther(d)).toEqual([]);
+        expect(wrong(d).length).toBeLessThanOrEqual(wrong(alone).length);
         expect(JSON.stringify(d)).not.toMatch(/null,null|NaN/);
         expect(d.arrows.map((x) => [x.id, x.lines.length, x.signs.length, x.strokes.length])).toEqual(alone.arrows.map((x) => [x.id, x.lines.length, x.signs.length, x.strokes.length]));
         const open = d.arrows.flatMap((x) => x.lines.filter((l) => l.isOpen).map((l) => [x.id, String(l.to)]));
@@ -120,12 +137,11 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
   });
 });
 
-test("the three pictures of a level are the same, whether they are drawn together or one by one", () => {
+test("the two pictures of a level are the same, whether they are drawn together or one by one", () => {
   const many = Array.from({ length: 20 }, (_, i) => `b${i}`); // too many for a phone
   const large = picture(many.map((id, i) => box(id, [(i % 5) * 48, Math.floor(i / 5) * 28])), many.slice(1).map((id, i) => arrow(`x${i}`, many[i]!, id)));
-  for (const p of [two, madeUp(1), withSigns(madeUp(2)), large]) expect(drawBoth(p)).toEqual({ wide: draw(p), met: met(p), narrow: draw({ ...p, narrow: true }) });
-  const { wide, met: none, narrow } = drawBoth(large);
-  expect([none === wide, narrow === wide]).toEqual([true, true]); // so each is sent only once
-  expect(drawBoth(two).met).not.toEqual(draw(two));
+  for (const p of [two, madeUp(1), withSigns(madeUp(2)), large]) expect(drawBoth(p)).toEqual({ wide: draw(p), narrow: draw({ ...p, narrow: true }) });
+  const { wide, narrow } = drawBoth(large);
+  expect(narrow === wide).toBe(true); // so it is sent only once
   expect(drawBoth(madeUp(1)).narrow).not.toEqual(draw(madeUp(1)));
 });

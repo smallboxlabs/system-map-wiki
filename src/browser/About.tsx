@@ -1,6 +1,6 @@
 // What stands beside the map and is no part of it: how to read it and how it stays up to date, and the instructions for everybody who changes it.
 
-import { dayInWords, howToReadIt, opensAt, type Page } from "../core/index.ts";
+import { dayInWords, howToReadIt, kindsOn, opensAt, type Page, underTheNames } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { whyShut } from "./at-this-link.ts";
 import { type Here, useHere } from "./here.ts";
@@ -46,6 +46,7 @@ export function About() {
   const { map, questions, shared, you, sent, link, looks } = here;
   const different = whatIsDifferent(map, looks, { meet: !usePhone() });
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
+  const { asks, changes } = kindsOn(map);
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
   return (
     <>
@@ -53,11 +54,14 @@ export function About() {
       <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.</p>
       <ul className="signs">
         <li>
-          <span className="sign box" /> <strong>A box</strong> is a part of the system, and {map.parts.some((p) => p.whatItIs) ? "what it is, or what it is responsible for" : "what it is responsible for"}.{hasDoors && ' "Look inside" shows the parts in it.'}
+          <span className="sign box" /> <strong>A box</strong> is a part of the system, and {underTheNames(map)}.{hasDoors && ' "Look inside" shows the parts in it.'}
           {map.parts.some((p) => p.itsMap) && " Some boxes have a map of their own, which somebody else keeps."}
         </li>
         <li>
-          <span className="sign">→</span> <strong>An arrow</strong> begins at whoever asks or does something. Its page says what both sides can count on.
+          <span className="sign">→</span> <strong>An arrow</strong>{" "}
+          {!asks
+            ? "begins at what changes something, and points at what is changed. Its page says why."
+            : `begins at whoever asks or does something${changes ? ", or at what changes something else" : ""}. Its page says what both sides can count on${changes ? ", or why the one changes the other" : ""}.`}
         </li>
         {map.arrows.some((a) => a.aside) && (
           <li>

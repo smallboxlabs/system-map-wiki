@@ -45,6 +45,14 @@ export function isFlat(a: Rect, b: Rect): boolean {
   return sideways > 0 && upright < sideways * 0.35;
 }
 
+/** The rectangle around a line. */
+export const rectOf = ({ from, to }: Line): Rect => ({ x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), w: Math.abs(from[0] - to[0]), h: Math.abs(from[1] - to[1]) });
+
+/** Can two lines come nearer than this to each other? In a large picture most of them can't, and that is quickly said. */
+export const areNear = (a: Line, b: Line, near: number): boolean =>
+  Math.min(a.from[0], a.to[0]) <= Math.max(b.from[0], b.to[0]) + near && Math.min(b.from[0], b.to[0]) <= Math.max(a.from[0], a.to[0]) + near
+  && Math.min(a.from[1], a.to[1]) <= Math.max(b.from[1], b.to[1]) + near && Math.min(b.from[1], b.to[1]) <= Math.max(a.from[1], a.to[1]) + near;
+
 /** Do two lines cross? */
 export function cross(a: Line, b: Line): boolean {
   const side = (l: Line, [x, y]: Spot) => Math.sign((l.to[0] - l.from[0]) * (y - l.from[1]) - (l.to[1] - l.from[1]) * (x - l.from[0]));

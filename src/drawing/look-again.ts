@@ -67,50 +67,57 @@ function wrongInside(b: Drawn["boxes"][number]): string[] {
 }
 
 /** No arrow through a box, and no words on anything. */
-export function wrongIn(d: Drawn): string[] {
-  const out = [...boxesOnEachOther(d), ...wordsOutside(d)];
-  const words = [
-    { of: d.frame.id, text: d.frame.title },
-    ...d.boxes.flatMap((b) => (b.note ? [{ of: b.id, text: b.note }] : [])),
-    ...d.arrows.flatMap((a) => [a.title, a.note].filter((t) => t !== null).map((text) => ({ of: a.id, text }))),
-  ].map(({ of, text }) => ({ of, text, says: `"${text.lines.join(" ")}"`, area: areaOf(text) }));
-  const lines = [...d.arrows.flatMap((a) => a.lines.map((l) => ({ ...l, of: a.id }))), ...d.junctions.map((j) => ({ ...j.line, of: `what meets there: ${j.arrows.join(" and ")}` }))];
-  const f = d.frame;
-  const edges: { of: string; from: Spot; to: Spot }[] = ([[[f.x, f.y], [f.x + f.w, f.y]], [[f.x, f.y + f.h], [f.x + f.w, f.y + f.h]], [[f.x, f.y], [f.x, f.y + f.h]], [[f.x + f.w, f.y], [f.x + f.w, f.y + f.h]]] as const).map(([from, to]) => ({ of: "the frame", from, to }));
-  const marks = [...d.arrows.map((a) => ({ of: a.id, at: a.mark })), ...d.boxes.map((b) => ({ of: b.id, at: b.mark })), { of: f.id, at: f.mark }];
+export const wrongIn = (d: Drawn): string[] => whatIsWrong(d).map(({ says }) => says);
 
-  for (const l of lines) for (const b of d.boxes) if (through(l.from, l.to, b)) out.push(`${l.of} goes through ${b.id}`);
+/** Something that is wrong with a picture, in a sentence, and the arrows that it is about. Where some of them meet, it is about all of these. */
+export type Wrong = { says: string; about: string[] };
+
+export function whatIsWrong(d: Drawn): Wrong[] {
+  const out: Wrong[] = [...boxesOnEachOther(d), ...wordsOutside(d)].map((says) => ({ says, about: [] }));
+  const tell = (says: string, ...these: { by: readonly string[] }[]) => out.push({ says, about: these.flatMap(({ by }) => by) });
+  const none: string[] = []; // what belongs to no arrow
+  const words = [
+    { of: d.frame.id, by: none, text: d.frame.title },
+    ...d.boxes.flatMap((b) => (b.note ? [{ of: b.id, by: none, text: b.note }] : [])),
+    ...d.arrows.flatMap((a) => [a.title, a.note].filter((t) => t !== null).map((text) => ({ of: a.id, by: [a.id], text }))),
+  ].map(({ of, by, text }) => ({ of, by, text, says: `"${text.lines.join(" ")}"`, area: areaOf(text) }));
+  const lines = [...d.arrows.flatMap((a) => a.lines.map((l) => ({ ...l, of: a.id, by: [a.id] }))), ...d.junctions.map((j) => ({ ...j.line, of: `what meets there: ${j.arrows.join(" and ")}`, by: j.arrows }))];
+  const f = d.frame;
+  const edges: { of: string; by: string[]; from: Spot; to: Spot }[] = ([[[f.x, f.y], [f.x + f.w, f.y]], [[f.x, f.y + f.h], [f.x + f.w, f.y + f.h]], [[f.x, f.y], [f.x, f.y + f.h]], [[f.x + f.w, f.y], [f.x + f.w, f.y + f.h]]] as const).map(([from, to]) => ({ of: "the frame", by: none, from, to }));
+  const marks = [...d.arrows.map((a) => ({ of: a.id, by: [a.id], at: a.mark })), ...d.boxes.map((b) => ({ of: b.id, by: none, at: b.mark })), { of: f.id, by: none, at: f.mark }];
+
+  for (const l of lines) for (const b of d.boxes) if (through(l.from, l.to, b)) tell(`${l.of} goes through ${b.id}`, l);
   for (const [i, w] of words.entries()) {
-    for (const b of d.boxes) if (hit(w.area, b) && !(w.text === b.note && noteIn(b))) out.push(`${w.says} stands on ${b.id}`);
-    for (const l of [...lines, ...edges]) if (through(l.from, l.to, w.area)) out.push(`${w.says} stands on the line of ${l.of}`);
-    for (const o of words.slice(i + 1)) if (hit(w.area, o.area)) out.push(`${w.says} stands on ${o.says}`);
-    for (const m of marks) if (hit(w.area, around(m.at))) out.push(`${w.says} stands on the mark of ${m.of}`);
+    for (const b of d.boxes) if (hit(w.area, b) && !(w.text === b.note && noteIn(b))) tell(`${w.says} stands on ${b.id}`, w);
+    for (const l of [...lines, ...edges]) if (through(l.from, l.to, w.area)) tell(`${w.says} stands on the line of ${l.of}`, w, l);
+    for (const o of words.slice(i + 1)) if (hit(w.area, o.area)) tell(`${w.says} stands on ${o.says}`, w, o);
+    for (const m of marks) if (hit(w.area, around(m.at))) tell(`${w.says} stands on the mark of ${m.of}`, w, m);
   }
-  for (const a of d.arrows) for (const b of d.boxes) if (hit(around(a.mark), b)) out.push(`the mark of ${a.id} stands on ${b.id}`);
+  for (const a of d.arrows) for (const b of d.boxes) if (hit(around(a.mark), b)) tell(`the mark of ${a.id} stands on ${b.id}`, { by: [a.id] });
   // the number of a step stands where its arrow begins, and there is always room for it
   for (const a of d.arrows) {
-    const number = a.steps[0]!;
-    for (const b of d.boxes) if (hit(around(number), b)) out.push(`the number of ${a.id} stands on ${b.id}`);
-    for (const w of words) if (hit(around(number), w.area)) out.push(`the number of ${a.id} stands on ${w.says}`);
-    for (const m of marks) if (touch(number, m.at)) out.push(`the number of ${a.id} stands on the mark of ${m.of}`);
-    for (const o of d.arrows) if (o !== a && touch(number, o.steps[0]!)) out.push(`the numbers of ${a.id} and ${o.id} stand on each other`);
+    const [number, its] = [a.steps[0]!, { by: [a.id] }];
+    for (const b of d.boxes) if (hit(around(number), b)) tell(`the number of ${a.id} stands on ${b.id}`, its);
+    for (const w of words) if (hit(around(number), w.area)) tell(`the number of ${a.id} stands on ${w.says}`, its, w);
+    for (const m of marks) if (touch(number, m.at)) tell(`the number of ${a.id} stands on the mark of ${m.of}`, its, m);
+    for (const o of d.arrows) if (o !== a && touch(number, o.steps[0]!)) tell(`the numbers of ${a.id} and ${o.id} stand on each other`, its, { by: [o.id] });
   }
-  for (const [i, m] of marks.entries()) for (const o of marks.slice(i + 1)) if (hit(around(m.at), around(o.at))) out.push(`the marks of ${m.of} and ${o.of} stand on each other`);
+  for (const [i, m] of marks.entries()) for (const o of marks.slice(i + 1)) if (hit(around(m.at), around(o.at))) tell(`the marks of ${m.of} and ${o.of} stand on each other`, m, o);
 
   // a sign stands beside its line, and strokes stand on it. A square stands where lines end
   const small = [
-    ...d.arrows.flatMap((a) => a.signs.map((at) => ({ says: `the sign of ${a.id}`, area: around(at, SIGN), on: [] as string[] }))),
-    ...d.arrows.flatMap((a) => a.strokes.map(({ from, to }) => ({ says: `a stroke of ${a.id}`, area: { x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), w: Math.abs(from[0] - to[0]), h: Math.abs(from[1] - to[1]) }, on: [a.id] }))),
-    ...d.junctions.map((j) => ({ says: `the square of ${j.arrows.join(" and ")}`, area: around(j.at, SQUARE), on: [...j.arrows, `what meets there: ${j.arrows.join(" and ")}`] })),
+    ...d.arrows.flatMap((a) => a.signs.map((at) => ({ says: `the sign of ${a.id}`, by: [a.id], area: around(at, SIGN), on: none }))),
+    ...d.arrows.flatMap((a) => a.strokes.map(({ from, to }) => ({ says: `a stroke of ${a.id}`, by: [a.id], area: { x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), w: Math.abs(from[0] - to[0]), h: Math.abs(from[1] - to[1]) }, on: [a.id] }))),
+    ...d.junctions.map((j) => ({ says: `the square of ${j.arrows.join(" and ")}`, by: j.arrows, area: around(j.at, SQUARE), on: [...j.arrows, `what meets there: ${j.arrows.join(" and ")}`] })),
   ];
-  const numbers = d.arrows.map((a) => ({ of: a.id, area: around(a.steps[0]!) }));
+  const numbers = d.arrows.map((a) => ({ of: a.id, by: [a.id], area: around(a.steps[0]!) }));
   for (const [i, s] of small.entries()) {
-    for (const b of d.boxes) if (hit(s.area, b)) out.push(`${s.says} stands on ${b.id}`);
-    for (const w of words) if (hit(s.area, w.area)) out.push(`${s.says} stands on ${w.says}`);
-    for (const l of [...lines, ...edges]) if (!s.on.includes(l.of) && through(l.from, l.to, s.area)) out.push(`${s.says} stands on the line of ${l.of}`);
-    for (const m of marks) if (hit(s.area, around(m.at))) out.push(`${s.says} stands on the mark of ${m.of}`);
-    for (const n of numbers) if (hit(s.area, n.area)) out.push(`${s.says} stands on the number of ${n.of}`);
-    for (const o of small.slice(i + 1)) if (hit(s.area, o.area) && o.says !== s.says) out.push(`${s.says} stands on ${o.says}`);
+    for (const b of d.boxes) if (hit(s.area, b)) tell(`${s.says} stands on ${b.id}`, s);
+    for (const w of words) if (hit(s.area, w.area)) tell(`${s.says} stands on ${w.says}`, s, w);
+    for (const l of [...lines, ...edges]) if (!s.on.includes(l.of) && through(l.from, l.to, s.area)) tell(`${s.says} stands on the line of ${l.of}`, s, l);
+    for (const m of marks) if (hit(s.area, around(m.at))) tell(`${s.says} stands on the mark of ${m.of}`, s, m);
+    for (const n of numbers) if (hit(s.area, n.area)) tell(`${s.says} stands on the number of ${n.of}`, s, n);
+    for (const o of small.slice(i + 1)) if (hit(s.area, o.area) && o.says !== s.says) tell(`${s.says} stands on ${o.says}`, s, o);
   }
   return out;
 }

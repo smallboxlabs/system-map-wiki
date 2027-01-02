@@ -258,7 +258,8 @@ When the whole team shares one wiki, one more line says where: `"wiki": "http://
 behind it. When a login stands in front of the wiki, it is the login's. Claude gets the questions from there, and the shared wiki lets people in under this name.
 
 When there are [groups](#groups), `map.json` has their names, in the order in which people see them: `"groups": { "work": "What it takes", "money": "What it costs" }`.
-In front stands the name that the boxes use, in small letters, digits and hyphens, and behind it what people read.
+In front stands the name that the boxes use, in small letters, digits and hyphens, and behind it what people read. Give each name a letter, because one that is only
+a number comes in front of all others.
 
 ## `places.json`
 
@@ -428,7 +429,7 @@ Each of these comes with the file, the line, and what to write instead. **They a
 **These are only worth a look,** and never stop a build:
 
 - An arrow where nobody can read what can be counted on, or with a sign and no word about why, and where nobody has asked yet.
-- A group in which nothing stands.
+- A group in which nothing stands, or with a name that is only a number.
 - More than twenty parts inside one, because on a small screen nobody can read all of them at once.
 - Steps on the first page that stand under a heading, because nobody sees them at the start.
 - A link to the instructions when there are none. A map that somebody has fetched comes without them, and there it is only a word.

@@ -1,8 +1,7 @@
 // Several pictures of the map one after the other, each with its words, for a PDF that somebody takes along. Everything is said once in full, on a
 // picture that shows it, and further on it is only named. It is for people who can't open the wiki, so it says how to read it.
 
-import { HOW_TO_READ, NEVER_IN_IT, textOf, wordsIn } from "./explanation.ts";
-import { howToReadIt } from "./influence.ts";
+import { howToRead, NEVER_IN_IT, textOf, wordsIn } from "./explanation.ts";
 import { inOneRow, openFor, type Pictures, picturesFrom } from "./level.ts";
 import type { Part, SystemMap } from "./map.ts";
 import type { Question } from "./questions.ts";
@@ -47,7 +46,7 @@ export function paperOf(map: SystemMap, questions: readonly Question[], pictures
     tree: treeOf(ways)[0]!,
     sheets,
     where,
-    howToRead: [...HOW_TO_READ, ...howToReadIt(map).map(({ what, says }) => `${what} ${says}`), ...ON_PAPER],
+    howToRead: [...howToRead(map), ...ON_PAPER],
     words: wordsIn(map, sheets.map((s) => textOf(map, s)).join("\n")),
     of: inOneRow(picturesFrom(map, ways[0]![0]!.name)).length,
   };

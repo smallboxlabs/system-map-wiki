@@ -101,8 +101,12 @@ function readJson(file: string, text: string, say: Say): Record<string, unknown>
   return null;
 }
 
-/** The line in which a name stands in quotes. */
-const lineWith = (text: string, name: string) => Math.max(1, tidy(text).split("\n").findIndex((l) => l.includes(JSON.stringify(name))) + 1);
+/** The line in which a name stands in quotes. The same name can stand further up for something else, so it can be looked for "behind" another one. */
+function lineWith(text: string, name: string, behind?: string): number {
+  const all = tidy(text);
+  const at = all.indexOf(JSON.stringify(name), behind === undefined ? 0 : all.indexOf(JSON.stringify(behind)) + 1);
+  return at < 0 ? 1 : all.slice(0, at).split("\n").length;
+}
 
 /** An address as a browser says it, with nothing behind it: "https://map.our-team.example". Of anything else nothing is left. */
 function addressIn(says: unknown): string {
@@ -112,7 +116,7 @@ function addressIn(says: unknown): string {
   return `${m[1]}${m[2]}${port === (m[1] === "https:" ? ":443" : ":80") ? "" : port}`;
 }
 
-type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string) => number; readable: boolean; format: number; /** As it stands there. */ groups: unknown };
+type Settings = Pick<SystemMap, "name" | "isNewer" | "opens" | "responsible" | "keptBy" | "wiki"> & { line: (name: string, behind?: string) => number; readable: boolean; format: number; /** As it stands there. */ groups: unknown };
 const SETTINGS = ["format", "name", "opens", "responsible", "keptBy", "wiki"];
 const GROUPS = "groups"; // since format 2
 const FORMATS = Array.from({ length: FORMAT }, (_, i) => i + 1);
@@ -120,7 +124,7 @@ const FORMATS = Array.from({ length: FORMAT }, (_, i) => i + 1);
 const SCHEMA = "$schema";
 
 function readSettings(text: string | undefined, say: Say, mention: Say): Settings {
-  const line = (name: string) => lineWith(text ?? "", name);
+  const line = (name: string, behind?: string) => lineWith(text ?? "", name, behind);
   const settings: Settings = { name: "A map without a name", isNewer: false, opens: "", responsible: "somebody", keptBy: "somebody", wiki: "", line, readable: false, format: 1, groups: undefined };
   if (text === undefined) {
     say("map.json", 1, "The file isn't there. It says what the system is called, which part stands open, who is responsible for the whole, and who keeps the map.");
@@ -168,7 +172,7 @@ function readGroups(map: SystemMap, found: readonly Found[], { groups: says, lin
         if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) && typeof title === "string" && title.trim()) map.groups.push({ name, title: title.replace(/\s+/g, " ").trim() });
         else {
           isSure = false;
-          say("map.json", line(name), `"${name}" in "${GROUPS}" can't be read. In front stands a name in small letters, digits and hyphens, and behind it what people read, ${SUCH_AS}`);
+          say("map.json", line(name, GROUPS), `"${name}" in "${GROUPS}" can't be read. In front stands a name in small letters, digits and hyphens, and behind it what people read, ${SUCH_AS}`);
         }
       }
   }
@@ -177,7 +181,10 @@ function readGroups(map: SystemMap, found: readonly Found[], { groups: says, lin
     if (isSure) for (const name of part.groups.filter((n) => !names.includes(n))) say(file, line, `"group": "${name}" names no group.${didYouMean(name, names)} The names of the groups stand in map.json, under "${GROUPS}".`);
     part.groups = part.groups.filter((n) => names.includes(n));
   }
-  for (const name of names) if (!boxes.some(({ part }) => part.groups.includes(name))) mention("map.json", line(name), `Nothing on this map belongs to the group "${name}".`);
+  for (const name of names) {
+    if (!boxes.some(({ part }) => part.groups.includes(name))) mention("map.json", line(name, GROUPS), `Nothing on this map belongs to the group "${name}".`);
+    if (/^\d+$/.test(name)) mention("map.json", line(name, GROUPS), `Everything that reads this file puts the group "${name}" in front of the others, because its name is only a number. Give it a letter, such as "y${name}".`);
+  }
 }
 
 function readPlaces(text: string | undefined, say: Say) {

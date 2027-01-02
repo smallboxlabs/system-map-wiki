@@ -1,9 +1,9 @@
 // Straight lines, side by side when there are two between the same boxes. They don't bend around a box that stands in between.
 
 import { oneUnderTheOther } from "./many.ts";
-import { cross, FROM_A_CORNER, hit, isFlat, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
+import { areNear, cross, FROM_A_CORNER, hit, isFlat, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
 
-const SIDE_BY_SIDE = 30;
+export const SIDE_BY_SIDE = 30;
 
 export type End = Rect & { id: string };
 export type Wire = {
@@ -69,8 +69,9 @@ export function cost(line: Line, { a, b, arrow }: Wire, others: readonly Wire[],
   if (sum >= least) return sum;
   for (const box of boxes) if (box.id !== a.id && box.id !== b.id && through(line, box, 10)) sum += 1000;
   for (const words of taken) if (through(line, words, 10)) sum += 500;
+  if (sum >= least) return sum;
   for (const o of others) {
-    if (o.arrow === arrow) continue;
+    if (o.arrow === arrow || !areNear(line, o.line, SIDE_BY_SIDE)) continue;
     const near = apart(line, o.line);
     if (near < SIDE_BY_SIDE) sum += 300 + (SIDE_BY_SIDE - near) * 5;
     else if (cross(line, o.line)) sum += 60;

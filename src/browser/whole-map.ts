@@ -7,11 +7,11 @@ import { inFiles } from "./from-a-file.ts";
 import type { Here } from "./here.ts";
 import { fileFromTheServer } from "./server.ts";
 
-function asOneFile({ questions, sent, number, toTry, texts, isWhole, file }: Here): string {
+function asOneFile({ map, questions, sent, number, toTry, texts, isWhole, file }: Here): string {
   const asked = inFiles(questions);
   const its = { day: sent, ...(number && { number }), ...(toTry && { toTry }), map: texts! };
-  if (file) return inOneFile({ ...its, questions: { ...file.unread, ...asked } }, { isWhole: !file.isCut });
-  return inOneFile({ ...its, questions: forOthers({ map: {}, questions: asked }, { withAnswers: true, withNames: false }).questions }, { isWhole });
+  if (file) return inOneFile({ ...its, questions: { ...file.unread, ...asked } }, { isWhole: !file.isCut, meaning: map });
+  return inOneFile({ ...its, questions: forOthers({ map: {}, questions: asked }, { withAnswers: true, withNames: false }).questions }, { isWhole, meaning: map });
 }
 
 /** Saves it where this browser saves everything, or says why there is nothing to save. */

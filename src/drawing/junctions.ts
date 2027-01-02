@@ -1,35 +1,38 @@
 // Where arrows meet that arrive at the same side of the same box, when somebody wants that: at a small square in front of it. From there they go on as one.
 
-import { cheapest, cost, type End, type Wire } from "./lines.ts";
-import { along, around, FROM_A_CORNER, hit, isFlat, type Line, long, type Rect, type Spot, through } from "./shapes.ts";
+import { cost, type End, SIDE_BY_SIDE, type Wire } from "./lines.ts";
+import { along, around, FROM_A_CORNER, hit, holding, isFlat, type Line, long, type Rect, rectOf, type Spot, through } from "./shapes.ts";
 import { MARK } from "./steps.ts";
 
 /** Half as wide as the square. */
 export const SQUARE = 4.5;
-/** "line" goes on from the square to the box. */
-export type Junction = { at: Spot; line: Line; arrows: string[] };
+/** "id" is its own name: the box, the side of it at which they arrive, and what they say there. So it is the same one in every way to draw the picture. "line" goes on from the square to the box. */
+export type Junction = { id: string; at: Spot; line: Line; arrows: string[] };
 
 /** From the box to the square, in a few ways to draw the whole picture. In each of them the first one is the best. */
 export const FAR = [[38, 32, 45, 53, 27], [27, 32, 38], [56, 64, 48, 38]] as const;
+/** How they meet: so far from their box, and not at the squares with these names. */
+export type Meeting = { fars: readonly number[]; without: ReadonlySet<string> };
 const [SHORT, SHORTEST] = [78, 54]; // what is left of an arrow has to have room for a number and a mark, and better for its sign too
 const FLAT = 0.4; // and it doesn't leave its box along the edge
 const NEXT = 2 * MARK + 2; // from where it begins to the end of another line at the same box. Both can have a number there
 const WORSE = 700; // so much more it may cost than when every arrow stays on its own
 
 /** Puts the squares where there is room for them, and changes the lines that end there. Where there is none, the lines stay as they are. */
-export function meet(wires: Wire[], boxes: readonly End[], taken: readonly Rect[], fars: readonly number[]): Junction[] {
+export function meet(wires: Wire[], boxes: readonly End[], taken: readonly Rect[], { fars, without }: Meeting): Junction[] {
   const sides = new Map<string, { its: Wire[]; side: Side }>();
   for (const w of wires) {
     const side = w.isSet || hit(w.a, w.b) ? null : sideOf(w); // what begins at the frame around it, or ends there, stays on its own
     if (!side) continue;
-    const name = [w.b.id, side.i, side.at, w.meets].join(" ");
-    const all = sides.get(name) ?? { its: [], side };
+    const id = [w.b.id, side.i, side.out, w.meets].join(" ");
+    const all = sides.get(id) ?? { its: [], side };
     all.its.push(w);
-    sides.set(name, all);
+    sides.set(id, all);
   }
   const out: Junction[] = [];
   const further: Wire[] = []; // from a square to its box
-  for (const { its, side } of sides.values()) {
+  for (const [id, { its, side }] of sides) {
+    if (without.has(id)) continue;
     const together = its.filter((w) => its.every((o) => o === w || o.a.id !== w.a.id)); // two from the same box would be one line
     if (together.length < 2) continue;
     const others = [...wires.filter((w) => !together.includes(w)), ...further];
@@ -38,7 +41,7 @@ export function meet(wires: Wire[], boxes: readonly End[], taken: readonly Rect[
     if (!best) continue;
     together.forEach((w, i) => Object.assign(w, { line: best.lines[i]!, isOpen: true }));
     further.push(best.further);
-    out.push({ at: best.at, line: best.further.line, arrows: [...new Set(together.map((w) => w.arrow))] });
+    out.push({ id, at: best.at, line: best.further.line, arrows: [...new Set(together.map((w) => w.arrow))] });
   }
   return out;
 }
@@ -63,25 +66,37 @@ function bestOf(together: readonly Wire[], { i, at, out }: Side, others: readonl
   const places = new Set([wanted, ...together.map(({ a }) => inBetween(j ? a.y + a.h / 2 : a.x + a.w / 2))]); // right in front of one of them its line is straight
   for (let n = low; n <= high; n += step) places.add(n);
 
+  // only what stands near to a way can be in its way, and in a large picture that is little of all there is
+  const near = (room: Rect) => ({ others: others.filter((o) => hit(rectOf(o.line), room, SIDE_BY_SIDE + 1)), boxes: boxes.filter((o) => hit(o, room, 11)), taken: taken.filter((o) => hit(o, room, 11)) });
+  const reach = Math.max(...fars);
+  const [side, before]: [Rect, number] = [{ x: Math.min(low, high), y: 0, w: Math.abs(high - low), h: reach }, Math.min(at, at + out * reach)];
+  const room: Rect = i ? { ...side, y: before } : { x: before, y: side.x, w: reach, h: side.w };
+  const inFront = near(room);
+  const coming = together.map((w) => ({ w, ...near(holding([w.a, room])), starts: others.flatMap((o) => (o.a.id === w.a.id ? [o.line.from] : o.b.id === w.a.id ? [o.line.to] : [])) }));
+
   let [best, least]: [Met | null, number] = [null, most];
   for (const place of places)
     for (const [nth, far] of fars.entries()) {
       const spot: Spot = i ? [place, at + out * far] : [at + out * far, place];
-      if ([...boxes, ...taken].some((o) => hit(around(spot, 10), o))) continue;
+      if ([...inFront.boxes, ...inFront.taken].some((o) => hit(around(spot, 10), o))) continue;
       const here: End = { id: "", x: spot[0], y: spot[1], w: 0, h: 0 };
       const further: Wire = { arrow: "", a: here, b, line: { from: spot, to: i ? [place, at] : [at, place] }, room: 0, meets: "" };
-      let sum = nth * 4 + Math.abs(place - wanted) * 0.2 + cost(further.line, further, others, boxes, taken, least);
+      let sum = nth * 4 + Math.abs(place - wanted) * 0.2 + cost(further.line, further, inFront.others, inFront.boxes, inFront.taken, least);
       const met: Wire[] = [];
-      for (const w of together) {
+      for (const { w, others, boxes, taken, starts } of coming) {
         if (sum >= least) break;
-        const wire = { ...w, b: here };
-        const starts = others.flatMap((o) => (o.a.id === w.a.id ? [o.line.from] : o.b.id === w.a.id ? [o.line.to] : []));
-        const costs = (line: Line, most: number) =>
-          cost(line, wire, [...others, ...met], boxes, taken, most) + Math.max(0, SHORT - long(line)) * 4 + Math.max(0, SHORTEST - long(line)) * 40 + Math.max(0, FLAT - steepness(line, w.a)) * 600
-          + starts.reduce((sum, to) => sum + Math.max(0, NEXT - long({ from: line.from, to })) * 15, 0);
-        wire.line = cheapest(waysTo(w.a, spot), costs);
-        sum += costs(wire.line, Infinity);
-        met.push(wire);
+        const all = [...others, ...met];
+        let [line, its]: [Line, number] = [w.line, Infinity];
+        for (const way of waysTo(w.a, spot)) {
+          const most = Math.min(its, least - sum);
+          let costs = cost(way, { ...w, b: here }, all, boxes, taken, most);
+          if (costs >= most) continue;
+          costs += Math.max(0, SHORT - long(way)) * 4 + Math.max(0, SHORTEST - long(way)) * 40 + Math.max(0, FLAT - steepness(way, w.a)) * 600;
+          for (const to of starts) costs += Math.max(0, NEXT - long({ from: way.from, to })) * 15;
+          if (costs < its) [line, its] = [way, costs];
+        }
+        sum += its;
+        met.push({ ...w, b: here, line });
       }
       if (sum >= least || met.some(({ line, a }) => boxes.some((o) => o.id !== a.id && through(line, o, 4)))) continue;
       [best, least] = [{ at: spot, lines: met.map((w) => w.line), further }, sum];

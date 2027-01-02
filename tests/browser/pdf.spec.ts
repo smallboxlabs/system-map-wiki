@@ -1,6 +1,6 @@
 // A PDF: somebody takes several pictures of the map along, each with its words, for people who can't open the wiki. Their own browser prints it.
 
-import { appendFileSync, rmSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
 import type { Locator, Page } from "@playwright/test";
@@ -58,6 +58,8 @@ test.describe("a map that somebody sees in another way", () => {
   test.beforeEach(({ page }) => pretends(page));
 
   test("looks like that on paper, too, and the first page says what it means [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+    const itself = path.join(copy.folder, "system-map/parts/canteen.md");
+    writeFileSync(itself, readFileSync(itself, "utf8").replace("---", "---\ngroup: work")); // the part whose inside the first picture shows
     await page.goto(`${copy.address}/looks`);
     for (const name of ["Junctions", "Colours"]) await page.getByRole("switch", { name }).check();
     await page.getByRole("radio", { name: "Dotted lines" }).check();
@@ -74,6 +76,8 @@ test.describe("a map that somebody sees in another way", () => {
     await expect(kitchen.locator("svg .coloured")).toHaveCount(4); // two inside it, and two around it
     await expect(canteen).toContainText('Minus: when "Waiting" goes up or down, "Guests" goes the other way.');
     await expect(canteen).toContainText("It belongs to the group");
+    await expect(canteen.locator(".duty + p")).toHaveText('It belongs to the group "What it takes".');
+    await expect(canteen.locator("h3").filter({ hasText: "The arrows, and what they say" })).toHaveCount(1); // some ask, and some change something
   });
 });
 

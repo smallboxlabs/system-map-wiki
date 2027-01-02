@@ -23,7 +23,8 @@ aside: yes
 - The sign of an arrow stands beside its line, near the head, and two short strokes across the line say that it takes time. Both have room of their own, like words, and keep it when somebody hides the signs. So no box and no line moves then.
 - When somebody wants it, arrows that arrive at the same side of a box meet at a small black square, and go on from there as one line. Each of them keeps its words, its sign, its number and its place to click.
   - Only arrows of the same kind meet, and only when they really end at the same part. Behind a closed box two arrows can lead to two different parts, and then they stay apart.
-  - Where there is no room for a square, the arrows stay as they are. On a phone they always do.
+  - Where there is no room for a square, or something would stand on something else because of it, its arrows stay as they are. On a phone they always do, and in a picture with more than 80 boxes or 80 lines, too.
+    - Why: nobody finds their way in such a picture, and it would take too long.
 - A picture without any of this stands where it always stood, to the last point.
 - The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.

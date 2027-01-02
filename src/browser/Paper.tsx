@@ -3,7 +3,7 @@
 
 import { Fragment, type ReactNode, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { dutyOf, ended, groupsOf, inARow, inOneRow, level, NOT_WHOLE, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling, underItsName } from "../core/index.ts";
+import { dutyOf, ended, groupsOf, inARow, inOneRow, level, NOT_WHOLE, overTheArrows, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling, underItsName } from "../core/index.ts";
 import { HereContext, titleOf, useHere, useLinks } from "./here.ts";
 import { looksInWords } from "./looks.ts";
 import { Picture } from "./Picture.tsx";
@@ -92,6 +92,7 @@ function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: {
       {way.length > 1 && <p className="way">{way.map((p) => p.title).join(" › ")}</p>}
       <h2>{part.title}</h2>
       <p className="duty">{sentence(dutyOf(part))}</p>
+      <Groups of={part} />
       <div className="picture">
         <Picture level={seen} />
       </div>
@@ -99,7 +100,7 @@ function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: {
         <Said of={part.before} />
       </div>
       <Sections of={part.sections} as="h3" />
-      <Groups
+      <Under
         of={[
           { heading: "The boxes in it", full: boxes.map((p) => <Box key={p.name} of={p} hasItsOwn={!isHere(p.page)} />) },
           {
@@ -114,7 +115,7 @@ function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: {
             ],
           },
           {
-            heading: "The arrows, and what can be counted on",
+            heading: overTheArrows(map),
             full: arrows.filter(({ arrow }) => isHere(arrow.page)).map(({ arrow, ends, facts }) => (
               <section key={arrow.name} id={arrow.page}>
                 <h4>{arrow.title}</h4>
@@ -157,13 +158,13 @@ function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: {
 }
 
 type Name = { on: string; title: string; to: string };
-type Group = { heading: string; full: ReactNode[]; elsewhere?: Name[] };
+type Heading = { heading: string; full: ReactNode[]; elsewhere?: Name[] };
 
 /**
  * Headings, and what stands under each: first everything that is said here in full, and then the names of what another picture in here says.
  * A page never ends between things that make no sense alone: a heading goes with what follows it, and names go with what was said before them.
  */
-function Groups({ of }: { of: Group[] }) {
+function Under({ of }: { of: Heading[] }) {
   const { map } = useHere();
   const leadsTo = useLinks();
   const together: ReactNode[][] = [];
@@ -193,6 +194,12 @@ function Groups({ of }: { of: Group[] }) {
   ));
 }
 
+/** To which groups of boxes it belongs, when it belongs to any. */
+function Groups({ of }: { of: Part }) {
+  const says = groupsOf(useHere().map, of);
+  return says && <p>{says}</p>;
+}
+
 /** One that has its own picture in here says everything there. */
 function Box({ of, hasItsOwn = false }: { of: Part; hasItsOwn?: boolean }) {
   const { map } = useHere();
@@ -213,7 +220,7 @@ function Box({ of, hasItsOwn = false }: { of: Part; hasItsOwn?: boolean }) {
       <p>{duty}</p>
       {holds.length > 0 && <p>{`Inside it, in a picture that isn't in here: ${ended(inARow(holds))}`}</p>}
       {of.itsMap && <p>Inside it there is a map of its own, which somebody else keeps. It isn't in here.</p>}
-      {of.groups.length > 0 && <p>{groupsOf(map, of)}</p>}
+      <Groups of={of} />
       <Words of={of} />
     </section>
   );

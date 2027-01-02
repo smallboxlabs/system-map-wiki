@@ -75,11 +75,11 @@ export function Picture({ level }: { level: Level }) {
       })}
 
       {/* where arrows meet, and go on as one. It belongs to all of them, so a click there opens none */}
-      {drawn.junctions.map(({ at: [x, y], line: { from, to }, arrows }) => {
+      {drawn.junctions.map(({ id, at: [x, y], line: { from, to }, arrows }) => {
         const its = arrows.map(arrowAt);
         const isAll = (is: (arrow: Arrow) => boolean) => its.every(is);
         return (
-          <g key={arrows.join(" ")} aria-hidden className={`junction${isAll((a) => a.aside) ? " aside" : ""}${isAll((a) => isDotted(looks, a)) ? " dotted" : ""}${arrows.includes(open) ? " current" : ""}${arrows.some((id) => lit.includes(id)) ? " lit" : ""}`}>
+          <g key={id} aria-hidden className={`junction${isAll((a) => a.aside) ? " aside" : ""}${isAll((a) => isDotted(looks, a)) ? " dotted" : ""}${arrows.includes(open) ? " current" : ""}${arrows.some((id) => lit.includes(id)) ? " lit" : ""}`}>
             <path className="wire" d={`M${from}L${shortOf(from, to)}`} />
             <path className="head" d={headAt(from, to)} />
             <rect x={x - SQUARE} y={y - SQUARE} width={2 * SQUARE} height={2 * SQUARE} />

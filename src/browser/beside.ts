@@ -1,12 +1,13 @@
 // This runs beside the page, for a map that somebody has sent. A stranger can make one with which reading it, or drawing one of its pictures, never ends.
-// Here that holds up nobody, and the page stops it after a while. The page gets the map with all of its pictures drawn, so it never has to do that itself.
+// Here that holds up nobody, and the page stops it after a while. The page gets the map with all of its pictures drawn, so it never has to do that itself. Only where arrows meet it does: that comes
+// when somebody wants to see it, and it has an end, because a very large picture stays as it is.
 
 import { fileOf, forOthers, level, onThePictures, type Part, pictureOf, placeOf, readSent, type Remark, type SystemMap, type Texts, withAPicture } from "../core/index.ts";
 import { type Drawn, drawBoth, onTheFrame, placesIn, wrongIn } from "../drawing/index.ts";
 import type { Sent } from "../links/index.ts";
 
-/** Every picture by the part that is open in it: for a wide window, for the same one where arrows meet, and for one as narrow as a phone's. */
-export type Drawings = ReadonlyMap<string, { wide: Drawn; met: Drawn; narrow: Drawn }>;
+/** Every picture by the part that is open in it: for a wide window, and for one as narrow as a phone's. */
+export type Drawings = ReadonlyMap<string, { wide: Drawn; narrow: Drawn }>;
 /** What goes back to whoever has written a file: everything that is wrong in it or worth a look, and the questions that couldn't be read. "isCut": its end is missing. */
 export type ItsFile = { wrong: Remark[]; look: Remark[]; unread: Texts; isCut: boolean };
 /** "texts" are the files of the map, without anything that no page shows. */

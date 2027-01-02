@@ -66,6 +66,8 @@ describe("what looks different, in sentences", () => {
     const every = { ...map, arrows: map.arrows.filter((a) => a.sign) };
     expect(says({ signs: "lines" }, every)).toEqual(["A dotted line is a minus. Every other line is a plus."]);
     expect(says({ signs: "lines" }, read(webShop).map)).toEqual([]); // no arrow there has a sign
+    expect(says({ signs: "lines", junctions: true }, every)[0]).toBe("A dotted line is a minus. Every other line is a plus. Behind a square, a line without dots can stand for both."); // a plus and a minus can meet there
+    expect(looksInWords(every, looks({ signs: "lines", junctions: true }), { meet: false })).toEqual(["A dotted line is a minus. Every other line is a plus."]);
   });
   test("which colour is which group", () => {
     expect(all({ guests: "blue" })).toEqual([`Blue boxes belong to the group "What guests notice".`]);

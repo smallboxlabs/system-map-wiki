@@ -1,10 +1,10 @@
 // Core's door. The other parts use what stands here, and nothing behind it.
 
 export { type AtALink, atALink, type Piece, type Step, stepsFor } from "./at-a-link.ts";
-export { explanationOf, groupsOf, NOT_WHOLE, wordsOnPage } from "./explanation.ts";
+export { explanationOf, groupsOf, NOT_WHOLE, overTheArrows, wordsOnPage } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
 export { forOthers, type Names, questionsSent, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
-export { howToReadIt, influenceInShort, influenceOf, SIGNS } from "./influence.ts";
+export { howToReadIt, influenceInShort, influenceOf, kindsOn, SIGNS, underTheNames } from "./influence.ts";
 export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Known, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
@@ -13,7 +13,7 @@ export {
 export { findPage } from "./names.ts";
 export { filledIn, fromOneFile, HOW_TO_MAKE_ONE, type InOneFile, inOneFile, nameOfOneFile, NO_FILE, OPENS_AT, type OutOfOneFile } from "./one-file.ts";
 export { type Paper, paperOf } from "./paper.ts";
-export { pictureOf } from "./picture.ts";
+export { canMeet, pictureOf } from "./picture.ts";
 export { type Answer, answer, ask, type By, type Deed, fileOf, forPrograms, inShort, IS_TEXT, nameIn, NEWER, type News, newsSince, type Question, questionsAt, readQuestions, textOf, whatComesOf, whoKnows, whoWrites } from "./questions.ts";
 export { GOES_ALONG, read, stepsIn } from "./read.ts";
 export { dutyOf, type Telling, whatItGets } from "./telling.ts";

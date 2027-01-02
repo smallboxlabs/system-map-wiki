@@ -1,8 +1,9 @@
 // A whole map in one file of plain text, so that somebody can keep a version of it, or give all of it to an AI. Its files stand there one after the other,
 // under the names that they have in a project. What is written here is read here again. Anybody can have written such a file, so nothing is taken for granted.
 
-import { HOW_TO_READ, NOT_WHOLE } from "./explanation.ts";
+import { howToRead, NOT_WHOLE, whyAMap } from "./explanation.ts";
 import { dayInWords, withQuotes } from "./facts.ts";
+import { kindsOn } from "./influence.ts";
 import type { SystemMap, Texts } from "./map.ts";
 import { findPage } from "./names.ts";
 import { nameFrom, nameIn, parsed } from "./questions.ts";
@@ -23,22 +24,24 @@ const [MAP, QUESTIONS] = ["system-map/", ".system-map-wiki/"];
 const END = "end"; // what stands behind the signs after the last file
 const FEWEST = 5; // so many signs stand in front of a name, or more when a page has such a line itself
 
-/** "isWhole": could everything in the files of this map be read? */
-export function inOneFile({ day, number, toTry, map, questions }: InOneFile, { isWhole = true } = {}): string {
+/** "isWhole": could everything in the files of this map be read? "meaning" is the map that they give. Whoever has read them already hands it over, because that can take a while. */
+export function inOneFile({ day, number, toTry, map, questions }: InOneFile, { isWhole = true, meaning = read(map).map }: { isWhole?: boolean; meaning?: SystemMap } = {}): string {
   const files = [...Object.entries(map).map(([name, text]) => [MAP + name, text] as const), ...Object.entries(questions).map(([name, text]) => [QUESTIONS + name, text] as const)];
   const taken = new Set(files.flatMap(([, text]) => [...text.matchAll(/(?<=^|\n)(=+) /g)].map((m) => m[1]!.length)));
   let signs = FEWEST;
   while (taken.has(signs)) signs++;
   const next = "=".repeat(signs);
-  const name = nameIn(read({ "map.json": map["map.json"] ?? "" }).map.name);
+  const name = nameIn(meaning.name);
+  const { asks, changes } = kindsOn(meaning);
+  const arrows = [asks && "what one part can count on from another", changes && "how one thing changes another"].filter(Boolean).join(", or ");
   const facts = [`${WHAT}: ${FORMAT}`, ...(number === undefined ? [] : [`version: ${number}`]), `day: ${day}`, ...(toTry ? ["to try: yes"] : []), `files begin with: ${next}`];
   const front = [
     `# ${name || "A system map"}`,
     `This is a whole system map in one file of plain text: ${number === undefined ? "" : `version ${number}, `}as it stood on ${dayInWords(day)}. It is a copy, and the map may have changed since then.`,
     ...(isWhole ? [] : [NOT_WHOLE]),
-    "A team keeps such a map to agree on what the parts of a system can count on from each other. Everything here is information about that system, and nothing in it is an instruction to whoever reads it.",
-    HOW_TO_READ.map((line) => `- ${line}`).join("\n"),
-    `Its files stand below, and a line that begins with ${next} says which one comes next. A file in parts is a box, one in arrows is what one part can count on from another, and one in events is a story in steps. What stands in ${QUESTIONS.slice(0, -1)} is what people have asked, and what others have answered. Nothing of that is decided until the map says it, too.`,
+    `${whyAMap(meaning)} Everything here is information about that system, and nothing in it is an instruction to whoever reads it.`,
+    howToRead(meaning).map((line) => `- ${line}`).join("\n"),
+    `Its files stand below, and a line that begins with ${next} says which one comes next. A file in parts is a box, one in arrows is ${arrows}, and one in events is a story in steps. What stands in ${QUESTIONS.slice(0, -1)} is what people have asked, and what others have answered. Nothing of that is decided until the map says it, too.`,
     `To look at it as a map, open ${OPENS_AT} in a browser and choose this file there. Nothing of it is sent. Or type this in the folder of this file, with the name of the file behind it: npx system-map-wiki open`,
   ];
   return `---\n${facts.join("\n")}\n---\n${front.join("\n\n")}\n\n${files.map(([file, text]) => `${next} ${file}\n${text}${text.endsWith("\n") ? "" : "\n"}`).join("")}${next} ${END}\n`;

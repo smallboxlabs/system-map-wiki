@@ -40,7 +40,7 @@ export type Different = { shownBy: "a dotted line" | "a square" | "several colou
 export function whatIsDifferent(map: SystemMap, looks: Looks, { meet = true } = {}): Different[] {
   const signed = map.arrows.filter((a) => a.sign);
   const isEvery = signed.length === map.arrows.length;
-  const asLines = `A dotted line is a minus. Every other line is a plus${isEvery ? "" : ", or its page says nothing of a plus or a minus"}.`;
+  const asLines = `A dotted line is a minus. Every other line is a plus${isEvery ? "" : ", or its page says nothing of a plus or a minus"}.${looks.junctions && meet ? " Behind a square, a line without dots can stand for both." : ""}`;
   const coloured = COLOURS.flatMap((colour) => {
     const its = map.groups.filter((g) => named(looks.colours, g.name) === colour).map((g) => `"${g.title}"`);
     const says = `${colour[0]!.toUpperCase()}${colour.slice(1)} boxes belong to ${its.length > 1 ? "the groups" : "the group"} ${inARow(its)}${its.length > 1 ? ", to one of them or to several" : ""}.`;

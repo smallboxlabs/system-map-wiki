@@ -191,6 +191,7 @@ const PartTop = ({ part }: { part: Part }) => (
 
 function WhatBelongsToIt({ part }: { part: Part }) {
   const { map, part: shown } = useHere();
+  const [changing, asking] = [map.arrows.filter((a) => a.sign), map.arrows.filter((a) => !a.sign)];
   return (
     <>
       <Links heading="Parts inside it" to={partsIn(map, part.name)}>
@@ -201,8 +202,10 @@ function WhatBelongsToIt({ part }: { part: Part }) {
         )}
       </Links>
       {part.itsMap && <Inside key={part.page} part={part} its={part.itsMap} />}
-      <Links heading="What it asks or tells" to={map.arrows.filter((a) => a.from.includes(part.name))} />
-      <Links heading="What it is asked or told" to={map.arrows.filter((a) => a.to === part.name)} />
+      <Links heading="What it changes" to={changing.filter((a) => a.from.includes(part.name))} />
+      <Links heading="What changes it" to={changing.filter((a) => a.to === part.name)} />
+      <Links heading="What it asks or tells" to={asking.filter((a) => a.from.includes(part.name))} />
+      <Links heading="What it is asked or told" to={asking.filter((a) => a.to === part.name)} />
       {map.groups.filter((g) => part.groups.includes(g.name)).map((g) => {
         const others = map.parts.filter((p) => p !== part && p.groups.includes(g.name));
         const heading = `In the group "${g.title}"`;

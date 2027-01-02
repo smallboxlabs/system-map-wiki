@@ -65,7 +65,7 @@ describe("what an arrow can have besides its words [system-map: arrows/where-doe
     const withIts = (more: Partial<Drawn["arrows"][number]>) => wrongIn({ ...d, arrows: d.arrows.map((o) => ({ ...o, ...more })) });
     expect(withIts({ signs: [on] })).toContain("the sign of x stands on b");
     expect(withIts({ strokes: [{ from: on, to: [on[0], on[1] + 14] }] })).toContain("a stroke of x stands on b");
-    expect(wrongIn({ ...d, junctions: [{ at: on, line: { from: on, to: [x, y + 20] }, arrows: ["x", "y"] }] })).toContain("the square of x and y stands on b");
+    expect(wrongIn({ ...d, junctions: [{ id: "b", at: on, line: { from: on, to: [x, y + 20] }, arrows: ["x", "y"] }] })).toContain("the square of x and y stands on b");
   });
 
   test("they hardly ever stand on something, whatever asks whom", () => {

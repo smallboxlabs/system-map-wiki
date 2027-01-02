@@ -1,37 +1,46 @@
 // Where somebody chooses how they want to see the map. It stands beside it, so they see at once what a choice does.
 
-import type { ReactNode } from "react";
-import { type Level, named } from "../core/index.ts";
+import { type ReactNode, useMemo, useState } from "react";
+import { canMeet, type Level, named } from "../core/index.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, useHere } from "./here.ts";
 import { aColourForEach, COLOURS, type Looks, looksInWords, PLAIN, SEEN_AS } from "./looks.ts";
 import { Top } from "./Page.tsx";
+import { keyboardTo } from "./sight.ts";
 import { usePhone } from "./window.ts";
 
 export const HOW_IT_LOOKS = "How it looks";
 
 const SIGNS: Record<Looks["signs"], string> = { signs: "Plus and minus", lines: "Dotted lines", both: "Both" };
 
-/** Is there anything to choose? On a phone arrows never meet, and not every map has signs and groups. */
-export function useCanChoose(): boolean {
+/** What somebody can choose on this map: whatever makes a difference somewhere on it. On a phone arrows never meet. */
+function useChoices(): { junctions: boolean; signs: boolean; colours: boolean } {
   const { map } = useHere();
-  return !usePhone() || map.groups.length > 0 || map.arrows.some((a) => a.sign);
+  const isPhone = usePhone();
+  return useMemo(() => ({ junctions: !isPhone && canMeet(map), signs: map.arrows.some((a) => a.sign), colours: map.groups.length > 0 }), [map, isPhone]);
 }
+
+export const useCanChoose = (): boolean => Object.values(useChoices()).includes(true);
 
 export function HowItLooks({ level }: { level: Level }) {
   const { map, looks, onLooks, sent } = useHere();
-  const isPhone = usePhone();
+  const can = useChoices();
   const change = (its: Partial<Looks>) => onLooks({ ...looks, ...its });
   const meet = useDrawn(level).junctions.length;
-  const hasSigns = map.arrows.some((a) => a.sign);
-  const hasColours = Object.keys(looks.colours).length > 0;
-  const isPlain = looks === PLAIN || (!looks.junctions && !hasColours && looks.signs === PLAIN.signs);
+  const hasColours = map.groups.some((g) => named(looks.colours, g.name)); // one can be kept for a group that isn't there any more
+  const [isAtColours, setIsAtColours] = useState(false); // whoever takes the last colour away can still give another one
+  const isPlain = !looks.junctions && !hasColours && (looks.signs === PLAIN.signs || !can.signs);
+  const plain = () => {
+    onLooks(PLAIN);
+    setIsAtColours(false);
+    keyboardTo(document.querySelector<HTMLElement>("#title")); // the button goes
+  };
   return (
     <>
       <Top above="only for you" title={HOW_IT_LOOKS} />
       <p>Only what you see changes. The map stays the same.</p>
 
-      {!isPhone && (
+      {can.junctions && (
         <section>
           <Switch on={looks.junctions} onChange={(junctions) => change({ junctions })} says="Junctions">
             Arrows that arrive at the same side of a box meet at a small square, and go on as one.
@@ -42,7 +51,7 @@ export function HowItLooks({ level }: { level: Level }) {
         </section>
       )}
 
-      {hasSigns && (
+      {can.signs && (
         <fieldset>
           <legend>How one thing changes another</legend>
           {SEEN_AS.map((signs) => (
@@ -52,16 +61,16 @@ export function HowItLooks({ level }: { level: Level }) {
               <span>{SIGNS[signs]}</span>
             </label>
           ))}
-          {looks.signs !== "signs" && <p className="quiet">{looksInWords(map, { ...PLAIN, signs: looks.signs })}</p>}
+          {looks.signs !== "signs" && <p className="quiet">{looksInWords(map, looks, { meet: meet > 0 })[0]}</p>}
         </fieldset>
       )}
 
-      {map.groups.length > 0 && (
+      {can.colours && (
         <section>
-          <Switch on={hasColours} onChange={(now) => change({ colours: now ? aColourForEach(map) : {} })} says="Colours">
+          <Switch on={hasColours || isAtColours} onChange={(now) => (setIsAtColours(now), change({ colours: now ? aColourForEach(map) : {} }))} says="Colours">
             Each group of boxes has a colour of its own.
           </Switch>
-          {hasColours &&
+          {(hasColours || isAtColours) &&
             map.groups.map(({ name, title }) => (
               <fieldset key={name} className="colours">
                 <legend>{title}</legend>
@@ -70,7 +79,7 @@ export function HowItLooks({ level }: { level: Level }) {
                   const { [name]: _, ...others } = looks.colours;
                   return (
                     <label key={colour} title={colour ?? "no colour"}>
-                      <input type="radio" name={`group ${name}`} aria-label={colour ?? "no colour"} checked={isIt} onChange={() => change({ colours: colour ? { ...others, [name]: colour } : others })} />
+                      <input type="radio" name={`group ${name}`} aria-label={colour ?? "no colour"} checked={isIt} onChange={() => (setIsAtColours(true), change({ colours: colour ? { ...others, [name]: colour } : others }))} />
                       <span style={colour ? { background: `var(--${colour})` } : undefined} />
                     </label>
                   );
@@ -79,11 +88,11 @@ export function HowItLooks({ level }: { level: Level }) {
             ))}
         </section>
       )}
-      {!map.groups.length && !sent && <p className="quiet">Boxes can have colours, too: tell {map.keptBy} which of them belong together as a group.</p>}
+      {!can.colours && !sent && <p className="quiet">Boxes can have colours, too: tell {map.keptBy} which of them belong together as a group.</p>}
 
       {!isPlain && (
         <p className="plain">
-          <button type="button" className="or" onClick={() => onLooks(PLAIN)}>
+          <button type="button" className="or" onClick={plain}>
             Plain again
           </button>
         </p>

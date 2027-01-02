@@ -19,6 +19,7 @@ gets: the map, what is wrong with it, and what belongs to each box
   - Why: a team's build gets the newest version by itself. It must never stop over a map that nobody has touched.
 - What somebody typed stays what they typed. It never becomes a heading or a rule.
 - It can tell one picture in words, to somebody who has never heard of the system: in full what stands in it, in short what stands around it, and of everything else the names. So they know what they haven't got.
+- How to read a map, it says in words that fit this map. Where one thing changes another, they speak of no promise, and of nobody who asks.
 - For somebody who is about to send a map, it says who is named in it, which addresses stand there, and where the words say how somebody knows something.
 - Letters that no screen shows are left out, and `check` names them.
   - Why: somebody can write whole sentences with them. A person who looks at the page never knows, and an AI reads them.
