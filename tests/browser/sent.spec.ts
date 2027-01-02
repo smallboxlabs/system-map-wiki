@@ -151,6 +151,19 @@ test("there is nothing to ask, to answer or to delete, and this browser remember
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, ""]);
 });
 
+test("whoever makes the page wider there has it like that as long as this window is open, and nothing stays in the browser [system-map: parts/browser]", async ({ page, send }) => {
+  const link = await send();
+  await page.goto(link);
+  const edge = page.getByRole("separator", { name: "How wide the page is" });
+  const now = () => page.locator(".page").evaluate((its) => Math.round(its.getBoundingClientRect().width));
+  await edge.focus();
+  await page.keyboard.press("End");
+  await expect.poll(now).toBe(760);
+  await page.reload();
+  await expect(edge).toBeVisible();
+  expect([await now(), await page.evaluate(() => localStorage.length)]).toEqual([760, 0]);
+});
+
 test("where somebody looks for the field to ask, it says that this link is only to read, and what helps [system-map: parts/browser]", async ({ page, send }) => {
   const link = await send();
   await page.goto(`${link}/arrows/which-rooms-are-free`);

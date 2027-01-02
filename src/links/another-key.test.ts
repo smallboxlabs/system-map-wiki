@@ -218,6 +218,17 @@ describe("locking out a lost computer [system-map: parts/links]", () => {
     expect([there(at).lock, (await now.mine.people(at))!.all.map(({ is }) => is), there(at).lock]).toEqual([nth, ["owner"], nth + 1]);
   });
 
+  test("until the next look this computer remembers of their place what the hub has there: also what they have said yes to, and nobody has read yet", async () => {
+    const [laptop, { at }] = [patrick!.first, await aMap(anna!.first)];
+    await letsIn(anna!.first, laptop, at, "Patrick", ASK);
+    await letsIn(anna!.first, laptop, at, "Patrick, who works on it", CHANGE);
+    await laptop.mine.people(at);
+    let looks = 0;
+    await locksOut(patrick!.spare, laptop, { breaks: () => void hub.break("before", Infinity, (_, path) => path.endsWith("/ways") && ++looks > 3) });
+    const left = (ways: readonly { kind: string; since: readonly object[] }[]) => ways.find(({ kind }) => kind === "person")!.since.map((its) => Object.keys(its)[0]);
+    expect([left(there(at).ways), left((await copyOf(laptop.memory, at))!.ways)]).toEqual([["yes", "key"], ["yes", "key"]]);
+  });
+
   test("two computers do it at the same time with the same paper, and end with the same key", async () => {
     const maps = [await aMap(patrick!.first, "One"), await aMap(patrick!.first, "Two")];
     const [home, office] = [computer(patrick!.first.keys), computer(patrick!.first.keys)];

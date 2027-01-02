@@ -14,9 +14,9 @@ const SINCE = "since earlier today";
 
 const fileOf = (copy: Copy, file: string) => path.join(copy.folder, "system-map", file);
 /** Somebody else changes the map, and nobody sits in front of this page. */
-function change(copy: Copy, file: string, old: string, now: string) {
+function change(copy: Copy, file: string, old: string | RegExp, now: string) {
   const text = readFileSync(fileOf(copy, file), "utf8");
-  if (!text.includes(old)) throw new Error(`${file} doesn't say "${old}"`);
+  if (typeof old === "string" ? !text.includes(old) : !old.test(text)) throw new Error(`${file} doesn't say "${old}"`);
   writeFileSync(fileOf(copy, file), text.replace(old, now));
 }
 const addDoor = (copy: Copy) => writeFileSync(fileOf(copy, "parts/door.md"), "---\ninside: system\nresponsible for: who comes in\n---\n# Door\n\nIt opens at eight.\n");
@@ -166,9 +166,11 @@ test("it says since which day, and after an hour away somebody is here anew", as
   await listed(page).getByRole("link", { name: "Bookings" }).click();
   await expect(says(page)).toHaveText("A line marks what is new since 28 December 2026.");
 
-  await page.clock.fastForward("50:00");
-  await moves(page);
-  await expect(isNew(page)).toHaveCount(1); // they have only read for long
+  for (let n = 0; n < 3; n++) {
+    await page.clock.fastForward("50:00");
+    await moves(page);
+    await expect(isNew(page)).toHaveCount(1); // they have only read for long
+  }
   await page.clock.fastForward("01:01:00");
   await expect(isNew(page)).toHaveCount(1); // and as long as nobody comes, nothing changes
   await moves(page);
@@ -176,6 +178,99 @@ test("it says since which day, and after an hour away somebody is here anew", as
   change(copy, `${BOOKINGS}.md`, "- One yes.", "- One yes, and many a no.");
   await page.clock.fastForward(3_000);
   await expect(says(page)).toHaveText("A line marks what is new since earlier today.");
+});
+
+test("as long as something is left, the day is the one on which nothing was different to them last", async ({ page, copy }) => {
+  const day = (...on: [month: number, day: number]) => page.clock.setSystemTime(new Date(on[0] === 12 ? 2026 : 2027, on[0] - 1, on[1], 9));
+  const says = (words: string) => expect(different(page).locator("summary")).toHaveText(words);
+  await page.clock.install({ time: new Date(2026, 11, 28, 10) });
+  await wasHere(page, copy);
+  await day(12, 30);
+  change(copy, `${BOOKINGS}.md`, RULE, "- One yes.");
+  change(copy, `${CAN}.md`, GUESS, "It asks once more.");
+  await page.goto(`${copy.address}/${BOOKINGS}`);
+  await expect(isNew(page)).toHaveCount(1);
+  await moves(page);
+  await day(1, 2);
+  await page.goto(copy.address);
+  await says("1 thing has changed since 28 December 2026");
+  await listed(page).getByRole("link").click();
+  await expect(isNew(page)).toHaveCount(1);
+  await moves(page);
+  await day(1, 4);
+  change(copy, `${CAN}.md`, "It asks once more.", "It asks twice more.");
+  await page.goto(copy.address);
+  await says("1 thing has changed since 2 January 2027");
+});
+
+test("a hundred places stand there, and then how many more there are [system-map: parts/browser]", async ({ page, copy }) => {
+  await wasHere(page, copy);
+  for (let n = 0; n < 103; n++) writeFileSync(fileOf(copy, `parts/part-${n}.md`), `---\ninside: desk\nresponsible for: one thing\n---\n# Part ${n}\n`);
+  await page.goto(copy.address);
+  await different(page).locator("summary").click();
+  await expect(listed(page)).toHaveCount(101);
+  await expect(listed(page).last()).toHaveText("And 3 more places");
+});
+
+test("where the page is folded away, or something else stands in its place, nobody has seen it [system-map: parts/browser]", async ({ page, copy }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  const ways = [() => page.getByRole("button", { name: "How to read this map" }).click(), () => page.getByRole("button", { name: /^Under the map/ }).click()];
+  for (const [n, goes] of ways.entries()) {
+    await wasHere(page, copy);
+    await page.goto(`${copy.address}/${BOOKINGS}`);
+    await expect(page.getByRole("heading", { name: "Bookings" })).toBeVisible();
+    await goes();
+    change(copy, `${BOOKINGS}.md`, /^responsible for: .*$/m, `responsible for: saying yes ${n}`);
+    await expect(inThePicture(page, BOOKINGS)).toContainText(`saying yes ${n}`, within(2));
+    await moves(page);
+    await page.goto(copy.address);
+    await expect(listed(page)).toHaveText(["Bookings"]);
+    await page.goto(`${copy.address}/${BOOKINGS}`);
+    await expect(isNew(page)).toHaveCount(1);
+  }
+});
+
+test("the browser remembers twenty maps and no more. What another version has written in another way counts as nothing", async ({ page, copy }) => {
+  await wasHere(page, copy);
+  const [SEEN, ONE] = ["system-map-wiki: maps that somebody has seen", "system-map-wiki: how somebody has seen "];
+  const keys = () => page.evaluate((one) => Object.keys(localStorage).filter((key) => key.startsWith(one)).map((key) => key.slice(one.length)).sort(), ONE);
+  const [here] = await keys();
+  await page.evaluate(([seen, one]) => {
+    const others = Array.from({ length: 22 }, (_, n) => `map ${n}`);
+    localStorage.setItem(seen!, JSON.stringify([...others, ...JSON.parse(localStorage.getItem(seen!)!)]));
+    for (const its of others) localStorage.setItem(`${one}${its}`, "{}");
+  }, [SEEN, ONE]);
+  change(copy, `${BOOKINGS}.md`, RULE, "- One yes.");
+  await page.goto(`${copy.address}/${BOOKINGS}`);
+  await expect(isNew(page)).toHaveCount(1);
+  await moves(page);
+  await expect.poll(keys).toEqual([here!, ...Array.from({ length: 19 }, (_, n) => `map ${n}`)].sort());
+
+  change(copy, `${BOOKINGS}.md`, "- One yes.", "- Two.");
+  await page.evaluate((key) => localStorage.setItem(key, localStorage.getItem(key)!.replace('"how":1', '"how":0')), `${ONE}${here}`);
+  await page.goto(`${copy.address}/${BOOKINGS}`);
+  await expect(page.getByRole("heading", { name: "Bookings" })).toBeVisible();
+  await expect(says(page)).toHaveCount(0);
+});
+
+test.describe("on a map with everything that there is", () => {
+  test.use({ from: "tests/maps/canteen" });
+  const [POTS, AWAY] = ["parts/pots", "arrows/keep-people-away"];
+  const MAP = "https://systemmapwiki.me/6Tn4GkBybTYQUi2Vr2ZREa";
+
+  test("a line stands beside each fact that is new, and the page says nothing that it doesn't show", async ({ page, copy }) => {
+    await wasHere(page, copy);
+    writeFileSync(fileOf(copy, `${POTS}.md`), `---\ninside: canteen\nresponsible for: enough food\nnote: at noon\ngroup: [money]\ntalk to: the cook\ncode: [pots.ts]\nmap: ${MAP}, version 4\n---\n# Pots\n\n> What is hot stays hot.\n\n| size | pots |\n| --- | --- |\n| large | 4 |\n\n\`\`\`\nfull\n\`\`\`\n\n### When one is empty\n\n1. Fill it.\n`);
+    writeFileSync(fileOf(copy, `${AWAY}.md`), "---\nfrom: [queue, takings]\nto: hands\nsign: plus\ndelay: a month\nnote: slowly\nwhen: it goes on for weeks\ngets: nothing\n---\n# Brings others\n");
+    await page.goto(`${copy.address}/${POTS}`);
+    await expect(isNew(page)).toHaveText(
+      ["a part of Canteen", "Pots", "Responsible for enough food.", "At noon.", "What is hot stays hot.", "size", "large", "full", "When one is empty", "Fill it.", "Inside it", 'In the group "What it brings in, and what it costs"', "The cook.", "pots.ts"].map((its) => `New: ${its}`),
+    );
+    await page.goto(`${copy.address}/${AWAY}`);
+    await expect(isNew(page)).toHaveText(
+      ["Queue, Takings → Hands at the counter", "Brings others", 'Plus: when "Queue" or "Takings" goes up or down, "Hands at the counter" goes the same way.', "It takes time: a month.", "Slowly.", "It goes on for weeks.", "Nothing."].map((its) => `New: ${its}`),
+    );
+  });
 });
 
 test("what is different lights up in the picture when somebody points at it, and stands in the list, too", async ({ page, copy }) => {
@@ -204,6 +299,9 @@ test("what people have asked and answered since then is new, too [system-map: ar
   await page.goto(copy.address);
   await expect(page.getByRole("status")).toHaveText("New: Marta asks. For how long?New: Nora answers. Who says no?");
   for (const at of [CAN, BOOKINGS]) await expect(mark(at)).toHaveClass(/\bnew\b/);
+  change(copy, `${BOOKINGS}.md`, RULE, "- One yes.");
+  await page.getByRole("button", { name: "I have seen them all" }).click();
+  for (const at of [CAN, BOOKINGS]) await expect(mark(at)).toHaveClass(/\bnew\b/); // that was about the map
   await moves(page);
   await page.goto(copy.address);
   await expect(mark(CAN)).toBeVisible();
