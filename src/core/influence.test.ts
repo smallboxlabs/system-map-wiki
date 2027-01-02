@@ -199,6 +199,20 @@ describe("in the text for an AI", () => {
     expect(its).not.toContain("In that picture");
   });
 
+  test("and where its arrows lead back to where they began. What that does is said once", () => {
+    expect(its).toContain(`\n\n## Where arrows lead back to where they began
+
+Balancing: more leads to less in the end, so it holds itself back.
+
+- Pace → Tiredness → Pace (balancing)
+- Guests → Queue → Waiting → Guests (balancing)
+
+## What happens when`);
+    const both = text(but(canteen, "arrows/slow-people-down.md", "sign: minus", "sign: plus"), "canteen");
+    expect(both).toContain("Reinforcing: more leads to even more, and less to even less.\n\nBalancing: more leads to less in the end, so it holds itself back.\n\n- Pace → Tiredness → Pace (reinforcing)\n- Guests");
+    for (const other of [text(canteen, "kitchen"), text(webShop, "shop")]) expect(other).not.toContain("lead back"); // no arrow of a circle stands there
+  });
+
   test("a map without any of it reads as before", () => expect(text(webShop, "shop")).not.toMatch(/group|strokes|plus or a minus/i));
 
   test("the box whose inside the picture shows belongs to its groups there, too", () => {

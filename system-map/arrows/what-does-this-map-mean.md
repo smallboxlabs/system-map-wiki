@@ -15,6 +15,10 @@ gets: the map, what is wrong with it, and what belongs to each box
 - At a box with a map of its own, it says where that one stands, and which version somebody has read to draw the box. What is in there it can't know. A whole link there is a mistake, and nothing that is said about it repeats the key.
 - It says which groups a map has, in the order in which the map names them, and which parts belong to each. A group that nobody has named is a mistake.
 - It says how one thing changes another, when an arrow has a sign, and that it takes time, when it says so. It never guesses a sign.
+- Where arrows with a sign lead back to where they began, it finds that circle, and says whether it makes itself stronger or holds itself back. For every arrow that is on one it has the shortest way round.
+  - An arrow from outside to a box that holds others counts for each of them, and so does one that goes out of it.
+  - Turned down: all circles. A large map can have thousands, and nobody would read those.
+- In a picture it says what belongs to a box: its arrows, and what is at their other ends.
 - What it has let through once, it lets through in every later version, as long as the format keeps its number. Whatever a newer version notices besides is only worth a look.
   - Why: a team's build gets the newest version by itself. It must never stop over a map that nobody has touched.
 - What somebody typed stays what they typed. It never becomes a heading or a rule.

@@ -18,6 +18,8 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
   - Turned down: show it right at the sentence. Most people never ask, and the picture and its words have to stay simple.
 - They can see the same map in another way: give a group a colour, let arrows meet at a small square that arrive at the same box, see a minus as a dotted line, with the signs or in place of them, hide the words of the arrows that have a sign, or have the names of everything that stands in a box. That is theirs alone. It stays in their browser, changes nothing on the map, and nobody else sees it.
   - Until somebody does that, every map is plain. Nothing on a map can switch it on, only a link that says so.
+- On a large map they can let one thing stand out, and the rest gets pale: whatever they have open, with its arrows and what is at their other ends, or a circle, where arrows with a sign lead back to where they began. What is pale can still be opened, and shows its words to whoever points at it.
+  - Why: where sixty arrows cross each other, nobody sees which of them belong to one box.
 - When they give on a link, they can let it say how they see the map. Whoever opens that one sees the same, and can change it for themselves. What they have chosen on their own before stays as it was, and comes back with every link that says nothing about it.
   - Turned down: every link says it by itself. Whoever opens a map should find it plain, unless somebody has meant it otherwise.
   - What they copy for an AI, and what they print, looks as they see it, and says in words what the colours mean.

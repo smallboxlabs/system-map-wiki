@@ -10,8 +10,8 @@ import { run } from "./run.ts";
 
 const copies: ReturnType<typeof copyOf>[] = [];
 afterAll(() => copies.forEach((c) => c.throwAway()));
-const copy = () => {
-  const c = copyOf("examples/room-booking");
+const copy = (from = "examples/room-booking") => {
+  const c = copyOf(from);
   copies.push(c);
   return c.folder;
 };
@@ -44,6 +44,37 @@ describe("check [system-map: parts/commands]", () => {
     expect(await say(folder, "check")).toEqual({ status: 0, complains: "", says: "The map holds together: 6 parts, 4 arrows and 1 event." });
     writeFileSync(path.join(folder, ".system-map-wiki", "broken-1.json"), "{");
     expect((await say(folder, "check")).status).toBe(0);
+  });
+
+  test("where arrows lead back to where they began, because nobody has written that down [system-map: arrows/what-does-this-map-mean]", async () => {
+    const folder = copy("tests/maps/canteen");
+    expect(await say(folder, "check")).toEqual({
+      status: 0,
+      complains: "",
+      says: `The map holds together: 14 parts, 15 arrows and 1 event.
+
+Its arrows lead back to where they began in 2 circles:
+Pace → Tiredness → Pace (balancing)
+Guests → Queue → Waiting → Guests (balancing)
+Balancing: more leads to less in the end, so it holds itself back.`,
+    });
+    change(folder, "arrows/slow-people-down", "sign: minus", "sign: minsu");
+    const { says } = await say(folder, "check");
+    expect([says.startsWith("1 mistake:\n"), says.includes("circle")]).toEqual([true, false]); // first somebody puts that right
+    change(folder, "arrows/slow-people-down", "sign: minsu", "sign: plus");
+    const BOTH = "Reinforcing: more leads to even more, and less to even less.\nBalancing: more leads to less in the end, so it holds itself back.";
+    expect((await say(folder, "check")).says).toContain(` in 2 circles:\nPace → Tiredness → Pace (reinforcing)\nGuests → Queue → Waiting → Guests (balancing)\n${BOTH}`);
+
+    // on a large map only the short ones have a line
+    const write = (page: string, text: string) => writeFileSync(path.join(folder, "system-map", `${page}.md`), text);
+    for (let i = 0; i < 12; i++) {
+      write(`parts/p${i}`, `---\ninside: canteen\nwhat it is: how much\n---\n# P${i}\n`);
+      for (const [from, to] of [[`p${i}`, "queue"], ["queue", `p${i}`]]) write(`arrows/${from}-to-${to}`, `---\nfrom: ${from}\nto: ${to}\nsign: plus\n---\n# Changes it\n\nSo it is.\n`);
+    }
+    const { says: many } = await say(folder, "check");
+    expect(many).toContain(" in 14 circles:\n");
+    expect(many.split("\n").filter((line) => line.includes("→"))).toHaveLength(12);
+    expect(many).toContain("\nAnd 2 longer ones.\nReinforcing:");
   });
 
   test("a mistake: the file, the line, what to write instead, and a 1 that stops the build", async () => {

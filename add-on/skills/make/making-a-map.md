@@ -40,7 +40,7 @@ Keep in mind where you have everything from. You need it again when you ask whet
 - **Say every arrow aloud:** "When there is more of this, and everything else stays as it is, is there more of that, too?" Then it is a plus. When there is less of it, it is a minus. When you would have to say "it depends", a box is missing between the two, or nobody knows it. Then it gets no sign, and a question.
 - **Write under every arrow why it is so.** A sign alone is only a claim, and nobody can tell you where it is wrong.
 - **Ask at every arrow how long it takes** until it shows. Often people do too much of something, because nobody can see yet that it works.
-- **Follow the arrows until one of them leads back to where you began.** With no minus on that way, or with an even number of them, more leads to even more, and less to even less. With an odd number it holds itself back. People seldom see such a circle from where they stand, so tell it on the first page, step by step.
+- **Follow the arrows until one of them leads back to where you began.** With no minus on that way, or with an even number of them, more leads to even more, and less to even less. With an odd number it holds itself back. People seldom see such a circle from where they stand, so tell it on the first page, step by step. `check` finds them all by the signs. When it names one that nobody would believe, or misses one that everybody knows, a sign or an arrow is wrong.
 - **Boxes that belong together can have [a group](format.md#groups),** when that helps whoever reads: "What guests notice", or "What it costs". Then everybody can give them a colour.
 
 ## Together

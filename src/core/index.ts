@@ -1,11 +1,12 @@
 // Core's door. The other parts use what stands here, and nothing behind it.
 
 export { type AtALink, atALink, type Piece, type Step, stepsFor } from "./at-a-link.ts";
-export { explanationOf, groupsOf, NOT_WHOLE, overTheArrows, wordsOnPage } from "./explanation.ts";
+export { type Circle, circleIn, circlesOf, circlesSaid, circleThrough, wayRound, whatItDoes } from "./circles.ts";
+export { explanationOf, groupsOf, LEADS_BACK, NOT_WHOLE, overTheArrows, wordsOnPage } from "./explanation.ts";
 export { dayInWords, ended, inARow, sentence } from "./facts.ts";
 export { forOthers, hasTheTalk, type Names, questionsSent, readSent, talkAt, whatItNames, whatStays } from "./give-away.ts";
 export { howToReadIt, influenceInShort, influenceOf, kindsOn, SIGNS, underTheNames } from "./influence.ts";
-export { inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
+export { aroundIt, inOneRow, type Level, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo } from "./level.ts";
 export {
   type AnyPage, type Arrow, type Block, type Item, type Known, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
   around, named, pageAt, partNamed, partsIn, placeOf, underItsName,

@@ -2,6 +2,7 @@
 // picture is said in full, the way to it and what stands around it in short, and of everything else only the names. So whoever reads this has what
 // the picture says, and knows what they haven't got.
 
+import { circlesSaid } from "./circles.ts";
 import { ended, inARow, sentence } from "./facts.ts";
 import { howToReadIt, kindsOn, underTheNames } from "./influence.ts";
 import { opensAt } from "./level.ts";
@@ -102,6 +103,9 @@ export function explanationOf(map: SystemMap, questions: readonly Question[], { 
 
 const SOMEBODY_ELSES = "Inside it there is a map of its own, which somebody else keeps. It isn't in this text.";
 
+/** Over the circles of a picture. */
+export const LEADS_BACK = "Where arrows lead back to where they began";
+
 /** To which groups it belongs, in a sentence, or nothing. */
 export function groupsOf(map: SystemMap, { groups }: Part, called = "It"): string {
   const titles = map.groups.filter((g) => groups.includes(g.name)).map((g) => `"${g.title}"`);
@@ -109,7 +113,8 @@ export function groupsOf(map: SystemMap, { groups }: Part, called = "It"): strin
 }
 
 /** Everything that is said about the picture itself: where it stands, what it is for, and what is in it. */
-export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, stories, asked }: Telling): string {
+export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, circles, stories, asked }: Telling): string {
+  const { means, each } = circlesSaid(map, circles);
   const begin = partNamed(map, opensAt(map))!;
   const box = (p: Part) => {
     const holds = partsIn(map, p.name).map((x) => x.title);
@@ -128,6 +133,7 @@ export function textOf(map: SystemMap, { part, way, boxes, aroundIt, arrows, sto
     ...under("The boxes in it", boxes.flatMap(box)),
     ...under("What stands around it", way.length > 1 ? [aroundIt.map(inALine).join("\n")] : aroundIt.flatMap(box)), // around the outermost one stands what has no other picture
     ...under(overTheArrows(map), arrows.flatMap(({ arrow, ends, facts }) => [`### ${ends}: "${arrow.title}"`, facts.join("\n"), ...wordsOn(arrow)])),
+    ...under(LEADS_BACK, each.length ? [...means, each.map((its) => `- ${its}`).join("\n")] : []),
     ...under("What happens when", stories.flatMap((e) => [`### ${e.title}`, ...wordsOn(e)])),
     ...under("What people ask here, and the map doesn't say yet", asked.length ? asked.flatMap(({ said }) => said.flatMap(({ by, words }) => [by, words && typed(words)])) : ["Nobody has asked anything here."]),
   ]);

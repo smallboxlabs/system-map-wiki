@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { and, but, newspaper, oldAndNew, ownMap, roomBooking, webShop } from "../../tests/maps.ts";
-import { inOneRow, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo, whereSeen } from "./level.ts";
+import { aroundIt, inOneRow, level, numbersIn, openFor, opensAt, type Pictures, picturesFrom, seenIn, wayTo, whereSeen } from "./level.ts";
 import { allPages, pageAt, partsIn, type Texts } from "./map.ts";
 import { read, stepsIn } from "./read.ts";
 
@@ -285,5 +285,58 @@ describe("a closed box stands for everything in it, so a question in there has i
       const { part, boxes, arrows } = level(map, opensAt(map)!);
       expect([`parts/${part}`, ...boxes.flatMap((b) => b.pages), ...arrows.map((a) => a.arrow)].sort()).toEqual([...map.parts, ...map.arrows].map((p) => p.page).sort());
     }
+  });
+});
+
+describe("what something deals with in a picture [system-map: arrows/what-does-this-map-mean]", () => {
+  const its = (texts: Texts, part: string, page: string) => {
+    const map = mapOf(texts);
+    const open = pageAt(map, page)!;
+    const at = aroundIt(map, level(map, part), open, stepsIn(open.before));
+    return at && [...at].sort();
+  };
+
+  test("of a box: every arrow that begins or ends there, and what is at the other ends", () => {
+    expect(its(webShop, "shop", "parts/shop-front")).toEqual([
+      "arrows/can-we-take-this-order", "arrows/how-many-are-left", "arrows/i-want-to-buy-this", "arrows/what-can-i-buy",
+      "parts/customer", "parts/order-service", "parts/shop-front", "parts/warehouse",
+    ]);
+  });
+
+  test("of an arrow: all of its ends", () => {
+    expect(its(webShop, "shop", "arrows/how-many-are-left")).toEqual(["arrows/how-many-are-left", "parts/order-service", "parts/shop-front", "parts/warehouse"]);
+  });
+
+  test("what stands in a closed box counts as that box, and only its own arrows do", () => {
+    const [all, one] = [its(webShop, "shop", "parts/warehouse")!, its(webShop, "shop", "parts/hand-over")!];
+    expect(one).toContain("parts/warehouse");
+    expect(one.every((place) => all.includes(place))).toBe(true);
+    expect(one.length).toBeLessThan(all.length);
+    expect(one.filter((place) => place.startsWith("arrows/"))).toEqual(seen({ ...webShop }, "warehouse").arrows.filter((a) => a.includes("hand-over")).map((a) => a.split(": ")[1]).filter((a) => all.includes(a!)).sort());
+  });
+
+  const STORY = "events/one-of-three-things-is-missing";
+  test("of a story: its steps, and what is at the ends of their arrows", () => {
+    expect(its(webShop, "warehouse", STORY)).toEqual([
+      "arrows/here-are-todays-parcels", "arrows/how-many-are-left", "arrows/something-is-missing", "arrows/this-is-everything", "arrows/this-order-can-go-out", "arrows/this-parcel-is-closed",
+      "parts/courier", "parts/hand-over", "parts/order-service", "parts/pack", "parts/pick", "parts/shop-front",
+    ]);
+    expect(its({ ...webShop, "events/nothing-happens.md": "---\ninside: shop\n---\n# Nothing happens\n" }, "shop", "events/nothing-happens")).toBe(null);
+  });
+
+  test("a box that tells a story itself has the steps of it, too", () => {
+    const tells = { ...webShop, "parts/shop-front.md": webShop["parts/shop-front.md"]!.replace(/(\n# .+\n)/, "$1\n1. First [the courier comes](../arrows/here-are-todays-parcels.md).\n") };
+    const [now, before] = [its(tells, "shop", "parts/shop-front")!, its(webShop, "shop", "parts/shop-front")!];
+    expect(now.filter((place) => !before.includes(place))).toEqual(["arrows/here-are-todays-parcels", "parts/courier"]);
+  });
+
+  test("of a box without any arrow: only itself", () => {
+    expect(its({ ...webShop, "parts/office.md": "---\ninside: shop\n---\n# Office\n" }, "shop", "parts/office")).toEqual(["parts/office"]);
+  });
+
+  test("in the picture of what stands in it, everything belongs to it. So there is nothing to say, and as little where it isn't seen at all", () => {
+    expect(its(webShop, "shop", "parts/shop")).toBe(null);
+    expect(its(webShop, "warehouse", "parts/shop")).toBe(null);
+    expect(its(oldAndNew, "check", "parts/old-database")).toBe(null);
   });
 });

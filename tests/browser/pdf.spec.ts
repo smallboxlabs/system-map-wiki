@@ -79,6 +79,10 @@ test.describe("a map that somebody sees in another way", () => {
     await expect(kitchen.locator("svg .coloured")).toHaveCount(4); // two inside it, and two around it
     await expect(canteen).toContainText('Minus: when "Waiting" goes up or down, "Guests" goes the other way.');
     await expect(canteen.locator('[id="parts/queue"]')).toContainText('It belongs to the group "What guests notice".');
+    const back = (of: Locator) => of.locator("h3").filter({ hasText: "Where arrows lead back to where they began" });
+    await expect(back(canteen)).toHaveCount(1);
+    for (const says of ["Balancing: more leads to less in the end, so it holds itself back.", "Guests → Queue → Waiting → Guests (balancing)"]) await expect(canteen).toContainText(says);
+    await expect(back(kitchen)).toHaveCount(0);
     await expect(canteen.locator(".duty + p")).toHaveText('It belongs to the group "What it takes".');
     await expect(canteen.locator("h3").filter({ hasText: "The arrows, and what they say" })).toHaveCount(1); // some ask, and some change something
   });

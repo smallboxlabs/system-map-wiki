@@ -10,9 +10,13 @@ import { expect, inThePicture, look, seesNothingWrong, test, theList, within } f
 const theButton = (page: Page) => page.getByRole("button", { name: "How it looks" });
 const toTheMap = (page: Page) => page.getByRole("button", { name: "How to read this map" });
 const theChoices = (page: Page) => page.getByRole("article", { name: "How it looks" });
-const on = (page: Page, what: "Junctions" | "Colours" | "Words at the arrows" | "All names in the boxes") => theChoices(page).getByRole("switch", { name: what });
+const on = (page: Page, what: "Junctions" | "Colours" | "Words at the arrows" | "All names in the boxes" | "The whole picture at once") => theChoices(page).getByRole("switch", { name: what });
 const seenAs = (page: Page, how: string) => theChoices(page).getByRole("group", { name: "How one thing changes another" }).getByRole("radio", { name: how });
 const colourOf = (page: Page, group: string, colour: string) => theChoices(page).getByRole("group", { name: group }).getByRole("radio", { name: colour });
+
+/** What can stand out, and which circle. */
+const out = (page: Page, what: string) => theChoices(page).getByRole("group", { name: "What stands out" }).getByRole("radio", { name: what });
+const circles = (page: Page) => theChoices(page).getByRole("group", { name: "Which circle" }).getByRole("radio");
 
 const picture = (page: Page) => page.locator(".left .picture");
 /** What is counted in the picture is counted when it is there. */
@@ -36,6 +40,14 @@ const box = (page: Page, name: string) => inThePicture(page, `parts/${name}`);
 /** With these, six stand in the kitchen. So many names have no room in one row. */
 const MORE = Object.fromEntries([["Plates", "guests"], ["Stoves", "work"], ["Knives", "work"], ["Spoons and forks", "guests"]].map(([title, group]) =>
   [`parts/${title!.toLowerCase().replaceAll(" ", "-")}.md`, `---\ninside: kitchen\nwhat it is: how many there are\ngroup: ${group}\n---\n# ${title}\n`]));
+/** Every box and arrow in the picture that isn't pale, by its name. */
+const clear = async (page: Page) =>
+  (await picture(page).locator("a.arrow:not(.pale), g:not(.pale) > a.box").evaluateAll((all) => all.map((a) => /^\/(?:parts|arrows)\/([^/?]+)/.exec(a.getAttribute("href")!.replace(/^.*#[^/]*/, ""))![1]!))).sort();
+/** Can somebody move the picture? Then they don't see all of it. */
+const canBeMoved = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".left, .left .picture")].some((its) => its.scrollWidth > its.clientWidth || its.scrollHeight > its.clientHeight));
+const PALE = "rgb(213, 209, 200)";
+const HANDS = ["are-paid", "get-plates-out", "hands", "pace", "wages"];
+const [PACE, GUESTS] = [["pace", "slow-people-down", "tiredness", "wear-people-out"], ["fill-the-line", "guests", "keep-people-away", "make-everybody-wait", "queue", "waiting"]];
 const inTheKitchen = (page: Page) => picture(page).getByRole("link", { name: /, inside Kitchen$/ });
 
 test.describe("in a wide window", () => {
@@ -230,16 +242,138 @@ test.describe("in a wide window", () => {
     expect(await whereItStands(page)).toBe(before);
   });
 
+  test("whatever is open can stand out with what it deals with, and the rest gets pale. Nothing moves [system-map: parts/browser, arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    const [before, everything] = [await whereItStands(page), await clear(page)];
+    await expect(out(page, "Everything")).toBeChecked();
+    await out(page, "What is open").check();
+    await expect(theChoices(page).getByRole("status").last()).toHaveText("Open a box, an arrow or a story, and the rest gets pale.");
+    expect(await clear(page)).toEqual(everything);
+
+    await box(page, "hands").locator("text").first().click();
+    await expect(page.getByRole("heading", { level: 2, name: "Hands at the counter" })).toBeVisible();
+    expect(await clear(page)).toEqual(HANDS);
+    const lineOf = (name: string) => inThePicture(page, `arrows/${name}`).locator(".wire").first();
+    await expect(lineOf("fill-the-line")).toHaveCSS("stroke", PALE);
+    await expect(lineOf("are-paid")).not.toHaveCSS("stroke", PALE);
+    expect(await whereItStands(page)).toBe(before);
+    await expect(box(page, "queue").locator(".name")).toBeVisible(); // every box can still be read
+    await expect(box(page, "queue").locator(".duty")).toBeHidden();
+    await seesNothingWrong(page, "what stands out");
+
+    // what is pale gets clear again where somebody points, or comes with the keyboard. And whoever hears the page hears no difference
+    const words = inThePicture(page, "arrows/keep-people-away").locator("> text").first();
+    await expect(words).toBeHidden();
+    await inThePicture(page, "arrows/keep-people-away").locator("path.hit").first().hover({ force: true });
+    await expect(words).toBeVisible();
+    await expect(lineOf("keep-people-away")).not.toHaveCSS("stroke", PALE);
+    await page.getByRole("article").hover();
+    await expect(words).toBeHidden();
+    await box(page, "queue").focus();
+    await expect(box(page, "queue").locator(".duty")).toBeVisible();
+    await expect(inThePicture(page, "arrows/keep-people-away")).toHaveAccessibleName("Keeps people away. From Waiting to Guests: minus, and it takes time.");
+
+    // it goes along with whatever is open: an arrow, a story, and not the part whose inside the picture shows, because everything there belongs to it
+    await inThePicture(page, "arrows/fill-the-line").locator("path.hit").first().click({ force: true });
+    await expect(page.getByRole("heading", { level: 2, name: "Fill the line" })).toBeVisible();
+    expect(await clear(page)).toEqual(["fill-the-line", "guests", "queue"]);
+    await open(page, `${copy.address}/events/somebody-is-hired`);
+    expect(await clear(page)).toEqual(["are-paid", "get-plates-out", "hands", "pace", "queue", "shorten-the-line", "wages"]);
+    await expect(picture(page).locator(".step")).toHaveCount(3);
+    await expect(picture(page).locator(".step.pale")).toHaveCount(0);
+    await open(page, `${copy.address}/parts/canteen`);
+    expect(await clear(page)).toEqual(everything);
+    await toTheMap(page).click();
+    await expect(page.getByRole("article", { name: "How to read this map" })).toContainText("Whatever is open stands out, and the rest is pale then.");
+
+    await open(page, `${copy.address}/looks`);
+    await theChoices(page).getByRole("button", { name: "Plain again" }).click();
+    await expect(out(page, "Everything")).toBeChecked();
+    await open(page, `${copy.address}/parts/hands`);
+    expect(await clear(page)).toEqual(everything);
+  });
+
+  test("a link can let one thing stand out, wherever somebody reads then [system-map: parts/browser]", async ({ page, copy }) => {
+    await open(page, `${copy.address}/?focus=hands`);
+    expect(await clear(page)).toEqual(HANDS);
+    await box(page, "queue").locator("text").first().click();
+    await expect(page.getByRole("heading", { level: 2, name: "Queue" })).toBeVisible();
+    expect(await clear(page)).toEqual([...HANDS, "queue"].sort()); // what is open never gets pale
+    await theButton(page).click();
+    await expect(out(page, '"Hands at the counter"')).toBeChecked();
+    await out(page, "Everything").check();
+    await expect(page).toHaveURL(`${copy.address}/looks?signs=signs`);
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+    await out(page, '"Hands at the counter"').check();
+    await expect(page).toHaveURL(`${copy.address}/looks?focus=hands`);
+
+    await page.getByRole("link", { name: /^Kitchen, look inside/ }).click(); // there it isn't
+    await expect(box(page, "dishes")).toBeVisible();
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+    await theButton(page).click();
+    await expect(theChoices(page).getByRole("status").last()).toHaveText("It isn't in this picture, so nothing is pale here.");
+
+    await open(page, `${copy.address}/looks?focus=nobody-has-drawn-it`);
+    await expect(out(page, "Everything")).toBeChecked();
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+  });
+
+  test("the app finds where arrows lead back to where they began, and one such circle can stand out [system-map: arrows/what-does-this-map-mean, parts/browser]", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    const before = await whereItStands(page);
+    await expect(circles(page)).toHaveCount(0);
+    await out(page, "A circle").check();
+    await expect(circles(page)).toHaveCount(2);
+    await expect(circles(page).first()).toBeChecked();
+    await expect(circles(page).first()).toHaveAccessibleName("Pace → Tiredness → Pace Balancing: more leads to less in the end, so it holds itself back.");
+    await expect(circles(page).last()).toHaveAccessibleName("Guests → Queue → Waiting → Guests");
+    expect(await clear(page)).toEqual(PACE);
+    await seesNothingWrong(page, "a circle");
+    await page.keyboard.press("Tab");
+    await expect(circles(page).first()).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(circles(page).last()).toBeChecked();
+    expect(await clear(page)).toEqual(GUESTS);
+    expect(await whereItStands(page)).toBe(before);
+    await on(page, "Junctions").check();
+    await expect(picture(page).locator(".junction.pale")).toHaveCount(1); // neither of its arrows is on this circle
+    await on(page, "Junctions").uncheck();
+
+    // it stays, whatever is open, and the "i" says which one it is
+    await box(page, "hands").locator("text").first().click();
+    await expect(page.getByRole("heading", { level: 2, name: "Hands at the counter" })).toBeVisible();
+    expect(await clear(page)).toEqual([...GUESTS, "hands"].sort());
+    await toTheMap(page).click();
+    await expect(page.getByRole("article", { name: "How to read this map" })).toContainText("Only one circle stands out: Guests → Queue → Waiting → Guests. The rest is pale.");
+
+    await page.getByRole("link", { name: /^Kitchen, look inside/ }).click();
+    await expect(box(page, "dishes")).toBeVisible();
+    await theButton(page).click();
+    await expect(out(page, "A circle")).toBeDisabled();
+    await expect(theChoices(page)).toContainText("On this picture no arrows lead back to where they began.");
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+    await out(page, "Everything").check();
+    await open(page, copy.address);
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+
+    // and without an arrow that closes it, there is none
+    await open(page, `${copy.address}/looks?circle=fill-the-line`);
+    expect(await clear(page)).toEqual(GUESTS);
+    rmSync(path.join(copy.folder, "system-map/arrows/keep-people-away.md"));
+    await expect(circles(page)).toHaveCount(0, within(4));
+    await expect(picture(page).locator(".pale")).toHaveCount(0);
+  });
+
   test("arrows that arrive at the same side of a box meet at a square, and each of them still opens its own page", async ({ page, copy }) => {
     await open(page, `${copy.address}/looks`);
     const square = picture(page).locator(".junction rect");
     await expect(square).toHaveCount(0);
     await on(page, "Junctions").check();
     await expect(square).toHaveCount(1);
-    await expect(theChoices(page).getByRole("status")).toHaveText("1 junction on this picture.");
+    await expect(theChoices(page).getByRole("status").first()).toHaveText("1 junction on this picture.");
     await seenAs(page, "Dotted lines").check();
     const means = "A dotted line is a minus. Every other line is a plus, or its page says nothing of a plus or a minus.";
-    await expect(theChoices(page).locator("fieldset .quiet")).toHaveText(`${means} Behind a square, a line without dots can stand for both.`); // a plus and a minus can meet
+    await expect(theChoices(page).getByRole("group", { name: "How one thing changes another" }).locator(".quiet")).toHaveText(`${means} Behind a square, a line without dots can stand for both.`); // a plus and a minus can meet
     await seesNothingWrong(page, "junctions");
     await seenAs(page, "Plus and minus").check();
 
@@ -257,7 +391,7 @@ test.describe("in a wide window", () => {
 
     await page.getByRole("link", { name: /^Kitchen, look inside/ }).click();
     await theButton(page).click();
-    await expect(theChoices(page).getByRole("status")).toHaveText("On this picture no arrows meet.");
+    await expect(theChoices(page).getByRole("status").first()).toHaveText("On this picture no arrows meet.");
     await expect(picture(page).locator(".junction")).toHaveCount(0);
   });
 
@@ -441,6 +575,60 @@ test.describe("in a wide window", () => {
   });
 });
 
+test.describe("in a window that is smaller than the picture", () => {
+  test.use({ from: "tests/maps/canteen", viewport: { width: 1000, height: 520 } });
+
+  test("what an address lets stand out comes into sight, and so does a circle that somebody chooses [system-map: parts/browser]", async ({ page, copy }) => {
+    await open(page, copy.address);
+    const sees = (name: string) => box(page, name).locator("rect").first();
+    const places = ["tiredness", "left-over", "weather", "guests", "takings", "waiting", "wages"];
+    const away: string[] = [];
+    for (const name of places) if (await sees(name).evaluate((its) => its.getBoundingClientRect().bottom > innerHeight)) away.push(name);
+    expect(away.length).toBeGreaterThan(0);
+    for (const name of away) {
+      await page.goto("about:blank");
+      await open(page, `${copy.address}/?focus=${name}`);
+      await expect(sees(name)).toBeInViewport({ ratio: 1 });
+    }
+    await page.goto("about:blank");
+    await open(page, `${copy.address}/looks`);
+    await out(page, "A circle").check();
+    for (const [nth, names] of [[1, ["guests", "queue", "waiting"]], [0, ["pace", "tiredness"]]] as const) {
+      await circles(page).nth(nth).check();
+      for (const name of names) await expect(sees(name)).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  test("the whole picture can be there at once, and nobody has to move it", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    expect(await canBeMoved(page)).toBe(true);
+    const wide = (await picture(page).locator("svg").boundingBox())!.width;
+    await on(page, "The whole picture at once").check();
+    await expect.poll(() => canBeMoved(page)).toBe(false);
+    const small = (await picture(page).locator("svg").boundingBox())!;
+    expect(small.width).toBeLessThan(wide);
+    await expect(on(page, "The whole picture at once")).toBeChecked(); // it is still there, so somebody can take it back
+    await seesNothingWrong(page, "the whole picture at once");
+    await page.setViewportSize({ width: 1000, height: 400 }); // and it follows the window
+    await expect.poll(async () => (await picture(page).locator("svg").boundingBox())!.height).toBeLessThan(small.height);
+    expect(await canBeMoved(page)).toBe(false);
+    await page.setViewportSize({ width: 1000, height: 520 });
+    await open(page, copy.address);
+    expect(await canBeMoved(page)).toBe(false);
+    await theButton(page).click();
+    await on(page, "The whole picture at once").uncheck();
+    await expect.poll(() => canBeMoved(page)).toBe(true);
+    await on(page, "The whole picture at once").check();
+    await theChoices(page).getByRole("button", { name: "Plain again" }).click();
+    await expect.poll(() => canBeMoved(page)).toBe(true);
+
+    // where all of it has room anyway, nobody needs to be asked
+    await page.setViewportSize({ width: 1900, height: 1300 });
+    await expect.poll(() => canBeMoved(page)).toBe(false);
+    await expect(on(page, "The whole picture at once")).toHaveCount(0);
+  });
+});
+
 test.describe("on a map without signs and groups", () => {
   test.use({ from: "examples/room-booking" });
 
@@ -498,6 +686,17 @@ test.describe("on a phone", () => {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await seesNothingWrong(page, "how it looks on a phone");
+
+      // there everybody moves the picture, and one thing can stand out as well
+      await expect(on(page, "The whole picture at once")).toHaveCount(0);
+      await out(page, "What is open").tap();
+      await box(page, "hands").locator("text").first().tap();
+      await expect(page.getByRole("heading", { level: 2, name: "Hands at the counter" })).toBeVisible();
+      expect(await clear(page)).toEqual(HANDS);
+      await seesNothingWrong(page, "what stands out on a phone");
+      const tall = (await picture(page).locator("svg").boundingBox())!.height;
+      await open(page, `${copy.address}/?whole=1`);
+      expect((await picture(page).locator("svg").boundingBox())!.height).toBe(tall);
     });
     test("and every name in a box, when they want that", async ({ page, copy }) => {
       for (const [file, text] of Object.entries(MORE)) writeFileSync(path.join(copy.folder, "system-map", file), text);
@@ -550,6 +749,17 @@ atTheHub("a map that somebody has sent can be seen in another way, too, and the 
   await page.goto(link);
   await expect(picture(page).locator(".junction")).toHaveCount(1);
   expect(plain).not.toBe(await all(page));
+
+  // what stands out there is in its address, too, and nobody else hears which one it is
+  await page.setViewportSize({ width: 1000, height: 520 });
+  hub.heard.length = 0;
+  await page.goto("about:blank");
+  await open(page, `${link}?circle=fill-the-line&whole=1`);
+  expect(await clear(page)).toEqual(GUESTS);
+  await expect(page.locator(".made")).toBeVisible();
+  expect(await canBeMoved(page)).toBe(false);
+  expect(everythingHeard(hub).filter((all) => /circle=|whole=/i.test(all))).toEqual([]);
+  await page.setViewportSize({ width: 1600, height: 900 });
 
   // its pictures were drawn beside the page, and that one wasn't: a box with all of its names
   const full = await send({ map: { ...canteen, ...MORE }, questions: {} });

@@ -1,6 +1,6 @@
 // How somebody wants to see the picture. It is only theirs: the map stays the same, and nobody else hears of it, until they give on a link that says it.
 
-import { type Arrow, canMeet, inARow, level, named, type Part, pictureOf, type SystemMap, withAPicture } from "../core/index.ts";
+import { type AnyPage, aroundIt, type Arrow, canMeet, type Circle, circleIn, circlesOf, circleThrough, inARow, type Level, level, named, pageAt, type Part, pictureOf, stepsIn, type SystemMap, wayRound, withAPicture } from "../core/index.ts";
 import { hidesNames } from "../drawing/index.ts";
 
 /** So pale that every word on them can be read. What they are stands in style.css. */
@@ -17,21 +17,33 @@ export type Looks = {
   names: boolean;
   /** By the name of a group. */
   colours: Readonly<Record<string, Colour>>;
+  /** What stands out with everything that it deals with, while the rest is pale: whatever is open, or always the same box, arrow or story, by its name. Empty: nothing is pale. */
+  focus: string;
+  /** Or a circle, by the name of an arrow on it. Then that one stands out, whatever the focus is. */
+  circle: string;
+  /** Is the whole picture there at once, as small as it has to be for that? */
+  whole: boolean;
 };
+/** The focus that goes along with whatever somebody opens. */
+export const IS_OPEN = "1";
 
 /** How every map looks until somebody chooses something else. */
-export const PLAIN: Looks = { junctions: false, signs: "signs", words: true, names: false, colours: {} };
+export const PLAIN: Looks = { junctions: false, signs: "signs", words: true, names: false, colours: {}, focus: "", circle: "", whole: false };
 
 /** What this browser has kept, or what an address says. Anything can stand there, also from a newer version of this page, and what isn't known looks plain. */
 export function looksFrom(kept: unknown): Looks {
   const its = (typeof kept === "object" && kept !== null ? kept : {}) as Partial<Record<keyof Looks, unknown>>;
   const colours = typeof its.colours === "object" && its.colours !== null ? Object.entries(its.colours) : [];
+  const nameOf = (one: unknown) => (typeof one === "string" ? one : "");
   return {
     junctions: its.junctions === true,
     signs: SEEN_AS.find((s) => s === its.signs) ?? PLAIN.signs,
     words: its.words !== false,
     names: its.names === true,
     colours: Object.fromEntries(colours.filter((one): one is [string, Colour] => COLOURS.includes(one[1]))),
+    focus: nameOf(its.focus),
+    circle: nameOf(its.circle),
+    whole: its.whole === true,
   };
 }
 
@@ -55,16 +67,56 @@ export function hidesSomeNames(map: SystemMap): boolean {
   return its;
 }
 
+/* ---------- what stands out ---------- */
+
+const CROWDED = 6; // so many arrows, and nobody sees at once any more which of them belong to a box
+/** Is there a picture on this map in which it helps when the rest gets pale? */
+export const isCrowded = (map: SystemMap): boolean => withAPicture(map).some(({ name }) => level(map, name).arrows.length > CROWDED);
+
+/** The same where nothing is open, as on paper. */
+export const notOpen = (looks: Looks): Looks => (looks.focus === IS_OPEN ? { ...looks, focus: "" } : looks);
+
+/** The page that stands out, when there is one. */
+export const inFocus = (map: SystemMap, { focus }: Pick<Looks, "focus">, open = ""): AnyPage | undefined =>
+  focus === IS_OPEN ? pageAt(map, open) : focus ? [map.parts, map.arrows, map.events].flatMap((all) => all.find(({ name }) => name === focus) ?? [])[0] : undefined;
+
+const withCircles = new WeakMap<SystemMap, readonly Circle[]>();
+/** Where arrows with a sign lead back to where they began, the short ones first. */
+export function circlesOn(map: SystemMap): readonly Circle[] {
+  const its = withCircles.get(map) ?? circlesOf(map);
+  withCircles.set(map, its);
+  return its;
+}
+export const circleAt = (map: SystemMap, { circle }: Pick<Looks, "circle">): Circle | null => (circle ? circleThrough(circlesOn(map), circle) : null);
+
+/** The places in this picture that stand out. Null: nothing there is pale. */
+export function standsOut(map: SystemMap, level: Level, looks: Looks, open: string): ReadonlySet<string> | null {
+  const circle = circleAt(map, looks);
+  if (circle) return circleIn(level, circle);
+  const its = inFocus(map, looks, open);
+  return its ? aroundIt(map, level, its, stepsIn(its.before)) : null;
+}
+
+const ALSO = { parts: (title: string) => `"${title}" and its arrows`, arrows: (title: string) => `the arrow "${title}" and its ends`, events: (title: string) => `the steps of "${title}"` };
+/** The same in a sentence, or nothing. */
+function inWords(map: SystemMap, looks: Looks, open: string): string {
+  const circle = circleAt(map, looks);
+  if (circle) return `Only one circle stands out: ${wayRound(map, circle)}. The rest is pale.`;
+  const its = inFocus(map, looks, open);
+  if (!its) return looks.focus === IS_OPEN ? "Whatever is open stands out, and the rest is pale then." : "";
+  return `Only ${ALSO[its.kind](its.title)} stand out. The rest is pale.`;
+}
+
 /* ---------- in an address ---------- */
 
-const THERE = ["junctions", "signs", "words", "names", ...COLOURS];
+const THERE = ["junctions", "signs", "words", "names", "focus", "circle", "whole", ...COLOURS];
 
 /** An address that says how the map should look, at its very end: "junctions=1&signs=lines&green=desired-outcomes". A colour comes before its group, so a group can have any name. */
 export function withLooks(address: string, looks: Looks | null): string {
   if (!looks) return address;
-  const { junctions, signs, words, names, colours } = looks;
+  const { junctions, signs, words, names, colours, focus, circle, whole } = looks;
   const groups = COLOURS.flatMap((colour) => Object.keys(colours).flatMap((group) => (named(colours, group) === colour ? `${colour}=${encodeURIComponent(group)}` : [])));
-  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", names && "names=1", ...groups].filter(Boolean);
+  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", names && "names=1", focus && `focus=${encodeURIComponent(focus)}`, circle && `circle=${encodeURIComponent(circle)}`, whole && "whole=1", ...groups].filter(Boolean);
   return `${address}${address.includes("?") ? "&" : "?"}${its.join("&") || `signs=${PLAIN.signs}`}`;
 }
 
@@ -73,23 +125,29 @@ export function looksIn(address: string): Looks | null {
   const { searchParams: says } = new URL(`http://map${address}`);
   if (!THERE.some((one) => says.has(one))) return null;
   const isOn = (one: string) => /^(?:1|true)$/.test(says.get(one) ?? "");
+  const nameAt = (one: string) => (/^(?:0|false)$/.test(says.get(one) ?? "") ? "" : says.get(one));
   return looksFrom({
     junctions: isOn("junctions"),
     signs: says.get("signs"),
     words: !/^(?:0|false)$/.test(says.get("words") ?? ""),
     names: isOn("names"),
     colours: Object.fromEntries(COLOURS.flatMap((colour) => says.getAll(colour).map((group) => [group, colour]))),
+    focus: isOn("focus") ? IS_OPEN : nameAt("focus"),
+    circle: nameAt("circle"),
+    whole: isOn("whole"),
   });
 }
 
-/** The same as a small file, for other programs. "of" is the address of the map without its key, so whoever has only this file can't open it. */
-export function asAFile(of: string, { junctions, signs, words, names, colours }: Looks): string {
+/** The same as a small file, for other programs. "of" is the address of the map without its key, so whoever has only this file can't open it. Nothing is open there, so only what always stands out has its name in it. */
+export function asAFile(of: string, looks: Looks): string {
+  const { junctions, signs, words, names, colours, focus, circle, whole } = notOpen(looks);
   const arrowStyle = { signs: "explicit-signs", lines: "dotted-lines", both: "both" }[signs];
-  return `${JSON.stringify({ map: of, appearance: { junctions, arrowStyle, arrowWords: words, boxNames: names, groupColours: colours } }, null, 2)}\n`;
+  return `${JSON.stringify({ map: of, appearance: { junctions, arrowStyle, arrowWords: words, boxNames: names, groupColours: colours, focus: focus || null, circle: circle || null, wholePicture: whole } }, null, 2)}\n`;
 }
 
 /** Only what makes a difference on this map. A colour can be kept for a group that isn't there any more, and arrows can only meet where there are several. */
-export function onThisMap(map: SystemMap, { junctions, signs, words, names, colours }: Looks): Looks {
+export function onThisMap(map: SystemMap, looks: Looks): Looks {
+  const { junctions, signs, words, names, colours, focus, circle, whole } = looks;
   const hasSigns = map.arrows.some((a) => a.sign);
   return {
     junctions: junctions && canMeet(map),
@@ -97,23 +155,28 @@ export function onThisMap(map: SystemMap, { junctions, signs, words, names, colo
     words: words || !hasSigns,
     names: names && hidesSomeNames(map),
     colours: Object.fromEntries(Object.entries(colours).filter(([group]) => map.groups.some((g) => g.name === group))),
+    focus: focus === IS_OPEN || inFocus(map, looks) ? focus : "",
+    circle: circleAt(map, looks) ? circle : "",
+    whole,
   };
 }
 export const isPlain = (looks: Looks): boolean => withLooks("/", looks) === withLooks("/", PLAIN);
 
 /** What somebody has chosen, in a few words: "with junctions and colours". */
-export function whatIsChosen({ junctions, signs, words, names, colours }: Looks): string {
-  const has = [junctions && "junctions", signs !== "signs" && "dotted lines", Object.keys(colours).length > 0 && "colours", names && "all names in the boxes"].filter((one) => one !== false);
+export function whatIsChosen({ junctions, signs, words, names, colours, focus, circle, whole }: Looks): string {
+  const one = circle ? "one circle that stands out" : focus ? "one thing that stands out" : "";
+  const has = [junctions ? "junctions" : "", signs !== "signs" ? "dotted lines" : "", Object.keys(colours).length ? "colours" : "", names ? "all names in the boxes" : "", one, whole ? "the whole picture at once" : ""].filter(Boolean);
   return [has.length > 0 && `with ${inARow(has)}`, !words && "without words at the arrows"].filter(Boolean).join(", and ");
 }
 
 /* ---------- in words ---------- */
 
 /** Something that looks different, in a sentence, and what shows it in the picture. */
-export type Different = { shownBy: "a dotted line" | "no words" | "a square" | "several colours" | Colour; says: string };
+export type Different = { shownBy: "a dotted line" | "no words" | "a square" | "something pale" | "several colours" | Colour; says: string };
 
-/** Everything that looks different from how the map looks at first: for whoever reads how to read it, for an AI, and on paper. */
-export function whatIsDifferent(map: SystemMap, looks: Looks, { meet = true } = {}): Different[] {
+/** Everything that looks different from how the map looks at first: for whoever reads how to read it, for an AI, and on paper. "open" is the page that is open, and when nothing in the picture is pale, "isPale" says so. */
+export function whatIsDifferent(map: SystemMap, looks: Looks, { meet = true, open = "", isPale = true } = {}): Different[] {
+  const out = isPale ? inWords(map, looks, open) : "";
   const signed = map.arrows.filter((a) => a.sign);
   const isEvery = signed.length === map.arrows.length;
   const asLines = `A dotted line is a minus. Every other line is a plus${isEvery ? "" : ", or its page says nothing of a plus or a minus"}.${looks.junctions && meet ? " Behind a square, a line without dots can stand for both." : ""}`;
@@ -128,6 +191,7 @@ export function whatIsDifferent(map: SystemMap, looks: Looks, { meet = true } = 
     ...coloured,
     ...(map.parts.some((p) => coloursOf(map, looks, p).length > 1) ? [{ shownBy: "several colours", says: "A box with several colours belongs to several groups." } as const] : []),
     ...(looks.junctions && meet ? [{ shownBy: "a square", says: "Where arrows meet at a small black square, they go on to the same box as one." } as const] : []),
+    ...(out ? [{ shownBy: "something pale", says: out } as const] : []),
   ];
 }
 

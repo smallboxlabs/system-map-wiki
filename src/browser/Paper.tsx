@@ -3,9 +3,9 @@
 
 import { Fragment, type ReactNode, useLayoutEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { dutyOf, ended, groupsOf, inARow, inOneRow, level, NOT_WHOLE, overTheArrows, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling, underItsName } from "../core/index.ts";
+import { circlesSaid, dutyOf, ended, groupsOf, inARow, inOneRow, LEADS_BACK, level, NOT_WHOLE, overTheArrows, type Page, paperOf, type Part, partsIn, type Pictures, type Section, sentence, type Telling, underItsName } from "../core/index.ts";
 import { HereContext, titleOf, useHere, useLinks } from "./here.ts";
-import { looksInWords } from "./looks.ts";
+import { looksInWords, notOpen } from "./looks.ts";
 import { Picture } from "./Picture.tsx";
 import { Said } from "./Said.tsx";
 
@@ -36,7 +36,7 @@ export function Paper({ pictures, day }: { pictures: readonly string[]; day: str
         <Contents of={[tree]} among={inOneRow(tree)} where={where} />
         <h2>How to read it</h2>
         <ul>
-          {[...howToRead, ...looksInWords(map, looks)].map((line) => (
+          {[...howToRead, ...looksInWords(map, notOpen(looks))].map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -83,8 +83,9 @@ const Contents = ({ of, among, where }: { of: readonly Pictures[]; among: readon
 );
 
 /** One picture and its words. What another picture says in full is only named. */
-function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: { of: Telling }) {
+function Sheet({ of: { part, way, boxes, aroundIt, arrows, circles, stories, asked } }: { of: Telling }) {
   const { map, paper } = useHere();
+  const { means, each } = circlesSaid(map, circles);
   const seen = useMemo(() => level(map, part.name), [map, part]);
   const isHere = (page: string) => paper!.get(page) === part.name;
   return (
@@ -127,6 +128,19 @@ function Sheet({ of: { part, way, boxes, aroundIt, arrows, stories, asked } }: {
               </section>
             )),
             elsewhere: arrows.filter(({ arrow }) => !isHere(arrow.page)).map(({ arrow: { title, page } }) => ({ on: paper!.get(page)!, title, to: page })),
+          },
+          {
+            heading: LEADS_BACK,
+            full: each.length
+              ? [
+                  <Fragment key="means">
+                    {means.map((its) => (
+                      <p key={its}>{its}</p>
+                    ))}
+                  </Fragment>,
+                  ...each.map((its) => <p key={its}>{its}</p>),
+                ]
+              : [],
           },
           {
             heading: "What happens when",

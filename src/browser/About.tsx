@@ -131,6 +131,7 @@ function Shown({ by }: { by: Different["shownBy"] }) {
   const colour = COLOURS.find((c) => c === by);
   if (colour) return <span className="sign box" style={{ background: `var(--${colour})` }} />;
   if (by === "a square") return <span className="sign square" />;
+  if (by === "something pale") return <span className="sign box pale" />;
   return by === "a dotted line" ? <span className="sign dotted" /> : null;
 }
 

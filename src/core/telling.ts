@@ -1,6 +1,7 @@
 // What there is to say about one picture of the map, and in which order. The explanation for an AI says it as text, and a PDF on paper. Nobody is
 // named in it who has asked, answered or knows something, because people take both out of the wiki.
 
+import { type Circle, circleIn, circlesOf } from "./circles.ts";
 import { ended, inARow, sentence } from "./facts.ts";
 import { influenceOf } from "./influence.ts";
 import { asTheyStand, level, openFor, opensAt, wayTo } from "./level.ts";
@@ -18,6 +19,8 @@ export type Telling = {
   aroundIt: Part[];
   /** Who asks whom, in words, and the facts of that arrow. First come those that the words of the picture lead through, then those of the map's first page, and then the others. */
   arrows: { arrow: Arrow; ends: string; facts: string[] }[];
+  /** Where arrows of this picture lead back to where they began, the short ways first. */
+  circles: Circle[];
   stories: Event[];
   /** What people have asked there. First stands the question, and then every answer, each after a line that says what it is. */
   asked: { question: Question; said: { by: string; words: string }[] }[];
@@ -61,5 +64,5 @@ export function tellingOf(map: SystemMap, questions: readonly Question[], name: 
     const answers = question.answers.map((a, i) => ({ by: i ? "And then:" : "Somebody has answered:", words: clean(a.words) }));
     return { question, said: [{ by, words: clean(question.words) }, ...(answers.length ? answers : [{ by: "Nobody has answered yet.", words: "" }])] };
   });
-  return { part, way: wayTo(map, name), boxes, aroundIt: partsOf(false), arrows, stories, asked };
+  return { part, way: wayTo(map, name), boxes, aroundIt: partsOf(false), arrows, circles: circlesOf(map).filter((its) => circleIn(seen, its)), stories, asked };
 }

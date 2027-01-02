@@ -5,7 +5,7 @@ import { type Arrow, ended, influenceInShort, influenceOf, type Level, numbersIn
 import { areaOf, type Holds, LOOKS, SQUARE, type Words } from "../drawing/index.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, titleOf, useHere, useLinks } from "./here.ts";
-import { type Colour, coloursOf, hidesItsWords, isDotted, showsSigns } from "./looks.ts";
+import { type Colour, coloursOf, hidesItsWords, isDotted, showsSigns, standsOut } from "./looks.ts";
 import { insideOf } from "./where.ts";
 
 type Spot = [number, number];
@@ -26,6 +26,9 @@ export function Picture({ level }: { level: Level }) {
   const numbers = useMemo(() => numbersIn(level, stepsIn(told?.before ?? [])), [level, told]);
   const numbersAt = (page: string) => numbers.get(page) ?? [];
   const litAt = (page: string) => (lit.includes(page) ? " lit" : "");
+  const out = useMemo(() => standsOut(map, level, looks, open), [map, level, looks, open]);
+  /** What is open never gets pale, and what somebody points at in the words beside it doesn't either. */
+  const isPale = (page: string) => out !== null && !out.has(page) && page !== open && !lit.includes(page);
   const arrowAt = (page: string) => pageAt(map, page) as Arrow;
   /** A link is named with the words that are seen, so somebody can say them, and with what only the picture shows. */
   const link = (page: string, seen: string[], shown: string, asked: Question[]) => ({
@@ -48,7 +51,7 @@ export function Picture({ level }: { level: Level }) {
         const asked = questionsAt(questions, [id]);
         const changes = influenceInShort(arrow);
         return (
-          <a key={id} {...link(id, [arrow.title, arrow.note], `From ${arrow.from.map((f) => titleOf(map, f)).join(" and ")} to ${titleOf(map, arrow.to)}${changes && `: ${changes}`}`, asked)} className={`arrow${arrow.aside ? " aside" : ""}${isDotted(looks, arrow) ? " dotted" : ""}${hidesItsWords(looks, arrow) ? " unsaid" : ""}${litAt(id)}`}>
+          <a key={id} {...link(id, [arrow.title, arrow.note], `From ${arrow.from.map((f) => titleOf(map, f)).join(" and ")} to ${titleOf(map, arrow.to)}${changes && `: ${changes}`}`, asked)} className={`arrow${arrow.aside ? " aside" : ""}${isDotted(looks, arrow) ? " dotted" : ""}${hidesItsWords(looks, arrow) ? " unsaid" : ""}${isPale(id) ? " pale" : ""}${litAt(id)}`}>
             {lines.map(({ from, to, isOpen }, i) => (
               <g key={i}>
                 <path className="hit" d={`M${from}L${to}`} />
@@ -79,7 +82,7 @@ export function Picture({ level }: { level: Level }) {
         const its = arrows.map(arrowAt);
         const isAll = (is: (arrow: Arrow) => boolean) => its.every(is);
         return (
-          <g key={id} aria-hidden className={`junction${isAll((a) => a.aside) ? " aside" : ""}${isAll((a) => isDotted(looks, a)) ? " dotted" : ""}${arrows.includes(open) ? " current" : ""}${arrows.some((id) => lit.includes(id)) ? " lit" : ""}`}>
+          <g key={id} aria-hidden className={`junction${isAll((a) => a.aside) ? " aside" : ""}${arrows.every(isPale) ? " pale" : ""}${isAll((a) => isDotted(looks, a)) ? " dotted" : ""}${arrows.includes(open) ? " current" : ""}${arrows.some((id) => lit.includes(id)) ? " lit" : ""}`}>
             <path className="wire" d={`M${from}L${shortOf(from, to)}`} />
             <path className="head" d={headAt(from, to)} />
             <rect x={x - SQUARE} y={y - SQUARE} width={2 * SQUARE} height={2 * SQUARE} />
@@ -93,8 +96,8 @@ export function Picture({ level }: { level: Level }) {
         const colours = coloursOf(map, looks, part);
         const groups = colours.length ? `In the group ${map.groups.filter((g) => part.groups.includes(g.name)).map((g) => `"${g.title}"`).join(" and ")}` : "";
         return (
-          <g key={box.id} className={colours.length ? "coloured" : undefined}>
-            <a {...link(`parts/${box.id}`, [part.title, underItsName(part), part.note], groups, asked)} className={(box.inside ? "box" : "box outside") + litAt(`parts/${box.id}`)}>
+          <g key={box.id} className={[colours.length > 0 && "coloured", isPale(`parts/${box.id}`) && "pale"].filter(Boolean).join(" ") || undefined}>
+            <a {...link(`parts/${box.id}`, [part.title, underItsName(part), part.note], groups, asked)} className={`box${box.inside ? "" : " outside"}${out?.has(`parts/${box.id}`) ? " out" : ""}${litAt(`parts/${box.id}`)}`}>
               <Outline of={box} round={ROUND} colours={colours} />
               <Text of={box.title} />
               <Text of={box.duty} />
@@ -108,8 +111,9 @@ export function Picture({ level }: { level: Level }) {
 
       {/* on top of everything. A click on a number is a click on what lies under it */}
       <g className="numbers" aria-hidden>
-        {drawn.arrows.map(({ id, steps }) => numbersAt(id).map((n, i) => steps[i] && <Number key={n} at={steps[i]} n={n} />))}
-        {drawn.boxes.map(({ id, steps }) => numbersAt(`parts/${id}`).map((n, i) => steps[i] && <Number key={n} at={steps[i]} n={n} />))}
+        {[...drawn.arrows, ...drawn.boxes.map(({ id, steps }) => ({ id: `parts/${id}`, steps }))].map(({ id, steps }) =>
+          numbersAt(id).map((n, i) => steps[i] && <Number key={n} at={steps[i]} n={n} isPale={isPale(id)} />),
+        )}
       </g>
     </svg>
   );
@@ -206,9 +210,9 @@ function Mark({ at: [x, y], of }: { at: Spot; of: Question[] }) {
 }
 
 /** The number of a step. */
-function Number({ at: [x, y], n }: { at: Spot; n: number }) {
+function Number({ at: [x, y], n, isPale }: { at: Spot; n: number; isPale: boolean }) {
   return (
-    <g className="step">
+    <g className={isPale ? "step pale" : "step"}>
       <circle cx={x} cy={y} r={10.5} />
       <text x={x} y={y + 4.4} fontSize={12.5}>
         {n}

@@ -240,6 +240,21 @@ test.describe("a map that somebody sees in another way", () => {
     await page.getByRole("button", { name: "Plain again" }).click();
     await theButton(page).click();
     await expect(theWords(page)).not.toContainText("In that picture");
+    await does(page, "Close").click();
+
+    // what is pale on the page is pale in the copy, and the words say what stands out
+    await page.getByRole("radio", { name: "What is open" }).check();
+    await theButton(page).click();
+    await expect(theWords(page)).not.toContainText("In that picture"); // nothing is open
+    await does(page, "Close").click();
+    await page.goto(`${copy.address}/parts/hands`);
+    await theButton(page).click();
+    await expect(theWords(page)).toContainText('- In that picture: Only "Hands at the counter" and its arrows stand out. The rest is pale.');
+    await expect(theWords(page)).toContainText("Where arrows lead back to where they began");
+    await expect(theWindow(page).locator("svg a.arrow.pale")).toHaveCount(12);
+    await does(page, "Copy the picture").click();
+    await says(page, "Copy the picture", COPIED);
+    expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
   });
 });
 

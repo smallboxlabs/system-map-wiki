@@ -6,6 +6,7 @@
 - **arrow**: what one part asks another, or does with it. It begins at the one who asks or does something.
 - **group**: boxes that belong together in some way, wherever they stand. It has a name, and says nothing about who is responsible for whom. A box can belong to several.
 - **sign**: a plus or a minus at an arrow that says how one thing changes another. Plus: when the one goes up or down, the other goes the same way. Minus: it goes the other way. It doesn't say whether that is good. In the picture it is a + or a − near the arrow's head, or a minus is a dotted line, as somebody chooses.
+- **circle**: arrows with a sign that lead back to where they began. Many call that a feedback loop. There more of something leads to even more of it, or to less in the end. Nobody writes it on the map, because the wiki finds it.
 - **delay**: it takes time until an arrow shows what it does. In the picture that is two short strokes across its line.
 - **junction**: a small black square at which arrows meet that arrive at the same side of a box. It belongs to the picture, and never stands on the map.
 - **promise**: one line under "can count on". Somebody builds on it. So before it changes, Claude says who that is.

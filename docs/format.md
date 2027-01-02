@@ -186,6 +186,8 @@ delay: about a week, until people have told each other
 - **The title says what the one does to the other,** "Keeps people away", and a sentence under it says why. That sentence has to be there, or somebody has to ask for
   it. Nobody promises anything here, so `gets` can be left out, and no heading says what somebody can count on.
 - **Both kinds of arrow can stand on one map.** One without a sign says who asks whom, as always.
+- **Where arrows with a sign lead back to where they began,** nobody writes it down. The wiki finds each such circle, and says whether it makes itself stronger or
+  holds itself back. `check` names them. An arrow from outside to a box that holds others counts for each of them, and so does one that goes out of it.
 - **How it is drawn, everybody chooses for themselves:** a minus as a sign, as a dotted line, or as both. None of that stands on the map.
 - **Such a map is written in format 2,** too.
 

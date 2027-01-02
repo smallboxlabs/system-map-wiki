@@ -14,7 +14,7 @@ import { hasGoneAlong, waitsToGoAlong } from "./from-a-file.ts";
 import { type Here, HereContext, useHere } from "./here.ts";
 import { HOW_IT_LOOKS, HowItLooks, useCanChoose } from "./HowItLooks.tsx";
 import { List } from "./List.tsx";
-import type { Looks } from "./looks.ts";
+import { IS_OPEN, type Looks } from "./looks.ts";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
@@ -22,12 +22,12 @@ import { askedHere, keepAsked, keepLooks, keepName, keepTyped, looksHere, nameHe
 import { ADDRESS } from "./sent.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
 import { Share } from "./Share.tsx";
-import { comeTo, keyboardTo } from "./sight.ts";
+import { comeTo, keyboardTo, showAll } from "./sight.ts";
 import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
 import { Start } from "./Start.tsx";
 import { Back, TakeItAlong } from "./TakeItAlong.tsx";
 import { addressOf, AS_SEEN, AS_TEXT, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
-import { useNarrow } from "./window.ts";
+import { useNarrow, usePhone } from "./window.ts";
 
 const TITLE = "#title";
 const LOOKS = ".looks";
@@ -135,6 +135,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const [folded, setFolded] = useState({ page: false, beside: false });
   const which = beside ? "beside" : "page";
   const isNarrow = useNarrow();
+  const isPhone = usePhone();
   const isFolded = isNarrow && folded[which];
   const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
   const [isCopying, setIsCopying] = useState(false);
@@ -159,6 +160,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     const isAtTheEdge = words && at && place && (at.top < place.top + 14 || at.bottom > place.bottom - 34); // its note stands under them
     its?.scrollIntoView({ block: isAtTheEdge ? "center" : "nearest", inline: "nearest" });
   }, [open, question, part, view, isFolded, isAsText]);
+
+  // and so is everything that somebody lets stand out there, whatever is open
+  const always = looks.circle || (looks.focus === IS_OPEN ? "" : looks.focus);
+  useEffect(() => {
+    if (always) showAll([...document.querySelectorAll(".left .picture .out")]);
+  }, [always, part, view, looks.whole]);
 
   // and the question that the address names is in sight on its page
   useEffect(() => {
@@ -379,7 +386,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
           <div className="left">
             {view === "list" && <List />}
             {view === "questions" && <Questions />}
-            {view === "map" && <div className="picture">{seen ? <Picture level={seen} /> : <p>There is no part on this map yet, so there is no picture.</p>}</div>}
+            {view === "map" && <div className={looks.whole && !isPhone ? "picture whole" : "picture"}>{seen ? <Picture level={seen} /> : <p>There is no part on this map yet, so there is no picture.</p>}</div>}
           </div>
           <div className="page" key={beside || open} onMouseOver={light} onMouseLeave={() => setLit([])} onFocus={light} onBlur={() => setLit([])}>
             {isNarrow && (

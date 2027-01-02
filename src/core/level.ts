@@ -122,6 +122,21 @@ export function level(map: SystemMap, part: string): Level {
 export const seenIn = ({ boxes, arrows }: Level): ReadonlyMap<string, string> =>
   new Map([...boxes.flatMap(({ part, pages }) => pages.map((page) => [page, `parts/${part}`] as const)), ...arrows.map(({ arrow }) => [arrow, arrow] as const)]);
 
+/**
+ * Where everything is seen that a page deals with. Of a box: itself, and every arrow that begins or ends at it or at something in it. Of an arrow: itself.
+ * Of each, and of a story, the steps that it tells. And with every arrow what is at its ends.
+ * Null, when it isn't in this picture, or when it is what the whole picture shows.
+ */
+export function aroundIt(map: SystemMap, level: Level, page: AnyPage, steps: readonly Told[] = []): ReadonlySet<string> | null {
+  const seen = seenIn(level);
+  if (page.kind !== "events" && !seen.has(page.page)) return null;
+  const arrows = page.kind === "parts" ? map.arrows.filter(({ from, to }) => [...from, to].some((name) => around(map, name).includes(page))) : [];
+  const its = new Set([...[page, ...arrows].flatMap((a) => seen.get(a.page) ?? []), ...numbersIn(level, steps).keys()]);
+  const boxes = new Set(level.boxes.map(({ part }) => part));
+  for (const { arrow, from, to } of level.arrows) if (its.has(arrow)) for (const box of [...from, to]) if (boxes.has(box)) its.add(`parts/${box}`);
+  return its.size ? its : null;
+}
+
 /** Where a step of a story is seen: at the first of its arrows that stands here, and otherwise at the first box. So it has one number. */
 export function whereSeen(seen: ReadonlyMap<string, string>, at: readonly string[]): string | null {
   const places = at.flatMap((page) => seen.get(page) ?? []);

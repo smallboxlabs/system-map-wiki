@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { notYetAsked, onlySeen, OPENS_AT, read, readQuestions, type Remark } from "../core/index.ts";
+import { circlesOf, circlesSaid, notYetAsked, onlySeen, OPENS_AT, read, readQuestions, type Remark, type SystemMap } from "../core/index.ts";
 import { copyOfOurs, type Files, findProject, openProject, whichVersion } from "../files/index.ts";
 import { RIGHTS_IN_WORDS } from "../links/index.ts";
 import { EVERY_WAY_IN, openDoor, THIS_COMPUTER } from "../server/index.ts";
@@ -241,12 +241,23 @@ async function does(args: string[], around: Around): Promise<number> {
     const look = [...notYetAsked(atThePages, readQuestions(texts.questions).questions), ...(wrong.length ? [] : lookAtThePictures(map, texts.map["places.json"]))];
     const list = (of: Remark[]) => of.map((r) => `${path.relative(around.folder, path.join(folder, "system-map", r.file))}:${r.line}  ${r.says}`).join("\n");
     say(wrong.length ? `${some(wrong.length, "mistake")}:\n${list(wrong)}` : `The map holds together: ${some(map.parts.length, "part")}, ${some(map.arrows.length, "arrow")} and ${some(map.events.length, "event")}.`);
+    if (!wrong.length) sayCircles(map, say);
     if (look.length) say(`\n${some(look.length, "thing")} worth a look, and no mistake:\n${list(look)}`);
     return wrong.length ? WRONG : FINE;
   } catch (e) {
     complain(e instanceof Error ? e.message : String(e));
     return WRONG;
   }
+}
+
+const MOST = 12; // the short ones come first, and nobody reads more
+/** Nobody has written these down, and whoever keeps the map wants to know whether they are what people mean. */
+function sayCircles(map: SystemMap, say: (text: string) => void) {
+  const circles = circlesOf(map);
+  if (!circles.length) return;
+  const { means, each } = circlesSaid(map, circles.slice(0, MOST));
+  const more = circles.length > MOST ? [`And ${some(circles.length - MOST, "longer one")}.`] : [];
+  say([`\nIts arrows lead back to where they began in ${some(circles.length, "circle")}:`, ...each, ...more, ...means].join("\n"));
 }
 
 const talkIn = (options: Options) => (options["with-answers"] ? "all" : options["without-questions"] ? "none" : "questions");

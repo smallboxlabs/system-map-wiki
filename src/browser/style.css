@@ -14,6 +14,7 @@
   --blue: #d2e1f2;
   --yellow: #f5e6b4;
   --violet: #e4dbf2;
+  --pale: #d5d1c8; /* what is there, and doesn't count right now */
   --serif: "Newsreader Variable", Georgia, serif;
   --sans: "Inter Variable", system-ui, sans-serif;
   --mono: ui-monospace, Consolas, Menlo, monospace;
@@ -406,6 +407,16 @@ main {
   max-height: max(calc(100dvh - var(--else, 80px)), calc(var(--h) * 0.6px));
 }
 
+/* all of it at once, as small as it has to be for that */
+.left:has(.whole) {
+  container-type: size;
+}
+
+.whole svg {
+  min-width: 0;
+  max-height: calc(100cqh - 12px);
+}
+
 .picture text {
   font-family: var(--sans);
   fill: var(--ink);
@@ -519,6 +530,32 @@ main {
 /* on a colour, what is quiet elsewhere has to be a little darker */
 .picture .coloured > .box .note {
   fill: var(--ink-soft);
+}
+
+/* one thing stands out, so the rest gets pale. Every name can still be read, and the other words come back where somebody points, or comes with the keyboard */
+.picture .pale:not(:hover, :focus-within) {
+  --green: #f0f6ec;
+  --pink: #fcf1f4;
+  --blue: #eff4fa;
+  --yellow: #fcf7e6;
+  --violet: #f6f2fb;
+}
+
+.picture .pale:not(:hover, :focus-within) :is(.wire, .changes path, .box > rect) {
+  stroke: var(--pale);
+}
+
+.picture .pale:not(:hover, :focus-within):is(.arrow, .junction) :is(.head, .changes text, rect:not(.hit)) {
+  fill: var(--pale);
+}
+
+.picture .pale:not(:hover, :focus-within) :is(.name, .small .note, .door > .note) {
+  fill: var(--quiet);
+}
+
+.picture .pale:not(:hover, :focus-within).arrow > text,
+.picture .pale:not(:hover, :focus-within) .box > :is(.duty, .note) {
+  visibility: hidden;
 }
 
 /* a line is thin, so what can be clicked is wider than what is seen */
@@ -663,6 +700,30 @@ article fieldset legend {
   margin: 4px 0 0 51px;
 }
 
+.one-of {
+  display: flex;
+  gap: 11px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+
+.one-of .says {
+  display: block;
+  font-size: 15px;
+  color: var(--quiet);
+}
+
+article .circles {
+  margin: 0 0 0 28px;
+}
+
+/* a way round can be long. The one that somebody has chosen shows all of it, and the others stand in one line */
+.circles .one-of:not(:has(:checked)) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .seen-as {
   display: flex;
   align-items: center;
@@ -671,13 +732,23 @@ article fieldset legend {
   cursor: pointer;
 }
 
-.seen-as input {
+.seen-as input,
+.one-of input {
   flex: none;
   width: 17px;
   height: 17px;
   margin: 0;
   accent-color: var(--ink);
   cursor: pointer;
+}
+
+.one-of input {
+  margin-top: 4px;
+}
+
+.one-of:has(:disabled) {
+  color: var(--quiet);
+  cursor: default;
 }
 
 .sample {
@@ -799,6 +870,10 @@ article .colours legend {
   fill: var(--now);
   stroke: var(--paper);
   stroke-width: 2;
+}
+
+.picture .step.pale circle {
+  fill: var(--quiet);
 }
 
 .picture .step text {
@@ -976,6 +1051,10 @@ article .signs > li::before {
   border: 1.3px solid var(--ink);
   border-radius: 4px;
   background: #fff;
+}
+
+.sign.box.pale {
+  border-color: var(--pale);
 }
 
 .sign.mark {
@@ -1976,6 +2055,14 @@ article .along {
   .left {
     flex: 0 1 auto;
     max-height: 52%;
+  }
+
+  .wiki:not(.folded) .left:has(.whole) {
+    container-type: normal;
+  }
+
+  .wiki:not(.folded) .whole svg {
+    max-height: calc(100dvh - var(--else));
   }
 
   .made {
