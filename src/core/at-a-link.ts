@@ -63,9 +63,16 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 type SaidBy = (said: Answer, by: Piece["by"]) => Answer;
 
-/** Puts whose name it is beside what somebody has said. Whoever is on the list has the name from there, and only their Claude can write for them. */
+/** The name of somebody whom the hub knows: the one from the list, or the one with which the owner has signed. In a copy of one that came along stands who has asked that one. */
+function nameIfKnown({ by, text }: Piece): string | null {
+  if (by !== "owner") return by?.name ?? null;
+  const its = parsed(text ?? "") as { who?: unknown; isCopy?: unknown } | null;
+  return typeof its?.who === "string" && its.isCopy !== true ? its.who : null;
+}
+
+/** Puts whose name it is beside what somebody has said. Whoever is on the list has the name from there, and only an AI that keeps the map can write for them. */
 function whoSaid(map: SystemMap, pieces: readonly Piece[]): SaidBy {
-  const known = pieces.flatMap(({ by }) => (typeof by === "object" ? asItLooks(by.name) : []));
+  const known = pieces.flatMap((piece) => asItLooks(nameIfKnown(piece) ?? "") || []);
   const isTheirs = (who: string) => known.some((name) => who === name || who.endsWith(`, for ${name}`));
   return (said, by) => {
     if (by === "owner") return { ...said, by };

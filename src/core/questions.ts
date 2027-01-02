@@ -66,11 +66,14 @@ export const nameIn = (typed: string): string => clean(typed).replace(/\s+/g, " 
 
 /**
  * Whose name stands there when the team's login says who has come in: theirs, whatever was typed. Only whoever keeps the map writes for somebody
- * else, and then it says so: "Claude, for Anna". Whatever begins with that name counts as it, because nobody else's words may look like Anna's.
+ * else, and then it says so: "Claude, for Anna". Whatever begins with that name counts as it, because nobody else's words may look like Anna's. When several
+ * keep it, such as "Claude and Codex", each of them has their own name there.
  */
 export function whoWrites({ keptBy }: SystemMap, login: string, typed: string): string {
-  const [name, keeper] = [nameIn(typed).toLowerCase(), keptBy.toLowerCase()];
-  return name.startsWith(keeper) && !/^[\p{L}\p{N}]/u.test(name.slice(keeper.length)) ? `${keptBy}, for ${login}` : login;
+  const name = nameIn(typed).toLowerCase();
+  const isIt = (one: string) => one !== "" && name.startsWith(one.toLowerCase()) && !/^[\p{L}\p{N}]/u.test(name.slice(one.toLowerCase().length));
+  const keeper = [keptBy, ...keptBy.split(/,|\sand\s/i).map((one) => one.trim())].find(isIt);
+  return keeper ? `${keeper}, for ${login}` : login;
 }
 
 /** Who said what, and on which day, or why that can't be kept. */

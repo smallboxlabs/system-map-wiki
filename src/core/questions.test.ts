@@ -47,6 +47,14 @@ describe("the team's login says who has come in [system-map: parts/server, arrow
     expect(whoWrites({ ...map, keptBy: "the office (maps)" }, "Anna", "Claude")).toBe("Anna");
   });
 
+  test("several can keep it, and each of them writes under its own name", () => {
+    const names = { "Claude and Codex": ["Claude", "codex", "Codex (for Ben)", "Claude and Codex"], "Claude, Codex, the office": ["Claude", "Codex, for Ben", "The office"] };
+    const stands = (keptBy: string) => names[keptBy as keyof typeof names].map((typed) => whoWrites({ ...map, keptBy }, "Anna", typed));
+    expect(stands("Claude and Codex")).toEqual(["Claude, for Anna", "Codex, for Anna", "Codex, for Anna", "Claude and Codex, for Anna"]);
+    expect(stands("Claude, Codex, the office")).toEqual(["Claude, for Anna", "Codex, for Anna", "the office, for Anna"]);
+    for (const keptBy of ["Claude and Codex", "Claude, Codex,", "Claude,, and ", "Sand and Land"]) for (const typed of ["", "and", ",", "Ben", "Ben, for Claude", "Codexa", "Cl", "S", "L"]) expect([keptBy, typed, whoWrites({ ...map, keptBy }, "Anna", typed)]).toEqual([keptBy, typed, "Anna"]);
+  });
+
   test("a name is one line, without anything that nobody can see", () => {
     expect(nameIn("  Anna \u202E of\n the\tdesk\u0000 ")).toBe("Anna of the desk");
     for (const nothing of ["", "  ", "\n", "\u202E\u0007"]) expect(nameIn(nothing)).toBe("");

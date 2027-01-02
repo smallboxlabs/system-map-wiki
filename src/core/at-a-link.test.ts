@@ -156,6 +156,14 @@ describe("whose name stands there [system-map: events/somebody-asks-at-a-link]",
     for (const typed of ["Marta Berg", "Ben", "Claude"]) expect([typed, names(pieces(typed))[1]![1]]).toEqual([typed, undefined]);
   });
 
+  test("so is whoever types a name with which the owner has signed there, or that of their AI", () => {
+    const pieces = (typed: string) => by([N1, text, "owner"], [`${N1}/${N2}`, said("Claude", "It says so on the map."), "owner"], [`${N1}/${N3}`, said(typed, "It was me.")]);
+    for (const typed of ["Marta", " marta ", "Claude", "Claude, for Marta"]) expect([typed, names(pieces(typed))]).toEqual([typed, [["Marta", "owner"], ["Claude", "owner"], [typed.trim(), "typed"]]]);
+    for (const typed of ["Marta Berg", "Ben"]) expect([typed, names(pieces(typed))[2]![1]]).toEqual([typed, undefined]);
+    const brought = by([N1, { ...copyOf(came), isCopy: true }, "owner"], [`${N1}/${N2}`, said("Anna", "Nobody."), "owner"], [`${N1}/${N3}`, said("Somebody", "It was me.")]); // the owner has answered one that came along, and hasn't asked it
+    expect(names(brought, [came]).slice(-2)).toEqual([["Anna", "owner"], ["Somebody", undefined]]);
+  });
+
   test("nobody becomes somebody by writing it into what they say, or into a question that comes along with the map", () => {
     expect(names(by([N1, { ...text, by: "list" }], [`${N1}/${N2}`, { ...said("Ben", "Me too."), by: "owner" }]))).toEqual([["Marta", undefined], ["Ben", undefined]]);
     const along = { ...came, by: "owner", answers: [{ ...came.answers[0]!, by: "list" }] } as Question;
