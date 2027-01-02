@@ -14,9 +14,9 @@ export const around = ([x, y]: Spot, by: number): Rect => ({ x: x - by, y: y - b
 
 /** The rectangle that holds all of these. */
 export function holding(all: readonly Rect[]): Rect {
-  const x = Math.min(...all.map((r) => r.x));
-  const y = Math.min(...all.map((r) => r.y));
-  return { x, y, w: Math.max(...all.map((r) => r.x + r.w)) - x, h: Math.max(...all.map((r) => r.y + r.h)) - y };
+  let [x, y, right, low] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const r of all) [x, y, right, low] = [Math.min(x, r.x), Math.min(y, r.y), Math.max(right, r.x + r.w), Math.max(low, r.y + r.h)];
+  return { x, y, w: right - x, h: low - y };
 }
 
 /** Does a line go through a rectangle, or come nearer than this? */
@@ -55,6 +55,7 @@ export const areNear = (a: Line, b: Line, near: number): boolean =>
 
 /** Do two lines cross? */
 export function cross(a: Line, b: Line): boolean {
+  if (!areNear(a, b, 0)) return false;
   const side = (l: Line, [x, y]: Spot) => Math.sign((l.to[0] - l.from[0]) * (y - l.from[1]) - (l.to[1] - l.from[1]) * (x - l.from[0]));
   return side(a, b.from) !== side(a, b.to) && side(b, a.from) !== side(b, a.to);
 }

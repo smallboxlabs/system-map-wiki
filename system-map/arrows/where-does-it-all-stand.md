@@ -12,6 +12,8 @@ aside: yes
 - A box that somebody has placed stays exactly there. Only when two of them would stand on each other, the second one is put beside the first.
 - A box that nobody has placed gets a place near to those with which it has arrows, so that no arrow runs through another box. The story begins at the top or on the left, as long as there is a way.
   - Why: an AI in a chat writes a map without ever seeing it. So it needn't say where anything stands.
+  - With more than about twenty of them in one picture that isn't always possible, because every arrow is straight. There it takes the best that it finds in about half a second, and a few arrows run through a box.
+    - Why: nobody waits longer for a picture, and looking many times as long found hardly anything better.
 - When three arrows or more go between the same two boxes, and the two stand beside each other, both get higher, and the arrows stand one under the other in the order of the story, each with its words above it. So it reads like a
   talk between the two.
   - Why: an AI writes an arrow for every sentence that two people say to each other. Close together there was no room for the words.
@@ -29,7 +31,7 @@ aside: yes
     - Why: nobody finds their way in such a picture, and it would take too long.
   - Three arrows or more between two boxes that stand beside each other stay one under the other. There each of them has its words above it.
 - When somebody wants it, a box that holds others has the names of all of them in it, each whole, and not only how many there are. It gets as large as it has to be for that, and what stands beside it or under it moves on by as much. So two boxes that didn't touch still don't, and boxes that began on one line still do.
-- A picture without any of this stands where it always stood, to the last point.
+- A picture without any of this stands where it always stood, to the last point. Only boxes that nobody has placed can get better places with a newer version of the app, when there are many of them.
 - The name of the part that is open takes up to three lines when its frame is narrow. What is longer ends with three dots, and stands in full beside the picture.
 - The same map gives the same picture on every computer.
 

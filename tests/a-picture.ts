@@ -31,16 +31,16 @@ export const withSigns = (p: Picture): Picture => ({ ...p, arrows: p.arrows.map(
 
 /**
  * From four to ten boxes, some of them outside, and arrows between them as they come in real maps. Or only three to five of them, and then there are often many arrows between the same two: one asks,
- * hands over and gives back. Now and then nothing stands in the frame there. The same number always gives the same picture.
+ * hands over and gives back. Now and then nothing stands in the frame there. Or as "many" as somebody says, and then hardly any stands outside. The same number always gives the same picture.
  */
-export function madeUp(number: number, { isSmall = false } = {}): Picture {
+export function madeUp(number: number, { isSmall = false, many = 0 } = {}): Picture {
   let now = number * 7919 + 13;
   const some = (n: number) => (now = (now * 48_271) % 2_147_483_647) % n;
   const one = (of: readonly string[]) => of[some(of.length)]!;
 
-  const ids = Array.from({ length: isSmall ? 3 + some(3) : 4 + some(7) }, (_, i) => `b${i}`);
+  const ids = Array.from({ length: many || (isSmall ? 3 + some(3) : 4 + some(7)) }, (_, i) => `b${i}`);
   const isEmpty = isSmall && some(3) === 0;
-  const boxes = ids.map((id, i) => ({ id, title: one(TITLES), duty: one(DUTIES), note: one(NOTES), holds: [], inside: some(i ? 4 : 2) > 0 && !isEmpty, at: null }));
+  const boxes = ids.map((id, i) => ({ id, title: one(TITLES), duty: one(DUTIES), note: one(NOTES), holds: [], inside: some(many || (i ? 4 : 2)) > 0 && !isEmpty, at: null }));
   const arrows: Picture["arrows"] = [];
   const add = (from: string, to: string, isTold = true) => {
     if (from !== to && (isSmall || !arrows.some((a) => a.from[0] === from && a.to === to))) arrows.push({ id: `a${arrows.length}`, from: [from], to, title: one(ASKS), note: one(NOTES), nth: isTold ? arrows.length : null, sign: "", isLate: false });

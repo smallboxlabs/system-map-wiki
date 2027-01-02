@@ -129,6 +129,15 @@ describe("a box that nobody has placed [system-map: arrows/where-does-it-all-sta
     expect(small.flatMap((p) => outOfItsPlace(draw(p)))).toEqual([]);
     expect(small.flatMap(wrong).length).toBeLessThan(8); // in most of them there are many arrows between the same two. It was about a hundred and fifty before the two got higher for that
   });
+  test("stands on its own side of the frame on a large map, too, with no words on it, and hardly an arrow runs through it", () => {
+    const hard = ([[24, 6], [24, 7], [26, 1], [30, 3], [30, 7], [30, 12]] as const).map(([many, n]) => madeUp(n, { many })); // the worst ones of many
+    const all = hard.flatMap(wrong);
+    expect(all.filter((w) => w.includes("belongs outside") || /" stands on b\d+$/.test(w))).toEqual([]);
+    const most = (all: number[]) => Math.max(...all.map((n) => all.filter((m) => m === n).length));
+    const out = hard.map((p) => draw(p).boxes).map((boxes) => 2 * boxes.length - most(boxes.map((b) => b.x % 480)) - most(boxes.map((b) => b.y % 280)));
+    expect(out.reduce((a, b) => a + b)).toBeLessThan(20); // so few have left their row or their column, and only to let a line go past
+    expect(all.filter((w) => w.includes(" goes through ")).length).toBeLessThan(24); // of 280 arrows, and all of them are straight. It was 60 when every try looked at everything, because then there is time for few
+  });
   test("stands with very many others in a picture about as wide as it is high", () => {
     const many = Array.from({ length: 40 }, (_, i) => `b${i}`);
     const { width, height } = draw(picture(many.map((id) => box(id, null)), many.slice(1).map((id, i) => arrow(`x${i}`, many[i]!, id))));
