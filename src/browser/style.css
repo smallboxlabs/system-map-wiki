@@ -1346,6 +1346,17 @@ article .said .words {
   margin-top: 9px;
 }
 
+/* under every page, until somebody takes it away. It can be long, and then the page still has room */
+.page > .late {
+  flex: none;
+  max-height: 50%;
+  margin: 0;
+  padding: 14px 30px 16px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
 /* it is there for whoever looks for it, and calls nobody */
 .plain {
   padding: 0;
@@ -2204,7 +2215,7 @@ article .along {
     padding-right: 20px;
   }
 
-  .page > [role="status"] {
+  .page > :is([role="status"], .late) {
     padding-left: 20px;
     padding-right: 20px;
   }

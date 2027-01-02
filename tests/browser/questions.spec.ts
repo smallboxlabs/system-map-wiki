@@ -1,7 +1,9 @@
 // Questions on the page: how they stand at their place, how somebody answers and deletes them, and what the browser remembers.
 
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
-import { allQuestions, answerThere, askThere, expect, inThePicture, look, seesNothingWrong, test, theField, theList, theQuestion, within } from "./open.ts";
+import { allQuestions, answerThere, askThere, expect, inThePicture, isHeldBack, look, seesNothingWrong, test, theField, theList, theQuestion, within } from "./open.ts";
 
 test.use({ from: "examples/room-booking" });
 
@@ -226,6 +228,94 @@ test("somebody answers a question that has just been deleted, and their words st
   await press(page, "Throw them away");
   await expect(question).toHaveCount(0);
   await expect(page.getByRole("article")).toContainText(`"${TEN.says}" isn't there any more. A question is deleted when the map has its answer, or when it doesn't matter any more.`);
+});
+
+test("while it saves, nobody can type something there that would be gone a moment later [system-map: parts/browser]", async ({ page, copy }) => {
+  await page.goto(`${copy.address}/${BOOK}`);
+  await theField(page).fill("And at noon?");
+  await page.getByLabel("Asked by").fill("Anna");
+  // the wiki takes its time with both: with saving it, and with what stands there now
+  const isHeld = { asked: Promise.withResolvers<void>(), read: Promise.withResolvers<void>() };
+  await page.route("**/api/questions", (route) => isHeld.asked.promise.then(() => route.continue()));
+  await press(page, "Ask");
+  const saving = page.getByRole("button", { name: "Saving" });
+  const isLocked = async () => {
+    await expect(saving).toHaveAttribute("aria-disabled", "true");
+    await expect(theField(page)).toHaveValue("And at noon?");
+    for (const its of [theField(page), page.getByLabel("Asked by")]) await expect(its).not.toBeEditable();
+  };
+  await isLocked();
+  await inThePicture(page, FREE.at).click(); // somebody goes elsewhere meanwhile, and there it goes as always
+  await expect(theField(page)).toBeEditable();
+  await page.goBack();
+  await isLocked();
+
+  await page.route("**/api/map", (route) => isHeld.read.promise.then(() => route.continue()));
+  isHeld.asked.resolve();
+  await expect.poll(async () => (await copy.program.all()).map((q) => q.words)).toContain("And at noon?");
+  await isLocked(); // it is saved, and the page hasn't heard yet what stands there now
+  isHeld.read.resolve();
+  await expect(theQuestion(page, "And at noon?")).toBeVisible();
+  await expect(theField(page)).toHaveValue("");
+  await expect(theField(page)).toBeEditable();
+
+  // and when it can't be saved, they can go on typing
+  await page.unroute("**/api/questions");
+  await page.route("**/api/questions", (route) => route.abort());
+  page.removeAllListeners("console"); // nobody answers, and the browser says so there
+  await theField(page).fill("And at night?");
+  await press(page, "Ask");
+  await expect(page.locator("form").getByRole("alert")).toHaveText(/so nothing is saved/);
+  await expect(theField(page)).toBeEditable();
+  await expect(theField(page)).toHaveValue("And at night?");
+});
+
+test("what somebody has typed at a place that goes from the map stays on their page, wherever they go [system-map: parts/browser, events/a-box-is-taken-off-the-map]", async ({ page, copy }) => {
+  const file = path.join(copy.folder, "system-map", `${BOOK}.md`);
+  const its = readFileSync(file, "utf8");
+  const late = page.locator(".late");
+  const WORDS = "And when the page is closed in between?\n\nI have lost one like that.";
+  await page.goto(`${copy.address}/${BOOK}`);
+  await theField(page).fill(WORDS);
+  rmSync(file);
+  await expect(late).toContainText(`What you have typed at ${BOOK} isn't sent, because that isn't on the map any more. These are your words:`, within(4));
+  await expect(late.getByRole("blockquote")).toHaveText(WORDS);
+  await expect(page.getByRole("heading", { level: 2 }).first()).toContainText(`There is no ${BOOK} on this map.`);
+  await seesNothingWrong(page, "something typed at a place that has gone");
+  expect(await isHeldBack(page)).toBe(true);
+
+  await inThePicture(page, FREE.at).click(); // on every other page, too, because nobody would look for it where nothing is
+  await expect(late.getByRole("blockquote")).toHaveText(WORDS);
+  await theField(page).fill("And here?");
+  await expect(late).toHaveCount(1); // what stands in its own field is nothing of that kind
+  await theField(page).fill("");
+
+  writeFileSync(file, its); // somebody brings it back, and the words are in their field again
+  await expect(late).toHaveCount(0, within(4));
+  await inThePicture(page, BOOK).click();
+  await expect(theField(page)).toHaveValue(WORDS);
+
+  rmSync(file);
+  await expect(late).toHaveCount(1, within(4));
+  await press(page, "Throw them away");
+  await expect(late).toHaveCount(0);
+  expect(await isHeldBack(page)).toBe(false);
+});
+
+test("an answer that somebody was typing stays on their page, when its question goes while they are elsewhere [system-map: parts/browser]", async ({ page, copy }) => {
+  await page.goto(`${copy.address}/${TEN.at}`);
+  await page.getByLabel("An answer").fill("After fifteen minutes it is free again.");
+  await inThePicture(page, FREE.at).click();
+  const [asked] = (await copy.program.all()).filter((q) => q.id === TEN.id);
+  await copy.program.remove(asked!, 0);
+  const late = page.locator(".late");
+  await expect(late).toContainText(`Somebody has deleted the question "${TEN.says}" in the meantime, so your answer isn't sent. These are your words:`, within(4));
+  await expect(late.getByRole("blockquote")).toHaveText("After fifteen minutes it is free again.");
+  await page.goBack(); // where the question stood it says so itself, and once is enough
+  await expect(theQuestion(page, TEN.says).getByRole("blockquote")).toHaveText("After fifteen minutes it is free again.");
+  await expect(late).toHaveCount(1);
+  await press(page, "Throw them away");
+  await expect(late).toHaveCount(0);
 });
 
 test("the browser remembers a name, and which questions somebody has asked [system-map: parts/browser, arrows/here-is-my-question]", async ({ page, copy }) => {

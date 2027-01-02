@@ -65,7 +65,7 @@ function One({ q, isOpen, doing }: { q: Question; isOpen: boolean; doing: Doing 
           ))}
           {isOlder && <p className="quiet">{`This is version ${number} by now.`}</p>}
           {!isThere ? (
-            <TooLate words={doing.typed.words(q.id)} onTaken={() => doing.typed.onWords(q.id, "")} />
+            <TooLate says="Somebody has deleted this question in the meantime, so your answer can't be saved here." words={doing.typed.words(q.id)} onTaken={() => doing.typed.onWords(q.id, "")} />
           ) : (
             <>
               {!q.answers.length && <p className="quiet">{`Who would know: ${inARow(whoKnows(map, q.at))}.`}</p>}
@@ -119,10 +119,10 @@ const Reply = ({ q, ways, doing }: { q: Question; ways: Ways; doing: Doing }) =>
   />
 );
 
-/** Somebody has deleted the question while an answer was being typed. The words stay until they are taken away. */
-const TooLate = ({ words, onTaken }: { words: string; onTaken: () => void }) => (
+/** The place has gone while somebody was typing there. The words stay until they are taken away. */
+export const TooLate = ({ says, words, onTaken }: { says: string; words: string; onTaken: () => void }) => (
   <div className="late" role="alert">
-    <p>Somebody has deleted this question in the meantime, so your answer can't be saved here. These are your words:</p>
+    <p>{says} These are your words:</p>
     <blockquote className="words">{words}</blockquote>
     <button type="button" className="or" onClick={onTaken}>
       Throw them away

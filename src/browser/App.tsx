@@ -6,7 +6,7 @@ import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, sayLooks, useAddress, useSaid, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
 import { AsSeen, AsText } from "./AsText.tsx";
-import { answerAt, Asked, type Doing } from "./Asked.tsx";
+import { answerAt, Asked, type Doing, TooLate } from "./Asked.tsx";
 import { type ItsLink, type SignIn, type TheirComputer, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
 import type { Typed } from "./Fields.tsx";
@@ -131,6 +131,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
 
   const [waited] = useState(() => takeTyped(itsPlace)); // they were at the login of a company, and come back to what they have typed
   const [words, setWords] = useState<Record<string, string>>(waited?.words ?? {}); // everything that somebody has typed and not yet saved
+  const [sending, setSending] = useState<readonly string[]>([]); // the fields of which the words are on their way right now
   const [who, setWho] = useState(() => waited?.who || nameHere());
   const [saved, setSaved] = useState("");
   const [savedWith, setSavedWith] = useState<readonly Question[] | null>(null); // what stood there in that moment
@@ -202,6 +203,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
       setSaved("");
       setWords((all) => ({ ...all, [field]: now }));
     },
+    isSending: (field) => sending.includes(field),
+    onSending: (field, now) => setSending((all) => [...all.filter((one) => one !== field), ...(now ? [field] : [])]),
     who,
     onWho: setWho,
   };
@@ -325,10 +328,15 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const now = beside ? "" : its;
   const inOneLine = title ?? (open || (partNamed(map, opensAt(map))?.title ?? map.name));
 
-  const stay = gone.filter((q) => named(words, q.id)?.trim()); // deleted while somebody was typing an answer
+  const stay = page && !beside ? questionsAt(gone.filter((q) => named(words, q.id)?.trim()), [open]) : []; // deleted while somebody was typing an answer here
   const [wanted, wantedHere] = [known.questions.find((q) => q.id === question), questions.find((q) => q.id === question)];
   const isUnknown = link !== null && link.is !== "open"; // then nobody knows whether it is gone
   const isGone = question !== "" && !wantedHere && !isUnknown && !stay.some((q) => q.id === question);
+  const tooLate = Object.entries(words).flatMap(([field, its]) => {
+    const isQuestion = !field.includes("/");
+    const isThere = isQuestion ? isUnknown || [...questions, ...stay].some((q) => q.id === field) : pageAt(map, field) !== undefined;
+    return !its.trim() || isThere ? [] : [{ field, its, says: isQuestion ? answeredTooLate(gone.find((q) => q.id === field)) : `What you have typed at ${field} isn't sent, because that isn't on the map any more.` }];
+  });
   const toIt = isUnknown ? wanted : wantedHere; // whoever gets a link to a question that is gone finds nothing there
   const toGive = toIt ? { at: itself, name: inShort(toIt.words) } : { at: addressOf(known, page ? open : "", part), name: (page ?? partNamed(map, part))?.title ?? map.name };
   /** This comes before everything else, whatever the page shows. */
@@ -424,7 +432,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
               ) : page && !beside ? (
                 <Page page={page}>
                   {isGone && wanted && <p className="note">{`"${inShort(wanted.words)}" isn't there any more. ${GONE}`}</p>}
-                  <Asked of={[...questionsAt(questions, [open]), ...questionsAt(stay, [open])]} doing={doing} />
+                  <Asked of={[...questionsAt(questions, [open]), ...stay]} doing={doing} />
                 </Page>
               ) : wantedHere && !beside ? (
                 <>
@@ -444,6 +452,9 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
                 <Start gone={missed} />
               )}
             </article>
+            {tooLate.map(({ field, its, says }) => (
+              <TooLate key={field} says={says} words={its} onTaken={() => typed.onWords(field, "")} />
+            ))}
             <div role="status">
               {saved && (!news.length || savedWith === questions) && <p>{saved}</p>}
               {saved && file && <TakeItAlong isShort />}
@@ -482,6 +493,8 @@ function ToTheLooks({ isOpen, onClick }: { isOpen: boolean; onClick: () => void 
   );
 }
 
+/** Whoever has gone elsewhere, or comes back from a login, doesn't see which question that was. */
+const answeredTooLate = (to: Question | undefined): string => `Somebody has deleted the question ${to ? `"${inShort(to.words)}"` : "that you were answering"} in the meantime, so your answer isn't sent.`;
 /** Where something with this name stands on the page. A name can have a full stop in it. */
 const at = (id: string) => `[id="${id}"]`;
 const nameOf = ({ page, question }: { page: string; question: string }) => (question ? `questions/${question}` : page);

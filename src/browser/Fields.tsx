@@ -10,6 +10,9 @@ export type Typed = {
   /** What stands in a field now. The field to ask has the name of the page, and the one to answer the name of the question. */
   words: (field: string) => string;
   onWords: (field: string, words: string) => void;
+  /** Are its words on their way right now? Then nobody can change them. Whoever goes elsewhere meanwhile, and comes back, finds it the same. */
+  isSending: (field: string) => boolean;
+  onSending: (field: string, now: boolean) => void;
   /** The name is the same one in every form. */
   who: string;
   onWho: (who: string) => void;
@@ -35,9 +38,8 @@ const isSendingKey = (e: KeyboardEvent) => e.key === "Enter" && (e.ctrlKey || e.
 /** One field, and a name when no login gives it. It is one line until somebody comes to it. What they type is never lost: when it can't be saved, it stays. */
 export function Field({ field, label, placeholder, isShort = false, by, does, typed, send, onSaved, className }: OneField) {
   const { you } = useHere();
-  const words = typed.words(field);
+  const [words, isSending] = [typed.words(field), typed.isSending(field)];
   const [isOpen, setIsOpen] = useState(words !== "");
-  const [isSending, setIsSending] = useState(false);
   const [cannot, setCannot] = useState("");
   const [form, wordsAt, whoAt] = [useRef<HTMLFormElement>(null), useRef<HTMLTextAreaElement>(null), useRef<HTMLInputElement>(null)];
   const id = useId(); // there can be several of these on one page
@@ -54,13 +56,16 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
     e.preventDefault();
     if (isSending) return;
     if (!words.trim()) return wordsAt.current?.focus();
-    setIsSending(true);
-    const sent = await send(you ? { words } : { who: typed.who, words });
-    setIsSending(false);
-    setCannot("cannot" in sent ? sent.cannot : "");
-    if ("cannot" in sent) return typed.who.trim() ? undefined : whoAt.current?.focus();
-    await onSaved(sent.question);
-    setIsOpen(false);
+    typed.onSending(field, true);
+    try {
+      const sent = await send(you ? { words } : { who: typed.who, words });
+      setCannot("cannot" in sent ? sent.cannot : "");
+      if ("cannot" in sent) return typed.who.trim() ? undefined : whoAt.current?.focus();
+      await onSaved(sent.question);
+      setIsOpen(false);
+    } finally {
+      typed.onSending(field, false); // and not before the page knows that it is saved, because then the field is empty again
+    }
   };
 
   return (
@@ -73,6 +78,7 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
         id={`${id}words`}
         rows={isOpen ? 3 : 1}
         value={words}
+        readOnly={isSending}
         placeholder={asksItself ? label : placeholder}
         onChange={(e) => typed.onWords(field, e.target.value)}
         onKeyDown={(e) => {
@@ -90,7 +96,7 @@ export function Field({ field, label, placeholder, isShort = false, by, does, ty
           ) : (
             <p className="who">
               <label htmlFor={`${id}who`}>{by}</label>
-              <input ref={whoAt} id={`${id}who`} value={typed.who} autoComplete="name" onChange={(e) => typed.onWho(e.target.value)} />
+              <input ref={whoAt} id={`${id}who`} value={typed.who} readOnly={isSending} autoComplete="name" onChange={(e) => typed.onWho(e.target.value)} />
             </p>
           )}
           <p className="quiet">
