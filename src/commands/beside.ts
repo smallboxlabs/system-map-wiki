@@ -12,7 +12,8 @@ export const startBeside = (args: readonly string[], app = process.argv[1]!): Pr
     const other = spawn(process.execPath, [...process.execArgv, app, ...args], { detached: true, windowsHide: true, stdio: ["ignore", "ignore", "ignore", "ipc"], env: { ...process.env, [NAME]: "yes" } });
     other.once("error", failed);
     other.once("exit", () => failed(new Error("The window couldn't be opened.")));
-    other.once("message", (said) => {
+    // it goes on listening: Node breaks when a second thing comes in the same moment, and nobody hears it any more
+    other.on("message", (said) => {
       if (other.connected) other.disconnect();
       other.unref();
       done(said as Said);

@@ -1,7 +1,7 @@
 // The app starts itself once more, so that a window can stay open when the command that has opened it is over. In these tests small programs do that, or a window
 // would open with every test.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -27,6 +27,15 @@ test("the first one is over as soon as the other one says how it goes, and the o
   expect(await new Promise((done) => program.on("close", done))).toBe(0);
   expect([says.trim(), existsSync(later)]).toEqual(["me --hub https://maps.our-team.example", false]);
   await expect.poll(() => existsSync(later) && readFileSync(later, "utf8"), { timeout: 10_000 }).toBe("it went on");
+});
+
+test("when the other one says two things in the same moment, the first one still hears the first of them", async () => {
+  const { app } = another(`its.say("the first"); its.say("the second"); setTimeout(() => {}, 2_000);`);
+  const first = path.join(path.dirname(app), "first.mjs");
+  const isBusy = "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_500)"; // until both of them wait to be read
+  writeFileSync(first, `const { startBeside } = await import(${HERE}); const said = startBeside([], ${JSON.stringify(app)}); ${isBusy}; console.log((await said).says);`);
+  const { stdout, stderr, status } = spawnSync(process.execPath, [first], { encoding: "utf8" });
+  expect([stdout.trim(), stderr, status]).toEqual(["the first", "", 0]);
 });
 
 test("it says why, when the other one can't, and when that one breaks", async () => {
