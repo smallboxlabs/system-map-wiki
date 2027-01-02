@@ -154,6 +154,9 @@ async function make($: EngineInterface, name: string): Promise<void> {
   else if (deed) await run($, deed, FIELD, its);
 }
 
+/** Somebody has begun this, and nobody waits for it. What goes wrong stands in the menu. When the session has ended meanwhile, there is no menu any more, and nobody who could read it. */
+const begin = ($: EngineInterface, does: Promise<void>) => void does.catch((error) => change($, () => ({ says: why(error) }))).catch(() => {});
+
 /** Where more stand in a list than fit. After the last ones come the first ones again. */
 function nextOnes(now: Menu): Partial<Menu> {
   const all = pageOf(now).lines.length;
@@ -208,7 +211,7 @@ export const register: Register = (on) => {
     turn += 1;
     await change($, ({ maps, hasLooked, next }) => ({ ...EMPTY, maps, hasLooked, next, says: maps.length || hasLooked ? "" : "Looking for your maps ..." }));
     await $.ui.open({ id: WINDOW.requestId, title: "Your maps", focus: true, closeOnEscape: true, rows: 18, columns: 64 });
-    void look($);
+    begin($, look($));
     return {};
   });
 
@@ -228,13 +231,13 @@ export const register: Register = (on) => {
   on("ui.key", { ...WINDOW, key: DIGITS }, ($, e, next) => {
     if (isTyping) return next(e);
     const key = numbered[Number(e.key) - 1];
-    if (key) void choose($, key);
+    if (key) begin($, choose($, key));
     return {};
   });
 
   on("ui.key", { ...WINDOW, key: ["right", "left"] }, ($, e, next) => {
     if (isTyping && (typed || e.key === "right")) return next(e); // through what they have typed. In an empty field the left one leads back
-    void turnTo($, e.key);
+    begin($, turnTo($, e.key));
     return {};
   });
 
@@ -288,12 +291,12 @@ export const register: Register = (on) => {
           {space}
           {page.field && (
             <Box key="at field" paddingLeft={2}>
-              <Input key={FIELD} label={page.field.says} value={its.name} placeholder={page.field.example} submitLabel="make and copy it" autoFocus onInput={(words) => void (typed = words)} onSubmit={(name) => void make($, name)} />
+              <Input key={FIELD} label={page.field.says} value={its.name} placeholder={page.field.example} submitLabel="make and copy it" autoFocus onInput={(words) => void (typed = words)} onSubmit={(name) => begin($, make($, name))} />
             </Box>
           )}
           {page.lines.map(({ key, says: line }, i) => (
             <Box key={`at ${key}`}>
-              <Button key={key} plain label={line} {...(i === 0 && !page.field && { autoFocus: true })} onPress={() => void choose($, key)}>
+              <Button key={key} plain label={line} {...(i === 0 && !page.field && { autoFocus: true })} onPress={() => begin($, choose($, key))}>
                 <Box>
                   <Text dimColor>{page.field ? " " : ` ${i + 1}.  `}</Text>
                   <Text {...color(key)}>{line}</Text>
@@ -332,7 +335,7 @@ export const register: Register = (on) => {
     const wide = Math.min(names, wideness - days);
     const lineBelow = (key: string, sign: string, line: string) => (
       <Box key={`at ${key}`}>
-        <Button key={key} plain label={line} onPress={() => void choose($, key)}>
+        <Button key={key} plain label={line} onPress={() => begin($, choose($, key))}>
           <Box>
             <Text dimColor>{sign}</Text>
             <Box width={bodyColumns - 6}><Text {...color(key)} wrap="truncate">{line}</Text></Box>
@@ -348,7 +351,7 @@ export const register: Register = (on) => {
         {isAiry && <Text> </Text>}
         {shown.map(({ key, says: line, beside = "", isNew }, i) => (
           <Box key={`at ${key}`}>
-            <Button key={key} plain label={line} {...(i === 0 && { autoFocus: true })} onPress={() => void choose($, key)}>
+            <Button key={key} plain label={line} {...(i === 0 && { autoFocus: true })} onPress={() => begin($, choose($, key))}>
               <Box>
                 <Text dimColor>{` ${i + 1}.  `}</Text>
                 <Box width={wide}>
@@ -358,7 +361,7 @@ export const register: Register = (on) => {
               </Box>
             </Button>
             {!its.its && <Text>{"  "}</Text>}
-            {!its.its && <Button key={BEHIND + key} plain dimColor label={` ${LEADS_ON} `} onPress={() => void choose($, BEHIND + key)} />}
+            {!its.its && <Button key={BEHIND + key} plain dimColor label={` ${LEADS_ON} `} onPress={() => begin($, choose($, BEHIND + key))} />}
             {arrow(key)}
           </Box>
         ))}

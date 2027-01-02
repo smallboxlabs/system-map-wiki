@@ -24,7 +24,7 @@ const asked = (questions: number, isNew = 0) => ({ ...BAKERY, asked: { questions
 const link = (id: string, its: Partial<ItsLink>): ItsLink => ({ id: id.padEnd(22, "x"), name: "", isUsual: false, mayAsk: false, day: "2026-12-31", until: null, questions: 0, canEnd: true, ...its });
 const READ = link("Read", { name: "to read", isUsual: true });
 const ASK = link("Ask", { name: "to ask", isUsual: true, mayAsk: true, questions: 3 });
-const PLUMBERS = link("Pipes", { name: "The plumbers", mayAsk: true, until: "2027-01-31", questions: 1 });
+const PLUMBERS = link("Pipes", { name: "The plumbers", by: "Ben", mayAsk: true, until: "2027-01-31", questions: 1 });
 const ACCOUNTANT = link("Accountant", { name: "The accountant" });
 
 const somebody = (id: string, its: Partial<Somebody>): Somebody => ({ id: id.padEnd(22, "x"), name: id, is: "person", isMe: false, can: ["read", "ask"], says: "can read it and ask and answer", day: "2026-12-31", until: null, questions: 0, ...its });
@@ -128,6 +128,15 @@ async function typeAndWait($: Engine, ui: Drawn): Promise<CommandRunResult> {
 }
 
 describe("the menu", () => {
+  test("when somebody quits while the app is still looking, nobody complains about the answer that comes too late", async ($, on) => {
+    const world = computer(on);
+    world.isSlow = true;
+    await $.session.start(START);
+    await type($);
+    await until(() => world.waits.length === 1);
+    setTimeout(() => void world.goOn(), 20); // this test is over by then, and the next ones give it the time to go wrong
+  });
+
   test("nothing of it is there before somebody has typed /maps, and it asks for nothing", async ($, on) => {
     const world = computer(on);
     await $.session.start(START);
@@ -777,7 +786,7 @@ describe("all links to a map, and one of them", () => {
     const ui = await $.ui.mount(FULL);
     await itsLinks($, ui);
     await ui.press({ key: PLUMBERS.id });
-    expect((await lines(ui))[1]).toBe("Whoever has it can read the map, and ask and answer there. You have made it on 31 December 2026. Its last day is 31 January 2027. 1 open question came with it.");
+    expect((await lines(ui))[1]).toBe("Whoever has it can read the map, and ask and answer there. Ben has made it on 31 December 2026. Its last day is 31 January 2027. 1 open question came with it.");
     await ui.press({ key: "end" });
     const means = "It opens nothing any more, and all others stay as they are.";
     expect(await lines(ui)).toEqual(['End the link "The plumbers"?', means, "", "> 1.  No, keep it", "  2.  Yes, and its 1 question stays", "  3.  Yes, and its 1 question goes, too", "", HOW]);
