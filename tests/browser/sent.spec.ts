@@ -591,7 +591,8 @@ test.describe("opened by the program on their own computer, without our page [sy
       await page.goto(`${address}/arrows/which-rooms-are-free`);
       await expect(page).toHaveTitle(`Which rooms are free? · ${NAME}`);
       await expect(theQuestion(page, "Room 2 was free")).toContainText("1 answer");
-      await expect(page.locator("form, input, textarea, .page > .ask")).toHaveCount(0);
+      await expect(page.locator("form, input, textarea")).toHaveCount(0);
+      await expect(page.locator(".page > .ask")).toHaveText("Nobody can ask here, because this page stands only on your computer. At the link itself people can, when it is a link to ask."); // in the place of the field
       await page.getByRole("button", { name: "How to read this map" }).click();
       await expect(page.getByRole("article")).toContainText("28 December 2026");
       await expect(page.getByRole("article")).not.toContainText("a link to ask"); // they have no link in front of them

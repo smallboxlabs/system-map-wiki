@@ -13,8 +13,12 @@ const WHAT = { parts: "this part", arrows: "this arrow", events: "this event" };
 const FULL =
   "A hundred questions are open here, and there is no room for more. This is a place to ask something and settle it, and no list that only grows. As soon as one is resolved, it goes, and there is room for the next. Until then you can answer the ones that are there.";
 
+const ONLY_TO_READ = "This link is only to read. To ask here, you need a link to ask from whoever has sent it.";
+/** Somebody has opened a link with the app on their own computer, or looks at their own map as others will see it. */
+const ONLY_HERE = "Nobody can ask here, because this page stands only on your computer. At the link itself people can, when it is a link to ask.";
+
 function whyNot({ ways, link }: Here): string {
-  if (!ways) return IS_SENT ? "This link is only to read. To ask here, you need a link to ask from whoever has sent it." : ""; // whoever has opened it on their own computer has no link in front of them
+  if (!ways) return IS_SENT ? ONLY_TO_READ : ONLY_HERE;
   if (link?.is === "shut") return whyShut(link);
   return link && link.open >= MOST_QUESTIONS ? FULL : "";
 }
