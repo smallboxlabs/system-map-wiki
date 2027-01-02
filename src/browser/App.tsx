@@ -16,6 +16,7 @@ import { type Here, HereContext, useHere } from "./here.ts";
 import { HOW_IT_LOOKS, HowItLooks, useCanChoose } from "./HowItLooks.tsx";
 import { List } from "./List.tsx";
 import { IS_OPEN, type Looks } from "./looks.ts";
+import { makeRoom, whereTheyWere } from "./newest.ts";
 import { Page, Top } from "./Page.tsx";
 import { Picture } from "./Picture.tsx";
 import { Questions } from "./Questions.tsx";
@@ -48,13 +49,14 @@ const askedAt = ({ isTheirs }: ItsLink) =>
     : "Saved, and everybody who can ask here can read it. Nobody gets a message about it, so tell whoever has sent you the map.";
 const ANSWERED = "Saved.";
 const TAKEN_BACK = "You have taken your question back.";
+const NEWER_PAGE = "There is a newer version of this page. It comes as soon as you have sent or deleted what you have typed.";
 
 export const App = () => <Shown {...useWiki()} />;
 
 /** The map, wherever it has come from. */
-export function Shown({ all, trouble, signIn = null, computer = null, askNow, ways }: TheWiki) {
+export function Shown({ all, trouble, signIn = null, computer = null, isOlder = false, askNow, ways }: TheWiki) {
   if (!all && signIn) return <SignInFirst signIn={signIn} trouble={trouble} />;
-  if (all) return <Wiki all={all} trouble={trouble} signIn={signIn} computer={computer} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
+  if (all) return <Wiki all={all} trouble={trouble} signIn={signIn} computer={computer} isOlder={isOlder} askNow={askNow} ways={all.sent && !all.toTry && !all.link && !all.file ? null : ways} />;
   return (
     <Instead>
       <p>{trouble || "Reading the map"}</p>
@@ -72,9 +74,9 @@ export const Instead = ({ children }: { children: ReactNode }) => (
   </main>
 );
 
-type It = { all: Everything; trouble: string; signIn: SignIn | null; computer: TheirComputer | null; askNow: () => Promise<Everything | null>; ways: Ways | null };
+type It = { all: Everything; trouble: string; signIn: SignIn | null; computer: TheirComputer | null; isOlder: boolean; askNow: () => Promise<Everything | null>; ways: Ways | null };
 
-function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, number, toTry, drawings, texts, inside, login, link, file }, trouble, signIn, computer, askNow, ways }: It) {
+function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, number, toTry, drawings, texts, inside, login, link, file }, trouble, signIn, computer, isOlder, askNow, ways }: It) {
   const itsPlace = ADDRESS || (file ? `a file: ${map.name}` : map.name); // anybody can give a map the same name as another one
   const [mine, setMine] = useState(() => askedHere(itsPlace)); // what somebody has asked in this browser
   const [ever, setEver] = useState<readonly Question[]>(questions); // and everything that has stood here since this page was opened
@@ -245,6 +247,11 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     window.addEventListener("beforeunload", stay);
     return () => window.removeEventListener("beforeunload", stay);
   }, [hasWords]);
+  const waitsForThem = isOlder && (hasWords || sought !== "");
+  useEffect(() => {
+    if (isOlder && !waitsForThem && !isCopying) makeRoom();
+  }, [isOlder, waitsForThem, isCopying]);
+  useEffect(whereTheyWere, []); // this comes after everything else that moves something into sight
   const leavesForTheLogin = (isLeaving: boolean) => {
     goesToTheLogin.current = isLeaving && hasWords;
     keepTyped(itsPlace, isLeaving ? { words, who } : null);
@@ -327,7 +334,10 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   /** This comes before everything else, whatever the page shows. */
   const toKnow = (
     <>
-      <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>
+      <div role="alert">
+        {trouble && <p className="trouble">{trouble}</p>}
+        {waitsForThem && <p className="trouble">{NEWER_PAGE}</p>}
+      </div>
       {signIn && <SignInAgain signIn={signIn} onLeaves={leavesForTheLogin} />}
       {computer && <OnTheirComputer computer={computer} onLeaves={leavesForTheLogin} />}
     </>

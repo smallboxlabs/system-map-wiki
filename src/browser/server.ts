@@ -5,6 +5,7 @@ import type { Question, Remark, SystemMap, Texts } from "../core/index.ts";
 import type { Inside } from "../links/index.ts";
 import type { ItsLink, SignIn, TheirComputer } from "./at-this-link.ts";
 import type { Drawings, ItsFile, Opens } from "./beside.ts";
+import { isOlder } from "./newest.ts";
 import { rememberNothing } from "./remembered.ts";
 import { IS_SENT, readBeside, useSent } from "./sent.ts";
 import { useThisPage } from "./this-page.ts";
@@ -27,6 +28,8 @@ export type Now = {
   signIn?: SignIn | null;
   /** They have signed in there, and can say whether that counts on the computer that has opened this window, too. */
   computer?: TheirComputer | null;
+  /** A newer page is given out here by now. What stands here stays as it was, until this page has made room for it. */
+  isOlder?: boolean;
 };
 export type Wiki = Now & { /** Asks for it at once, and gives the newest. */ askNow: () => Promise<Everything | null>; ways: Ways };
 
@@ -55,14 +58,18 @@ function follow(tell: (news: Partial<Now>) => void) {
   let timer = 0;
   let over = false;
   let shared = false;
+  let isFirst = true;
   let last: Promise<void> = Promise.resolve();
 
   const once = async () => {
     if (over) return;
+    const hasJustCome = isFirst;
+    isFirst = false;
     try {
       const answer = await fetch("/api/map", { cache: "no-store", headers: tag ? { "If-None-Match": tag } : {}, signal: AbortSignal.timeout(20_000) });
       if (over) return;
       if (answer.status === 304) return tell({ trouble: "" });
+      if (!hasJustCome && (await isOlder())) return tell({ trouble: "", isOlder: true }); // this page may not understand what a newer wiki says
       if (answer.status === 404) stop(); // there is no wiki behind this page, as on the hub. It says so once, and asking again would change nothing
       const said = await saidBy<Said>(answer, "map", "theirs");
       if ("cannot" in said) return tell({ trouble: said.cannot });
@@ -72,7 +79,7 @@ function follow(tell: (news: Partial<Now>) => void) {
         return tell(await readBeside(said.theirs));
       }
       shared = said.shared;
-      tell({ all: { ...said, sent: "", number: null, toTry: false, drawings: null, texts: null, inside: {}, login: "", link: null, file: null }, trouble: "" });
+      tell({ all: { ...said, sent: "", number: null, toTry: false, drawings: null, texts: null, inside: {}, login: "", link: null, file: null }, trouble: "", isOlder: false });
       tag = answer.headers.get("etag") ?? "";
     } catch {
       if (!over) tell({ trouble: shared ? SILENT_TO_ALL : SILENT });

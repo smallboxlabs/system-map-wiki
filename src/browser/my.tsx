@@ -12,8 +12,11 @@ import { Does, Line, Part } from "./asking.tsx";
 import { whileInSight } from "./in-sight.ts";
 import { forgetHere, keepHere, type Waiting } from "./kept.ts";
 import { Invited, IsIt, Out, Theirs } from "./my-own.tsx";
+import { isDue, isOlder, makeRoom } from "./newest.ts";
 import { keyboardTo } from "./sight.ts";
 import { clearAddress, ClosedMap, type Goes, HERE, ITS_NAME, type Now, OnAnIPhone, OneMap, whatStandsHere, whyIn } from "./this-browser.tsx";
+
+const hasTyped = () => [...document.querySelectorAll("input")].some((its) => its.value);
 
 function Mine() {
   const [now, setNow] = useState<Now>({ is: "nothing yet" });
@@ -25,6 +28,10 @@ function Mine() {
     window.addEventListener("hashchange", begins); // a link was opened in a window in which this page stood already
     return () => window.removeEventListener("hashchange", begins);
   }, []);
+  // whoever comes back gets the newest page, unless they have typed something here
+  useEffect(() => {
+    if (now.is !== "back") return whileInSight(async () => (!hasTyped() && isDue() && (await isOlder()) && makeRoom(), "same"), { soon: 60_000 });
+  }, [now.is]);
   return (
     <>
       <h1 ref={place} tabIndex={-1}>

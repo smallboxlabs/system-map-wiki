@@ -4,6 +4,7 @@
 import { atALink, type Deed, NEWER, type Question, stepsFor } from "../core/index.ts";
 import { AsksForLogin, atTheLink, type Link, newKey, openLink, type Piece, type Sent as SentMap, signIn, wasOpened, wayToSignIn } from "../links/index.ts";
 import type { No } from "./asking.tsx";
+import { isDue, isOlder } from "./newest.ts";
 import { backHere, forgetBack, KEEPS_NOTHING, keepOnTheWay, keepSeen, keepSignedIn, ownKeyHere, rememberNothing, seenHere, signedInHere, takeAnswer } from "./remembered.ts";
 import type { Everything, Now, Sent, Ways } from "./server.ts";
 import { today } from "./today.ts";
@@ -33,7 +34,7 @@ export type ItsLink = {
 };
 
 export type AtThisLink = {
-  /** Asks what stands there now, and tells the page. "over": nothing comes after that, such as with a link only to read. */
+  /** Asks what stands there now, and tells the page. "over": nothing comes after that, such as with a link only to read, until somebody comes back after an hour. */
   look: () => Promise<"new" | "same" | "over">;
   /** Somebody has the map on their screen. */
   wasOpened: () => void;
@@ -197,7 +198,8 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
       return whyNoMap;
     }
     isOld ||= newest > (sent.number ?? 0) || had.some((name) => !questionsIn(pieces).includes(name)); // a question goes when the map has its answer
-    if (isOld) await getMap();
+    if (isOld && (await isOlder())) tell({ isOlder: true }); // what reads a map lies beside this page, and is gone with it
+    else if (isOld) await getMap();
     show(asksAt ? "" : why && `${is === "silent" ? NOT_THERE : PERHAPS_OLD} ${why}`);
     return why;
   }
@@ -236,6 +238,10 @@ export function atThisLink(link: Link, readBeside: (sent: SentMap) => Promise<No
     look: () =>
       inTurn(async () => {
         const before = told;
+        if (sent && (canAsk || !sent.toTry) && isDue()) { // what somebody has asked at a map that is there to try stands only on this page
+          if (await isOlder()) return tell({ isOlder: true }), "same";
+          if (!canAsk) await getMap().then(() => show(""));
+        }
         await look();
         if (!sent && asksAt) return "same"; // in another window of this browser they can sign in meanwhile
         if (!sent || !canAsk || is === "shut") return "over";

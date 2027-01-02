@@ -207,6 +207,7 @@ type Now = { stamp: string; tag: string; everything: string; all: Everything; as
 
 /** The map and the questions as they stand now. They are read only when a look says that something is different, and once for all who ask in that moment. */
 function readingWhenNew(files: Files, how: Pick<Everything, "shared" | "canShare">): () => Promise<Now> {
+  const start = randomBytes(9).toString("base64url"); // so a page that stands open gets everything once more after each start, and looks whether there is a newer page, too
   let last: Now | null = null;
   let reading: Promise<Now> | null = null;
 
@@ -217,7 +218,7 @@ function readingWhenNew(files: Files, how: Pick<Everything, "shared" | "canShare
     const wrong = [...inFolder("system-map", onMap.wrong), ...inFolder(".system-map-wiki", asked.wrong)];
     const all: Everything = { map: onMap.map, wrong, questions: asked.questions, ...how, you: "" };
     const everything = JSON.stringify(all);
-    return (last = { stamp, tag: tagOf(everything), everything, all, asked: `${forPrograms(all.map.name, all.questions)}\n` });
+    return (last = { stamp, tag: tagOf(start + everything), everything, all, asked: `${forPrograms(all.map.name, all.questions)}\n` });
   };
 
   return async () => {

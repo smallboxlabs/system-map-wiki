@@ -138,6 +138,16 @@ describe("what stands there now? [system-map: arrows/is-there-anything-new]", ()
     expect(await (await asked()).text()).toContain("One more");
   });
 
+  test("after each start of the wiki it gives everything once more, because the page can be a newer one by then", async () => {
+    const files = pretend(newspaper);
+    const asked = (app: ReturnType<typeof doorTo>, tag = "") => app.request("/api/map", { headers: { host: HOST, "if-none-match": tag } });
+    const tag = (await asked(doorTo(files))).headers.get("etag")!;
+    const next = doorTo(files);
+    const now = await asked(next, tag);
+    expect(now.status).toBe(200);
+    expect((await asked(next, now.headers.get("etag")!)).status).toBe(304);
+  });
+
   test("a change in the middle of a reading isn't missed", async () => {
     const files = pretend(newspaper);
     const read = files.read;

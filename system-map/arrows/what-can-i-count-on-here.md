@@ -9,6 +9,9 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
 ## What people can count on
 
 - The page shows what the map says now. When the map changes, an open page follows by itself, within two seconds.
+  - At a link to ask that takes a few seconds more. At one only to read, the page looks again when somebody comes back to it after an hour.
+- When the wiki itself becomes a newer one, or the hub, a page that has been open all day does, too, and everybody stays where they were. As long as something stands there that somebody has typed and not sent, it waits, and says so.
+  - Why: many never load a page again, and an older one could ask a newer wiki for something that isn't there any more.
 - When somebody comes back, the first page says what has changed on the map since they were here last, and leads there. On each of those pages a line stands beside every sentence that is new. What they have opened counts as seen, and the rest is still there the next time.
   - Why: whoever looks once a week would have to read the whole map again to find the one sentence that says something else now.
   - Turned down: show it in the picture. A filled question mark there says that a question is new, and two signs for "new" are one too many.
