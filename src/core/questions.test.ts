@@ -52,6 +52,7 @@ describe("the team's login says who has come in [system-map: parts/server, arrow
     const stands = (keptBy: string) => names[keptBy as keyof typeof names].map((typed) => whoWrites({ ...map, keptBy }, "Anna", typed));
     expect(stands("Claude and Codex")).toEqual(["Claude, for Anna", "Codex, for Anna", "Codex, for Anna", "Claude and Codex, for Anna"]);
     expect(stands("Claude, Codex, the office")).toEqual(["Claude, for Anna", "Codex, for Anna", "the office, for Anna"]);
+    expect(whoWrites({ ...map, keptBy: "Claude,, @office" }, "Anna", "@office")).toBe("@office, for Anna"); // and nothing between two commas is nobody
     for (const keptBy of ["Claude and Codex", "Claude, Codex,", "Claude,, and ", "Sand and Land"]) for (const typed of ["", "and", ",", "Ben", "Ben, for Claude", "Codexa", "Cl", "S", "L"]) expect([keptBy, typed, whoWrites({ ...map, keptBy }, "Anna", typed)]).toEqual([keptBy, typed, "Anna"]);
   });
 
