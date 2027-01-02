@@ -92,7 +92,8 @@ describe("a map that asks for the login of a company [system-map: parts/links, a
     expect([signIn, await openLink(linkIn(link))]).toEqual([WHERE, FIRST]);
     expect(await maria!.mine.look(await maria!.mine.all())).toEqual(new Map([[at, { is: "asks for login", number: null, asked: null, signIn: WHERE }]]));
     const how = `This map asks for the login of a company, and you haven't signed in there for this computer in the last twelve hours. This opens the map in your browser, and there you sign in at ${WHERE}: npx system-map-wiki links ${at.slice(0, 7)} --open\nAfter that, do this here once more.`;
-    const wants = [maria!.mine.people(at), maria!.mine.links(at), maria!.mine.send(at, "Room booking", later, { instead: 1 }), maria!.mine.usualLink(at, false), maria!.mine.invite(at, { name: "Ben", may: ASK, from: "Maria", called: "Room booking", place: null }), maria!.mine.askForLogin(at, null), (await maria!.mine.questionsAt(at)).read(), maria!.mine.get(at), maria!.mine.asItStands(at)];
+    const theirs = await maria!.mine.questionsAt(at); // first, or the others could say no before anybody listens to them
+    const wants = [maria!.mine.people(at), maria!.mine.links(at), maria!.mine.send(at, "Room booking", later, { instead: 1 }), maria!.mine.usualLink(at, false), maria!.mine.invite(at, { name: "Ben", may: ASK, from: "Maria", called: "Room booking", place: null }), maria!.mine.askForLogin(at, null), theirs.read(), maria!.mine.get(at), maria!.mine.asItStands(at)];
     for (const one of await Promise.allSettled(wants)) expect(one).toMatchObject({ status: "rejected", reason: { name: "Error", message: how, signIn: WHERE } });
     expect(JSON.stringify(there())).toBe(before);
   });
