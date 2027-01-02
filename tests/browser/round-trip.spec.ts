@@ -136,8 +136,10 @@ test("the map changes, and every question stays: where it stood, or in a list of
   const file = (name: string) => path.join(copy.folder, "system-map", `${name}.md`);
   await copy.program.ask(READY, "Anna", DATE);
   await page.goto(`${copy.address}/${READY}`);
+  const heading = page.getByRole("heading", { level: 2 });
+  await expect(heading).toHaveText("Which articles are ready?"); // they have seen it as it was, so what changes now is new to them
   writeFileSync(file(READY), readFileSync(file(READY), "utf8").replace("# Which articles are ready?", "# What is ready for today?"));
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText("What is ready for today?", within(2));
+  await expect(heading).toHaveText("New: What is ready for today?", within(2));
   await expect(theQuestion(page, DATE)).toBeVisible();
   await expect(page.getByRole("status")).toBeEmpty(); // nobody has said anything
 
