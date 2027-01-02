@@ -358,7 +358,7 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
 
     // and when they aren't on the list any more, nothing there takes the place of anything
     await people("--end", "Marta", "--yes");
-    expect(await does("look")).toMatchObject({ goes: null, links: null, why: expect.stringContaining("You don't get in there any more. Somebody has taken you off its list, or the map was taken back.") });
+    expect(await does("look")).toMatchObject({ goes: null, links: null, why: "You don't get in at this map any more. Somebody has taken you off its list, or it isn't there any more. Nothing was sent, and what you have changed stays in your folder." });
     expect((await type(folder, ["link"], marta)).says).toBe("");
   });
 

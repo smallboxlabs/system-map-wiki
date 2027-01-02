@@ -4,7 +4,7 @@
 
 import { dayInWords, forOthers, GOES_ALONG, inARow, read, readQuestions, type Remark, type SystemMap, talkAt, type Texts, whatItNames, whatStays } from "../core/index.ts";
 import { type Files, keyFileIn } from "../files/index.ts";
-import { ALL, type Found, goAlong as thoseThatGo, type Inside, type Kept, type Looked, markOf, MAY, MAY_NOT_CHANGE, type No, type Sent, SHORT, textOfNewKey, type Went } from "../links/index.ts";
+import { ALL, type Found, goAlong as thoseThatGo, type Inside, type Kept, type Looked, markOf, MAY, MAY_NOT_CHANGE, type No, NO_WAY_IN, type Sent, SHORT, textOfNewKey, type Went } from "../links/index.ts";
 import { type Around, isAgreed, short, some } from "./around.ts";
 import { type Box, boxesOf, leadsOf, namesOf, type Open, openBoxes, theyLeave } from "./boxes.ts";
 import { openHere } from "./here.ts";
@@ -102,7 +102,7 @@ export async function getReady(files: Files, around: Around, here: Here, there: 
   if (before && stands?.is === "taken away")
     return { cannot: `The hub has taken away what stood at the link to this map, because somebody has reported it, and nothing can stand there any more. Take it back first, and the next one gets a link of its own: npx system-map-wiki take-back ${short(before)}` };
   if (before && stands?.signIn) return { cannot: `Nothing was sent. ${whatIsWrong(stands, before)}\nAfter that, try it once more.` };
-  if (before && stands?.is === "no way in") return { cannot: `Nothing was sent. ${whatIsWrong(stands, before)}` };
+  if (before && stands?.is === "no way in") return { cannot: `${NO_WAY_IN} Nothing was sent, and what you have changed stays in your folder.` };
   if (before && stands && !((stands.may ?? ALL) & MAY.change)) return { cannot: MAY_NOT_CHANGE };
   const number = stands?.number ?? 0;
   if (after !== undefined && after > number) return { cannot: number ? `Version ${number} stands there, and no version ${after}.` : `Nothing stands there that has a number, so leave out --after ${after}.` };

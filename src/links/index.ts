@@ -13,7 +13,7 @@ export { markOf, type No } from "./lock.ts";
 export { comesBackTo, type OnTheWay, signIn, wayToSignIn, whatItSaid } from "./login.ts";
 export { type Found, type Gone, type Looked, MAY_NOT_CHANGE, type Mine, type OneLink, type People, type Stands, type Went, whatIsMine } from "./mine.ts";
 export { aMeeting, aNewBrowser, type Comes, isStillThere, type Meeting, nobodyWaits, whatItIs, whoHasCome } from "./meeting.ts";
-export { dayOn, hasCome, type Memory, type News } from "./one-map.ts";
+export { dayOn, hasCome, type Memory, type News, NO_WAY_IN } from "./one-map.ts";
 export { type Opened, openLink, wasOpened } from "./open.ts";
 export { changedKey, isKey, keysIn, newKey, type OwnKey, readKey, textOfKey, textOfNewKey } from "./own-key.ts";
 export { ALL, ASKING, asSent, type Its, type ItsMap, type Kept, type List, LONGEST_NAME, MAY, RIGHTS_IN_WORDS, rightsFrom, rightsInWords, type Sent, STRONG, TOO_LARGE, whatTheyCan, withAllOfIt } from "./packets.ts";
