@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import { byChance, KEY, OWN } from "./letters.ts";
-import { type Box, type Card, readAnswer, readBox, readCard, readList, textOfBox, textOfCard } from "./packets.ts";
+import { type Box, type Card, MAY, readAnswer, readBox, readCard, readList, textOfBox, textOfCard, thatHolds, withAllOfIt } from "./packets.ts";
 
 const [secret, map, ask, list, way] = Array.from({ length: 5 }, () => byChance(KEY)) as [string, string, string, string, string];
 const [open, knows, half, long] = Array.from({ length: 4 }, () => byChance(OWN)) as [string, string, string, string];
@@ -13,18 +13,35 @@ const invitation: Card = { ...each, kind: "invitation", name: "Ben", secret: lon
 
 describe("a card says what a way in is [system-map: parts/links]", () => {
   test("and is read as it was written", () => {
-    for (const its of [link, { ...link, until: null, name: "" }, { ...person, kind: "window", name: "" }, person, { ...person, kind: "owner", may: 511, name: "" }, invitation, { ...invitation, place: way }] as Card[])
+    const proof = "a".repeat(64); // who comes there. Older cards don't say it
+    for (const its of [link, { ...link, until: null, name: "" }, { ...person, kind: "window", name: "" }, { ...person, kind: "window", name: "", proof }, person, { ...person, proof }, { ...person, kind: "owner", may: 511, name: "" }, invitation, { ...invitation, place: way }] as Card[])
       expect(readCard(textOfCard(its))).toEqual(JSON.parse(JSON.stringify(its)));
   });
   test("one with something on it that can't be is none", () => {
     const wrongs: [Card, object[]][] = [
-      [link, [{ kind: "king" }, { may: 0 }, { may: "3" }, { may: 1.5 }, { until: "tomorrow" }, { until: undefined }, { name: 7 }, { day: undefined }, { secret: "too short" }, { secret: `${secret}x` }, { secret: null }]],
+      [link, [{ kind: "king" }, { may: 0 }, { may: 2 }, { may: "3" }, { may: 1.5 }, { until: "tomorrow" }, { until: undefined }, { name: 7 }, { day: undefined }, { secret: "too short" }, { secret: `${secret}x` }, { secret: null }]],
       [person, [{ open: secret }, { open: undefined }, { knows: 7 }, { knows: undefined }]],
       [{ ...person, kind: "window" }, [{ open: undefined }, { knows: undefined }, { may: 7 }]], // a window never changes the map
       [invitation, [{ secret }, { place: "somewhere" }, { called: 7 }, { from: undefined }]],
     ];
     for (const [card, all] of wrongs) for (const wrong of all) expect([wrong, readCard(JSON.stringify({ ...card, ...wrong }))]).toEqual([wrong, null]);
     for (const none of ["", "null", "[]", "{}", "a card"]) expect([none, readCard(none)]).toEqual([none, null]);
+  });
+  test("and nothing on it is longer than an app writes it, and no day is one that nobody can read", () => {
+    const smiles = (most: number) => "🙂".repeat(most);
+    expect(readCard(JSON.stringify({ ...invitation, name: smiles(5_000), from: smiles(5_000), called: smiles(5_000), day: "some day", until: 9e15 }))).toEqual({ ...invitation, name: smiles(60), from: smiles(60), called: smiles(100), day: "", until: 2_932_896 });
+  });
+});
+
+describe("what somebody may do hangs together [system-map: parts/links]", () => {
+  test("half of what goes together is none of it, and whoever can't read can do nothing", () => {
+    const { read, ask, change, clear, link, invite, takeBack, manage } = MAY;
+    for (const [may, holds] of [
+      [0, 0], [ask, 0], [ask | change | clear, 0], [511 & ~read, 0],
+      [read, read], [read | ask, read | ask], [read | change, read], [read | ask | change, read | ask], [read | ask | clear, read | ask], [read | change | clear, read], [read | ask | change | clear, read | ask | change | clear],
+      [read | manage, read], [withAllOfIt(manage) & ~link, withAllOfIt(change)| invite], [withAllOfIt(manage) & ~change, read | ask | link | invite], [withAllOfIt(manage), withAllOfIt(manage)],
+      [read | takeBack, read | takeBack], [511, 511],
+    ] as const) expect([may, thatHolds(may)]).toEqual([may, holds]);
   });
 });
 
@@ -45,6 +62,7 @@ describe("whoever says yes leaves an answer", () => {
   test("and one with something in it that can't be is none", () => {
     expect(readAnswer(JSON.stringify(answer))).toEqual(answer);
     for (const wrong of [{ proof: undefined }, { open: secret }, { knows: 7 }, { day: 7 }]) expect([wrong, readAnswer(JSON.stringify({ ...answer, ...wrong }))]).toEqual([wrong, null]);
+    expect(readAnswer(JSON.stringify({ ...answer, day: "some day" }))).toEqual({ ...answer, day: "" });
   });
 });
 

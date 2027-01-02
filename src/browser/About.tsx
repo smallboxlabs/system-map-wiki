@@ -9,7 +9,7 @@ import { COLOURS, type Different, whatIsDifferent } from "./looks.ts";
 import { Sections, Top } from "./Page.tsx";
 import { Said } from "./Said.tsx";
 import { IS_SENT } from "./sent.ts";
-import { useNarrow, usePhone } from "./window.ts";
+import { usePhone } from "./window.ts";
 
 export const HOW_TO_READ = "How to read this map";
 
@@ -46,14 +46,13 @@ export function About() {
   const here = useHere();
   const { map, questions, shared, you, sent, link, looks, since } = here;
   const different = whatIsDifferent(map, looks, { meet: !usePhone() });
-  const isNarrow = useNarrow();
   const whose = you ? "the name from your team's login." : `any name.${shared ? " The names can come from your team's login instead." : ""}`;
   const { asks, changes } = kindsOn(map);
   const hasDoors = map.parts.some((p) => p.inside && p.inside !== opensAt(map));
   return (
     <>
       <Top above="about this map" title={HOW_TO_READ} />
-      <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.{isLarge(map) && " In the list you can look for a word."}{!isNarrow && " Pull the edge beside this page to make it wider."}</p>
+      <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.{isLarge(map) && " In the list you can look for a word."}</p>
       <ul className="signs">
         <li>
           <span className="sign box" /> <strong>A box</strong> is a part of the system, and {underTheNames(map)}.{hasDoors && ' "Look inside" shows the parts in it.'}

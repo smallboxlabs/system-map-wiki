@@ -2,14 +2,14 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { aHub, type Hub, nothingIsDue, type Says, sha256 } from "../../tests/a-hub.ts";
-import { putWay, sayYes } from "./hub.ts";
+import { type OnTheList, putWay, sayYes, whoGetsIn } from "./hub.ts";
 import { atTheLink, type Memory, type Mine, type News, newKey, openLink, readInvitation, readLink, type Sent, whatIsMine } from "./index.ts";
 import { hidden, itsOwn, madeOf, ownAt, saysItsMine, saysYes } from "./keys.ts";
 import { byChance, fromBase64, inBase64, inLetters, KEY, OWN } from "./letters.ts";
 import { A_PIECE, lock, unlock } from "./lock.ts";
 import { inOrder, itsPlace } from "./one-map.ts";
 import { type Card, MAY, textOfCard, textOfMap, withAllOfIt } from "./packets.ts";
-import { aBrowser, aLink, anInvitation, aWindow, lineOf as lineFor, openBox, openList, saysTheirYes, type WayIn } from "./ways.ts";
+import { aBrowser, aLink, anInvitation, aWindow, lineOf as lineFor, openBox, openList, openName, saysTheirYes, type WayIn } from "./ways.ts";
 
 const rooms: Sent = { day: "2026-12-31", map: { "map.json": `{ "name": "Room booking" }`, "parts/desk.md": "# The desk\n\nIt says yes once.\n" }, questions: {} };
 const later: Sent = { ...rooms, day: "2027-01-04", map: { ...rooms.map, "parts/desk.md": "# The desk\n\nIt says yes twice.\n" } };
@@ -906,6 +906,163 @@ describe("the hub is wrong, or lies", () => {
     await anna!.mine.people(at);
     expect(await namesOf(anna!.mine)).toEqual(["owner", "person Maria", "person Ben"]);
     for (const who of [maria!, ben!]) expect(await who.mine.get(at)).toEqual({ ...rooms, number: 1 });
+  });
+});
+
+describe("each thing that somebody has left at their place is read by itself [system-map: parts/links]", () => {
+  const CHANGES_AND_INVITES = withAllOfIt(MAY.change | MAY.invite);
+  const GARBAGE = inBase64(new Uint8Array(200));
+  /** The list as this one reads it right now. Nothing is written by that, so no second look hides what the first one has read. */
+  async function readBy(who: Somebody) {
+    const own = await ownAt(who.own, hub.address, at);
+    return openList(at, (await whoGetsIn({ hub: { address: hub.address }, kind: "maps", address: at }, own.proof)) as OnTheList, own);
+  }
+  const mayOf = async (name: string, who = anna!) => (await readBy(who))!.ways.find((its) => its.name === name)?.may;
+  const rowAt = (way: string) => there().ways.find((its) => its.way === way)!;
+  const theInvitation = () => there().ways.find(({ kind }) => kind === "invitation")!;
+  /** With the hub's help: this one writes an invitation onto whose card they put what they want. */
+  async function writes(who: Somebody, name: string, may: number, place: string | null = null): Promise<string> {
+    const { keys, me } = (await openList(at, there() as never, await ownAt(who.own, hub.address, at)))!;
+    const secret = byChance(OWN);
+    const line = await lineFor(at, anInvitation({ name, may, by: me.way, until: TODAY + 7, day: "2026-12-31", secret, from: "Somebody", called: "Room booking", place }), keys, there().lock);
+    there().ways.push({ ...line, lock: there().lock, came: ++there().changes, seen: 0, since: [] });
+    return `${hub.address}/${at}#${secret}`;
+  }
+  /** With the hub's help, too: whoever has this invitation says yes to it, and stands at a place that it doesn't lead to. */
+  async function goesTo(who: Somebody, link: string, way: string): Promise<void> {
+    const [{ secret }, own] = [linkIn(link), await ownAt(who.own, hub.address, at)];
+    const { proof, opens } = await madeOf(secret);
+    const [line, lock] = [there().ways.find((its) => its.proof === sha256(proof))!, there().lock];
+    const box = (await openBox(at, line.way, lock, fromBase64(line.box), opens))!;
+    const yes = await saysTheirYes(at, lock, { box, secret }, { to: way, before: null, own, day: "2026-12-31", may: line.may });
+    Object.assign(rowAt(way), { proof: sha256(yes.shows), box: yes.box, since: [...rowAt(way).since, { yes: yes.answer, way: line.way, by: line.by, card: line.card }] });
+    Object.assign(there(), { ways: there().ways.filter((one) => one !== line), changes: there().changes + 1, isDue: true });
+  }
+
+  test("an invitation that waits is never stronger than whoever has made it, from the same moment on", async () => {
+    const way = await letIn(maria!, "Maria", CHANGES_AND_INVITES);
+    await invites(maria!.mine, "Ines", CHANGE);
+    expect(await mayOf("Ines")).toBe(CHANGE);
+    rowAt(way).may = INVITES; // so says the hub by now, and nobody has written the list anew
+    expect(await mayOf("Ines")).toBe(ASK);
+    rowAt(way).may = ASK;
+    expect((await readBy(anna!))!.ways.filter(({ kind }) => kind === "invitation")).toEqual([]);
+    rowAt(way).may = CHANGES_AND_INVITES;
+    await anna!.mine.change(at, way, INVITES);
+    expect(theInvitation().may).toBe(ASK); // and it has gone out like that, with the same list
+  });
+
+  test("the map is given to somebody for whose place an invitation waits. That one goes, because nobody else can have the place of the owner", async () => {
+    const way = await letIn(maria!, "Maria", MANAGES);
+    const again = await invites(anna!.mine, "Maria", ASK, way);
+    await anna!.mine.giveTo(at, way, "Anna");
+    await maria!.mine.takeIt(at);
+    expect(await anna!.mine.giveTo(at, way, "Anna")).toBe("given");
+    expect((await people(maria!.mine)).me.is).toBe("owner");
+    expect(there().ways.filter(({ kind }) => kind === "invitation")).toEqual([]);
+    await expect(somebody().mine.sayYes(linkIn(again))).rejects.toThrow("This invitation opens nothing any more.");
+  });
+
+  test("whoever has only a browser says yes to two, and whoever looks after the list reads all that was offered", async () => {
+    const inHerBrowser = whatIsMine(await hidden(maria!.own), { address: hub.address }, { day: () => "2026-12-31" });
+    const links = [await invites(anna!.mine, "Maria", CHANGE), await invites(anna!.mine, "Maria M.", LINKS)];
+    for (const link of links) await inHerBrowser.sayYes(linkIn(link));
+    expect(await newsOf(anna!)).toEqual([{ came: "Maria", may: ASK, offered: CHANGE | LINKS }]);
+  });
+
+  test("two have let in each other, and each gets what the other one has. But nobody gets what neither of them has, also when the hub helps them", async () => {
+    for (const isTurned of [false, true]) {
+      const [zoe, ines] = [somebody(), somebody()];
+      const [hers, other] = [await letIn(zoe, "Zoe", CHANGES_AND_INVITES), await letIn(ines, "Ines", INVITES | LINKS)];
+      const [toInes, toZoe] = [await invites(zoe.mine, "Ines once more", CHANGE), await invites(ines.mine, "Zoe once more", LINKS)];
+      await ines.mine.sayYes(linkIn(toInes));
+      await zoe.mine.sayYes(linkIn(toZoe));
+      if (isTurned) there().ways.reverse();
+      expect([await mayOf("Zoe"), await mayOf("Ines")]).toEqual([CHANGES_AND_INVITES | LINKS, CHANGES_AND_INVITES | LINKS]);
+      for (const way of [hers, other]) await anna!.mine.takeOff(at, way, { withQuestions: false });
+
+      const [max, eve] = [somebody(), somebody()];
+      const both = [await letIn(max, "Max", INVITES), await letIn(eve, "Eve", INVITES)];
+      const [toEve, toMax] = [await writes(max, "Eve once more", CHANGES_AND_INVITES), await writes(eve, "Max once more", CHANGES_AND_INVITES)];
+      await eve.mine.sayYes(linkIn(toEve));
+      await max.mine.sayYes(linkIn(toMax));
+      for (const way of both) rowAt(way).may = CHANGES_AND_INVITES;
+      if (isTurned) there().ways.reverse();
+      expect([await mayOf("Max"), await mayOf("Eve")]).toEqual([INVITES, INVITES]);
+      for (const way of both) await anna!.mine.takeOff(at, way, { withQuestions: false });
+      await newsOf(anna!);
+    }
+  });
+
+  test("and somebody new whom one of those two has let in is there as well, whatever the order in which the hub shows them", async () => {
+    const [zoe, ines, tom] = [somebody(), somebody(), somebody()];
+    for (const [who, name] of [[zoe, "Zoe"], [ines, "Ines"]] as const) await letIn(who, name, INVITES);
+    await tom.mine.sayYes(linkIn(await invites(zoe.mine, "Tom", READ)));
+    const [toInes, toZoe] = [await invites(zoe.mine, "Ines once more", ASK), await invites(ines.mine, "Zoe once more", ASK)];
+    await ines.mine.sayYes(linkIn(toInes));
+    await zoe.mine.sayYes(linkIn(toZoe));
+    for (let turn = 0; turn < 2; turn++) {
+      there().ways.reverse();
+      const { unread, ways } = (await readBy(anna!))!;
+      expect([unread, ways.filter(({ kind }) => kind === "person").map(({ name, may }) => `${name} ${may}`).sort()]).toEqual([[], [`Ines ${INVITES}`, `Tom ${READ}`, `Zoe ${INVITES}`]]);
+    }
+  });
+
+  test("an invitation to the place of one leads to no other one, so nobody speaks under the name of somebody else by it", async () => {
+    const [bens, zoes] = [await letIn(ben!, "Ben", ASK), await letIn(somebody(), "Zoe", ASK)];
+    await goesTo(somebody(), await invites(anna!.mine, "Zoe", ASK, zoes), bens);
+    const { unread, ways } = (await readBy(anna!))!;
+    expect([unread, ways.filter(({ kind }) => kind === "person").map(({ name }) => name)]).toEqual([["Ben"], ["Zoe"]]);
+  });
+
+  test("a new key for a place brings what the invitation to it says, also when that is less, and the hub says something else", async () => {
+    const way = await letIn(maria!, "Maria", CHANGE);
+    await somebody().mine.sayYes(linkIn(await invites(anna!.mine, "Maria", ASK, way)));
+    rowAt(way).may = CHANGE;
+    expect(await mayOf("Maria")).toBe(ASK);
+  });
+
+  test("where nobody can read what somebody has left, or what the hub says of it is something that this app doesn't know, whoever looks after the list hears of it", async () => {
+    const way = await letIn(maria!, "Maria", ASK);
+    rowAt(way).since = [{ key: GARBAGE }]; // and she comes with the same key as ever
+    expect((await readBy(anna!))!.unread).toEqual(["Maria"]);
+    rowAt(way).since = [{ yes: GARBAGE }]; // this adds nothing, and takes nothing away
+    expect([(await readBy(anna!))!.unread, await mayOf("Maria")]).toEqual([[], ASK]);
+    await ben!.mine.sayYes(linkIn(await invites(anna!.mine, "Ben", ASK)));
+    there().ways.at(-1)!.since = [{ "something new": "that a later hub says" }] as never;
+    expect((await readBy(anna!))!.unread).toEqual(["Ben"]);
+  });
+
+  test("nobody goes on with a list whose owner nobody can read", async () => {
+    await letIn(maria!, "Maria", MANAGES);
+    expect(await readBy(maria!)).not.toBeNull();
+    there().ways.find(({ kind }) => kind === "owner")!.since = [{ key: GARBAGE }];
+    expect(await readBy(maria!)).toBeNull();
+  });
+
+  test("what the hub says about a link is no more than its card, and has to be something that there is", async () => {
+    await anna!.mine.newLink(at, { name: "For the guests", mayAsk: true, until: null });
+    const link = there().ways.at(-1)!;
+    link.until = 9e15;
+    expect(new Date((await readBy(anna!))!.ways.at(-1)!.until! * 86_400_000).getUTCFullYear()).toBe(9999);
+    link.may = MAY.ask; // nobody can ask about what they can't read
+    expect((await readBy(anna!))!.ways.map(({ name }) => name)).not.toContain("For the guests");
+  });
+
+  test("a computer on which an app from before has written what it has seen still knows who was there", async () => {
+    await letIn(maria!, "Maria", ASK);
+    await newsOf(anna!);
+    const its = JSON.parse(anna!.files.get(at)!) as { ways: { since?: unknown }[] };
+    for (const line of its.ways) delete line.since;
+    anna!.files.set(at, JSON.stringify(its));
+    await maria!.mine.leave(at);
+    expect(await newsOf(anna!)).toEqual([{ gone: "Maria", knew: [] }]);
+  });
+
+  test("nobody reads more of a name than an app writes, whoever has locked it", async () => {
+    const key = byChance(KEY);
+    const name = inBase64(await lock("🙂".repeat(5_000), key, "names/one", A_PIECE));
+    expect(await openName({ way: "one", name, key })).toBe("🙂".repeat(60));
   });
 });
 

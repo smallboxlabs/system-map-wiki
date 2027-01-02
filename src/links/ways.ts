@@ -241,7 +241,7 @@ export async function openList(address: string, { lock: nth, ways }: { lock: num
       const invitation = await cardAt(its.way, its.card, await cardsOf(its.by));
       const says = invitation?.kind === "invitation" ? await answerIn(one.yes, await saysYes(invitation.secret), placeOfAnswer(address, way, nth)) : null;
       name ||= invitation?.name ?? "";
-      if (invitation?.kind === "invitation" && says && (now === null) === (one.to === undefined)) {
+      if (invitation?.kind === "invitation" && says) {
         const gets = invitation.may & given(its.by);
         const isSame = now === null || (now.open === says.open && now.knows === says.knows);
         if (invitation.place === null ? isSame : invitation.place === way && (all.get(its.by)?.may ?? 0) & MAY.manage) {
