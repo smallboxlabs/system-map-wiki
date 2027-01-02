@@ -6,7 +6,7 @@
     {
       "name": "system-map",
       "source": "./add-on",
-      "description": "Your AI makes a small map that explains one thing to somebody who can't ask, or explores something together with you while the map grows, and gives you a link to it."
+      "description": "Your AI knows what a system map is, asks you what a new one should show, and draws it together with you, or alone for somebody who can't ask. You look at it in your browser, and get a link to it."
     }
   ]
 }

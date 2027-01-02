@@ -14,7 +14,7 @@ own
   arrows/what-does-the-map-say-now: 611 226 to 611 346, "Reads the files" at 627 286, "in a team, from the main / branch" at 627 309, mark 611 292, step 611 243
   arrows/this-is-on-the-map-now: 400 396 to 540 226, "Deletes the / answered / question" at 516 287, mark 479 300, step 414 379
   arrows/keep-this-locked-map: 676 156 to 866 156, "Keep this, locked" at 696 113, "a map after a yes" at 696 136, mark 753 156, step 693 156
-  arrows/make-a-map-of-this: 266 206 to 266 396, "Ask for a map of one thing" at 282 250, "with the add-on" at 282 272, mark 266 271, step 266 223
+  arrows/make-a-map-of-this: 266 206 to 266 396, "Ask for a new map" at 282 265, "with the add-on" at 282 241, mark 266 271, step 266 223
   arrows/what-stands-at-this-address: 676 186 to 866 186, "What stands at this / address?" at 682 214, mark 747 186, step 693 186
 
 own, on a phone
@@ -27,13 +27,13 @@ own, on a phone
   wiki: 86 431, 396 x 110, "THE WIKI" at 102 457, "showing the map, and keeping the questions" at 102 481, mark 482 431
   arrows/what-can-i-count-on-here: 326 126 to 326 431, "Look at / the map" at 342 179, mark 326 185, step 326 143
   arrows/here-is-my-question: 414 126 to 414 431, "Ask and / answer" at 430 282, mark 414 288, step 414 143
-  arrows/bring-the-map-up-to-date: 81 126 to 81 243, "Tell Claude to / update the / map" at 97 148, "with / /update-map" at 97 207, mark 81 185, step 81 143
+  arrows/bring-the-map-up-to-date: 89 126 to 89 243, "Tell Claude to / update the / map" at 105 148, "with / /update-map" at 105 207, mark 89 185, step 89 143
   arrows/what-has-been-asked: 125 333 to 125 431, "Reads the / questions / and / answers" at 141 355, mark 125 382, step 125 350
   arrows/this-was-decided: 70 333 to 70 656, "Writes / down what / people / decided" at 86 574, mark 70 599, step 70 350
   arrows/what-does-the-map-say-now: 178 541 to 178 656, "Reads the / files" at 194 563, "in a team, / from the main / branch" at 194 603, mark 178 599, step 178 558
   arrows/this-is-on-the-map-now: 226 333 to 226 431, "Deletes / the / answered / question" at 242 355, mark 226 382, step 226 350
   arrows/keep-this-locked-map: 296 541 to 296 1002, "Keep this, / locked" at 312 828, "a map after a / yes" at 312 868, mark 296 855, step 296 558
-  arrows/make-a-map-of-this: 208 126 to 208 243, "Ask for a / map of one / thing" at 224 148, "with the / add-on" at 224 207, mark 208 185, step 208 143
+  arrows/make-a-map-of-this: 216 126 to 216 243, "Ask for a / new map" at 232 160, "with the / add-on" at 232 200, mark 216 185, step 216 143
   arrows/what-stands-at-this-address: 410 541 to 410 1002, "What / stands at / this / address?" at 426 926, mark 410 953, step 410 558
 
 own wiki

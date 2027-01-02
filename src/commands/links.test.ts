@@ -4,11 +4,12 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "vitest";
-import { command, copyOf, opened } from "../../tests/a-copy.ts";
+import { command, copyFolder, copyOf, opened } from "../../tests/a-copy.ts";
 import { aHub, asBefore, type Hub } from "../../tests/a-hub.ts";
 import { askedIn, textsOf } from "../../tests/maps.ts";
 import { listName, theirs } from "../links/keys.ts";
 import { lock } from "../links/lock.ts";
+import { portsIn } from "../files/index.ts";
 import { newKey, openLink, readKey, readLink, type Sent, textOfKey, whatIsMine } from "../links/index.ts";
 import { run } from "./run.ts";
 
@@ -464,6 +465,23 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     expect((await sayTo({}, empty("nowhere"), "links")).says).toBe(says.replace(", from this project", ""));
   });
 
+  test("they say in which folder the files of each map stand, when its wiki was opened there once, so that somebody can go on with it from anywhere", async () => {
+    const [folder, other, again] = [copy(), copy(), path.join(empty("somewhere else"), "again")];
+    const [mine, theirs] = [await sayTo({}, folder, "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, other, "link", "--yes")].map(({ says }) => linkIn(says).address.slice(0, 7));
+    const foldersNow = async () => (JSON.parse((await sayTo({}, empty("nowhere"), "links", "--json")).says) as { maps: { short: string; folders: string[] }[] }).maps.map(({ short, folders }) => [short, folders]);
+    expect(await foldersNow()).toEqual([[theirs, []], [mine, []]]);
+    await portsIn(home).keep(folder, 4747); // as when somebody opens it: run.test.ts
+    const line = (...where: string[]) => `, sent on 30 December 2026\n           Its files are in ${where.join(" and ")}\n`;
+    expect([(await sayTo({}, empty("nowhere"), "links")).says, await foldersNow()]).toEqual([expect.stringContaining(line(folder)), [[theirs, []], [mine, [folder]]]]);
+    expect((await sayTo({}, folder, "links")).says).toContain("sent on 30 December 2026, from this project\n\n"); // they stand in it, so nobody has to say where that is
+    copyFolder(folder, again); // the same map in two folders
+    await portsIn(home).keep(again, 4748);
+    expect([(await sayTo({}, empty("nowhere"), "links")).says, await foldersNow()]).toEqual([expect.stringContaining(line(folder, again)), [[theirs, []], [mine, [folder, again]]]]);
+    expect((await sayTo({}, folder, "links")).says).toContain(`, from this project\n           Its files are also in ${again}\n`);
+    rmSync(path.join(folder, "system-map"), { recursive: true });
+    expect(await foldersNow()).toEqual([[theirs, []], [mine, [again]]]);
+  });
+
   test("behind a short name stand the links to that map, and to no other one", async () => {
     const all = await Promise.all([1, 2].map(async () => (await sayTo({}, (hasAKeyOnce(), copy()), "link", "--yes")).says));
     const [one, two] = all.map(linkIn);
@@ -486,8 +504,8 @@ describe("links, and take-back [system-map: arrows/where-is-my-key]", () => {
     const [mine, theirs] = [await sayTo({}, copy(), "link", ...ours(), "--yes"), await sayTo({ today: "2027-01-04" }, copy(), "link", "--yes")].map(({ says }) => linkIn(says));
     hub.there.delete(`maps/${mine!.address}`);
     expect(await list()).toEqual({ maps: [
-      { short: theirs!.address.slice(0, 7), address: `${hub.address}/${theirs!.address}`, name: NAME, day: "2027-01-04", number: 1, wrong: "", asked: { questions: 0, new: 0 }, as: null, can: ["read", "ask", "change", "links", "invite", "take back", "people"], news: [] },
-      { short: mine!.address.slice(0, 7), address: `${hub.address}/${mine!.address}`, name: NAME, day: "2026-12-30", number: 1, wrong: expect.stringMatching(/^It isn't there now\. /), asked: null, as: null, can: expect.any(Array), news: [] },
+      { short: theirs!.address.slice(0, 7), address: `${hub.address}/${theirs!.address}`, name: NAME, day: "2027-01-04", number: 1, folders: [], wrong: "", asked: { questions: 0, new: 0 }, as: null, can: ["read", "ask", "change", "links", "invite", "take back", "people"], news: [] },
+      { short: mine!.address.slice(0, 7), address: `${hub.address}/${mine!.address}`, name: NAME, day: "2026-12-30", number: 1, folders: [], wrong: expect.stringMatching(/^It isn't there now\. /), asked: null, as: null, can: expect.any(Array), news: [] },
     ], next: null });
   });
 

@@ -1,13 +1,13 @@
 // The menu in Claude Code's terminal. /maps shows the maps that somebody has sent, and the ones at which others have let them in. The one that they choose opens in
 // their browser. The right arrow leads to what else can be done with it: copy a link to it, make one more or end one, invite somebody, say what they can do, or
-// delete the map. The last line opens the window for what belongs to them alone. Claude has no part in any of that.
-// It looks like the one behind /model, and is gone when they have chosen. The words on its pages are in pages.ts.
+// delete the map. The last line opens the window for what belongs to them alone. Claude has no part in any of that. Only for a new map, and to update one, a talk
+// begins, because there Claude has to ask. It looks like the one behind /model, and is gone when they have chosen. The words on its pages are in pages.ts.
 // The app does all of it, and tells this menu no link and no invitation. So there is never a key in here.
 
 import { atom, read, update } from "claude-code";
-import type { EngineInterface, Register } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
 import type { AnotherSpareKey, ItsLink, Menu, OnItsList, SentMap } from "../types";
-import { BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, ME, OPEN_MINE, pageOf } from "./pages.ts";
+import { BEFORE, type Deed, deedOf, FIELD, firstOf, isPage, type Line, ME, OPEN_MINE, pageOf, type Talk, talkOf } from "./pages.ts";
 
 const APP = ["npx", "-y", "--prefix", ".", "system-map-wiki@0.2.0"];
 const WINDOW = { component: "Pane", requestId: "maps" } as const;
@@ -21,10 +21,10 @@ const [SHORT, ID] = [/^[1-9A-HJ-NP-Za-km-z]{7}$/, /^[1-9A-HJ-NP-Za-km-z]{22}$/];
 const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u;
 
 const EMPTY: Menu = { maps: [], hasLooked: false, next: null, from: 0, its: "", page: "", links: null, link: "", on: null, person: "", behindFrom: 0, name: "", at: "", says: "" };
-const menu = atom({ plugin: "system-map", key: "menu" } as const, EMPTY);
+const remembered = atom({ plugin: "system-map", key: "menu" } as const, EMPTY);
 /** What this session remembers can be from an older version of this menu. */
-const now = async ($: EngineInterface): Promise<Menu> => ({ ...EMPTY, ...(await read($, menu)) });
-const change = ($: EngineInterface, how: (now: Menu) => Partial<Menu>) => update($, menu, (was) => ({ ...EMPTY, ...was, ...how({ ...EMPTY, ...was }) }));
+const now = async ($: EngineInterface): Promise<Menu> => ({ ...EMPTY, ...(await read($, remembered)) });
+const change = ($: EngineInterface, how: (now: Menu) => Partial<Menu>) => update($, remembered, (was) => ({ ...EMPTY, ...was, ...how({ ...EMPTY, ...was }) }));
 
 // Whoever has waited and finds a higher number says nothing any more, and closes nothing: somebody has chosen something else since then.
 let turn = 0;
@@ -40,6 +40,8 @@ let isTyping = false;
 const underWay = new Set<string>();
 /** Deleted from here. The app can have looked for the list just before that. */
 const gone = new Set<string>();
+/** A talk begins, and the menu is closing. */
+let isLeaving = false;
 
 /** What the app says. It runs in the folder of this add-on, so no project can put a program of its own in the place of ours. What somebody has typed comes to it as a line of its own. */
 async function app($: EngineInterface, behind: readonly string[], line?: string): Promise<string> {
@@ -106,6 +108,16 @@ async function run($: EngineInterface, { command, typed: line, meanwhile, done }
   if (!wrong && words) $.ui.log(words);
 }
 
+/** Begins a talk, as if somebody had typed it. While Claude does something else, Claude Code begins it right after that. The menu goes first, so when it doesn't begin, one line above the prompt says what to type. */
+async function talk($: EngineInterface, { skill, behind }: Talk): Promise<void> {
+  if (isLeaving) return;
+  isLeaving = true;
+  turn += 1;
+  await close($);
+  const command = `${$.plugin.name}:${skill}`;
+  await $.command.run({ command, ...(behind && { args: behind }) }).catch(() => $.ui.log(`That didn't begin by itself. Type it here: /${[command, behind].filter(Boolean).join(" ")}`));
+}
+
 /** Leads to another page of the menu. The arrow stands at its first line there, or at "key". */
 async function goTo($: EngineInterface, where: Partial<Menu>, key?: string): Promise<void> {
   turn += 1;
@@ -128,6 +140,8 @@ async function choose($: EngineInterface, key: string): Promise<void> {
   const { maps, its, page, links, link, on, person } = await now($);
   if (key === "more") return void (await change($, nextOnes));
   if (key === ME) return run($, OPEN_MINE, key, "");
+  const begins = talkOf(key, maps.find(({ short }) => short === its));
+  if (begins) return talk($, begins);
   if (key === "keep") return goBack($);
   if (key.startsWith(BEHIND)) return goTo($, { its: key.slice(BEHIND.length), page: "", links: null, on: null });
   if (key === "links" || key === "people") {
@@ -183,11 +197,11 @@ const widthOf = (text: string) => [...text].reduce((sum, sign) => sum + (WIDE.te
 /** Never fewer lines than a terminal needs for it. */
 const linesOf = (text: string, columns: number) => (widthOf(text) <= columns ? 1 : Math.ceil(widthOf(text) / Math.max(1, columns - 10)));
 
-/** What there is room for, when the most important comes first. */
-function whatFits(room: number, all: readonly (readonly [what: string, lines: number])[]): (what: string) => boolean {
+/** What there is room for, when the most important comes first. "beside" says how many lines have to be left when it is there. */
+function whatFits(room: number, all: readonly (readonly [what: string, lines: number, beside?: number])[]): (what: string) => boolean {
   const fits = new Set<string>();
-  for (const [what, lines] of all) {
-    if (lines > room) continue;
+  for (const [what, lines, beside = 0] of all) {
+    if (lines > room - beside) continue;
     fits.add(what);
     room -= lines;
   }
@@ -201,14 +215,15 @@ function fitting(all: number, lines: number): { fit: number; isAiry: boolean } {
   return { isAiry, fit: Math.max(1, all <= Math.min(left, DIGITS.length) ? all : Math.min(left - 1, DIGITS.length)) }; // one line leads to the next ones
 }
 
-export const register: Register = (on) => {
+export const menu = (on: On): void => {
   on("session.start", async ($, e, next) => {
-    if (e.surface === "terminal") await $.command.register({ name: "maps", description: "Shows your maps, and opens one", immediate: true, isTerminalOnly: true });
+    if (e.surface === "terminal") await $.command.register({ name: "maps", description: "Your system maps: open one, share it, or create a new one", immediate: true, isTerminalOnly: true });
     return next(e);
   });
 
   on("command.run", { command: "maps" }, async ($) => {
     turn += 1;
+    isLeaving = false;
     await change($, ({ maps, hasLooked, next }) => ({ ...EMPTY, maps, hasLooked, next, says: maps.length || hasLooked ? "" : "Looking for your maps ..." }));
     await $.ui.open({ id: WINDOW.requestId, title: "Your maps", focus: true, closeOnEscape: true, rows: 18, columns: 64 });
     begin($, look($));
@@ -312,21 +327,24 @@ export const register: Register = (on) => {
     }
 
     // Where there is hardly any room, some maps and the way to the next ones are more important than which keys there are. That these are their maps they know.
-    const { below, notice = "" } = page;
-    const least = Math.min(page.lines.length, below ? 4 : 2);
-    const theirs = scroll.bodyRows - (below ? 1 : 0) - (says ? linesOf(says, bodyColumns) : 0);
-    const isWhole = theirs - linesOf(notice, bodyColumns) >= least;
+    const { notice = "" } = page;
+    const some = (most: number) => Math.min(page.lines.length, most);
+    const open = scroll.bodyRows - (says ? linesOf(says, bodyColumns) : 0);
+    const hasRoom = open - (page.below?.length ?? 0) - (notice ? 1 : 0) >= some(2);
+    const below = page.below?.slice(hasRoom ? 0 : -1) ?? [];
+    const theirs = open - below.length;
+    const isWhole = theirs - linesOf(notice, bodyColumns) >= some(below.length ? 4 : 2);
     const left = theirs - (!notice ? 0 : isWhole ? linesOf(notice, bodyColumns) : 1);
-    const [title, theKeys] = [["title", 1], ["keys", says ? 0 : linesOf(theirKeys, bodyColumns)]] as const;
-    const around = below ? [theKeys, title] : [title, theKeys];
-    const fits = whatFits(left - least, around);
+    const theKeys = says ? 0 : linesOf(theirKeys, bodyColumns);
+    const around = below.length ? ([["keys", theKeys, some(3)], ["title", 1, some(4)]] as const) : ([["title", 1, some(2)], ["keys", theKeys, some(2)]] as const);
+    const fits = whatFits(left, around);
     const { fit, isAiry } = fitting(page.lines.length, left - around.reduce((sum, [what, lines]) => sum + (fits(what) ? lines : 0), 0));
     const from = its.its ? its.behindFrom : its.from;
     const shown = page.lines.slice(from, from + fit);
     const isMore = page.lines.length > fit;
-    const isNumbered = below && shown.length < DIGITS.length;
-    lines = [...shown.map(({ key }) => key), ...(isMore ? ["more"] : []), ...(below ? [below.key] : [])];
-    numbered = [...shown.map(({ key }) => key), ...(isNumbered ? [below.key] : [])];
+    const isNumbered = shown.length + below.length <= DIGITS.length;
+    lines = [...shown.map(({ key }) => key), ...(isMore ? ["more"] : []), ...below.map(({ key }) => key)];
+    numbered = [...shown, ...(isNumbered ? below : [])].map(({ key }) => key);
     const more = from + fit >= page.lines.length ? "The first ones again" : !its.its ? "More maps" : its.page === "links" ? "More links" : "More";
     const widest = (words: (line: Line) => string) => Math.max(...shown.map((line) => widthOf(words(line))));
     const wideness = bodyColumns - 11; // the number stands in front of the name, and the sign at the end
@@ -366,7 +384,7 @@ export const register: Register = (on) => {
           </Box>
         ))}
         {isMore && lineBelow("more", ` ${LEADS_ON}   `, more)}
-        {below && lineBelow(below.key, isNumbered ? ` ${shown.length + 1}.  ` : "     ", below.says)}
+        {below.map(({ key, says: line }, i) => lineBelow(key, isNumbered ? ` ${shown.length + i + 1}.  ` : "     ", line))}
         {isAiry && <Text> </Text>}
         {notice !== "" && <Text {...(!isWhole && { wrap: "truncate" as const })}>{notice}</Text>}
         {(says !== "" || fits("keys")) && <Text dimColor={says === ""}>{last}</Text>}

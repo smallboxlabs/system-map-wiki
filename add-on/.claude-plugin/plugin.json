@@ -2,7 +2,7 @@
   "name": "system-map",
   "displayName": "System Map",
   "version": "0.2.0",
-  "description": "Claude makes a small map that explains one thing to somebody who can't ask, or explores something together with you while the map grows, and gives you a link to it.",
+  "description": "Claude knows what a system map is, asks you what a new one should show, and draws it together with you, or alone for somebody who can't ask. You look at it in your browser, and get a link to it.",
   "author": { "name": "Smallbox Labs", "url": "https://smallboxlabs.me" },
   "homepage": "https://smallboxlabs.me/system-map-wiki",
   "repository": "https://github.com/smallboxlabs/system-map-wiki",

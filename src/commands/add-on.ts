@@ -10,7 +10,7 @@ const LIST = "system-map-wiki";
 const FROM = `smallboxlabs/${LIST}`;
 const ID = `${NAME}@${LIST}`;
 
-export const WHAT_IT_GIVES = "gives Claude Code the add-on that makes small maps, alone or together with you";
+export const WHAT_IT_GIVES = "gives Claude Code the add-on that makes maps, together with you or alone";
 
 type Ran = { ok: boolean; out: string; said: string };
 type Run = (line: string) => Ran;
@@ -31,11 +31,11 @@ type Kind = {
   whatNow: string;
 };
 
-const howItGoes = (sign: string, more = "") => `Then say what you want to understand, or type one of these:
+const howItGoes = (sign: string, more = "") => `Then say "new map", or type one of these:
 
-  ${sign}system-map:make       makes a small map that explains one thing to somebody else
-  ${sign}system-map:together   explores something with you, while the map grows
-  ${sign}system-map:link       gets a link to a map${more}`;
+  ${sign}system-map:create   makes a new map, and asks you what it should show
+  ${sign}system-map:update   changes a map that you have
+  ${sign}system-map:link     gets a link to a map${more}`;
 
 const INSTALL = `plugin install ${NAME} --marketplace ${FROM}`;
 const CLAUDE: Kind = {
@@ -57,7 +57,7 @@ const CLAUDE: Kind = {
     if (!has.length) return [() => run(`claude ${INSTALL}`)];
     return [() => list, ...has.map(({ scope }) => () => run(`claude plugin update ${ID} --scope ${scope}`)), ...(has.some((one) => !one.enabled) ? [() => run(`claude plugin enable ${ID}`)] : [])];
   },
-  whatNow: `${howItGoes("/", "\n  /maps                  opens a menu with the maps that you have sent")}\n\nIf Claude Code is open already, type this there: /reload-plugins`,
+  whatNow: `${howItGoes("/", "\n  /maps                opens a menu with the maps that you have sent, and a line for a new one")}\n\nIf Claude Code is open already, type this there: /reload-plugins`,
 };
 
 const CODEX: Kind = {

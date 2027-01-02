@@ -58,6 +58,16 @@ describe("the port of each map [system-map: arrows/what-stands-there-now]", () =
     expect(await portsIn(home).of(one)).toEqual({ its: null, others: [4747] });
   });
 
+  test("with them it knows in which folders of this computer maps stand, as long as they are there", async () => {
+    const [home, one, two] = [empty(), aProject(), aProject()];
+    expect(await portsIn(home).folders()).toEqual([]);
+    await portsIn(home).keep(two, 4750);
+    await portsIn(home).keep(one, 4747);
+    expect(await portsIn(home).folders()).toEqual([one, two]);
+    rmSync(path.join(one, "system-map"), { recursive: true });
+    expect(await portsIn(home).folders()).toEqual([two]);
+  });
+
   test("whatever else stands there is passed over", async () => {
     const [home, one, two] = [empty(), aProject(), aProject()];
     await portsIn(home).keep(one, 4749);

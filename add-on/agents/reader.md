@@ -1,6 +1,6 @@
 ---
 name: reader
-description: Reads a map as somebody who has never heard of the project, and answers questions with nothing else. /system-map:make starts it, to find out whether a map can be understood.
+description: Reads a map as somebody who has never heard of the project, and answers questions with nothing else. /system-map:create starts it, to find out whether a map can be understood.
 tools: Read, Glob
 omitClaudeMd: true
 ---

@@ -79,12 +79,12 @@ async function addOn({ behind = [], list = null, has = () => [], its = "works", 
 }
 
 const RELOAD = "If Claude Code is open already, type this there: /reload-plugins";
-const HOW = `Then say what you want to understand, or type one of these:
+const HOW = `Then say "new map", or type one of these:
 
-  /system-map:make       makes a small map that explains one thing to somebody else
-  /system-map:together   explores something with you, while the map grows
-  /system-map:link       gets a link to a map
-  /maps                  opens a menu with the maps that you have sent
+  /system-map:create   makes a new map, and asks you what it should show
+  /system-map:update   changes a map that you have
+  /system-map:link     gets a link to a map
+  /maps                opens a menu with the maps that you have sent, and a line for a new one
 
 ${RELOAD}`;
 
@@ -124,11 +124,11 @@ describe.concurrent("add-on [system-map: parts/commands, parts/claude-code]", ()
   });
 });
 
-const IN_CODEX = `Then say what you want to understand, or type one of these:
+const IN_CODEX = `Then say "new map", or type one of these:
 
-  $system-map:make       makes a small map that explains one thing to somebody else
-  $system-map:together   explores something with you, while the map grows
-  $system-map:link       gets a link to a map
+  $system-map:create   makes a new map, and asks you what it should show
+  $system-map:update   changes a map that you have
+  $system-map:link     gets a link to a map
 
 If Codex is open already, begin a new conversation there.`;
 

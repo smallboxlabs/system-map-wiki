@@ -11,6 +11,8 @@ export type Ports = {
   of(folder: string): Promise<{ its: number | null; others: number[] }>;
   /** From now on it has this one, when it has none yet. */
   keep(folder: string, port: number): Promise<void>;
+  /** The folders of all maps that have one, as long as they are there. */
+  folders(): Promise<string[]>;
 };
 
 const ONLY_FOR_ME = 0o600;
@@ -18,14 +20,17 @@ const isAPort = (name: string) => /^[1-9]\d{3,4}$/.test(name) && Number(name) >=
 
 export function portsIn(home: string): Ports {
   const stand = path.join(home, ".system-map-wiki-ports");
-  const of: Ports["of"] = async (folder) => {
+  const all = async () => {
     const files = (existsSync(stand) ? readdirSync(stand) : []).filter(isAPort);
-    const all = await Promise.all(files.map(async (name) => ({ port: Number(name), of: (await oneFile(path.join(stand, name)).read())?.trim() ?? "" })));
-    const now = all.filter(({ of: its }) => path.isAbsolute(its) && hasAMap(its)).sort((a, b) => a.port - b.port);
+    const each = await Promise.all(files.map(async (name) => ({ port: Number(name), of: (await oneFile(path.join(stand, name)).read())?.trim() ?? "" })));
+    return each.filter(({ of: its }) => path.isAbsolute(its) && hasAMap(its)).sort((a, b) => a.port - b.port);
+  };
+  const of: Ports["of"] = async (folder) => {
+    const now = await all();
     return { its: now.find((one) => one.of === folder)?.port ?? null, others: now.flatMap((one) => (one.of === folder ? [] : [one.port])) };
   };
   const keep: Ports["keep"] = async (folder, port) => {
     if ((await of(folder)).its === null) await keepBeside(stand, String(port), `${folder}\n`, ONLY_FOR_ME);
   };
-  return { of, keep };
+  return { of, keep, folders: async () => (await all()).map((one) => one.of) };
 }

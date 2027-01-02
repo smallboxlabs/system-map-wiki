@@ -15,8 +15,8 @@ export type Page = {
   lines: readonly Line[];
   /** Any number of lines, and each of them leads on. */
   isList?: true;
-  /** What stands below the list in any case, also when only some of it fits. */
-  below?: Line;
+  /** What stands below the list in any case, also when only some of it fits. Where there is hardly any room, only the last one of these. */
+  below?: readonly Line[];
   /** What they have to know, however little room there is. */
   notice?: string;
   /** Something would go. So what a yes means is more important than which keys there are. */
@@ -63,18 +63,20 @@ function besideMap(map: SentMap): string {
 }
 /** What belongs to somebody, and to no map. */
 export const ME = "me";
+/** A map that isn't there yet. */
+export const NEW = "create";
 /** They read it each time, also when they have asked for it themselves: only they can know that nobody else has. What to do then stands in their window. */
 const aboutTheNext = ({ from, counts }: AnotherSpareKey): string =>
   `Another spare key of yours counts ${counts ? "since" : "from"} ${inWords(from)}. ${counts ? "Open the last line now, also when you haven't asked for it." : "If you haven't asked for it, open the last line now."}`;
 function theMaps({ maps, hasLooked, next }: Menu): Page {
-  const theirs = { key: ME, says: "Your phone, computers and spare key" };
-  if (!maps.length) return { title: "Your maps", words: NONE_YET, lines: hasLooked ? [theirs] : [], keys: "open" };
+  const below = [{ key: NEW, says: "Create a new map" }, { key: ME, says: "Your phone, computers and spare key" }];
+  if (!maps.length) return { title: "Your maps", words: NONE_YET, lines: hasLooked ? below : [], keys: "choose" };
   return {
     title: "Your maps",
     words: "Choose one, and it opens in your browser.",
     isList: true,
     lines: maps.map((map) => ({ key: map.short, says: map.name, beside: besideMap(map), isNew: !map.wrong && newAt(map) > 0 })),
-    below: theirs,
+    below,
     ...(next && { notice: aboutTheNext(next) }),
     keys: "open \u00b7 \u2192 to share or delete",
   };
@@ -184,6 +186,7 @@ function theMap(map: SentMap): Page {
     may(map, "links") && may(map, "ask") && { key: "ask", says: "Copy a link to read and ask questions" },
     may(map, "links") && { key: "links", says: "All its links" },
     may(map, "invite") && { key: "people", says: "Its people" },
+    may(map, "change") && { key: "update", says: "Update this map" },
     map.as ? { key: "leave", says: isOut(map) ? "Take it off your list" : "Take yourself off its list" } : { key: "delete", says: "Delete this map" },
   ];
   const says = [map.as && `You are "${map.as}" there.`, `Sent on ${inWords(map.day)}.`, map.wrong, talkAt(map), ...(map.news ?? [])];
@@ -212,6 +215,15 @@ export function pageOf(now: Menu): Page {
   if (page === "leave") return shouldILeave(map);
   if (page === "") return theMap(map);
   return page === "links" || BEFORE[page] === "links" || page === "end" ? theLinks(map, links) : thePeople(map, on); // also when the one that it was about isn't there any more
+}
+
+/** What only a talk can do, because Claude has to ask something: the skill of this add-on with which it begins, and what stands behind its name. */
+export type Talk = { skill: "create" | "update"; behind?: string };
+
+/** Claude hears which map it is by its short name alone. What a map is called can say anything, also when somebody else has sent it. */
+export function talkOf(key: string, map?: SentMap): Talk | null {
+  if (key === NEW) return { skill: "create" };
+  return key === "update" && map ? { skill: "update", behind: map.short } : null;
 }
 
 /** What the app is told, what stands there meanwhile, and the quiet line above the prompt when it is done. Claude doesn't get that line. */

@@ -3,7 +3,7 @@
 
 import path from "node:path";
 import { atALink, dayInWords, fileOf, filledIn, forOthers, fromOneFile, inARow, nameIn, read, readSent, type SystemMap, textOf } from "../core/index.ts";
-import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, rememberedIn } from "../files/index.ts";
+import { bringMap, type Files, keyFileIn, linkFileIn, oneFile, openProject, portsIn, rememberedIn } from "../files/index.ts";
 import { ALL, type Asked, asSent, type AtTheLink, atTheLink, changedKey, dayOn, type Found, goOn, hasCome, isAddress, isInvitation, type Kept, keysIn, type Link, linkTo, LONGEST_NAME, type Looked, type Mine, type No, MAY, openLink, readKey, readLink, rightsInWords, type Sent, SHORT, TOO_LARGE, wasOpened, whatIsMine } from "../links/index.ts";
 import { type Around, isAgreed, short, some } from "./around.ts";
 import { openHere } from "./here.ts";
@@ -131,6 +131,12 @@ function aboutTheNext({ from, counts }: NonNullable<ReturnType<typeof theNext>>)
     : `Another spare key of yours counts from ${dayInWords(from)}. Until then only the one from before locks out a computer.\n${notYou("now")}: npx system-map-wiki me`;
 }
 
+/** In which folders of this computer the files of a map stand, as far as this computer knows: where its wiki was opened once. */
+async function foldersHere({ home }: Around): Promise<(one: Pick<Kept, "address">) => string[]> {
+  const all = await each(await portsIn(home).folders(), async (folder) => ({ folder, address: await openProject(folder).address() }));
+  return ({ address }) => all.filter((its) => its.address === address).map(({ folder }) => folder);
+}
+
 /** "files" is the project that somebody stands in, when it has a map. The links themselves stand only behind the short names that somebody asks for: whoever has them can open the maps. */
 export async function links(files: Files | null, around: Around): Promise<boolean> {
   const { say } = around;
@@ -140,11 +146,15 @@ export async function links(files: Files | null, around: Around): Promise<boolea
     say(me ? "You have sent nothing, or you have taken all of it back." : NOTHING_YET);
     return true;
   }
-  const [stands, itsOwn, its] = [await me.look(all), await files?.address(), await files?.version()];
+  const [stands, itsOwn, its, foldersOf] = [await me.look(all), await files?.address(), await files?.version(), await foldersHere(around)];
   const next = theNext(stands);
   const isOlder = (m: Found) => m.address === itsOwn && typeof its === "string" && stands.get(m.address)!.is === "as sent" && isBefore(its, m, stands.get(m.address)!);
   const newer = (m: Found) => `${cameSince(stands.get(m.address)!, m)}${isOlder(m) ? ` This folder has an older one. To get the newest, type this in an empty folder: npx system-map-wiki fetch ${short(m)}` : ""}`.trim();
-  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, newer(m), `${whatIsWrong(stands.get(m.address)!, m)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
+  const where = (m: Found) => {
+    const others = foldersOf(m).filter((folder) => folder !== files?.folder);
+    return others.length ? `Its files are ${m.address === itsOwn ? "also " : ""}in ${inARow(others)}` : "";
+  };
+  const linesOf = (these: readonly Found[]) => these.map((m) => [`  ${short(m)}  ${sentOn(m)}${m.address === itsOwn ? ", from this project" : ""}${m.as ? `. You are "${m.as}" there` : ""}`, where(m), newer(m), `${whatIsWrong(stands.get(m.address)!, m)}${andNews(around, m)}`.trim(), talkOf(stands.get(m.address)!.asked)].filter(Boolean).join(`\n  ${" ".repeat(SHORT)}  `));
   const first = short(all[0]!);
   const theName = all.length > 1 ? "the short name of each" : "its short name";
   const group = (these: readonly Found[], says: string) => (these.length ? [`${says} ${some(these.length, "map")}${these.length > 1 ? ", the last one first" : ""}:\n\n${linesOf(these).join("\n")}`] : []);
@@ -153,14 +163,15 @@ export async function links(files: Files | null, around: Around): Promise<boolea
   return true;
 }
 
-/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "address" is what a box says that has this map inside it, and "number" the version that stands there. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
+/** The same list for another program. It has no links in it, so whoever reads it can open nothing. "address" is what a box says that has this map inside it, "number" the version that stands there, and "folders" where its files stand on this computer. "asked" is null where nobody can ask yet, and "next" is another spare key that waits. */
 export async function linksForAProgram(around: Around): Promise<boolean> {
   const me = await whoSends(around);
   const all = (await me?.all()) ?? [];
   const stands = await me?.look(all);
   const its = (m: Kept) => stands!.get(m.address)!;
+  const foldersOf = await foldersHere(around);
   const talk = (asked: Asked | null) => asked && { questions: asked.questions, new: asked.fresh };
-  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: its(m).number ?? m.number ?? null, wrong: whatIsWrong(its(m), m), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : its(m).signIn ? MAY.read : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
+  around.say(JSON.stringify({ maps: all.map((m) => ({ short: short(m), address: `${m.hub || me!.hub.address}/${m.address}`, name: m.name, day: m.day, number: its(m).number ?? m.number ?? null, folders: foldersOf(m), wrong: whatIsWrong(its(m), m), asked: talk(its(m).asked), as: m.as ?? null, can: rightsInWords(its(m).may ?? (m.as === undefined ? ALL : its(m).signIn ? MAY.read : 0)), news: newsOf(around, m) })), next: stands ? theNext(stands) : null }, null, 2));
   return true;
 }
 

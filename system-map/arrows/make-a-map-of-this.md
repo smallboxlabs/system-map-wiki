@@ -1,17 +1,21 @@
 ---
 from: people
 to: claude-code
-when: somebody has to understand one thing, and can't ask. Or they want to find it out together with Claude
-gets: a small map of it, and after a yes a link to that
+when: somebody wants to understand something, to plan it, or to explain it to somebody who can't ask
+gets: a map of it, and after a yes a link to that
 note: with the add-on
 aside: yes
 ---
-# Ask for a map of one thing
+# Ask for a new map
 
-"Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." Or: "I don't really understand how our payments work. Let's explore that together." Claude Code and Codex can do both in every project, once they have the add-on. The map gets a folder of its own, and the map of the whole system stays as it is.
+"New map." That is enough, and Claude asks what it should show. Or they say more at once: "I don't really understand how our payments work. Let's explore that together." "Make a map of what happens when a payment arrives and nobody confirms it. It's for Marta, who starts on Monday." "Draw a system map of this project." Claude Code and Codex can do all of it in every project, once they have the add-on. In a terminal with Claude Code, the menu `/maps` has a line for a new map, too.
 
 ## What people can count on
 
+- One way leads to every new map, `/system-map:create`. Claude draws it together with them while they talk, or alone for somebody else, or it draws the whole project. When they haven't said which, it begins together.
+- A map of one thing gets a folder of its own, such as `maps/payments`, and a map that is there already stays as it is. The map of a whole project stands in `system-map`, beside its code.
+- From a whole project Claude shows the picture of the whole first, before it has read much. Then it goes into one part after the other.
+  - Why: they can say early what is wrong. And a Claude that reads a large project first has no room left for the map.
 - What nobody knows, or nobody has decided, stands on the map as a question, at its place. Claude makes nothing up so that a map looks finished.
 - When Claude makes the map for somebody else, it wants to know one thing first: who is it for, and what should they be able to work out after exploring it? It asks only when nobody has said that.
 - Then a second Claude has read nothing but the map, and has answered three questions with it: the one that the map is for, one where something is a little different, and one that the map can't answer. What it got wrong or had to guess is mended.

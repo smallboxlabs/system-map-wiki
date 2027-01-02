@@ -1,7 +1,7 @@
 {
   "name": "system-map",
   "version": "0.2.0",
-  "description": "Codex makes a small map that explains one thing to somebody who can't ask, or explores something together with you while the map grows, and gives you a link to it.",
+  "description": "Codex knows what a system map is, asks you what a new one should show, and draws it together with you, or alone for somebody who can't ask. You look at it in your browser, and get a link to it.",
   "author": { "name": "Smallbox Labs", "url": "https://smallboxlabs.me" },
   "homepage": "https://smallboxlabs.me/system-map-wiki",
   "repository": "https://github.com/smallboxlabs/system-map-wiki",
@@ -11,7 +11,7 @@
   "hooks": {},
   "interface": {
     "displayName": "System Map",
-    "shortDescription": "Small maps that explain one thing, with a link to give away",
+    "shortDescription": "Maps of how something works, with a link to give away",
     "developerName": "Smallbox Labs",
     "websiteURL": "https://smallboxlabs.me/system-map-wiki"
   }

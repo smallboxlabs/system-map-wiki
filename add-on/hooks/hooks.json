@@ -1,1 +1,1 @@
-{ "modules": ["./menu.tsx"] }
+{ "modules": ["./register.ts"] }

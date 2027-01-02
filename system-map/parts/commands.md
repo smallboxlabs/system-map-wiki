@@ -36,7 +36,7 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: whoever reads a map in a browser may never have typed a command.
   - When the map here has another name than the one that was sent from this folder, the window shows no link, and makes none, until they have sent this one.
   - Why: whoever copies a folder to begin another map has the address of the first one there, too. They would give somebody the wrong map.
-- `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows the links to that map, each with its name and what people can do with it. At a map of somebody else those are the ones that you have made, unless you look after its list.
+- `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. It also says in which folder of this computer the files of each one stand, when its wiki was opened there once. `links` and a short name shows the links to that map, each with its name and what people can do with it. At a map of somebody else those are the ones that you have made, unless you look after its list.
   - When somebody has sent a newer version since you have sent yours, it says so, and how that one comes to you when this project has an older one.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.
 - `links --open` and a short name opens that map in your browser, and `links --copy` puts a link to it into your clipboard. Neither of them shows the link. `links --json` gives the list to another program, also without the links. It says at which address each map stands, and that opens nothing.
