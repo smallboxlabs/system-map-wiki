@@ -143,6 +143,14 @@ test("every command in it is one that this version knows, with this number [syst
   }
 });
 
+test("the line after a yes begins like the command before it, because what the app prints could start a program that the project has brought along [system-map: parts/claude-code]", () => {
+  const says = readFileSync(path.join(root, "add-on/skills/link/SKILL.md"), "utf8");
+  expect(says).toContain("Begin it as you have begun the command itself, and take over only what stands behind `system-map-wiki`.");
+  const told = [...says.matchAll(/type the line that it has printed(.{0,18})/g)].map(([, behind]) => behind!);
+  expect(told.length).toBeGreaterThan(4);
+  expect(told.filter((behind) => !behind.startsWith(", begun as above"))).toEqual([]);
+});
+
 // What an add-on may do without asking, as Claude Code has it, ends with somebody's next message. So a small program of ours looks at each line instead.
 describe("what goes without asking [system-map: parts/claude-code]", () => {
   const here = path.join(root, "add-on");
