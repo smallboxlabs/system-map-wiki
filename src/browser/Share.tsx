@@ -1,0 +1,139 @@
+// The button with which somebody gives the map to others. At a link it gives on that link, and says what whoever gets it can do. On a phone the phone's own list of ways to send
+// something opens with it.
+
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { SHORT } from "../links/index.ts";
+import { hrefOf } from "./address.ts";
+import { Line } from "./asking.tsx";
+import { copyWords } from "./clipboard.ts";
+import { useHere } from "./here.ts";
+import { ADDRESS, hasSignedIn, IS_SENT, TO_GIVE } from "./sent.ts";
+
+/** What is open on the map now: its address, and what it is called. Nothing, when somebody sees the first page. */
+type Open = { at: string; name: string } | null;
+
+export const Share = ({ open }: { open: Open }) => (IS_SENT ? <GiveItOn open={open} /> : null);
+
+const TheButton = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="share" aria-haspopup="dialog" title="Give this map to somebody" onClick={onClick}>
+    <svg viewBox="0 0 20 20" aria-hidden>
+      <path d="M10 12.4V2.9M6.5 6.2L10 2.7l3.5 3.5M6 9H4.3v8.2h11.4V9H14" />
+    </svg>
+    <span>Share</span>
+  </button>
+);
+
+/** Somebody has a phone in their hand, and it has a list of its own for that. */
+const hasItsOwnList = () => matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ url: TO_GIVE });
+
+function GiveItOn({ open }: { open: Open }) {
+  const { map, link } = useHere();
+  const [went, setWent] = useState<"copied" | "marked" | "nothing" | null>(null);
+  const share = async () => {
+    if (!TO_GIVE || hasEnded(link)) return setWent("nothing");
+    if (hasItsOwnList()) {
+      const why = await navigator.share({ title: map.name, url: TO_GIVE }).then(() => "", (e: DOMException) => e.name);
+      if (!why || why === "AbortError") return; // it is on its way, or they have closed that list again
+    }
+    setWent((await copyWords(TO_GIVE)) ? "copied" : "marked");
+  };
+  return (
+    <>
+      <TheButton onClick={() => void share()} />
+      {went && (
+        <InAWindow onClosed={() => setWent(null)}>{(close) => (went === "nothing" ? <NoLink close={close} /> : <TheLink isCopied={went === "copied"} open={open} close={close} />)}</InAWindow>
+      )}
+    </>
+  );
+}
+
+type ItsLink = ReturnType<typeof useHere>["link"];
+/** What opened this page opens nothing any more. Whoever stands on the list has the link besides, and only their window is over. */
+const hasEnded = (link: ItsLink): boolean => link?.is === "shut" && !link.isOnTheList;
+
+/** Escape closes it, and nothing under it. */
+function InAWindow({ onClosed, children }: { onClosed: () => void; children: (close: () => void) => ReactNode }) {
+  const its = useRef<HTMLDialogElement>(null);
+  useEffect(() => its.current?.showModal(), []); // the keyboard goes to the title by itself
+  return (
+    <dialog ref={its} className="for-ai give" aria-labelledby="give" closedby="any" onClose={onClosed} onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}>
+      {children(() => its.current?.close())}
+    </dialog>
+  );
+}
+
+const MARKED = "This browser doesn't let a page copy anything. The link is marked, so you can copy it yourself.";
+
+function TheLink({ isCopied, open, close }: { isCopied: boolean; open: Open; close: () => void }) {
+  const { link, toTry } = useHere();
+  const [shown, setShown] = useState(TO_GIVE);
+  const [says, setSays] = useState("");
+  const its = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isCopied) getSelection()?.selectAllChildren(its.current!);
+  }, []);
+  const there = open && new URL(hrefOf(open.at), TO_GIVE).href;
+  const copyThere = async () => {
+    flushSync(() => setShown(there!)); // it is copied from there, when the browser gives a page no clipboard
+    setSays((await copyWords(there!, its.current!)) ? "Copied. It opens the map exactly there." : MARKED);
+  };
+  const canAsk = link !== null && !link.isOnTheList; // whoever has opened it from their own list gives on the usual link to read
+  return (
+    <>
+      <h2 id="give" tabIndex={-1}>
+        {isCopied ? "The link is copied" : "The link to this map"}
+      </h2>
+      <p>
+        {!isCopied && `${MARKED} `}
+        Whoever has it can read the whole map{canAsk ? ", and ask and answer there, also when somebody passes it on." : toTry ? ", and try to ask and answer there. That stays on their own page." : ", also when somebody passes it on."}
+        {hasSignedIn() && " They have to sign in first, as you did."}
+      </p>
+      <code ref={its} className="link">
+        {shown}
+      </code>
+      {link?.isTheirs && (
+        <p className="hint">
+          For a link with which they can also ask, press Share in the wiki on your own computer, or type this there: <Line says={`links ${ADDRESS.slice(0, SHORT)} --to-ask`} />
+        </p>
+      )}
+      {open && (
+        <div className="does">
+          <button type="button" className="or" onClick={() => void copyThere()}>
+            Copy the link to "{open.name}"
+          </button>
+          <p role="status">{says}</p>
+        </div>
+      )}
+      <Close close={close} />
+    </>
+  );
+}
+
+function NoLink({ close }: { close: () => void }) {
+  const { link } = useHere();
+  const isOver = hasEnded(link);
+  return (
+    <>
+      <h2 id="give" tabIndex={-1}>
+        {isOver ? "This link has ended" : "This window knows no link"}
+      </h2>
+      {isOver ? (
+        <p>It opens nothing any more, so nothing was copied. Whoever has sent the map can give you a new one.</p>
+      ) : (
+        <p>
+          You have opened this map from your own list, and not with a link. {link?.isTheirs ? <>To see its links, type this on your computer: <Line says={`links ${ADDRESS.slice(0, SHORT)}`} /></> : "Whoever keeps the map can give you one."}
+        </p>
+      )}
+      <Close close={close} />
+    </>
+  );
+}
+
+const Close = ({ close }: { close: () => void }) => (
+  <div className="end">
+    <button type="button" className="or" onClick={close}>
+      Close
+    </button>
+  </div>
+);

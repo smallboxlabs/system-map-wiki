@@ -31,6 +31,8 @@ A developer, Claude and a team's build work in a terminal, and have no browser i
   - Why: a talk has names in it, and things that somebody said only to their team.
 - `link --to-try` lets everybody who opens the map ask and answer there, each [on their own page](browser.md). Nobody else sees it, and you don't get it either. The [instructions](../instructions.md) go along then.
   - Why: whoever tries a map wants to see how one is made and kept, too.
+- When somebody presses Share in the wiki on their own computer, a window for them alone does what `link` does, and shows the two usual links. What they read there are the same sentences. Their click is the yes, and it counts for what they have seen: when something is different by then, nothing goes, and they see it anew.
+  - Why: whoever reads a map in a browser may never have typed a command.
 - `links` shows what you have sent, and the maps at which others have let you in, each with its short name, and without the links. `links` and a short name shows all links to that map, each with its name and what people can do with it.
   - When somebody has sent a newer version since you have sent yours, it says so, and how that one comes to you when this project has an older one.
   - Why: an AI that helps you can look for a map there, and never gets the keys to all of them.

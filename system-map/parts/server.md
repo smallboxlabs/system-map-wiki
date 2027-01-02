@@ -22,6 +22,8 @@ The questions stand in one place, and everybody comes to them through one door. 
 - A strange web page gets nothing here. So the server looks at the address that was asked, and at the page the request comes from.
 - Which address opens the map inside a box, the server asks [whoever has started it](../arrows/open-the-wiki.md). On your own computer that map opens with your own place there, and when you have none, with the link that lies in the box. In a wiki that others can open, only that link counts.
   - Why: the server runs with the key of whoever has started it. Otherwise everybody would get in as that person.
+- When somebody wants to share the map, it tells whoever has started it, and sends nothing itself. In a wiki that others can open, nobody can do that.
+  - Why: the map would go with the key of whoever has started the wiki, and belong to that person.
 - A map that somebody has sent, and that you have opened with the app, opens the ones inside it with the app, too, and not with the page of the hub.
 - It keeps nothing in mind that isn't on the disk. Started again, it knows the same.
 - Claude uses the same addresses as the page. There is no second way in.

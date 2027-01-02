@@ -34,6 +34,7 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
   - Why: somebody who has asked an AI for a map has never seen such a file, and couldn't mend it.
 - Every picture can be copied for an AI of their own, with an explanation that needs nothing else: where the picture stands, what it is for, what can be counted on in it and why, and what nobody has decided yet. So they can talk it over with an AI that has never heard of the system.
   - Turned down: one button for the picture and the words together. Which of the two arrives can differ from one chat to the next, and whoever pastes them may not notice.
+- With Share they give the map to somebody who can't open the wiki. They see what goes before it goes, and who can read it then. Whoever has come with a link gives on that link, and nothing has to be sent any more.
 - The picture they are in, and everything inside it, can be taken along as a PDF, for somebody who can't open the wiki. Each picture comes with its words, and they choose which pictures are in it. It says on which day the map stood like this.
   - Turned down: only at the outermost picture, for the whole map. A map often opens further inside, so hardly anybody would find it there.
 - A picture that they leave out can still be named in the others. So that makes a PDF shorter, and keeps nothing secret.

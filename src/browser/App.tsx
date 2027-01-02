@@ -20,6 +20,7 @@ import { Questions } from "./Questions.tsx";
 import { askedHere, keepAsked, keepLooks, keepName, keepTyped, looksHere, nameHere, takeTyped } from "./remembered.ts";
 import { ADDRESS } from "./sent.ts";
 import { type Everything, useWiki, type Ways, type Wiki as TheWiki } from "./server.ts";
+import { Share } from "./Share.tsx";
 import { comeTo, keyboardTo } from "./sight.ts";
 import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
 import { Start } from "./Start.tsx";
@@ -330,6 +331,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, sent, number, toTry, 
                 <span>Copy</span> <b>AI</b>
               </button>
             )}
+            <Share open={itself === "/" ? null : { at: itself, name: wanted ? inShort(wanted.words) : (page ?? partNamed(map, part))?.title ?? map.name }} />
           </div>
         </header>
         <div role="alert">{trouble && <p className="trouble">{trouble}</p>}</div>

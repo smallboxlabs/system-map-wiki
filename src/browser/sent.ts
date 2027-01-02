@@ -2,11 +2,11 @@
 // browser. The secret stands behind the #, and no browser sends that part to anybody.
 
 import { useEffect, useState } from "react";
-import { isAddress, isInvitation, type Link, linkHere, linkToSayYes, NO_KEY } from "../links/index.ts";
+import { isAddress, isInvitation, type Link, linkHere, linkTo, linkToSayYes, NO_KEY } from "../links/index.ts";
 import { atThisLink } from "./at-this-link.ts";
 import type { Beside, Opens } from "./beside.ts";
 import { whileInSight } from "./in-sight.ts";
-import { keepBack, keepWindow, windowHere } from "./remembered.ts";
+import { keepBack, keepWindow, signedInHere, windowHere } from "./remembered.ts";
 import type { Now, Wiki } from "./server.ts";
 import { useThisPage } from "./this-page.ts";
 
@@ -27,6 +27,10 @@ export const IS_SENT: boolean = link !== null || noLink === NO_KEY;
 export const ADDRESS: string = link?.address ?? "";
 /** Has somebody opened it from their own maps? Then they can have a place at those inside its boxes, too. */
 export const IS_AMONG_THEIRS: boolean = link?.window !== undefined;
+/** The link that somebody can give on: never their own way in. Empty, when they stand on the list of this map, and this window knows no link to it. */
+export const TO_GIVE: string = link?.secret ? linkTo(link) : "";
+/** Did they sign in at a company, to get in with it? Whoever they give it to has to do that, too. */
+export const hasSignedIn = (): boolean => link !== null && signedInHere(link) !== undefined;
 /** What every address on this page begins with. */
 export const BEFORE = `#${link ? link.secret : ""}`;
 

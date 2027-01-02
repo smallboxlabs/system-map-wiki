@@ -15,6 +15,7 @@
 - **instructions**: one page in the map's folder that says what belongs on the map, and how it changes. For people and Claude alike.
 - **page**: what the browser shows. Every box, arrow and event has one, with an address of its own, such as `arrows/save-this`.
 - **link**: an address that opens one map for whoever has it, also when they can't open the wiki. What opens the map stands in it, behind the #. A map can have many: with one somebody can only read, with another also ask. Each of them can end alone.
+- **share**: let others see the map. The button beside a map gives you a link to it for somebody. The command `share` opens the whole wiki, for everybody who can reach this computer.
 - **list**: who gets in at a map that somebody has sent, and what each of them may do: its links, and people with a key of their own.
 - **invitation**: a link for one person that works once. With their yes they stand on the list of that map, under a name that nobody else can use there.
 - **owner**: the one person to whom a map in the hub belongs. First that is whoever has sent it. Only they can give it to somebody else.

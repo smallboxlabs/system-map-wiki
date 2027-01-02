@@ -12,6 +12,26 @@ const theWindow = (page: Page) => page.getByRole("dialog", { name: "Take this pi
 const theWords = (page: Page) => theWindow(page).getByRole("region", { name: "The explanation" });
 const does = (page: Page, name: string) => theWindow(page).getByRole("button", { name, exact: true });
 const COPIED = "Copied. Paste it into a chat.";
+/** The buttons above the map stand on one line, one beside the other, and nothing stands out at the side. */
+async function haveRoom(page: Page, buttons: number) {
+  const all = await page.locator(".tools button:not(.share)").evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, middle: (top + bottom) / 2 })));
+  expect(all).toHaveLength(buttons);
+  const { width } = page.viewportSize()!;
+  for (const [i, { left, right, middle }] of all.entries()) {
+    expect(Math.abs(middle - all[0]!.middle)).toBeLessThan(2);
+    if (i) expect(left).toBeGreaterThanOrEqual(all[i - 1]!.right);
+    expect(right).toBeLessThan(width - 6);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const under = await page.locator("header nav, .tools button:not(.share)").evaluateAll((all) => {
+    const its = document.querySelector(".share")?.getBoundingClientRect();
+    return all.filter((e) => {
+      const at = e.getBoundingClientRect();
+      return its && at.left < its.right && its.left < at.right && at.top < its.bottom && its.top < at.bottom;
+    }).map((e) => e.textContent);
+  });
+  expect(under).toEqual([]);
+}
 /** Only the last thing that somebody has copied is on the clipboard. So only that button says something, and the other one says nothing any more. */
 async function says(page: Page, button: string, words: string | RegExp) {
   const beside = (name: RegExp) => theWindow(page).locator(".does", { has: page.getByRole("button", { name }) }).getByRole("status");
@@ -286,14 +306,7 @@ test.describe("on a phone", () => {
       await page.setViewportSize({ width, height: 664 });
       await page.goto(copy.address);
       await expect(page.getByRole("button", { name: "Questions" })).toHaveText(`Questions ${many}`);
-      const all = await page.locator(".tools button").evaluateAll((all) => all.map((b) => b.getBoundingClientRect()).map(({ left, right, top, bottom }) => ({ left, right, middle: (top + bottom) / 2 })));
-      expect(all).toHaveLength(5);
-      for (const [i, { left, right, middle }] of all.entries()) {
-        expect(Math.abs(middle - all[0]!.middle)).toBeLessThan(2);
-        if (i) expect(left).toBeGreaterThanOrEqual(all[i - 1]!.right);
-        expect(right).toBeLessThan(width - 6);
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await haveRoom(page, 5);
     }
   });
 
@@ -302,5 +315,20 @@ test.describe("on a phone", () => {
     await inThePicture(page, "arrows/here-is-a-request").getByText("Here is a request").tap();
     await theButton(page).tap();
     await expect(theWords(page)).toContainText('Open right now: the arrow "Here is a request".');
+  });
+});
+
+test.describe("on a phone, with a map that has one button more", () => {
+  test.use({ from: "tests/maps/canteen", hasTouch: true, isMobile: true });
+
+  test("the buttons have room on one line there, too", async ({ page, copy }) => {
+    for (let i = 0; i < 12; i++) await copy.program.ask("parts/guests", "Anna", `Question ${i}?`);
+    for (const width of [320, 360, 375, 390]) {
+      await page.setViewportSize({ width, height: 664 });
+      await page.goto(copy.address);
+      await expect(page.getByRole("button", { name: "How it looks" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Questions" })).toHaveText("Questions 12");
+      await haveRoom(page, 6);
+    }
   });
 });
