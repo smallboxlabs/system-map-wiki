@@ -2,7 +2,7 @@
 
 import { cheapest, cost, type End, SIDE_BY_SIDE, type Wire } from "./lines.ts";
 import { along, around, FROM_A_CORNER, hit, holding, isFlat, type Line, long, type Rect, rectOf, type Spot, through } from "./shapes.ts";
-import { MARK, stepsOn } from "./steps.ts";
+import { MARK } from "./steps.ts";
 
 /** Half as wide as the square. */
 export const SQUARE = 4.5;
@@ -74,10 +74,9 @@ function bestOf(together: readonly Wire[], towards: Side, others: readonly Wire[
   const room: Rect = i ? { ...side, y: before } : { x: before, y: side.x, w: reach, h: side.w };
   const inFront = near(room);
   const ends = others.flatMap((o) => (o.b.id === b.id ? [o.line.to] : o.a.id === b.id ? [o.line.from] : [])); // and where the square's own line ends, no other one does
-  const numbers = inFront.others.flatMap((o) => stepsOn(o.line, [o.a, o.b]).slice(0, 1).map((first) => around(first, MARK)));
   const spots = [...places]
     .flatMap((place) => fars.map((far, nth) => ({ place, nth, spot: (i ? [place, at + out * far] : [at + out * far, place]) as Spot })))
-    .filter(({ spot }) => ![...inFront.boxes, ...inFront.taken, ...numbers].some((o) => hit(around(spot, 10), o)) && !inFront.others.some((o) => through(o.line, around(spot, 10))));
+    .filter(({ spot }) => ![...inFront.boxes, ...inFront.taken].some((o) => hit(around(spot, 10), o)) && !inFront.others.some((o) => through(o.line, around(spot, 10))));
   const coming = byBox(together).map((its) => {
     const [{ a }] = its;
     const all = near(holding([a, room]));

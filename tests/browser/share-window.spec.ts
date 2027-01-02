@@ -127,6 +127,25 @@ test("the link is copied, and a second one lets people ask, too [system-map: par
   await seesNothingWrong(again, "when nothing is different");
 });
 
+test("when people have to sign in first, or somebody can't make links to this map, it says so [system-map: parts/browser]", async ({ wiki, context }) => {
+  const window = await wiki.share();
+  await press(window, SEND);
+  await expect(window.getByRole("button", { name: "Make this link: the link to read and ask" })).toBeVisible();
+  await expect(window.locator("main")).not.toContainText("sign in");
+
+  // as the app answers somebody who is on the list and can change this map, when it asks for the login of a company
+  await context.route("**/you/look", async (route) => {
+    const response = await route.fetch();
+    const its = (await response.json()) as { links: object };
+    await route.fulfill({ response, json: { ...its, links: { ...its.links, signIn: true, canMake: false } } });
+  });
+  const again = await wiki.share();
+  await expect(section(again, "The link to read")).toContainText("They have to sign in first.");
+  await expect(section(again, "The link to read and ask")).toContainText("They have to sign in first.");
+  await expect(section(again, "The link to read and ask")).toContainText("There is none, and you can't make links to this map. Whoever looks after the list of this map can allow it.");
+  await expect(again.getByRole("button", { name: /^Make this link/ })).toHaveCount(0);
+});
+
 test("a click counts for what they have seen. What has changed since then they see first, and the same link shows the new version [system-map: parts/commands, arrows/open-the-wiki]", async ({ wiki, hub }) => {
   const window = await wiki.share();
   await expect(fact(window, "In it")).toBeVisible();

@@ -88,21 +88,22 @@ const MOST = 80; // boxes, or lines. In a larger picture nobody finds their way,
  */
 function together(picture: Picture, places: ReadonlyMap<string, At>, alone: Drawn): Drawn {
   if (Math.max(picture.boxes.length, picture.arrows.flatMap((a) => a.from).length) > MOST) return alone;
-  const before = wrong(alone).map(({ says }) => says);
+  const before = wrong(alone).length;
   const without = new Set<string>();
-  for (let many = 1; ; many *= 2) {
+  for (let many = 1; many <= MOST; many *= 2) {
     const ways: { its: Drawn; what: Wrong[] }[] = [];
     for (const fars of FAR) {
       const its = drawn(picture, places, { fars, without });
       if (!its.junctions.length) continue;
       const what = wrong(its);
-      if (what.length <= before.length) return its;
-      ways.push({ its, what: what.filter(({ says }) => !before.includes(says)) });
+      if (what.length <= before) return its;
+      ways.push({ its, what });
     }
-    if (!ways.length) return alone;
+    if (!ways.length) break;
     const { its, what } = cheapest(ways, (way) => way.what.length);
     for (const name of inTheWay(its.junctions, what, many)) without.add(name);
   }
+  return alone;
 }
 
 /** For everything that is wrong one of those that meet, always the one that has most to do with what is left. At least so many, when there are as many. */

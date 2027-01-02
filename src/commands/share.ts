@@ -16,7 +16,7 @@ import { asItWouldGo, factsOf, getReady, hasThisName, IT_IS_YOURS, itGoesAlong, 
 
 const SEND = "npx system-map-wiki link";
 const NO_BROWSER = `No window has opened, so nothing was sent. In the folder of the map this does the same in a terminal: ${SEND}`;
-const NOT_THERE = "This map isn't there yet. Send it first.";
+const NOT_THERE = "This map doesn't stand there now, so there is no link to it. Press Share once more to see why.";
 const LATE = "Something is different than what you have seen here. So nothing was sent, and this is how it would go now.";
 
 /** Each time it opens the window anew, and the one before closes. */
@@ -96,7 +96,7 @@ const isOpen = ({ is }: Looked): boolean => is === "as sent" || is === "somethin
 async function linksThere(me: Them, address: string, stands: Looked): Promise<Sharing["links"]> {
   if (!isOpen(stands)) return null;
   const [all, people] = await Promise.all([me.links(address), me.people(address)]);
-  const usual = (mayAsk: boolean) => all.find((one) => !one.name && one.until === null && one.mayAsk === mayAsk)?.link ?? null;
+  const usual = (mayAsk: boolean) => all.find((one) => !one.name && one.mayAsk === mayAsk)?.link ?? null;
   const [read, ask] = [usual(false), usual(true)];
   return { read, ask, others: all.length - [read, ask].filter(Boolean).length, canMake: ((stands.may ?? ALL) & MAY.link) !== 0, canAsk: stands.asked !== null, signIn: Boolean(people?.login) };
 }

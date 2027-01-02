@@ -103,6 +103,17 @@ test.describe("with a link [system-map: parts/browser, parts/links, arrows/open-
     await elsewhere.context().close();
   });
 
+  test("whoever has signed in can give the link on, and reads that others have to sign in, too", async ({ page, context, sendsIt }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { toRead } = await sendsIt();
+    await page.goto(toRead);
+    await signsIn(page, "Maria");
+    await expect(page).toHaveTitle(NAME, within(15));
+    await press(page, "Share");
+    await expect(page.getByRole("dialog")).toContainText("Whoever has it can read the whole map, also when somebody passes it on. They have to sign in first, as you did.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(toRead);
+  });
+
   test("when it doesn't work, they read why, and get back to the map to try it again, on a phone", async ({ page, company, sendsIt }) => {
     const { toRead } = await sendsIt({ only: { department: "Books" } });
     await page.goto(toRead);

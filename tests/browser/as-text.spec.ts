@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { fromOneFile, type InOneFile, read, readQuestions } from "../../src/core/index.ts";
 import { askedIn, newspaper, roomBooking } from "../maps.ts";
 import { test as atALink, everythingHeard, NAME, NO_SKIPPING } from "./a-link.ts";
-import { expect, inThePicture, seesNothingWrong, test, theField, within } from "./open.ts";
+import { expect, inThePicture, isHeldBack, seesNothingWrong, test, theField, within } from "./open.ts";
 
 const text = (page: Page) => page.locator("pre");
 const back = (page: Page) => page.getByRole("link", { name: "Back to the map" });
@@ -61,6 +61,10 @@ test.describe("in the wiki on somebody's own computer", () => {
       await fromTheWindow(page);
       await expect(text(page)).toHaveCount(1);
     }
+    const [beside] = await Promise.all([page.context().waitForEvent("page"), back(page).click({ modifiers: ["ControlOrMeta"] })]); // they want the map in another window
+    await expect(beside).toHaveURL(at);
+    await expect(inThePicture(beside, "arrows/what-is-new")).toHaveAttribute("aria-current", "page");
+    await expect(text(page)).toHaveCount(1);
   });
 
   test("it follows when somebody asks something, and when the map has changed [system-map: arrows/is-there-anything-new]", async ({ page, copy }) => {
@@ -120,9 +124,19 @@ atALink.describe("at a link", () => {
     await page.getByRole("textbox").fill(its);
     await page.getByRole("button", { name: "Open it" }).click();
     await expect(page).toHaveTitle(NAME);
+    await page.evaluate(() => (window.location.hash = "#map/parts/desk"));
+    await theField(page).fill("Who sits there on Friday?");
+    await page.getByLabel("Asked by").fill("Anna");
+    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: "It is here now, and only you can see it." })).toBeVisible();
     await page.evaluate(() => (window.location.hash = "#map/sm"));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${NAME}, as text`);
     expect(read((fromOneFile((await text(page).textContent())!) as InOneFile).map)).toEqual(read(roomBooking));
+    expect(await isHeldBack(page)).toBe(true); // what they have asked stands only here
+    await copies(page);
+    await expect(page.getByRole("status")).toHaveText("Copied. Paste it into a chat.");
+    expect(await clipboard(page)).toContain("Who sits there on Friday?");
+    expect(await isHeldBack(page)).toBe(false);
   });
 });
 

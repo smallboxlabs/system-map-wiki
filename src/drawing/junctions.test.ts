@@ -74,6 +74,26 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     expect(wrong(d)).toEqual([]);
   });
 
+  test("one whose way goes behind a box stays alone, and the others meet beside it", () => {
+    const behind = picture([box("a", [0, 14]), box("b", [60, 14]), box("o", [30, 30]), box("d", [30, 0]), box("c", [30, 54])], [arrow("x", "a", "c", "More"), arrow("z", "d", "c", "Here it is"), arrow("y", "b", "c", "Less")]);
+    const d = met(behind);
+    expect(d.junctions.map((j) => j.arrows)).toEqual([["x", "y"]]);
+    expect(its(d, "z").lines).toEqual(its(draw(behind), "z").lines);
+    expect(Math.abs(d.junctions[0]!.line.to[0] - its(d, "z").lines[0]!.to[0])).toBeGreaterThan(23); // two heads beside each other, each with room for a number
+  });
+
+  test("two from the same box don't change their places: the one that is on the left without a square is on the left with one", () => {
+    const order = (d: Drawn) => {
+      const [from, to] = ["a", "c"].map((id) => boxOf(d, id)).map(({ x, y, w, h }) => [x + w / 2, y + h / 2] as const) as [readonly [number, number], readonly [number, number]];
+      const aside = (id: string) => its(d, id).lines.map(({ from: [x, y] }) => (to[0] - from[0]) * (y - from[1]) - (to[1] - from[1]) * (x - from[0]))[0]!;
+      return ["x", "z"].sort((v, w) => aside(v) - aside(w));
+    };
+    for (const at of [[0, 30], [30, 30], [40, 0], [30, -30], [0, -30], [-30, -30], [-40, 0], [-30, 30]] as const) {
+      const p = picture([a, box("c", [...at])], [arrow("x", "a", "c", "More"), arrow("z", "a", "c", "Less")]);
+      expect([at, met(p).junctions.length, order(met(p))]).toEqual([at, 1, order(draw(p))]);
+    }
+  });
+
   test("where there is room, they always meet: whoever comes from wherever, with as many arrows as they like, and whatever these say", async () => {
     const title = fc.constantFrom("More", "Is it free?", "Here it is", "Done", "Please bring this");
     const one = fc.record({ title, sign: fc.constantFrom("", "+", "−"), isLate: fc.boolean() });
@@ -117,6 +137,24 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     expect(met(withSigns(madeUp(4059, { isSmall: true }))).junctions).toHaveLength(1); // the words go out of the way of the square
     for (const n of [13, 37, 87, 90]) expect([n, met(madeUp(n, { isSmall: true })).junctions.length]).toEqual([n, 1]); // an arrow keeps off the place where another one ends at its box, so there is room for its number
     expect(met(withSigns(madeUp(32, { isSmall: true }))).junctions).toEqual([]); // one of them would be so short that its number stood on its mark
+  });
+
+  test("nobody takes a square for a part of another arrow: it keeps off every line that doesn't end there, and its head off the others", () => {
+    const far = ([x, y]: readonly [number, number], { from, to }: { from: readonly [number, number]; to: readonly [number, number] }) => {
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      const part = Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(x - from[0] - part * dx, y - from[1] - part * dy);
+    };
+    for (const n of [34, 117, 201, 261, 262, 297]) {
+      const d = met(withSigns(madeUp(n)));
+      const all = [...d.arrows.flatMap((x) => x.lines), ...d.junctions.map((j) => j.line)];
+      expect([n, d.junctions.length > 0, d.junctions.every(({ at }) => all.every((line) => [line.from, line.to].some((end) => String(end) === String(at)) || far(at, line) > 9))]).toEqual([n, true, true]);
+    }
+    for (const [n, isSmall] of [[103, false], [118, false], [126, true]] as const) {
+      const d = met(withSigns(madeUp(n, { isSmall })));
+      const ends = d.arrows.flatMap((x) => x.lines.filter((l) => !l.isOpen).flatMap((l) => [l.from, l.to]));
+      expect([n, d.junctions.length > 0, d.junctions.every(({ line: { to } }) => ends.every((end) => Math.hypot(end[0] - to[0], end[1] - to[1]) > 23))]).toEqual([n, true, true]);
+    }
   });
 
   test("where there is no room for everything, a square still stands on nothing: not on a mark, and not on the name of the open part", () => {
@@ -181,7 +219,10 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
         expect(d.arrows.map((x) => [x.id, x.lines.length, x.signs.length, x.strokes.length])).toEqual(alone.arrows.map((x) => [x.id, x.lines.length, x.signs.length, x.strokes.length]));
         const open = d.arrows.flatMap((x) => x.lines.filter((l) => l.isOpen).map((l) => [x.id, String(l.to)]));
         expect(open.every(([id, to]) => d.junctions.some((j) => String(j.at) === to && j.arrows.includes(id!)))).toBe(true);
-        for (const j of d.junctions) expect(open.filter(([, to]) => to === String(j.at)).length).toBeGreaterThan(1);
+        for (const j of d.junctions) {
+          const there = open.filter(([, to]) => to === String(j.at)).map(([id]) => id);
+          expect([there.length > 1, [...j.arrows].sort()]).toEqual([true, [...new Set(there)].sort()]);
+        }
         expect(met({ ...p, boxes: [...p.boxes].reverse(), arrows: [...p.arrows].reverse() })).toEqual(d);
       }),
       { numRuns: Number(process.env.RUNS ?? 60) },

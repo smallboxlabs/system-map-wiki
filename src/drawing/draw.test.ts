@@ -204,6 +204,13 @@ describe("an arrow", () => {
       expect(wrongIn(draw(p)).filter((its) => its.startsWith("the marks of"))).toEqual([]);
     }
   });
+  test("and both go straight where there is room for the two of them, also near to a corner", () => {
+    for (const [at, i] of [[[12, 20], 0], [[-12, -20], 0], [[30, 2], 1], [[-30, -2], 1]] as const) {
+      const d = draw(picture([box("a", [0, 0]), box("b", [...at])], [arrow("x", "a", "b", "More"), arrow("y", "b", "a", "Done")]));
+      const [one, other] = d.arrows.map((a) => a.lines[0]!);
+      expect([at, one!.from[i] === one!.to[i], other!.from[i] === other!.to[i], Math.abs(one!.from[i] - other!.from[i]) >= 30]).toEqual([at, true, true, true]);
+    }
+  });
   test("has its question mark free of words that come there later, and of the number of another arrow", () => {
     const isOnAMark = (w: string) => / stands on the mark of a\d/.test(w);
     for (const n of [81, 123, 280, 290, 304, 352, 447]) for (const p of [madeUp(n, { isSmall: true }), withSigns(madeUp(n, { isSmall: true }))]) expect([n, wrongIn(draw(p)).filter(isOnAMark)]).toEqual([n, []]);

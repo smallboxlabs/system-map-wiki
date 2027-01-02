@@ -8,7 +8,7 @@ import { fromOneFile, NO_FILE, type OutOfOneFile, type Texts } from "../../src/c
 import { office, WITH_ITS_OWN } from "../inside.ts";
 import { but, lineOf, roomBooking, root } from "../maps.ts";
 import { everythingHeard, NAME, NO_SKIPPING, rooms, test } from "./a-link.ts";
-import { expect, seesNothingWrong, test as inAWiki, theField, theQuestion } from "./open.ts";
+import { expect, isHeldBack, seesNothingWrong, test as inAWiki, theField, theQuestion } from "./open.ts";
 
 /** As an AI writes it in a chat: words around it, the marks of a block, and only what has to be there. */
 const written = (map: Texts = roomBooking, questions: Texts = rooms, { end = "===== end\n", day = "day: 2026-12-28\n" } = {}) => {
@@ -40,7 +40,6 @@ async function asks(page: Page, words: string) {
   await button(page, "Ask").click();
   await expect(page.getByRole("status").filter({ hasText: HERE_NOW })).toBeVisible();
 }
-const isHeldBack = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
 const itsMap = (text: string): OutOfOneFile => {
   const its = fromOneFile(text);
   if ("cannot" in its) throw new Error(its.cannot);

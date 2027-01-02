@@ -83,6 +83,8 @@ export const allQuestions = (page: Page) => page.getByRole("navigation", { name:
 export const theWay = (page: Page) => page.getByRole("navigation", { name: "Where you are on the map" });
 
 /** The field at the foot of a page, for something that isn't clear there. */
+/** Does the browser ask somebody before they leave this page, because something of theirs stands nowhere else? */
+export const isHeldBack = (page: Page) => page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
 export const theField = (page: Page) => page.getByRole("textbox", { name: /^What (?:else )?is not clear/ });
 export async function askThere(page: Page, who: string, words: string) {
   await theField(page).fill(words);
