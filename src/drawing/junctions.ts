@@ -13,10 +13,9 @@ export type Junction = { id: string; at: Spot; line: Line; arrows: string[] };
 export const FAR = [[38, 32, 45, 53, 27], [27, 32, 38], [56, 64, 48, 38]] as const;
 /** How they meet: so far from their box, and not at the squares with these names. */
 export type Meeting = { fars: readonly number[]; without: ReadonlySet<string> };
-const [SHORT, SHORTEST] = [78, 54]; // what is left of an arrow has to have room for a number and a mark, and better for its sign too
+const SHORTEST = 54; // what is left of an arrow has room for its number and its mark
 const FLAT = 0.4; // and it doesn't leave its box along the edge
 const NEXT = 2 * MARK + 2; // from where it begins to the end of another line at the same box. Both can have a number there
-const WORSE = 700; // so much more it may cost than when every arrow stays on its own
 
 /** Puts the squares where there is room for them, and changes the lines that end there. Where there is none, the lines stay as they are. */
 export function meet(wires: Wire[], boxes: readonly End[], taken: readonly Rect[], { fars, without }: Meeting): Junction[] {
@@ -36,8 +35,7 @@ export function meet(wires: Wire[], boxes: readonly End[], taken: readonly Rect[
     const together = its.filter((w) => its.every((o) => o === w || o.a.id !== w.a.id)); // two from the same box would be one line
     if (together.length < 2) continue;
     const others = [...wires.filter((w) => !together.includes(w)), ...further];
-    const before = together.reduce((sum, w) => sum + cost(w.line, w, [...others, ...together.filter((o) => o !== w)], boxes, taken, Infinity), 0);
-    const best = bestOf(together, side, others, boxes, taken, fars, before + WORSE);
+    const best = bestOf(together, side, others, boxes, taken, fars);
     if (!best) continue;
     together.forEach((w, i) => Object.assign(w, { line: best.lines[i]!, isOpen: true }));
     further.push(best.further);
@@ -56,7 +54,7 @@ function sideOf({ b, line: { from, to } }: Wire): Side | null {
 
 type Met = { at: Spot; lines: Line[]; further: Wire };
 
-function bestOf(together: readonly Wire[], { i, at, out }: Side, others: readonly Wire[], boxes: readonly End[], taken: readonly Rect[], fars: readonly number[], most: number): Met | null {
+function bestOf(together: readonly Wire[], { i, at, out }: Side, others: readonly Wire[], boxes: readonly End[], taken: readonly Rect[], fars: readonly number[]): Met | null {
   const { b } = together[0]!;
   const j = i ? 0 : 1;
   const [low, high] = [(j ? b.y : b.x) + FROM_A_CORNER, (j ? b.y + b.h : b.x + b.w) - FROM_A_CORNER];
@@ -74,7 +72,7 @@ function bestOf(together: readonly Wire[], { i, at, out }: Side, others: readonl
   const inFront = near(room);
   const coming = together.map((w) => ({ w, ...near(holding([w.a, room])), starts: others.flatMap((o) => (o.a.id === w.a.id ? [o.line.from] : o.b.id === w.a.id ? [o.line.to] : [])) }));
 
-  let [best, least]: [Met | null, number] = [null, most];
+  let [best, least]: [Met | null, number] = [null, Infinity];
   for (const place of places)
     for (const [nth, far] of fars.entries()) {
       const spot: Spot = i ? [place, at + out * far] : [at + out * far, place];
@@ -88,10 +86,11 @@ function bestOf(together: readonly Wire[], { i, at, out }: Side, others: readonl
         const all = [...others, ...met];
         let [line, its]: [Line, number] = [w.line, Infinity];
         for (const way of waysTo(w.a, spot)) {
+          if (long(way) < SHORTEST) continue;
           const most = Math.min(its, least - sum);
           let costs = cost(way, { ...w, b: here }, all, boxes, taken, most);
           if (costs >= most) continue;
-          costs += Math.max(0, SHORT - long(way)) * 4 + Math.max(0, SHORTEST - long(way)) * 40 + Math.max(0, FLAT - steepness(way, w.a)) * 600;
+          costs += Math.max(0, FLAT - steepness(way, w.a)) * 600;
           for (const to of starts) costs += Math.max(0, NEXT - long({ from: way.from, to })) * 15;
           if (costs < its) [line, its] = [way, costs];
         }

@@ -65,6 +65,8 @@ describe("where arrows meet [system-map: arrows/where-does-it-all-stand]", () =>
     const [more, less] = [{ sign: "+" }, { sign: "−" }];
     const d = met(picture([box("a", [0, 20]), box("b", [70, 12]), box("c", [30, 40]), box("e", [28, 25])], [arrow("x", "a", "c", "More", "", null, more), arrow("y", "b", "c", "Less", "", null, less), arrow("z", "e", "c", "Here it is", "", null, { ...more, meets: "z" })]));
     expect([d.junctions.length, wrong(d)]).toEqual([1, []]);
+    for (const n of [13, 37, 87, 90]) expect([n, met(madeUp(n, { isSmall: true })).junctions.length]).toEqual([n, 1]); // an arrow keeps off the place where another one ends at its box, so there is room for its number
+    expect(met(withSigns(madeUp(32, { isSmall: true }))).junctions).toEqual([]); // one of them would be so short that its number stood on its mark
   });
 
   test("where there is no room for everything, a square still stands on nothing: not on a mark, and not on the name of the open part", () => {

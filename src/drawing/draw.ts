@@ -88,7 +88,7 @@ const MOST = 80; // boxes, or lines. In a larger picture nobody finds their way,
  */
 function together(picture: Picture, places: ReadonlyMap<string, At>, alone: Drawn): Drawn {
   if (Math.max(picture.boxes.length, picture.arrows.flatMap((a) => a.from).length) > MOST) return alone;
-  const before = wrong(alone).map(({ says }) => says);
+  const most = wrong(alone).length;
   const way = (meeting: Meeting) => {
     const its = drawn(picture, places, meeting);
     return { meeting, its, wrong: its.junctions.length ? wrong(its) : [] };
@@ -97,15 +97,14 @@ function together(picture: Picture, places: ReadonlyMap<string, At>, alone: Draw
   for (const fars of FAR) {
     const next = way({ fars, without: new Set() });
     if (!next.its.junctions.length) continue;
-    if (next.wrong.length <= before.length) return next.its;
+    if (next.wrong.length <= most) return next.its;
     ways.push(next);
   }
   if (!ways.length) return alone;
   let best = cheapest(ways, (w) => w.wrong.length);
-  for (let many = 1; best.wrong.length > before.length; many *= 2) {
-    const { meeting: { fars, without }, its } = best;
-    const isNew = best.wrong.filter(({ says }) => !before.includes(says));
-    const inTheWay = ({ arrows }: Junction) => isNew.filter(({ about }) => about.some((id) => arrows.includes(id))).length;
+  for (let many = 1; best.wrong.length > most; many *= 2) {
+    const { meeting: { fars, without }, its, wrong: what } = best;
+    const inTheWay = ({ arrows }: Junction) => what.filter(({ about }) => about.some((id) => arrows.includes(id))).length;
     const these = [...its.junctions].sort((a, b) => inTheWay(b) - inTheWay(a)).slice(0, many);
     best = way({ fars, without: new Set([...without, ...these.map(({ id }) => id)]) });
   }
