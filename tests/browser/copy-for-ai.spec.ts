@@ -45,8 +45,8 @@ const DAY = "2026-12-03T12:00:00";
 const explained = (texts: Texts, project: string, part: string, open = "") =>
   explanationOf(read(texts).map, project.startsWith("examples/") ? readQuestions(askedIn(project)).questions : [], { part, open, day: "3 December 2026" });
 
-/** So far apart at most are two pictures that look the same. In Chrome not even the dashes around a question mark can be missing. Safari sets the letters of a name a dot further apart on the page. */
-const SAME = { chromium: 12, webkit: 40, firefox: 0 };
+/** So far apart at most are two pictures that look the same. In Chrome not even the dashes around a question mark can be missing. Safari sets the letters of a name a dot further apart on the page, and on a Mac those of the copied picture are a little bolder. */
+const SAME = { chromium: 12, webkit: process.platform === "darwin" ? 60 : 40, firefox: 0 };
 type Its = { png: string; wide: number; high: number };
 /** The copied picture, from the clipboard of this browser. */
 const copied = (page: Page): Promise<Its> =>

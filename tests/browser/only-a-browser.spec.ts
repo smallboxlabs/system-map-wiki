@@ -271,7 +271,13 @@ test("a map that says no to their new key waits for thirty days. Then the page s
   await press(phone, "Lock all others out");
   await expect(phone.locator(".waits")).toContainText('still gets in at "The canteen"');
   const went = `${LOCKED} For thirty days "The canteen" couldn't be given your new key, and isn't on this page any more. Tell whoever looks after it that they take you off the list, and invite you again.`;
-  await expect(async () => (await phone.clock.fastForward(31 * 24 * 60 * 60 * 1000), await expect(news(phone).first()).toHaveText(went, { timeout: 500 }))).toPass(GOES_BY);
+  await phone.clock.fastForward(31 * 24 * 60 * 60 * 1000);
+  let moved = 0;
+  await expect(async () => {
+    await phone.mouse.move(10 + (moved += 5), 10); // nobody was here for a month, so it looks again when somebody comes back
+    await phone.clock.fastForward(16_000);
+    await expect(news(phone).first()).toHaveText(went, { timeout: 1_000 });
+  }).toPass(GOES_BY);
   await expect(theirMaps(phone)).toHaveText([NAME]);
   await expect(phone.locator(".waits")).toHaveCount(0);
   await fits(phone);
