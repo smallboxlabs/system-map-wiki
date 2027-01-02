@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { fileOf, filledIn, fromOneFile, type Question, textOf } from "../core/index.ts";
 import { asSent, TOO_LARGE } from "../links/index.ts";
 import type { Opens } from "./beside.ts";
-import { keepOpened, type Opened, openedHere } from "./remembered.ts";
+import { keepOpened, type Opened, openedHere, rememberOnlyHere } from "./remembered.ts";
 import { readBeside } from "./sent.ts";
 import type { Wiki } from "./server.ts";
 import { useThisPage } from "./this-page.ts";
@@ -13,6 +13,7 @@ import { today } from "./today.ts";
 
 /** Such a file opens at an address of its own, in every wiki and at the hub. */
 export const OPENS_A_FILE: boolean = window.location.pathname === "/open";
+if (OPENS_A_FILE) rememberOnlyHere();
 /** What every address on its map begins with. Without that, this is the place where somebody opens one. So the browser's Back leads there, and Forward to the map again. */
 export const ON_THE_MAP = "#map";
 

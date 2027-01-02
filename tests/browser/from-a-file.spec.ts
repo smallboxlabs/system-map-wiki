@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { fromOneFile, NO_FILE, type OutOfOneFile, type Texts } from "../../src/core/index.ts";
 import { office, WITH_ITS_OWN } from "../inside.ts";
-import { but, lineOf, roomBooking, root } from "../maps.ts";
+import { but, canteen, lineOf, roomBooking, root } from "../maps.ts";
 import { everythingHeard, NAME, NO_SKIPPING, rooms, test } from "./a-link.ts";
 import { expect, isHeldBack, seesNothingWrong, test as inAWiki, theField, theQuestion } from "./open.ts";
 
@@ -166,6 +166,52 @@ test.describe("at the hub", () => {
     await expect(gone).toContainText("And if the page is closed in between?");
     await page.goto(`${hub.address}/open#map/arrows/can-they-have-this-room`);
     await expect(page.getByRole("article")).toContainText("When the page is closed before the yes, nothing was booked.");
+  });
+
+  test("everything that they do there stays in this window, and the browser keeps nothing of it for longer [system-map: arrows/what-can-i-count-on-here, parts/browser]", async ({ page, hub, context, watched }) => {
+    const kept = (its: Page) => its.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+    const junctions = (its: Page) => its.getByRole("switch", { name: "Junctions" });
+    await page.goto(`${hub.address}/open`);
+    const before = await kept(page);
+    await opens(page, hub.address, written(canteen, {}));
+    await button(page, "How it looks").click();
+    await junctions(page).check();
+    await page.goto(`${hub.address}/open#map/parts/pots`);
+    await asks(page, "Who fills them?");
+    expect(await kept(page)).toBe(before);
+    await page.reload(); // in this window all of it is there again
+    await theField(page).fill("And when nobody does?");
+    await expect(page.getByLabel("Asked by")).toHaveValue("Anna");
+    await theField(page).fill("");
+    await page.goto(`${hub.address}/open#map/looks`);
+    await expect(junctions(page)).toBeChecked();
+    await opens(page, hub.address, written(canteen, {})); // the next version, and this window knows what they have asked at the one before
+    await expect(page.getByRole("article")).toContainText("Your question isn't there any more.");
+    await expect(page.getByRole("article")).toContainText("Who fills them?");
+
+    const another = await context.newPage(); // and in another one nobody has ever been there
+    watched(another);
+    await opens(another, hub.address, written(canteen, {}));
+    await expect(another.getByRole("article")).toContainText("This map came in a file");
+    await expect(another.getByRole("article")).not.toContainText("Your question isn't there any more.");
+    await another.goto(`${hub.address}/open#map/looks`);
+    await expect(junctions(another)).not.toBeChecked();
+    await another.goto(`${hub.address}/open#map/parts/pots`);
+    await theField(another).fill("And on Monday?");
+    await expect(another.getByLabel("Asked by")).toHaveValue("");
+  });
+
+  test("a name that this browser knows already stands there, too", async ({ page, hub }) => {
+    await page.goto(`${hub.address}/open`);
+    await page.evaluate(() => localStorage.setItem("system-map-wiki: name", JSON.stringify("Ben")));
+    await opens(page, hub.address);
+    await page.goto(`${hub.address}/open#map/parts/desk`);
+    await theField(page).fill("Who sits there on Friday?");
+    await expect(page.getByLabel("Asked by")).toHaveValue("Ben");
+    await asks(page, "Who sits there on Friday?"); // as Anna, and that stays here
+    expect(await page.evaluate(() => localStorage.getItem("system-map-wiki: name"))).toBe('"Ben"');
+    await theField(page).fill("And on Monday?");
+    await expect(page.getByLabel("Asked by")).toHaveValue("Anna");
   });
 
   test("nothing that somebody has asked is lost without a word", async ({ page, hub }) => {

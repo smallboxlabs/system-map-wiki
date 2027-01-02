@@ -22,6 +22,9 @@ const always: Memory = () => localStorage;
 /** Until this window is closed. */
 const here: Memory = () => sessionStorage;
 const says = (from: Memory) => !isOff || from !== always;
+let theirs = always;
+/** A map from a file is open in this window only, and so is what somebody has asked there, under which name, and how they see it. */
+export const rememberOnlyHere = (): void => void (theirs = here);
 
 function get(what: string, from = always): unknown {
   if (!says(from)) return null;
@@ -40,27 +43,27 @@ function keep(what: string, its: unknown, to = always): void {
   }
 }
 
-export const nameHere = (): string => String(get(NAME) ?? "");
-export const keepName = (name: string): void => keep(NAME, name);
+export const nameHere = (): string => String(get(NAME, theirs) ?? get(NAME) ?? "");
+export const keepName = (name: string): void => keep(NAME, name, theirs);
 
 const isMine = (x: unknown): x is Mine => typeof x === "object" && x !== null && ["id", "at", "words"].every((k) => typeof (x as Record<string, unknown>)[k] === "string");
 
 /** "where" is the name of the map, and at a link the address at which the map stands. */
 export function askedHere(where: string): Mine[] {
-  const all = get(asked(where));
+  const all = get(asked(where), theirs);
   return Array.isArray(all) ? all.filter(isMine) : [];
 }
 /** It begins with what stands there now, because somebody can have two windows open. */
 export function keepAsked(where: string, change: (mine: Mine[]) => Mine[]): Mine[] {
   const now = change(askedHere(where)).slice(-MOST);
-  keep(asked(where), now);
+  keep(asked(where), now, theirs);
   return now;
 }
 
 /** How somebody sees this map. Every window of this browser knows it, and where a browser keeps nothing for long, only this one. */
 const looks = (where: string) => `system-map-wiki: how somebody sees ${where}`;
-export const looksHere = (where: string): Looks => looksFrom(get(looks(where)) ?? get(looks(where), here));
-export const keepLooks = (where: string, its: Looks): void => [always, here].forEach((to) => keep(looks(where), its, to));
+export const looksHere = (where: string): Looks => looksFrom(get(looks(where), theirs) ?? get(looks(where), here));
+export const keepLooks = (where: string, its: Looks): void => [theirs, here].forEach((to) => keep(looks(where), its, to));
 
 /** How wide somebody has made the page beside the map. That is the same for every map. */
 const WIDTH = "system-map-wiki: how wide the page is";
