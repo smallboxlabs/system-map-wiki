@@ -355,7 +355,7 @@ it, your question or your answer is about the version that stands there now.
 
 ## A whole map in one file
 
-`npx system-map-wiki save`, or "Save the whole map" in the wiki, puts all of a map into one file of plain text. The app opens it again as a map, with `open <file>`, or brings its files into a project, with `fetch <file>`. Without the app, it opens in a browser at https://systemmapwiki.me/open, and nothing of it is sent. An AI can read it as it is, and one that can't write files on your computer can write a map like this, too. What it needs for that stands at https://systemmapwiki.me/make.
+`npx system-map-wiki save`, or "Save the whole map" in the wiki, puts all of a map into one file of plain text. The app opens it again as a map, with `open <file>`, or brings its files into a project, with `fetch <file>`. Without the app, it opens in a browser at https://systemmapwiki.me/open, and nothing of it is sent. The same text stands on a page, at `/sm` in the wiki or behind a link, and an AI with a browser of its own can read all of it there. An AI can read it as it is, and one that can't write files on your computer can write a map like this, too. What it needs for that stands at https://systemmapwiki.me/make.
 
 ```text
 ---

@@ -153,7 +153,8 @@ test.describe("in a wide window", () => {
     await theButton(page).focus();
     await page.keyboard.press("Enter");
     await expect(theWindow(page).getByRole("heading")).toBeFocused();
-    for (const its of [theWords(page), does(page, "Copy the explanation"), does(page, "Copy the picture"), does(page, "Make a PDF"), does(page, "Save the whole map"), does(page, "Close")]) {
+    const asText = theWindow(page).getByRole("link", { name: "See it as text" });
+    for (const its of [theWords(page), does(page, "Copy the explanation"), does(page, "Copy the picture"), does(page, "Save the whole map"), asText, does(page, "Make a PDF"), does(page, "Close")]) {
       await page.keyboard.press("Tab");
       await expect(its).toBeFocused();
     }

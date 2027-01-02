@@ -1530,8 +1530,12 @@ article .along {
   font-size: 15px;
 }
 
-.for-ai .end button {
+.for-ai .end :is(button, a) {
   flex: none;
+}
+
+.for-ai .end a {
+  padding: 8px 0; /* for a finger */
 }
 
 .for-ai .end p {
@@ -1593,6 +1597,52 @@ article .along {
 
 .give .end {
   justify-content: flex-end;
+}
+
+/* ---------- the whole map as plain text, and nothing else ---------- */
+
+.as-text {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 0 34px 60px;
+}
+
+.as-text header {
+  justify-content: flex-start;
+  gap: 8px 18px;
+  padding: 14px 0 12px;
+  font-size: 15px;
+}
+
+.as-text header a {
+  padding: 8px 0; /* for a finger */
+}
+
+.as-text h1 {
+  margin: 10px 0 18px;
+  font: 400 32px/1.2 var(--serif);
+}
+
+.as-text .trouble {
+  margin: 0 0 18px;
+}
+
+.as-text pre {
+  padding: 20px 24px;
+  border: 1.3px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .as-text {
+    padding: 0 18px 40px;
+  }
+
+  .as-text pre {
+    padding: 14px 16px;
+  }
 }
 
 /* ---------- the pages for one person: the window with their spare key, and all of their maps in a browser that they have connected ---------- */

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayInWords, explanationOf, type Level } from "../core/index.ts";
+import { hrefOf } from "./address.ts";
 import { copyPicture, copyWords, savePicture, takesPictures } from "./clipboard.ts";
 import { useDrawn } from "./drawn.ts";
 import { ForPaper } from "./ForPaper.tsx";
@@ -10,6 +11,7 @@ import { looksInWords } from "./looks.ts";
 import { painted } from "./paint.ts";
 import { Picture } from "./Picture.tsx";
 import { keyboardTo } from "./sight.ts";
+import { AS_TEXT } from "./where.ts";
 import { saveWholeMap } from "./whole-map.ts";
 
 export function CopyForAI({ level, onClosed }: { level: Level; onClosed: () => void }) {
@@ -112,14 +114,15 @@ function ToCopy({ level, day, isBack, onPaper, close }: { level: Level; day: str
         </div>
       </div>
       <div className="end">
-        <button ref={toPaper} type="button" className="or" onClick={onPaper}>
-          Make a PDF
-        </button>
         <button type="button" className="or" onClick={() => void saveAll()}>
           Save the whole map
         </button>
+        <a href={hrefOf(`/${AS_TEXT}`)}>See it as text</a>
+        <button ref={toPaper} type="button" className="or" onClick={onPaper}>
+          Make a PDF
+        </button>
         <p role="status" className={saved ? "" : "hint"}>
-          {saved || "This picture as a PDF, or all of them as text."}
+          {saved}
         </p>
         <button type="button" className="or" onClick={close}>
           Close

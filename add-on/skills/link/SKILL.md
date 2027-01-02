@@ -27,6 +27,8 @@ What was typed behind the command: "$ARGUMENTS"
 
 ## Send a map
 
+They can also do it without you: "Share" in the wiki opens a window for them alone, shows what would go, and sends it with a click. Say so once, because it is faster than you.
+
 1. **Which one?** The folder that has `system-map` in it. When there are several, and nobody has said which, ask.
 2. **See what would go.** Type this in that folder: `npx -y --prefix "${CLAUDE_PLUGIN_ROOT}" system-map-wiki@0.2.0 link`. It sends nothing. It says how much would go, who is named, which addresses and places in the code are in it, and what stays here. The questions go along, but not who has asked them, and not what people have answered. When that should go too, or the questions should stay, it says what to type.
    **When it says that there is no key of theirs yet,** ask yourself whose computer this is. When it isn't theirs, or is gone after this talk, as in Cowork and in the cloud, don't send from here, also not after a yes. [What to say then](../../elsewhere.md#when-your-commands-run-on-another-computer-than-theirs) stands on the page for that.

@@ -99,7 +99,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
   app.get("/api/file", async (c) => {
     const texts = await files.read();
     const { map, wrong } = read(texts.map);
-    if (wrong.length) return c.json({ cannot: `${wrong.length} ${wrong.length === 1 ? "thing" : "things"} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it can't be saved as a file. What it is stands on top of this page.` }, 422);
+    if (wrong.length) return c.json({ cannot: `${wrong.length} ${wrong.length === 1 ? "thing" : "things"} on this map ${wrong.length === 1 ? "is" : "are"} wrong, so it can't be put into one file. Above the map stands what it is.` }, 422);
     const day = today();
     return c.json({ name: nameOfOneFile({ name: map.name, day }), text: inOneFile({ day, ...forOthers(texts, { withAnswers: true, withNames: false }) }, { meaning: map }) });
   });
@@ -159,7 +159,7 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
 
   const index = serveStatic({ root: page, path: "index.html" });
   const notBuilt = (c: Context) => c.text(NOT_BUILT, 500);
-  for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
+  for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/sm", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
   app.get("/:kind{parts|arrows|events|questions}/:name{[a-z0-9-]+}", index, notBuilt);
   app.get("/assets/*", async (c, next) => {
     await next();

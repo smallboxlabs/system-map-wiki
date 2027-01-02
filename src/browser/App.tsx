@@ -5,6 +5,7 @@ import { findPage, inShort, level, named, type News, newsSince, opensAt, pageAt,
 import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
 import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
+import { AsText } from "./AsText.tsx";
 import { answerAt, Asked, type Doing } from "./Asked.tsx";
 import { type ItsLink, type SignIn, type TheirComputer, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
@@ -25,7 +26,7 @@ import { comeTo, keyboardTo } from "./sight.ts";
 import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
 import { Start } from "./Start.tsx";
 import { Back, TakeItAlong } from "./TakeItAlong.tsx";
-import { addressOf, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
+import { addressOf, AS_TEXT, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
 import { useNarrow } from "./window.ts";
 
 const TITLE = "#title";
@@ -81,7 +82,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const under = useUnder();
   const said = whereIs(known, address).page;
   const beside = BESIDE.includes(said) ? said : ""; // what stands beside the map now and is no part of it. The map stays as it was
-  const { page: asked, question, part } = whereIs(known, beside ? under : address);
+  const isAsText = said === AS_TEXT;
+  const { page: asked, question, part } = whereIs(known, beside || isAsText ? under : address);
   const chosen = useView();
   const view: View = asked === "questions" ? "questions" : chosen;
   const open = asked === "questions" ? "" : asked;
@@ -130,7 +132,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
   const [isCopying, setIsCopying] = useState(false);
 
-  const title = beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
+  const title = isAsText ? "As text" : beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
   useEffect(() => {
     document.title = title ? `${title} · ${map.name}` : map.name;
   }, [title, map.name]);
@@ -149,7 +151,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     const [at, place] = [its?.getBoundingClientRect(), its?.closest(".left")?.getBoundingClientRect()];
     const isAtTheEdge = words && at && place && (at.top < place.top + 14 || at.bottom > place.bottom - 34); // its note stands under them
     its?.scrollIntoView({ block: isAtTheEdge ? "center" : "nearest", inline: "nearest" });
-  }, [open, question, part, view, isFolded]);
+  }, [open, question, part, view, isFolded, isAsText]);
 
   // and the question that the address names is in sight on its page
   useEffect(() => {
@@ -161,7 +163,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     if (!goTo.place) return;
     const place = document.querySelector<HTMLElement | SVGElement>(goTo.place);
     if (place && goTo.place !== TITLE) return comeTo(place);
-    keyboardTo(document.querySelector<HTMLElement>(isFolded ? FOLD : TITLE));
+    keyboardTo(document.querySelector<HTMLElement>(isFolded && !isAsText ? FOLD : TITLE));
     document.querySelector(goTo.see)?.scrollIntoView({ block: "nearest" }); // in a narrow window the page stands under the picture
   }, [goTo]);
 
@@ -236,6 +238,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     e.preventDefault();
     const next = whereIs(known, to, part);
     if (BESIDE.includes(next.page)) return openBeside(next.page);
+    if (next.page === AS_TEXT) return toTheText();
     const isAboutThePicture = link?.closest("header nav") || to.includes("inside=");
     if (!isAboutThePicture) fold("page", false);
     if (next.question) unfold(next.question, true);
@@ -250,6 +253,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
     leave(`/${what}`, TITLE, ".page", what === "looks" ? "map" : view, beside ? under : itself);
   };
   const closeBeside = () => leave(under, beside === "looks" ? LOOKS : INFO, ".page");
+  /** All of it as text takes the place of everything here. What somebody has typed is still there when they come back. */
+  const toTheText = () => {
+    setIsCopying(false);
+    leave(`/${AS_TEXT}`, TITLE, ".as-text", view, itself);
+  };
+  const leaveTheText = () => leave(under, TITLE, ".page");
   const leave = (to: string, place: string, see: string, next: View = view, from?: string) => {
     setSaved("");
     setBefore(questions);
@@ -272,6 +281,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   /** Escape brings the keyboard back to the map, to what is open there. It takes nobody anywhere else: the way back is the names above the picture. */
   const backToTheMap = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+    if (isAsText) return leaveTheText();
     const form = (e.target as Element).closest("form");
     if (form) return comeTo((form.closest<HTMLElement>(".one") ?? document.querySelector<HTMLElement>(TITLE))!); // what was typed stays
     if (beside) return closeBeside();
@@ -292,6 +302,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const [wanted, wantedHere] = [known.questions.find((q) => q.id === question), questions.find((q) => q.id === question)];
   const isUnknown = link !== null && link.is !== "open"; // then nobody knows whether it is gone
   const isGone = question !== "" && !wantedHere && !isUnknown && !stay.some((q) => q.id === question);
+  if (isAsText)
+    return (
+      <HereContext value={here}>
+        <AsText trouble={trouble} under={under} back={leaveTheText} />
+      </HereContext>
+    );
   return (
     <HereContext value={here}>
       <div className={isFolded ? "wiki folded" : "wiki"} onClick={follow}>

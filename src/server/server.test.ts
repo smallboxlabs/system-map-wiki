@@ -191,7 +191,7 @@ describe("the whole map in one file [system-map: arrows/save-this, parts/browser
 
   test("a map with a mistake isn't saved, because something would be missing in it, and it says so", async () => {
     const answer = await get(pretend(but(roomBooking, "parts/desk.md", "inside: bookings", "inside: booking")), "/api/file");
-    expect([answer.status, await said(answer)]).toEqual([422, { cannot: "1 thing on this map is wrong, so it can't be saved as a file. What it is stands on top of this page." }]);
+    expect([answer.status, await said(answer)]).toEqual([422, { cannot: "1 thing on this map is wrong, so it can't be put into one file. Above the map stands what it is." }]);
   });
 
   test("a strange page gets none", async () => {
@@ -536,7 +536,7 @@ describe("the team's login says who somebody is [system-map: parts/server, arrow
 
 describe("the page itself", () => {
   test("stands at every address of the map", async () => {
-    for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
+    for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/sm", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
       const answer = await get(pretend(newspaper), address);
       expect([answer.status, answer.headers.get("content-type"), await answer.text()]).toEqual([200, "text/html; charset=utf-8", "<!doctype html><title>The page</title>"]);
     }

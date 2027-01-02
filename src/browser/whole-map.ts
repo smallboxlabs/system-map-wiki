@@ -14,10 +14,15 @@ function asOneFile({ map, questions, sent, number, toTry, texts, isWhole, file }
   return inOneFile({ ...its, questions: forOthers({ map: {}, questions: asked }, { withAnswers: true, withNames: false }).questions }, { isWhole, meaning: map });
 }
 
+/** What stands in the file, and what it is called. Or why there is none. */
+export async function wholeMap(here: Here): Promise<{ name: string; text: string } | { cannot: string }> {
+  const { map, sent, number, texts } = here;
+  return texts ? { name: nameOfOneFile({ name: map.name, day: sent, ...(number && { number }) }), text: asOneFile(here) } : fileFromTheServer();
+}
+
 /** Saves it where this browser saves everything, or says why there is nothing to save. */
 export async function saveWholeMap(here: Here): Promise<{ cannot: string } | null> {
-  const { map, sent, number, texts } = here;
-  const its = texts ? { name: nameOfOneFile({ name: map.name, day: sent, ...(number && { number }) }), text: asOneFile(here) } : await fileFromTheServer();
+  const its = await wholeMap(here);
   if ("cannot" in its) return its;
   saveWords(its.text, its.name);
   return null;
