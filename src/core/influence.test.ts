@@ -168,12 +168,15 @@ describe("what the picture hears of it", () => {
     const boxes = Object.entries(canteen).filter(([file]) => !file.startsWith("arrows/"));
     const can = (...arrows: [from: string, to?: string, more?: string][]) =>
       canMeet(mapOf({ ...Object.fromEntries(boxes), ...Object.fromEntries(arrows.map(([from, to = "queue", more = ""], i) => [`arrows/a${i}.md`, `---\nfrom: ${from}\nto: ${to}\nsign: plus${more}\n---\n# Change it\n\nSo it is.\n`])) }));
-    expect([can(["[guests, weather]"]), can(["guests"], ["weather"]), can(["dishes"], ["pots"])]).toEqual([true, true, true]); // the last two in the picture of the kitchen
+    expect([can(["[guests, weather]"]), can(["guests"], ["weather"]), can(["dishes"], ["pots"])]).toEqual([true, true, true]);
+    expect(can(["guests", "pots"], ["dishes", "pots"])).toBe(true); // these two only in the picture of the kitchen
     expect(can(["guests"], ["guests"])).toBe(true); // both from the same box
     expect(can(["guests"], ["weather", "queue", "\naside: yes"])).toBe(true); // whatever they say
     expect(can(["weather", "dishes"], ["guests", "pots"])).toBe(true); // to two parts in the kitchen, which is closed
     expect([can(), can(["guests"]), can(["guests"], ["weather", "waiting"])]).toEqual([false, false, false]);
-    expect([can(["guests", "canteen"], ["waiting", "canteen"]), can(["canteen", "dishes"], ["kitchen", "dishes"])]).toEqual([false, false]); // from the inside to a frame, and from a frame to its inside
+    // from the inside to a frame, and from a frame to its inside
+    expect([can(["guests", "canteen"], ["waiting", "canteen"]), can(["canteen", "dishes"], ["kitchen", "dishes"])]).toEqual([false, false]);
+    expect([can(["canteen", "queue"], ["canteen", "queue"]), can(["canteen", "queue"], ["guests", "queue"])]).toEqual([false, false]);
   });
 });
 

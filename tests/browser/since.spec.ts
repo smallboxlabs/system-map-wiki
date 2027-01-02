@@ -309,6 +309,19 @@ test("what people have asked and answered since then is new, too [system-map: ar
   await expect(page.getByRole("status")).toBeEmpty();
 });
 
+test("a question is new only once, also when nothing else has changed", async ({ page, copy }) => {
+  await wasHere(page, copy);
+  await copy.program.ask(BOOKINGS, "Marta", "For how long?");
+  const mark = inThePicture(page, BOOKINGS).locator(".mark");
+  await page.goto(copy.address);
+  await expect(mark).toHaveClass(/\bnew\b/);
+  await moves(page);
+  await page.goto(copy.address);
+  await expect(mark).toBeVisible();
+  await expect(mark).not.toHaveClass(/\bnew\b/);
+  await expect(page.getByRole("status")).toBeEmpty();
+});
+
 test("with two windows, what somebody has seen in the one is seen in the other. And no word of the map stands in what the browser keeps", async ({ page, copy, context, watched }) => {
   await wasHere(page, copy);
   change(copy, `${BOOKINGS}.md`, RULE, "- One yes.");
