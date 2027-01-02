@@ -1,24 +1,32 @@
-// How somebody wants to see the picture. It is only theirs: the map stays the same, and nobody else hears of it.
+// How somebody wants to see the picture. It is only theirs: the map stays the same, and nobody else hears of it, until they give on a link that says it.
 
-import { type Arrow, inARow, named, type Part, type SystemMap } from "../core/index.ts";
+import { type Arrow, canMeet, inARow, named, type Part, type SystemMap } from "../core/index.ts";
 
 /** So pale that every word on them can be read. What they are stands in style.css. */
 export const COLOURS = ["green", "pink", "blue", "yellow", "violet"] as const;
 export type Colour = (typeof COLOURS)[number];
 /** A plus and a minus are seen as signs, or only as lines, of which a minus is dotted, or as both. */
 export const SEEN_AS = ["signs", "lines", "both"] as const;
-export type Looks = { junctions: boolean; signs: (typeof SEEN_AS)[number]; /** By the name of a group. */ colours: Readonly<Record<string, Colour>> };
+export type Looks = {
+  junctions: boolean;
+  signs: (typeof SEEN_AS)[number];
+  /** Do the words of an arrow with a sign stand in the picture, too? */
+  words: boolean;
+  /** By the name of a group. */
+  colours: Readonly<Record<string, Colour>>;
+};
 
 /** How every map looks until somebody chooses something else. */
-export const PLAIN: Looks = { junctions: false, signs: "signs", colours: {} };
+export const PLAIN: Looks = { junctions: false, signs: "signs", words: true, colours: {} };
 
-/** What this browser has kept. Anything can stand there, also from a newer version of this page, and what isn't known looks plain. */
+/** What this browser has kept, or what an address says. Anything can stand there, also from a newer version of this page, and what isn't known looks plain. */
 export function looksFrom(kept: unknown): Looks {
   const its = (typeof kept === "object" && kept !== null ? kept : {}) as Partial<Record<keyof Looks, unknown>>;
   const colours = typeof its.colours === "object" && its.colours !== null ? Object.entries(its.colours) : [];
   return {
     junctions: its.junctions === true,
     signs: SEEN_AS.find((s) => s === its.signs) ?? PLAIN.signs,
+    words: its.words !== false,
     colours: Object.fromEntries(colours.filter((one): one is [string, Colour] => COLOURS.includes(one[1]))),
   };
 }
@@ -32,9 +40,62 @@ export const coloursOf = ({ groups }: SystemMap, { colours }: Looks, part: Part)
 
 export const showsSigns = ({ signs }: Looks): boolean => signs !== "lines";
 export const isDotted = ({ signs }: Looks, { sign }: Pick<Arrow, "sign">): boolean => signs !== "signs" && sign === "minus";
+/** Where an arrow has no sign, only its words say what it does. So these stay. */
+export const hidesItsWords = ({ words }: Looks, { sign }: Pick<Arrow, "sign">): boolean => !words && Boolean(sign);
+
+/* ---------- in an address ---------- */
+
+const THERE = ["junctions", "signs", "words", ...COLOURS];
+
+/** An address that says how the map should look, at its very end: "junctions=1&signs=lines&green=desired-outcomes". A colour comes before its group, so a group can have any name. */
+export function withLooks(address: string, looks: Looks | null): string {
+  if (!looks) return address;
+  const { junctions, signs, words, colours } = looks;
+  const groups = COLOURS.flatMap((colour) => Object.keys(colours).flatMap((group) => (named(colours, group) === colour ? `${colour}=${encodeURIComponent(group)}` : [])));
+  const its = [junctions && "junctions=1", signs !== PLAIN.signs && `signs=${signs}`, !words && "words=0", ...groups].filter(Boolean);
+  return `${address}${address.includes("?") ? "&" : "?"}${its.join("&") || `signs=${PLAIN.signs}`}`;
+}
+
+/** What an address says of that. Null: nothing, so it is up to whoever opens it. */
+export function looksIn(address: string): Looks | null {
+  const { searchParams: says } = new URL(`http://map${address}`);
+  if (!THERE.some((one) => says.has(one))) return null;
+  return looksFrom({
+    junctions: /^(?:1|true)$/.test(says.get("junctions") ?? ""),
+    signs: says.get("signs"),
+    words: !/^(?:0|false)$/.test(says.get("words") ?? ""),
+    colours: Object.fromEntries(COLOURS.flatMap((colour) => says.getAll(colour).map((group) => [group, colour]))),
+  });
+}
+
+/** The same as a small file, for other programs. "of" is the address of the map without its key, so whoever has only this file can't open it. */
+export function asAFile(of: string, { junctions, signs, words, colours }: Looks): string {
+  const arrowStyle = { signs: "explicit-signs", lines: "dotted-lines", both: "both" }[signs];
+  return `${JSON.stringify({ map: of, appearance: { junctions, arrowStyle, arrowWords: words, groupColours: colours } }, null, 2)}\n`;
+}
+
+/** Only what makes a difference on this map. A colour can be kept for a group that isn't there any more, and arrows can only meet where there are several. */
+export function onThisMap(map: SystemMap, { junctions, signs, words, colours }: Looks): Looks {
+  const hasSigns = map.arrows.some((a) => a.sign);
+  return {
+    junctions: junctions && canMeet(map),
+    signs: hasSigns ? signs : PLAIN.signs,
+    words: words || !hasSigns,
+    colours: Object.fromEntries(Object.entries(colours).filter(([group]) => map.groups.some((g) => g.name === group))),
+  };
+}
+export const isPlain = (looks: Looks): boolean => withLooks("/", looks) === withLooks("/", PLAIN);
+
+/** What somebody has chosen, in a few words: "with junctions and colours". */
+export function whatIsChosen({ junctions, signs, words, colours }: Looks): string {
+  const has = [junctions && "junctions", signs !== "signs" && "dotted lines", Object.keys(colours).length > 0 && "colours"].filter((one) => one !== false);
+  return [has.length > 0 && `with ${inARow(has)}`, !words && "without words at the arrows"].filter(Boolean).join(", and ");
+}
+
+/* ---------- in words ---------- */
 
 /** Something that looks different, in a sentence, and what shows it in the picture. */
-export type Different = { shownBy: "a dotted line" | "a square" | "several colours" | Colour; says: string };
+export type Different = { shownBy: "a dotted line" | "no words" | "a square" | "several colours" | Colour; says: string };
 
 /** Everything that looks different from how the map looks at first: for whoever reads how to read it, for an AI, and on paper. */
 export function whatIsDifferent(map: SystemMap, looks: Looks, { meet = true } = {}): Different[] {
@@ -48,6 +109,7 @@ export function whatIsDifferent(map: SystemMap, looks: Looks, { meet = true } = 
   });
   return [
     ...(signed.length && looks.signs !== "signs" ? [{ shownBy: "a dotted line", says: looks.signs === "lines" ? asLines : "The line of a minus is dotted, too." } as const] : []),
+    ...(signed.length && !looks.words ? [{ shownBy: "no words", says: "What an arrow with a plus or a minus is called doesn't stand in the picture." } as const] : []),
     ...coloured,
     ...(map.parts.some((p) => coloursOf(map, looks, p).length > 1) ? [{ shownBy: "several colours", says: "A box with several colours belongs to several groups." } as const] : []),
     ...(looks.junctions && meet ? [{ shownBy: "a square", says: "Where arrows meet at a small black square, they go on to the same box as one." } as const] : []),

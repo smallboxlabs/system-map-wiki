@@ -47,8 +47,8 @@ type Behind = {
   sent?: { day: string; number?: number; toTry?: true; /** It came in a file, and not with a link. */ isFile?: true; /** And this is the last thing in that file, when its end is missing. */ cutIn?: string };
   /** Which address opens the map inside a box, or why it opens nowhere. Whoever opens this door knows the way there, and the server doesn't. */
   inside?: (box: string) => Promise<{ to: string } | { cannot: string }>;
-  /** Opens a window for whoever sits at this computer, in which they send the map and get its links. The server hears only whether one has opened. */
-  share?: () => Promise<{ isOpen: true } | { cannot: string }>;
+  /** Opens a window for whoever sits at this computer, in which they send the map and get its links. "looks" is how they see it now, as an address says it, or nothing. The server hears only whether a window has opened. */
+  share?: (looks: string) => Promise<{ isOpen: true } | { cannot: string }>;
 };
 
 const FIRST_PORT = 4747;
@@ -153,13 +153,14 @@ export function door({ files, today, moment = moments(), page = PAGE, shared = f
   /** Nothing goes by this. Whoever asks for it here gets a window on this computer, and only a click in that one sends anything. */
   app.post("/api/share", async (c) => {
     if (!share) return c.json({ cannot: "This map can't be sent from here." }, 404);
-    const its = await share();
+    const { looks } = await objectIn(c);
+    const its = await share(typeof looks === "string" ? looks : "");
     return c.json(its, "isOpen" in its ? 200 : 503);
   });
 
   const index = serveStatic({ root: page, path: "index.html" });
   const notBuilt = (c: Context) => c.text(NOT_BUILT, 500);
-  for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/sm", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
+  for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/sm", "/smv", "/open"]) app.get(address, index, notBuilt); // at the last one the page opens a map that stands in a file
   app.get("/:kind{parts|arrows|events|questions}/:name{[a-z0-9-]+}", index, notBuilt);
   app.get("/assets/*", async (c, next) => {
     await next();

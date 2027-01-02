@@ -46,16 +46,22 @@ const FREE = "room-2-was-free-and-somebody-sat-in-it-mxor0qyo"; // one has
 describe("Share [system-map: parts/server, arrows/is-there-anything-new, arrows/open-the-wiki]", () => {
   const its = { files: pretend(roomBooking), today: () => "2026-12-31" };
   const canShare = async (how: object) => ((await (await door({ ...its, page, ...how }).request("/api/map", { headers: { host: HOST } })).json()) as Everything).canShare;
-  const ask = async (how: Partial<Parameters<typeof door>[0]>, headers: Record<string, string> = {}) => {
-    const answer = await door({ ...its, page, ...how }).request("/api/share", { method: "POST", headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", ...headers }, body: "{}" });
+  const ask = async (how: Partial<Parameters<typeof door>[0]>, headers: Record<string, string> = {}, body = "{}") => {
+    const answer = await door({ ...its, page, ...how }).request("/api/share", { method: "POST", headers: { host: HOST, origin: `http://${HOST}`, "content-type": "application/json", ...headers }, body });
     return [answer.status, await answer.json()] as [number, { cannot?: string }];
   };
-  const opens = vi.fn(async () => ({ isOpen: true as const }));
+  const opens = vi.fn(async (_looks: string) => ({ isOpen: true as const }));
 
   test("whoever has started the wiki opens the window, and the page hears only whether it is open", async () => {
     expect([await canShare({ share: opens }), opens.mock.calls.length]).toEqual([true, 0]);
     expect(await ask({ share: opens })).toEqual([200, { isOpen: true }]);
     expect(await ask({ share: async () => ({ cannot: "No window has opened." }) })).toEqual([503, { cannot: "No window has opened." }]);
+  });
+  test("it passes on how they see the map, and when nobody has said that, it says nothing of it", async () => {
+    opens.mockClear();
+    const said = [JSON.stringify({ looks: "?junctions=1&green=guests" }), "{}", JSON.stringify({ looks: ["?junctions=1"] }), "no words at all"];
+    for (const body of said) await ask({ share: opens }, {}, body);
+    expect(opens.mock.calls).toEqual([["?junctions=1&green=guests"], [""], [""], [""]]);
   });
   test("where nobody can send the map, the page hears that, too. And a strange page opens nothing", async () => {
     opens.mockClear();
@@ -538,7 +544,7 @@ describe("the team's login says who somebody is [system-map: parts/server, arrow
 
 describe("the page itself", () => {
   test("stands at every address of the map", async () => {
-    for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/sm", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
+    for (const address of ["/", "/questions", "/about", "/instructions", "/looks", "/sm", "/smv", "/open", "/parts/backend", "/parts/backend?inside=system", `/${READY}`, "/events/fridays-article-is-ready-on-thursday", "/questions/there-is-no-such-one"]) {
       const answer = await get(pretend(newspaper), address);
       expect([answer.status, answer.headers.get("content-type"), await answer.text()]).toEqual([200, "text/html; charset=utf-8", "<!doctype html><title>The page</title>"]);
     }

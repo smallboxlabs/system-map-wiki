@@ -18,19 +18,19 @@ const NO_BROWSER = "No window has opened, so nothing was sent. To send the map f
 const NOT_THERE = "This map doesn't stand there now, so there is no link to it. Press Share once more to see why.";
 const LATE = "Something is different than what you have seen here. So nothing was sent, and this is how it would go now.";
 
-/** Each time it opens the window anew, and the one before closes. */
-export function sharing(files: Files, around: Around): () => Promise<{ isOpen: true } | No> {
+/** Each time it opens the window anew, and the one before closes. "looks" is how they see the map now, and only the page of that window understands it. */
+export function sharing(files: Files, around: Around): (looks?: string) => Promise<{ isOpen: true } | No> {
   let last: Promise<ForOne | null> = Promise.resolve(null);
-  return async () => {
+  return async (looks = "") => {
     void last.then((its) => its?.close(), () => {});
-    last = aWindow(around, deedsOf(files, around), "send");
+    last = aWindow(around, deedsOf(files, around, looks), "send");
     return (await last) ? { isOpen: true } : { cannot: NO_BROWSER };
   };
 }
 
 /* ---------- what the window can do ---------- */
 
-function deedsOf(files: Files, around: Around): Deeds {
+function deedsOf(files: Files, around: Around, looks: string): Deeds {
   const said: string[] = [];
   /** What comes up on the way stands in this window, and not in the terminal of the wiki. There nobody looks now. */
   const told: Around = { ...around, say: () => {}, complain: (text) => void said.push(text), heard: new Map() };
@@ -44,7 +44,7 @@ function deedsOf(files: Files, around: Around): Deeds {
     const talk = TALKS.find((one) => one === wanted) ?? asLastTime(last, asked);
     const links = before && stands && !isAnotherMap(before, texts.map) ? await linksThere(me, before, stands, last) : null;
     const its = (rest: Partial<Sharing>, ready: Ready | null = null) => {
-      const sharing = { map: nameOf(read(texts.map).map), short: before ? short(before) : "", talk: asked.length ? talk : null, stands: "", goes: null, why: "", links, ...rest, news: news(before) };
+      const sharing = { map: nameOf(read(texts.map).map), short: before ? short(before) : "", talk: asked.length ? talk : null, stands: "", goes: null, why: "", links, looks, ...rest, news: news(before) };
       return { sharing, there, ready };
     };
 

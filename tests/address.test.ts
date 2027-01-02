@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addressIn, addressOf, insideOf, linkTo, whereIs } from "../src/browser/where.ts";
+import { addressIn, addressOf, insideOf, linkTo, pageOnly, whereIs } from "../src/browser/where.ts";
 import { level, read, readQuestions, type Texts } from "../src/core/index.ts";
 import { askedIn, newspaper, ownMap, roomBooking, webShop } from "./maps.ts";
 
@@ -30,6 +30,20 @@ describe("an address [system-map: arrows/what-can-i-count-on-here]", () => {
     const lost = { ...rooms, questions: [{ id: "who-7f3a", at: "parts/kitchen", words: "Who?" }] };
     expect(whereIs(lost, "/questions/who-7f3a")).toEqual({ page: "questions/who-7f3a", question: "who-7f3a", part: "system" });
     expect(whereIs(rooms, "/questions/who-7f3a", "bookings")).toEqual({ page: "questions/who-7f3a", question: "who-7f3a", part: "bookings" });
+  });
+
+  test("can also say how somebody should see the map, and opens the same page then", () => {
+    const looks = "junctions=1&signs=lines&green=work";
+    for (const address of ["/", `/${ROOM}`, `/${ROOM}?inside=bookings`, `/questions/${NOBODY.id}`, "/looks"]) {
+      const its = `${address}${address.includes("?") ? "&" : "?"}${looks}`;
+      expect([pageOnly(address), pageOnly(its)]).toEqual([address, address]);
+      expect(whereIs(rooms, its)).toEqual(whereIs(rooms, address));
+    }
+  });
+
+  test("that came with a slash too many on its way opens the map all the same", () => {
+    for (const address of ["//", "///", `//${ROOM}//`]) expect(() => whereIs(rooms, pageOnly(address))).not.toThrow();
+    expect(whereIs(rooms, "//")).toEqual(whereIs(rooms, "/"));
   });
 
   test("leaves the picture that is open as it is, when somebody goes on from there", () => {

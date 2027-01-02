@@ -2,9 +2,10 @@
 
 import { type ReactNode, useMemo, useState } from "react";
 import { canMeet, type Level, named } from "../core/index.ts";
+import { useSaid } from "./address.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, useHere } from "./here.ts";
-import { aColourForEach, COLOURS, type Looks, looksInWords, PLAIN, SEEN_AS } from "./looks.ts";
+import { aColourForEach, COLOURS, isPlain, type Looks, looksInWords, onThisMap, PLAIN, SEEN_AS } from "./looks.ts";
 import { Top } from "./Page.tsx";
 import { keyboardTo } from "./sight.ts";
 import { usePhone } from "./window.ts";
@@ -29,7 +30,6 @@ export function HowItLooks({ level }: { level: Level }) {
   const meet = useDrawn(level).junctions.length;
   const hasColours = map.groups.some((g) => named(looks.colours, g.name)); // one can be kept for a group that isn't there any more
   const [isAtColours, setIsAtColours] = useState(false); // whoever takes the last colour away can still give another one
-  const isPlain = !looks.junctions && !hasColours && (looks.signs === PLAIN.signs || !can.signs);
   const plain = () => {
     onLooks(PLAIN);
     setIsAtColours(false);
@@ -38,7 +38,7 @@ export function HowItLooks({ level }: { level: Level }) {
   return (
     <>
       <Top above="only for you" title={HOW_IT_LOOKS} />
-      <p>Only what you see changes. The map stays the same.</p>
+      <p>{useSaid() && "The link that you have opened says how the map looks. You can change it here. "}Only what you see changes. The map stays the same.</p>
 
       {can.junctions && (
         <section>
@@ -63,6 +63,11 @@ export function HowItLooks({ level }: { level: Level }) {
           ))}
           {looks.signs !== "signs" && <p className="quiet">{looksInWords(map, looks, { meet: meet > 0 })[0]}</p>}
         </fieldset>
+      )}
+      {can.signs && (
+        <Switch on={looks.words} onChange={(words) => change({ words })} says="Words at the arrows">
+          What each of these arrows is called. Without that the picture is calmer, and an arrow says it when you point at it, or open it.
+        </Switch>
       )}
 
       {can.colours && (
@@ -90,7 +95,7 @@ export function HowItLooks({ level }: { level: Level }) {
       )}
       {!can.colours && !sent && <p className="quiet">Boxes can have colours, too: tell {map.keptBy} which of them belong together as a group.</p>}
 
-      {!isPlain && (
+      {!isPlain(onThisMap(map, looks)) && (
         <p className="plain">
           <button type="button" className="or" onClick={plain}>
             Plain again

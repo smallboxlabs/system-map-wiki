@@ -21,6 +21,7 @@ export function painted(svg: SVGSVGElement): HTMLCanvasElement {
 
 function paint(pen: CanvasRenderingContext2D, shape: Element) {
   const its = getComputedStyle(shape);
+  if (its.visibility === "hidden") return;
   const at = (name: string) => Number(shape.getAttribute(name));
   pen.fillStyle = its.fill === "none" ? "transparent" : its.fill;
   if (shape.matches("text, tspan")) {

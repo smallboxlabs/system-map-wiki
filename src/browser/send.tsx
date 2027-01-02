@@ -6,8 +6,10 @@ import "@fontsource-variable/newsreader/wght.css";
 import "./style.css";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AsISeeIt } from "./AsISeeIt.tsx";
 import { Does, Line, Part, Says } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
+import { type Looks, looksIn, withLooks } from "./looks.ts";
 import { asks, untilItIsOver } from "./one-visit.ts";
 import { keyboardTo } from "./sight.ts";
 
@@ -22,8 +24,8 @@ type Goes = { replaces: string[]; facts: [what: string, is: string][]; says: str
  * has made. "signIn" is the server at which whoever opens one has to sign in, too, or empty, and "inside" says in which boxes they can also look inside.
  */
 type Links = { read: string | null; ask: string | null; others: number; seesAll: boolean; canMake: boolean; canAsk: boolean; signIn: string; inside: string };
-/** "talk" is null when nobody has asked anything. "stands" says it when nothing is different, and "why" when nothing can go. "done" is what has happened by their click. */
-type Sharing = { map: string; short: string; talk: Talk | null; stands: string; goes: Goes | null; why: string; links: Links | null; news: string[]; done?: string[] };
+/** "talk" is null when nobody has asked anything. "stands" says it when nothing is different, and "why" when nothing can go. "looks" is how they saw the map when they pressed Share. "done" is what has happened by their click. */
+type Sharing = { map: string; short: string; talk: Talk | null; stands: string; goes: Goes | null; why: string; links: Links | null; looks: string; news: string[]; done?: string[] };
 
 /* ---------- the window ---------- */
 
@@ -36,6 +38,7 @@ function Alone() {
   const [isLooking, setIsLooking] = useState(true);
   const [happened, setHappened] = useState<{ clicks: number; says: string[] }>({ clicks: 0, says: [] }); // it stands on top, and after a click the keyboard goes there
   const [isOver, setIsOver] = useState(false);
+  const [saysIt, setSaysIt] = useState(false); // the links say how they see the map
   const [status, first] = [useRef<HTMLDivElement>(null), useRef<HTMLHeadingElement>(null)];
   const looks = useRef(0);
 
@@ -79,6 +82,7 @@ function Alone() {
       </>
     );
   const why = cannot || its?.why;
+  const seen = its && looksIn(`/${its.looks}`); // any program on this computer can have opened this window, so only what is known there counts
   const again = <Does does="Try it again" isQuiet waits={isLooking} ask={async () => (await look(talk ?? undefined), {})} then={() => {}} />;
   return (
     <>
@@ -123,7 +127,8 @@ function Alone() {
         </section>
       )}
       {!why && its?.stands && <p>{its.stands}</p>}
-      {its?.links && <TheLinks key={happened.clicks} links={its.links} made={made} />}
+      {its?.links && seen && <AsISeeIt looks={seen} isOn={saysIt} onChange={setSaysIt} />}
+      {its?.links && <TheLinks key={happened.clicks} links={its.links} seen={saysIt ? seen : null} made={made} />}
       {!why && its && !its.goes && talk && (
         <Part title="What goes along of the questions">
           <Questions talk={talk} choose={look} />
@@ -153,15 +158,17 @@ const Questions = ({ talk, choose }: { talk: Talk; choose: (talk: Talk) => Promi
 
 /* ---------- the links ---------- */
 
-function TheLinks({ links: { read, ask, canMake, canAsk, signIn, inside }, made }: { links: Links; made: (mayAsk: boolean) => (its: { link: string; news: string[] }) => void }) {
+/** "seen" is how whoever opens one of them sees the map, when they say that. */
+function TheLinks({ links: { read, ask, canMake, canAsk, signIn, inside }, seen, made }: { links: Links; seen: Looks | null; made: (mayAsk: boolean) => (its: { link: string; news: string[] }) => void }) {
+  const whole = (link: string | null) => link && withLooks(link, seen);
   const more = `${inside && ` ${inside}`}${signIn && ` Before the map opens, they have to sign in at ${signIn}.`}`;
   return (
     <>
-      <TheLink title="The link to read" link={read} canMake={canMake} mayAsk={false} made={made(false)}>
+      <TheLink title="The link to read" link={whole(read)} canMake={canMake} mayAsk={false} made={made(false)}>
         Whoever has it can read the whole map, also when somebody passes it on.{more}
       </TheLink>
       {canAsk && (
-        <TheLink title="The link to read and ask" link={ask} canMake={canMake} mayAsk made={made(true)}>
+        <TheLink title="The link to read and ask" link={whole(ask)} canMake={canMake} mayAsk made={made(true)}>
           Whoever has this one can also ask and answer there, and reads what others have asked and answered.{more}
         </TheLink>
       )}
@@ -176,6 +183,7 @@ function TheLink({ title, children, link, canMake, mayAsk, made }: { title: stri
   const had = useRef(link);
   useEffect(() => {
     if (link && !had.current) keyboardTo(its.current); // the button that has made it is gone
+    if (link !== had.current) setSays(""); // what they have copied isn't the one that stands there now
     had.current = link;
   }, [link]);
   const copy = async () => setSays((await copyWords(link!, its.current!)) ? "Copied." : "It is marked, so you can copy it yourself.");

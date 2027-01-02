@@ -128,6 +128,37 @@ test("the link is copied, and a second one lets people ask, too [system-map: par
   await seesNothingWrong(again, "when nothing is different");
 });
 
+test("the links can say how they saw the map when they pressed Share [system-map: parts/browser, arrows/open-the-wiki]", async ({ page, wiki, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const plain = await wiki.share();
+  await press(plain, SEND);
+  await expect(plain.locator(".link")).toHaveCount(1);
+  await expect(plain.getByRole("checkbox")).toHaveCount(0); // they see it as everybody does
+  const link = (await plain.locator(".link").textContent())!;
+  await plain.close();
+
+  await page.getByRole("button", { name: "How it looks" }).click();
+  await page.getByRole("switch", { name: "Junctions" }).check();
+  const window = await wiki.share();
+  const box = window.getByRole("checkbox", { name: "They see it as I do now, with junctions.", exact: true });
+  await expect(box).not.toBeChecked();
+  await expect(window.locator(".link")).toHaveText(link);
+  await press(window, "Copy the link to read");
+  await expect(section(window, "The link to read").getByRole("status")).toHaveText("Copied.");
+  await box.check();
+  await expect(window.locator(".link")).toHaveText(`${link}?junctions=1`);
+  await expect(section(window, "The link to read").getByRole("status")).toHaveText(""); // what they have copied is another one
+  await seesNothingWrong(window, "links that say how somebody sees the map");
+  await press(window, "Copy the link to read");
+  expect(await window.evaluate(() => navigator.clipboard.readText())).toBe(`${link}?junctions=1`);
+  await press(window, "Make this link: the link to read and ask");
+  await expect(section(window, "The link to read and ask").locator(".link")).toHaveText(/#\w{22}\?junctions=1$/); // and every other one there says it, too
+
+  const theirs = await context.newPage();
+  await theirs.goto(`${link}?junctions=1`);
+  await expect(theirs.locator(".picture .junction")).toHaveCount(1);
+});
+
 test("when people have to sign in first, when they can look inside a box, and when somebody can't make links to this map, it says so [system-map: parts/browser]", async ({ wiki, context }) => {
   const window = await wiki.share();
   await press(window, SEND);

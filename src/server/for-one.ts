@@ -59,6 +59,8 @@ export type Sharing = {
    * opens one of them has to sign in, too, and empty when there is none. "inside" says in which boxes they can also look inside.
    */
   links: { read: string | null; ask: string | null; others: number; seesAll: boolean; canMake: boolean; canAsk: boolean; signIn: string; inside: string } | null;
+  /** How they saw the map when they pressed Share, as an address says it: "?junctions=1&green=guests". Empty: as everybody sees it at first. */
+  looks: string;
   /** What has come up on the lists of their maps in the meantime. It is said once. */
   news: string[];
   /** After their click: what has happened by it. */

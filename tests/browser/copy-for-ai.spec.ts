@@ -230,6 +230,13 @@ test.describe("a map that somebody sees in another way", () => {
     await says(page, "Copy the picture", COPIED);
     expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
     await does(page, "Close").click();
+    await page.getByRole("switch", { name: "Words at the arrows" }).uncheck(); // what they don't see isn't in the copy either
+    await theButton(page).click();
+    await expect(theWords(page)).toContainText("What an arrow with a plus or a minus is called doesn't stand in the picture.");
+    await does(page, "Copy the picture").click();
+    await says(page, "Copy the picture", COPIED);
+    expect(await furthest(page, await copied(page))).toBeLessThan(SAME[browserName]);
+    await does(page, "Close").click();
     await page.getByRole("button", { name: "Plain again" }).click();
     await theButton(page).click();
     await expect(theWords(page)).not.toContainText("In that picture");

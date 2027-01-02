@@ -5,12 +5,15 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { inARow, nameIn } from "../core/index.ts";
 import { linkInside, SHORT } from "../links/index.ts";
-import { hrefOf } from "./address.ts";
+import { useSaid } from "./address.ts";
+import { AsISeeIt } from "./AsISeeIt.tsx";
 import { Line, Says } from "./asking.tsx";
 import { copyWords } from "./clipboard.ts";
 import { type Here, useHere } from "./here.ts";
+import { isPlain, type Looks, onThisMap, withLooks } from "./looks.ts";
 import { ADDRESS, IS_SENT, TO_GIVE } from "./sent.ts";
 import { openToShare } from "./server.ts";
+import { linkTo } from "./where.ts";
 
 /** What is open on the map now: its address, and what it is called. Nothing, when somebody sees the first page. */
 type Open = { at: string; name: string } | null;
@@ -29,14 +32,22 @@ const TheButton = ({ onClick, waits = false }: { onClick: () => void; waits?: bo
   </button>
 );
 
+/** How somebody sees this map now, for a link that says it. Null: as everybody sees it at first. */
+function useSeen(): Looks | null {
+  const { map, looks } = useHere();
+  const its = onThisMap(map, looks);
+  return isPlain(its) ? null : its;
+}
+
 /** What opens is a window of their browser, beside this one. Here it says something only when none has opened. */
 function SendIt() {
+  const seen = useSeen();
   const [waits, setWaits] = useState(false);
   const [cannot, setCannot] = useState("");
   const open = async () => {
     if (waits) return;
     setWaits(true);
-    const its = await openToShare();
+    const its = await openToShare(withLooks("", seen));
     setWaits(false);
     if ("cannot" in its) setCannot(its.cannot);
   };
@@ -63,22 +74,33 @@ function SendIt() {
 /** Somebody has a phone in their hand, and it has a list of its own for that. */
 const hasItsOwnList = () => matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ url: TO_GIVE });
 
+/** The link to a place on this map. It can say how whoever opens it sees the map. */
+const linkAt = (address: string, seen: Looks | null) => withLooks(linkTo(TO_GIVE, address), seen);
+
 function GiveItOn({ open }: { open: Open }) {
   const { map, link } = useHere();
+  const seen = useSeen();
+  const goesOn = useSaid() !== null; // the link that has opened this map says how it looks. So the one that they give on says it, too
   const [went, setWent] = useState<"copied" | "marked" | "nothing" | null>(null);
+  const [sends, setSends] = useState(false);
   const share = async () => {
     if (!TO_GIVE || hasEnded(link)) return setWent("nothing");
-    if (hasItsOwnList()) {
-      const why = await navigator.share({ title: map.name, url: TO_GIVE }).then(() => "", (e: DOMException) => e.name);
+    const url = linkAt("/", goesOn ? seen : null);
+    const [canSend, asksFirst] = [hasItsOwnList() === true, seen !== null && !goesOn];
+    setSends(canSend && asksFirst);
+    if (canSend && !asksFirst) {
+      const why = await navigator.share({ title: map.name, url }).then(() => "", (e: DOMException) => e.name);
       if (!why || why === "AbortError") return; // it is on its way, or they have closed that list again
     }
-    setWent((await copyWords(TO_GIVE)) ? "copied" : "marked");
+    setWent((await copyWords(url)) ? "copied" : "marked");
   };
   return (
     <>
       <TheButton onClick={() => void share()} />
       {went && (
-        <InAWindow onClosed={() => setWent(null)}>{(close) => (went === "nothing" ? <NoLink close={close} /> : <TheLink isCopied={went === "copied"} open={open} close={close} />)}</InAWindow>
+        <InAWindow onClosed={() => setWent(null)}>
+          {(close) => (went === "nothing" ? <NoLink close={close} /> : <TheLink isCopied={went === "copied"} open={open} seen={seen} saysIt={goesOn} sends={sends} close={close} />)}
+        </InAWindow>
       )}
     </>
   );
@@ -108,20 +130,24 @@ function whatElse({ map, inside, login }: Here): string {
 
 const MARKED = "This browser doesn't let a page copy anything. The link is marked, so you can copy it yourself.";
 
-function TheLink({ isCopied, open, close }: { isCopied: boolean; open: Open; close: () => void }) {
+/** "saysIt": the link says already how they see the map. "sends": their phone has a list of its own for sending it. */
+function TheLink({ isCopied, open, seen, saysIt, sends, close }: { isCopied: boolean; open: Open; seen: Looks | null; saysIt: boolean; sends: boolean; close: () => void }) {
   const here = useHere();
-  const { link, toTry } = here;
-  const [shown, setShown] = useState(TO_GIVE);
-  const [says, setSays] = useState("");
+  const { map, link, toTry } = here;
+  const [shown, setShown] = useState({ at: "/", saysIt });
+  const [says, setSays] = useState({ where: "", what: "" });
   const its = useRef<HTMLElement>(null);
+  const theLink = ({ at, saysIt }: typeof shown) => linkAt(at, saysIt ? seen : null);
   useEffect(() => {
     if (!isCopied) getSelection()?.selectAllChildren(its.current!);
   }, []);
-  const there = open && new URL(hrefOf(open.at), TO_GIVE).href;
-  const copyThere = async () => {
-    flushSync(() => setShown(there!)); // it is copied from there, when the browser gives a page no clipboard
-    setSays((await copyWords(there!, its.current!)) ? "Copied. It opens the map exactly there." : MARKED);
+  /** Another one stands there now, so that one is copied. */
+  const change = async (now: Partial<typeof shown>, where: string, what: string) => {
+    const next = { ...shown, ...now };
+    flushSync(() => setShown(next)); // it is copied from there, when the browser gives a page no clipboard
+    setSays({ where, what: (await copyWords(theLink(next), its.current!)) ? what : MARKED });
   };
+  const status = (where: string) => <p role="status">{says.where === where && says.what}</p>;
   const canAsk = link !== null && !link.isOnTheList; // whoever has opened it from their own list gives on the usual link to read
   return (
     <>
@@ -134,8 +160,14 @@ function TheLink({ isCopied, open, close }: { isCopied: boolean; open: Open; clo
         {whatElse(here)}
       </p>
       <code ref={its} className="link">
-        {shown}
+        {theLink(shown)}
       </code>
+      {seen && (
+        <div className="does">
+          <AsISeeIt looks={seen} isOn={shown.saysIt} onChange={(now) => void change({ saysIt: now }, "looks", now ? "Copied, with that." : "Copied, without that.")} />
+          {status("looks")}
+        </div>
+      )}
       {link?.isTheirs && (
         <p className="hint">
           For a link with which they can also ask, press Share in the wiki on your own computer, or type this there: <Line says={`links ${ADDRESS.slice(0, SHORT)} --to-ask`} />
@@ -143,13 +175,19 @@ function TheLink({ isCopied, open, close }: { isCopied: boolean; open: Open; clo
       )}
       {open && (
         <div className="does">
-          <button type="button" className="or" onClick={() => void copyThere()}>
+          <button type="button" className="or" onClick={() => void change({ at: open.at }, "place", "Copied. It opens the map exactly there.")}>
             Copy the link to "{open.name}"
           </button>
-          <p role="status">{says}</p>
+          {status("place")}
         </div>
       )}
-      <Close close={close} />
+      <Close close={close}>
+        {sends && (
+          <button type="button" onClick={() => void navigator.share({ title: map.name, url: theLink(shown) }).catch(() => {})}>
+            Send it
+          </button>
+        )}
+      </Close>
     </>
   );
 }
@@ -174,8 +212,9 @@ function NoLink({ close }: { close: () => void }) {
   );
 }
 
-const Close = ({ close }: { close: () => void }) => (
+const Close = ({ close, children }: { close: () => void; children?: ReactNode }) => (
   <div className="end">
+    {children}
     <button type="button" className="or" onClick={close}>
       Close
     </button>

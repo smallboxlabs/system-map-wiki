@@ -57,8 +57,8 @@ function theWikiOf(folder: string, { home } = anna) {
   return {
     said,
     isThere,
-    presses: async (): Promise<Does> => {
-      expect(await press()).toEqual({ isOpen: true });
+    presses: async (looks?: string): Promise<Does> => {
+      expect(await press(looks)).toEqual({ isOpen: true });
       return does;
     },
   };
@@ -101,6 +101,18 @@ describe("the window behind Share [system-map: parts/commands, arrows/open-the-w
     expect((await opens(then.links!.read)).map["map.json"]).toContain(NAME);
     expect(mapsThere()).toBe(1);
     expect(readFileSync(linkFile(folder), "utf8").split("\n")[0]).toBe(new URL(then.links!.read!).pathname.slice(1));
+  });
+
+  test("it hears how they see the map at that moment, and nothing of it goes to the hub", async () => {
+    hasAKey();
+    const wiki = theWikiOf(aProject());
+    const does = await wiki.presses("?junctions=1&green=guests");
+    const first = await does("look");
+    expect(first.looks).toBe("?junctions=1&green=guests");
+    const then = await does("send", { mark: first.goes!.mark, talk: first.talk });
+    expect([then.looks, then.links!.read!.includes("junctions")]).toEqual(["?junctions=1&green=guests", false]); // the page of the window puts it there, when they want it
+    expect(JSON.stringify(hub.heard)).not.toContain("junctions");
+    expect((await (await wiki.presses())("look")).looks).toBe("");
   });
 
   test("when nothing is different, there is nothing to send, and the same link stands there again. It is the one that the command gives, too", async () => {

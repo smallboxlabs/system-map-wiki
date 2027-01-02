@@ -13,7 +13,7 @@ aside: yes
 - On your own computer it is the next address that is free. A shared wiki has a fixed one. When something else stands there, it doesn't open, and says so.
 - A map that somebody else has sent opens here like any other, and nobody can change it. So does one that you are about to send, as others will see it.
 - When somebody looks inside a box that has a map of its own, the server asks them what opens that one. It doesn't know it itself.
-- When somebody presses Share, the server asks them for that, too, and hears only whether a window has opened for it.
+- When somebody presses Share, the server asks them for that, too, and hears only whether a window has opened for it. It passes on how they see the map at that moment, so a link from that window can say it.
 - When one of your maps has to open in your browser, the server leads the browser to its link. The command that starts the browser has only an address of this computer, made by chance and good for one visit.
   - Why: other programs on this computer can read what stands behind a command, and the key stands in the link.
   - Somebody else who has an account on the same computer gets nothing there, also when they are faster than the browser.

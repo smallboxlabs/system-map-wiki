@@ -138,10 +138,10 @@ export async function whatIsInside(box: string): Promise<{ to: string } | { cann
   }
 }
 
-/** A window opens on this computer, for whoever sits there alone, in which they send the map. Or why none has opened. Nothing goes by this. */
-export async function openToShare(): Promise<{ isOpen: true } | { cannot: string }> {
+/** A window opens on this computer, for whoever sits there alone, in which they send the map. Or why none has opened. Nothing goes by this. "looks" is how they see it now, as an address says it. */
+export async function openToShare(looks: string): Promise<{ isOpen: true } | { cannot: string }> {
   try {
-    return await saidBy<{ isOpen: true }>(await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }), "isOpen");
+    return await saidBy<{ isOpen: true }>(await fetch("/api/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ looks }) }), "isOpen");
   } catch {
     return { cannot: "System Map Wiki doesn't answer, so nothing was sent. Try it again when it runs." };
   }

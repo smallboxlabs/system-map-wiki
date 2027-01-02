@@ -10,7 +10,7 @@ import { expect, inThePicture, look, seesNothingWrong, test, theList, within } f
 const theButton = (page: Page) => page.getByRole("button", { name: "How it looks" });
 const toTheMap = (page: Page) => page.getByRole("button", { name: "How to read this map" });
 const theChoices = (page: Page) => page.getByRole("article", { name: "How it looks" });
-const on = (page: Page, what: "Junctions" | "Colours") => theChoices(page).getByRole("switch", { name: what });
+const on = (page: Page, what: "Junctions" | "Colours" | "Words at the arrows") => theChoices(page).getByRole("switch", { name: what });
 const seenAs = (page: Page, how: string) => theChoices(page).getByRole("group", { name: "How one thing changes another" }).getByRole("radio", { name: how });
 const colourOf = (page: Page, group: string, colour: string) => theChoices(page).getByRole("group", { name: group }).getByRole("radio", { name: colour });
 
@@ -62,6 +62,93 @@ test.describe("in a wide window", () => {
 
     // whoever hears the page hears the same, however the picture looks
     await expect(inThePicture(page, "arrows/keep-people-away")).toHaveAccessibleName("Keeps people away. From Waiting to Guests: minus, and it takes time. step 3.");
+  });
+
+  test("the words of the arrows with a sign can be hidden. They come back where somebody points, and nothing moves [system-map: parts/browser, arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+    await open(page, `${copy.address}/looks`);
+    const before = await whereItStands(page);
+    const words = (name: string) => inThePicture(page, `arrows/${name}`).locator("> text").first();
+    await expect(on(page, "Words at the arrows")).toBeChecked();
+    await on(page, "Words at the arrows").uncheck();
+    for (const name of MINUS) await expect(words(name)).toBeHidden();
+    await expect(words("fill-the-line")).toBeHidden();
+    await expect(words("how-many-will-come")).toBeVisible(); // it has no sign, so nothing else says what it does
+    await expect(signs(page)).toHaveCount(13);
+    await expect(signs(page).first()).toBeVisible();
+    expect(await whereItStands(page)).toBe(before);
+    await seesNothingWrong(page, "without words at the arrows");
+
+    // whoever points at it, or comes to it with the keyboard, reads them. And whoever hears the page hears them all the time
+    const arrow = inThePicture(page, "arrows/keep-people-away");
+    await arrow.locator("path.hit").first().hover({ force: true });
+    await expect(words("keep-people-away")).toBeVisible();
+    await expect(words("fill-the-line")).toBeHidden();
+    await theChoices(page).hover();
+    await expect(words("keep-people-away")).toBeHidden();
+    await expect(arrow).toHaveAccessibleName("Keeps people away. From Waiting to Guests: minus, and it takes time. step 3.");
+    await arrow.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(arrow).toBeFocused();
+    await expect(words("keep-people-away")).toBeVisible();
+
+    // and the one that is open has them, too
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { level: 2, name: "Keeps people away" })).toBeFocused();
+    await expect(words("keep-people-away")).toBeVisible();
+    await toTheMap(page).click();
+    await expect(page.getByRole("article")).toContainText("What an arrow with a plus or a minus is called doesn't stand in the picture.");
+    await theButton(page).click();
+    await on(page, "Words at the arrows").check();
+    await expect(words("fill-the-line")).toBeVisible();
+  });
+
+  test("an address can say how the map looks. That counts there, and what somebody has chosen for themselves comes back without it [system-map: parts/browser, arrows/what-can-i-count-on-here]", async ({ page, copy, context }) => {
+    const chosen = async (its = page) => [await picture(its).locator(".junction").count(), await signs(its).count(), (await dotted(its)).length, await filled(box(its, "queue")), await filled(box(its, "hands"))];
+    await open(page, `${copy.address}/looks`);
+    await on(page, "Junctions").check();
+    const own = await chosen();
+    expect(own).toEqual([1, 13, 0, [WHITE], [WHITE]]);
+
+    const SAID = "signs=lines&green=work&blue=guests";
+    await open(page, `${copy.address}/?${SAID}&red=money&yellow=nobody-knows-it&more=1`);
+    const said = [0, 0, 5, [BLUE], [GREEN]];
+    expect(await chosen()).toEqual(said); // only what stands there, and what is known
+    await open(page, `${copy.address}/?${SAID}`);
+
+    // it goes along to every place on this map, also into another window, and it is still there when the page is loaded again
+    await inThePicture(page, "arrows/keep-people-away").locator("text").first().click();
+    await expect(page).toHaveURL(`${copy.address}/arrows/keep-people-away?${SAID}`);
+    expect(await chosen()).toEqual(said);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 2, name: "Keeps people away" })).toBeVisible();
+    expect(await chosen()).toEqual(said);
+    const another = await context.newPage();
+    await open(another, new URL((await box(page, "queue").getAttribute("href"))!, copy.address).href);
+    await expect(another.getByRole("heading", { level: 2, name: "Queue" })).toBeVisible();
+    expect(await chosen(another)).toEqual(said);
+    await another.close();
+    await page.getByRole("link", { name: /^Kitchen, look inside/ }).click();
+    await expect(page).toHaveURL(`${copy.address}/parts/kitchen?inside=kitchen&${SAID}`);
+    await expect(page.getByRole("heading", { level: 2, name: "Kitchen" })).toBeVisible();
+
+    // what they change then stands in the address as well, and Back leads to the place before, as they see it now
+    await theButton(page).click();
+    await expect(theChoices(page)).toContainText("The link that you have opened says how the map looks. You can change it here. Only what you see changes. The map stays the same.");
+    await colourOf(page, "What guests notice", "pink").check();
+    await expect(page).toHaveURL(`${copy.address}/looks?signs=lines&green=work&pink=guests`);
+    await page.goBack();
+    await page.goBack();
+    await expect(page).toHaveURL(`${copy.address}/arrows/keep-people-away?signs=lines&green=work&pink=guests`);
+    expect(await chosen()).toEqual([0, 0, 5, [PINK], [GREEN]]);
+    await theButton(page).click();
+    await theChoices(page).getByRole("button", { name: "Plain again" }).click();
+    await expect(page).toHaveURL(`${copy.address}/looks?signs=signs`);
+    expect(await chosen()).toEqual([0, 13, 0, [WHITE], [WHITE]]); // plain, and not their own way
+
+    await open(page, `${copy.address}/looks`);
+    expect(await chosen()).toEqual(own);
+    await expect(theChoices(page)).not.toContainText("The link that you have opened");
   });
 
   test("each group of boxes can have a colour, and a box that belongs to two has both", async ({ page, copy }) => {
@@ -217,6 +304,8 @@ test.describe("in a wide window", () => {
     await page.keyboard.press("Tab");
     await page.keyboard.press("ArrowDown");
     await expect(seenAs(page, "Dotted lines")).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(on(page, "Words at the arrows")).toBeFocused();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Space");
     await page.keyboard.press("Tab");

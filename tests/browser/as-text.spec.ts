@@ -4,7 +4,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { fromOneFile, type InOneFile, read, readQuestions } from "../../src/core/index.ts";
-import { askedIn, newspaper, roomBooking } from "../maps.ts";
+import { askedIn, canteen, newspaper, roomBooking } from "../maps.ts";
 import { test as atALink, everythingHeard, NAME, NO_SKIPPING } from "./a-link.ts";
 import { expect, inThePicture, isHeldBack, seesNothingWrong, test, theField, within } from "./open.ts";
 
@@ -119,6 +119,36 @@ test.describe("in the wiki on somebody's own computer", () => {
   });
 });
 
+test.describe("how somebody sees the map, as a small file", () => {
+  test.use({ from: "tests/maps/canteen", permissions: ["clipboard-read", "clipboard-write"] });
+  const PLAIN = { junctions: false, arrowStyle: "explicit-signs", arrowWords: true, groupColours: {} };
+  const its = async (page: Page) => JSON.parse((await text(page).textContent())!) as { map: string; appearance: object };
+
+  test("stands at an address of its own, as they see it now, and all of it can be copied [system-map: parts/browser]", async ({ page, copy }) => {
+    await page.goto(`${copy.address}/smv`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("A canteen at noon, how it looks");
+    await expect(page).toHaveTitle("How it looks, as a file · A canteen at noon");
+    expect(await its(page)).toEqual({ map: copy.address, appearance: PLAIN });
+    await expect(page.getByRole("main")).toContainText("It says which map this is, and how you see it now. Nothing else of the map is in it, and nobody can open the map with it.");
+    await copies(page);
+    await expect(page.getByRole("status")).toHaveText("Copied.");
+    expect(await clipboard(page)).toBe(await text(page).textContent());
+    await seesNothingWrong(page, "how it looks, as a file");
+    await back(page).click();
+    await page.getByRole("button", { name: "How it looks" }).click();
+    await page.getByRole("switch", { name: "Junctions" }).check();
+    await page.goto(`${copy.address}/smv`);
+    expect((await its(page)).appearance).toEqual({ ...PLAIN, junctions: true }); // as they have chosen it
+
+    // and when the address says how the map should look, that stands there, as far as this map has it
+    await page.goto(`${copy.address}/smv?signs=both&words=0&green=guests&pink=nobody-knows-it`);
+    expect((await its(page)).appearance).toEqual({ junctions: false, arrowStyle: "both", arrowWords: false, groupColours: { guests: "green" } });
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(`${copy.address}/?signs=both&words=0&green=guests&pink=nobody-knows-it`);
+    await expect(theMap(page).locator(".coloured").first()).toBeVisible();
+  });
+});
+
 atALink.describe("at a link", () => {
   atALink.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -148,6 +178,17 @@ atALink.describe("at a link", () => {
     await back(page).click();
     await expect(page).toHaveURL(link);
     await expect(page).toHaveTitle(NAME);
+  });
+
+  atALink("how somebody sees it stands there without the key, and the hub hears nothing of it [system-map: parts/browser]", async ({ page, send, hub }) => {
+    const link = await send({ map: canteen, questions: {} });
+    await page.goto(`${link}/smv?signs=lines&blue=money`);
+    await expect(text(page)).toBeVisible();
+    const its = (await text(page).textContent())!;
+    expect(JSON.parse(its)).toEqual({ map: link.split("#")[0], appearance: { junctions: false, arrowStyle: "dotted-lines", arrowWords: true, groupColours: { money: "blue" } } });
+    expect(its).not.toContain(new URL(link).hash.slice(1));
+    expect(everythingHeard(hub).filter((all) => /smv|money|signs/.test(all))).toEqual([]);
+    await seesNothingWrong(page, "how it looks, as a file, at a link", NO_SKIPPING);
   });
 
   atALink("a map that came in a file stands there, too, and it is taken along when somebody has copied it [system-map: parts/browser]", async ({ page, send, hub }) => {

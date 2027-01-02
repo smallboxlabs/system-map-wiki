@@ -5,7 +5,7 @@ import { type Arrow, ended, influenceInShort, influenceOf, type Level, numbersIn
 import { areaOf, type Holds, LOOKS, SQUARE, type Words } from "../drawing/index.ts";
 import { useDrawn } from "./drawn.ts";
 import { some, titleOf, useHere, useLinks } from "./here.ts";
-import { type Colour, coloursOf, isDotted, showsSigns } from "./looks.ts";
+import { type Colour, coloursOf, hidesItsWords, isDotted, showsSigns } from "./looks.ts";
 import { insideOf } from "./where.ts";
 
 type Spot = [number, number];
@@ -48,7 +48,7 @@ export function Picture({ level }: { level: Level }) {
         const asked = questionsAt(questions, [id]);
         const changes = influenceInShort(arrow);
         return (
-          <a key={id} {...link(id, [arrow.title, arrow.note], `From ${arrow.from.map((f) => titleOf(map, f)).join(" and ")} to ${titleOf(map, arrow.to)}${changes && `: ${changes}`}`, asked)} className={`arrow${arrow.aside ? " aside" : ""}${isDotted(looks, arrow) ? " dotted" : ""}${litAt(id)}`}>
+          <a key={id} {...link(id, [arrow.title, arrow.note], `From ${arrow.from.map((f) => titleOf(map, f)).join(" and ")} to ${titleOf(map, arrow.to)}${changes && `: ${changes}`}`, asked)} className={`arrow${arrow.aside ? " aside" : ""}${isDotted(looks, arrow) ? " dotted" : ""}${hidesItsWords(looks, arrow) ? " unsaid" : ""}${litAt(id)}`}>
             {lines.map(({ from, to, isOpen }, i) => (
               <g key={i}>
                 <path className="hit" d={`M${from}L${to}`} />

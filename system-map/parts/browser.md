@@ -14,6 +14,8 @@ People who never open the code read the map here, and ask here. So it has to be 
 - Words are shown as words. They are never run.
 - Everything in the picture is also in a list, and everything works from the keyboard.
 - How somebody wants to see a map, they choose beside it, so the map stays in sight while they do. What they can't change on this map isn't offered.
+- A link can say how somebody should see the map. That stands at its very end. In a link to a map that was sent it is behind the #, so the hub never hears of it, and it holds nothing of the map but the names of its groups. As long as an address says it, that counts before what this browser remembers. What somebody changes then stands in the address as well, and isn't remembered.
+  - Why: such a link shows the same to everybody, however each of them likes to see this map.
 - The names above the picture say which picture somebody is in: the outermost box comes first, and this one last. Each of them leads to its own picture.
   - Turned down: the map's own name in front. It led to where the map opens, and that can be somewhere in the middle. So nobody saw that something wider stands around it.
 - What somebody copies for an AI of theirs, they see first, the picture and the words. Copying sends nothing to anybody.
@@ -26,6 +28,8 @@ People who never open the code read the map here, and ask here. So it has to be 
   - Turned down: the wiki makes the file. For that it would need a whole browser of its own, or everything would have to be drawn a second time.
 - At `/sm` the whole map stands as plain text, with the same words as that file, and nothing else stands on that page. Only a browser can open it there: a map that was sent is locked, so a program that only gets the address gets no map.
   - Why: an AI that has a browser of its own reads what stands on a page. A picture tells it little, and it would have to open every box.
+- At `/smv` stands how somebody sees the map now, as a small file: which map it is, whether arrows meet, how a plus and a minus look, and which group has which colour. Other programs can read that, and nobody can open the map with it.
+  - Why: one map can be shown in many ways, and none of them needs a copy of it.
 - With Share somebody gives the map to others. At a link it copies that link, and says what whoever gets it can do, into which boxes they can look, and where they have to sign in first. On a phone it opens the phone's own list of ways to send something. Whoever has opened one of their own maps gives away the link to read with it, and never their own way in.
 - In the wiki on your own computer, Share opens [a window for you alone](../arrows/open-the-wiki.md). There you see what would go, and send it with a click. Then you get the link to read, and the one with which people can also ask, when you want that.
   - Turned down: a button that sends the map at once, in the wiki itself. Every program on this computer can open the wiki, and could press it.

@@ -64,7 +64,8 @@ export { expect };
 /** An open page follows within two seconds: the map promises it. A computer at GitHub stands still for longer now and then, so there it only has to follow. */
 export const within = (seconds: number) => ({ timeout: (process.env.CI ? 20 : seconds) * 1000 });
 
-export const inThePicture = (page: Page, address: string) => page.locator(`.picture a:not(.small)[href="/${address}"]`); // and not its name in a closed box
+/** And not its name in a closed box. An address can also say how the map looks. */
+export const inThePicture = (page: Page, address: string) => page.locator(`.picture a:is(.title, .box, .arrow):is([href="/${address}"], [href^="/${address}?"])`);
 /** All of it can be seen on the left. Safari can't say that about words in a drawing, so it is measured here. */
 export const inSight = (its: Locator) =>
   expect

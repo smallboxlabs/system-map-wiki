@@ -5,8 +5,8 @@ import { inOneFile, read } from "../../src/core/index.ts";
 import { type Link, MAY, newKey, readLink, whatIsMine } from "../../src/links/index.ts";
 import { openDoor } from "../../src/server/index.ts";
 import { pretend } from "../a-project.ts";
-import { roomBooking } from "../maps.ts";
-import { NAME, NO_SKIPPING, PAGE, rooms, test as plain } from "./a-link.ts";
+import { canteen, roomBooking } from "../maps.ts";
+import { everythingHeard, NAME, NO_SKIPPING, PAGE, rooms, test as plain } from "./a-link.ts";
 import { expect, seesNothingWrong } from "./open.ts";
 
 type Links = { address: string; toRead: string; toAsk: string; /** As the list of their own maps opens it. */ toOpen: string };
@@ -24,6 +24,20 @@ const theWindow = (page: Page) => page.getByRole("dialog");
 const title = (page: Page) => theWindow(page).getByRole("heading");
 const press = (page: Page, name: string) => theWindow(page).getByRole("button", { name, exact: true }).click();
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const asISeeIt = (page: Page, how: string) => theWindow(page).getByRole("checkbox", { name: `They see it as I do now, ${how}.`, exact: true });
+/** What they choose beside the map. */
+async function sees(page: Page, { on = [], how }: { on?: string[]; how?: string }) {
+  for (const name of on) await page.getByRole("switch", { name }).check();
+  if (how) await page.getByRole("radio", { name: how }).check();
+}
+/** The picture, as far as somebody can choose how it looks. */
+const looksNow = (page: Page) =>
+  page.locator(".left .picture").evaluate((its) => ({
+    junctions: its.querySelectorAll(".junction").length,
+    signs: its.querySelectorAll(".changes text").length,
+    dotted: its.querySelectorAll("a.dotted").length,
+    colours: [...its.querySelectorAll<SVGElement>(".coloured > .box > rect, .coloured .slice")].map((e) => e.style.fill).join(" "),
+  }));
 const [COPIED, READS] = ["The link is copied", "Whoever has it can read the whole map, also when somebody passes it on."];
 
 /** The phone's own list of ways to send something. Here it says what it was given, and "ends" is how it goes: somebody has sent it, has closed that list, or it doesn't open. */
@@ -73,6 +87,83 @@ test.describe("at a link", () => {
     await page.keyboard.press("Escape");
     await expect(theWindow(page)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "How to read this map" })).toBeVisible();
+  });
+
+  test("it can say how they see the map, when they want that. Then it opens like that for everybody, and the other one doesn't [system-map: parts/browser, arrows/what-can-i-count-on-here]", async ({ page, send, hub, browser }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const link = await send({ map: canteen, questions: {} });
+    await page.goto(`${link}/looks`);
+    await sees(page, { on: ["Junctions", "Colours"], how: "Dotted lines" });
+    const seen = await looksNow(page);
+    expect(seen).toMatchObject({ junctions: 1, signs: 0, dotted: 5 });
+    await theButton(page).click();
+    await expect(title(page)).toHaveText(COPIED);
+    expect(await clipboard(page)).toBe(link); // so far it says nothing of it
+    const box = asISeeIt(page, "with junctions, dotted lines and colours");
+    await expect(box).not.toBeChecked();
+    await box.check();
+    const other = `${link}?junctions=1&signs=lines&green=guests&pink=work&blue=money`;
+    await expect(theWindow(page).getByRole("status").first()).toHaveText("Copied, with that.");
+    expect([await clipboard(page), await theWindow(page).locator(".link").textContent()]).toEqual([other, other]);
+    await seesNothingWrong(page, "a link that says how somebody sees the map", NO_SKIPPING);
+    await box.uncheck();
+    await expect(theWindow(page).getByRole("status").first()).toHaveText("Copied, without that.");
+    expect(await clipboard(page)).toBe(link);
+    await box.check();
+    await expect.poll(() => clipboard(page)).toBe(other);
+    await press(page, "Close");
+
+    // the same goes for a place on the map
+    await page.goto(`${link}/parts/queue`);
+    await theButton(page).click();
+    await press(page, 'Copy the link to "Queue"');
+    await expect(theWindow(page).getByRole("status").last()).toHaveText("Copied. It opens the map exactly there.");
+    expect(await clipboard(page)).toBe(`${link}/parts/queue`);
+    await box.check();
+    const there = other.replace("?", "/parts/queue?");
+    await expect(theWindow(page).locator(".link")).toHaveText(there);
+    await expect.poll(() => clipboard(page)).toBe(there);
+
+    // somebody else likes to see it in another way. Only the link that says it changes that, and only as long as it is open
+    const theirs = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage();
+    await theirs.goto(`${link}/looks`);
+    await sees(theirs, { how: "Both" });
+    const own = await looksNow(theirs);
+    await theirs.goto("about:blank");
+    await theirs.goto(other);
+    await expect(theirs.locator(".left .picture svg")).toBeVisible();
+    expect(await looksNow(theirs)).toEqual(seen);
+    await theirs.goto(link); // in the same window
+    await expect.poll(() => looksNow(theirs)).toEqual(own);
+    await theirs.goto(there);
+    await expect.poll(() => looksNow(theirs)).toEqual(seen);
+    await expect(theirs.getByRole("heading", { level: 2, name: "Queue" })).toBeVisible();
+    await theirs.goto("about:blank");
+    await theirs.goto(link);
+    await expect(theirs.locator(".left .picture svg")).toBeVisible();
+    expect(await looksNow(theirs)).toEqual(own);
+    await theirs.context().close();
+    expect(everythingHeard(hub).filter((all) => /junction|signs|guests/i.test(all))).toEqual([]);
+  });
+
+  test("whoever has come with such a link gives on how they see it, without being asked", async ({ page, send }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const link = await send({ map: canteen, questions: {} });
+    await page.goto(`${link}?signs=both`);
+    await theButton(page).click();
+    await expect(title(page)).toHaveText(COPIED);
+    expect(await clipboard(page)).toBe(`${link}?signs=both`);
+    await expect(asISeeIt(page, "with dotted lines")).toBeChecked();
+    await press(page, "Close");
+    await page.getByRole("button", { name: "How it looks" }).click();
+    await sees(page, { on: ["Junctions"] });
+    await theButton(page).click();
+    await expect.poll(() => clipboard(page)).toBe(`${link}?junctions=1&signs=both`);
+    await press(page, "Close");
+    await page.getByRole("button", { name: "Plain again" }).click();
+    await theButton(page).click();
+    await expect.poll(() => clipboard(page)).toBe(link);
+    await expect(theWindow(page).getByRole("checkbox")).toHaveCount(0);
   });
 
   test("on a computer it copies the link, also when the browser there has a list of ways to send something", async ({ page, send }) => {
@@ -181,6 +272,29 @@ test.describe("on a phone", () => {
     await page.goto(`${link}/parts/desk`);
     await theButton(page).tap();
     await expect.poll(() => given(page)).toEqual([{ title: NAME, url: link }]);
+    await expect(theWindow(page)).toHaveCount(0);
+  });
+
+  test("when they have chosen how they see the map, they say first whether the link should say that [system-map: parts/browser]", async ({ page, send }) => {
+    await aPhonesList(page, "sent");
+    await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (words: string) => void Object.assign(window, { copied: words }) } })); // on Windows this Safari writes on the clipboard of the whole computer
+    const link = await send({ map: canteen, questions: {} });
+    await page.goto(`${link}/looks`);
+    await page.getByRole("radio", { name: "Dotted lines" }).tap();
+    await theButton(page).tap();
+    await expect(title(page)).toHaveText(COPIED);
+    expect(await given(page)).toEqual([]);
+    await asISeeIt(page, "with dotted lines").tap();
+    await expect(theWindow(page).locator(".link")).toHaveText(`${link}?signs=lines`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await theWindow(page).getByRole("button", { name: "Send it" }).tap();
+    await expect.poll(() => given(page)).toEqual([{ title: "A canteen at noon", url: `${link}?signs=lines` }]);
+
+    // and whoever has come with a link that says it sends that one on at once
+    await page.goto("about:blank");
+    await page.goto(`${link}?signs=both`);
+    await theButton(page).tap();
+    await expect.poll(() => given(page)).toEqual([{ title: "A canteen at noon", url: `${link}?signs=both` }]);
     await expect(theWindow(page)).toHaveCount(0);
   });
 

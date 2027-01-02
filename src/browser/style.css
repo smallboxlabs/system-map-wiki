@@ -501,6 +501,11 @@ main {
   stroke-dasharray: 5 4.5;
 }
 
+/* its words can be hidden. They come back for whoever points at it, comes to it with the keyboard, or has it open */
+.picture .unsaid:not(:hover, :focus-visible, [aria-current], .lit) > text {
+  visibility: hidden;
+}
+
 /* where arrows meet */
 .picture .junction rect {
   fill: var(--ink);
@@ -1593,6 +1598,10 @@ article .along {
 
 .give .does {
   margin-top: 15px;
+}
+
+.give .one-of {
+  margin-top: 9px;
 }
 
 .give .end {

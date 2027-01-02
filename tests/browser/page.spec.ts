@@ -733,7 +733,7 @@ for (const [from, texts] of MAPS)
       await page.goto(copy.address);
       for (const { page: address, title } of [...map.parts, ...map.arrows, ...map.events]) {
         await page.evaluate((to) => {
-          history.pushState(null, "", `/${to}`);
+          history.pushState({}, "", `/${to}`);
           dispatchEvent(new PopStateEvent("popstate"));
         }, address);
         await expect(page).toHaveTitle(`${title} · ${map.name}`);
@@ -774,7 +774,7 @@ for (const [from, texts] of MAPS)
       await page.goto(copy.address);
       for (const { page: address, title } of [...map.parts, ...map.arrows]) {
         await page.evaluate((to) => {
-          history.pushState(null, "", `/${to}`);
+          history.pushState({}, "", `/${to}`);
           dispatchEvent(new PopStateEvent("popstate"));
         }, address);
         await expect(page).toHaveTitle(`${title} · ${map.name}`);

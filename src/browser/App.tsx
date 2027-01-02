@@ -3,9 +3,9 @@
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findPage, inShort, level, named, type News, newsSince, opensAt, pageAt, partNamed, type Question, questionsAt, type Remark, wayTo } from "../core/index.ts";
 import { About, HOW_TO_READ, Instructions, Labs, WhatItIs } from "./About.tsx";
-import { addressAt, go, hrefOf, useAddress, useUnder, useView, type View } from "./address.ts";
+import { addressAt, go, hrefOf, sayLooks, useAddress, useSaid, useUnder, useView, type View } from "./address.ts";
 import { Ask } from "./Ask.tsx";
-import { AsText } from "./AsText.tsx";
+import { AsSeen, AsText } from "./AsText.tsx";
 import { answerAt, Asked, type Doing } from "./Asked.tsx";
 import { type ItsLink, type SignIn, type TheirComputer, whyShut } from "./at-this-link.ts";
 import { CopyForAI } from "./CopyForAI.tsx";
@@ -26,7 +26,7 @@ import { comeTo, keyboardTo } from "./sight.ts";
 import { OnTheirComputer, SignInAgain, SignInFirst } from "./SignIn.tsx";
 import { Start } from "./Start.tsx";
 import { Back, TakeItAlong } from "./TakeItAlong.tsx";
-import { addressOf, AS_TEXT, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
+import { addressOf, AS_SEEN, AS_TEXT, BESIDE, insideOf, type Known, whereIs } from "./where.ts";
 import { useNarrow } from "./window.ts";
 
 const TITLE = "#title";
@@ -34,6 +34,8 @@ const LOOKS = ".looks";
 const INFO = `.info:not(${LOOKS})`;
 const FOLD = ".fold";
 const OPEN = ".left [aria-current=page]:not(.title)"; // what is open, as the picture or the list shows it. When it is the frame, all of the picture is about it, and it begins at its top
+/** What takes the place of everything here, and what the window is called then. */
+const ONLY_TEXT = { [AS_TEXT]: { Shows: AsText, title: "As text" }, [AS_SEEN]: { Shows: AsSeen, title: "How it looks, as a file" } };
 const VIEWS: Record<View, string> = { map: "Map", list: "List", questions: "Questions" };
 const GONE = "A question is deleted when the map has its answer, or when it doesn't matter any more.";
 const HERE_NOW = "It is here now, and only you can see it.";
@@ -82,7 +84,8 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const under = useUnder();
   const said = whereIs(known, address).page;
   const beside = BESIDE.includes(said) ? said : ""; // what stands beside the map now and is no part of it. The map stays as it was
-  const isAsText = said === AS_TEXT;
+  const onlyText = named(ONLY_TEXT, said);
+  const isAsText = onlyText !== undefined;
   const { page: asked, question, part } = whereIs(known, beside || isAsText ? under : address);
   const chosen = useView();
   const view: View = asked === "questions" ? "questions" : chosen;
@@ -96,8 +99,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const [enters, setEnters] = useState(""); // the box whose door somebody has just clicked, when a map of its own is behind it
   const onEntered = useCallback(() => setEnters(""), []);
   const [taken, setTaken] = useState(() => (waitsToGoAlong() ? null : questions)); // what had gone along when somebody last copied or saved a map from a file
-  const [looks, setLooks] = useState(() => looksHere(itsPlace));
-  const onLooks = useCallback((its: Looks) => (setLooks(its), keepLooks(itsPlace, its)), [itsPlace]);
+  const saidLooks = useSaid();
+  const [ownLooks, setOwnLooks] = useState(() => looksHere(itsPlace));
+  const looks = saidLooks ?? ownLooks;
+  const hasSaid = saidLooks !== null;
+  /** What a link has said, and what somebody changes then, stays in the address. So their own way to see this map is there again when they come without it. */
+  const onLooks = useCallback((its: Looks) => (hasSaid ? sayLooks(its) : (setOwnLooks(its), keepLooks(itsPlace, its))), [itsPlace, hasSaid]);
   const here = useMemo<Here>(
     () => ({
       map, questions, shared, you, canShare, sent, number, toTry, link, file, onTaken: () => (setTaken(questions), hasGoneAlong()), inside, login, enters, onEntered, ways, drawings, texts, isWhole, open, question, part, lit, looks, onLooks, paper: null,
@@ -132,7 +139,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const fold = (what: typeof which, now: boolean) => setFolded((all) => ({ ...all, [what]: now }));
   const [isCopying, setIsCopying] = useState(false);
 
-  const title = isAsText ? "As text" : beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
+  const title = onlyText ? onlyText.title : beside === "about" ? HOW_TO_READ : beside === "looks" ? HOW_IT_LOOKS : beside ? map.instructions?.title : page?.title;
   useEffect(() => {
     document.title = title ? `${title} · ${map.name}` : map.name;
   }, [title, map.name]);
@@ -312,12 +319,12 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
       {computer && <OnTheirComputer computer={computer} onLeaves={leavesForTheLogin} />}
     </>
   );
-  if (isAsText)
+  if (onlyText)
     return (
       <HereContext value={here}>
-        <AsText under={under} back={leaveTheText}>
+        <onlyText.Shows under={under} back={leaveTheText}>
           {toKnow}
-        </AsText>
+        </onlyText.Shows>
       </HereContext>
     );
   return (
