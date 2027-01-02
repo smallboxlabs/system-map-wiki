@@ -25,6 +25,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # the menu of the add-on, in the newest Claude Code
+      - run: npm install -g @anthropic-ai/claude-code && claude --version && claude plugin test add-on
       # only Linux lacks something that the browser needs, and on Windows looking for it takes minutes
       - run: npx playwright install --only-shell ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium webkit
       - run: npm run test:browser
