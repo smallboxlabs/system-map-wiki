@@ -18,7 +18,7 @@ async function pull(page: Page, by: number, button: "left" | "right" = "left") {
 
 test.use({ viewport: { width: 1400, height: 800 } });
 
-test("somebody pulls the edge, and the page is as wide as that, also the next time and at every map. Two clicks put it back [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy }) => {
+test("somebody pulls the edge, and the page is as wide as that, also the next time and in every window. Two clicks put it back [system-map: arrows/what-can-i-count-on-here]", async ({ page, copy, context, watched }) => {
   await page.goto(copy.address);
   await expect(inThePicture(page, "arrows/which-articles-are-ready")).toBeVisible();
   const usual = await width(page);
@@ -38,6 +38,12 @@ test("somebody pulls the edge, and the page is as wide as that, also the next ti
   await page.reload();
   await expect(page.getByRole("heading", { name: "Which articles are ready?" })).toBeVisible();
   expect(await width(page)).toBe(usual + 200);
+  const other = await context.newPage();
+  watched(other);
+  await other.goto(copy.address);
+  await expect(edge(other)).toBeVisible();
+  expect(await width(other)).toBe(usual + 200);
+  await other.close();
 
   await pull(page, 900); // it ends where a line would be too long to read
   expect(await width(page)).toBe(760);

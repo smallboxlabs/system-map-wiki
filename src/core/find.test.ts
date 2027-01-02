@@ -12,8 +12,8 @@ const DESK = "parts/desk.md";
 /** A few places more, which have the same word at different spots. */
 const more: Texts = {
   ...tiny,
-  "parts/a-desk.md": "---\ninside: system\nresponsible for: keys\n---\n# Desk of the keys\n",
   "parts/helpdesk.md": "---\ninside: system\nresponsible for: help\n---\n# Helpdesk\n",
+  "parts/keys.md": "---\ninside: system\nresponsible for: keys\n---\n# Desk of the keys\n",
   "parts/door.md": "---\ninside: system\nresponsible for: who comes in\n---\n# Door\n\n## Rules\n\n- Whoever has no key asks at the desk first.\n- It closes at ten.\n",
 };
 
@@ -32,6 +32,8 @@ describe("finding a word on a map [system-map: parts/core]", () => {
   test("several words: in the name, then in one sentence, and then wherever each of them stands at that place", () => {
     expect(found(more, "key desk")).toEqual(["Desk of the keys", "Door: Whoever has no [key] asks at the [desk] first."]);
     expect(found(more, "desk key")).toEqual(found(more, "key desk"));
+    const apart = { ...more, "parts/attic.md": "---\ninside: system\nresponsible for: old things\n---\n# Attic\n\n- A key lies there.\n- Nobody needs the desk.\n" };
+    expect(found(apart, "key desk")).toEqual([...found(more, "key desk"), "Attic: A [key] lies there."]);
     expect(found(more, "door ten")).toEqual(["Door: It closes at [ten.]"]);
     expect(found(more, "key ten")).toEqual(["Door: Whoever has no [key] asks at the desk first."]);
     expect(found(more, "key Anna")).toEqual([]);
