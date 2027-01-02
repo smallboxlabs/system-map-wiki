@@ -1,16 +1,32 @@
 // All questions, one line for each, the oldest first.
 
+import type { ReactNode } from "react";
 import { inShort, pageAt, type Question } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { Mark } from "./Asked.tsx";
 import { canAsk, some, useHere } from "./here.ts";
 import { TheTeams } from "./TheTeams.tsx";
 
+/** One question. Its whole line leads there. */
+export function OneLine({ q, children }: { q: Question; children?: ReactNode }) {
+  const { map, toTry, question: open, isNew } = useHere();
+  const wayTo = toTry && isNew(q) ? `/${q.at}` : `/questions/${q.id}`; // what somebody writes in a map to try is gone when they load it again, and then its own address would lead nowhere. Its place is always there
+  return (
+    <li>
+      <Mark q={q} />
+      <a href={hrefOf(wayTo)} aria-current={q.id === open ? "page" : undefined}>
+        {inShort(q.words)}
+      </a>
+      <span className="says">
+        {children || `${q.answers.length ? ` ${some(q.answers.length, "answer")},` : ""} at ${pageAt(map, q.at)?.title ?? q.at}`}
+      </span>
+    </li>
+  );
+}
+
 export function Questions() {
   const here = useHere();
-  const { map, questions, shared, sent, toTry, link, question: open, isNew } = here;
-  /** What somebody writes in a map to try is gone when they load it again, and then its own address would lead nowhere. Its place is always there. */
-  const wayTo = (q: Question) => hrefOf(toTry && isNew(q) ? `/${q.at}` : `/questions/${q.id}`);
+  const { map, questions, shared, sent, link } = here;
   const isLost = (at: string) => pageAt(map, at) === undefined;
   const groups = [
     { heading: "Nobody has answered yet", of: questions.filter((q) => !isLost(q.at) && !q.answers.length) },
@@ -36,15 +52,7 @@ export function Questions() {
               {i === 1 && link?.canDelete && link.is === "open" && <p className="quiet">When the map has the answer, send the new version. Then delete the question.</p>}
               <ul className="all">
                 {of.map((q) => (
-                  <li key={q.id}>
-                    <Mark q={q} />
-                    <a href={wayTo(q)} aria-current={q.id === open ? "page" : undefined}>
-                      {inShort(q.words)}
-                    </a>
-                    <span className="says">
-                      {q.answers.length > 0 && ` ${some(q.answers.length, "answer")},`} at {pageAt(map, q.at)?.title ?? q.at}
-                    </span>
-                  </li>
+                  <OneLine key={q.id} q={q} />
                 ))}
               </ul>
             </section>

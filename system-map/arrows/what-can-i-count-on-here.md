@@ -23,6 +23,9 @@ gets: the map, and for every box and arrow what it is for, what can be counted o
   - Until somebody does that, every map is plain. Nothing on a map can switch it on, only a link that says so.
 - On a large map they can let one thing stand out, and the rest gets pale: whatever they have open, with its arrows and what is at their other ends, or a circle, where arrows with a sign lead back to where they began. What is pale can still be opened, and shows its words to whoever points at it.
   - Why: where sixty arrows cross each other, nobody sees which of them belong to one box.
+- On a large map they can look for a word, on top of the list. They find every place that says it, with the words around it, and every question in which it stands. What they type goes nowhere.
+  - Why: in a picture they see the names, and not what the pages behind them say.
+  - Turned down: a field above every picture. On a small map everything is in sight, and it would be one more thing to understand.
 - When they give on a link, they can let it say how they see the map. Whoever opens that one sees the same, and can change it for themselves. What they have chosen on their own before stays as it was, and comes back with every link that says nothing about it.
   - Turned down: every link says it by itself. Whoever opens a map should find it plain, unless somebody has meant it otherwise.
   - What they copy for an AI, and what they print, looks as they see it, and says in words what the colours mean.

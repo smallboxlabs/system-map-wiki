@@ -2056,6 +2056,28 @@ article .along {
   gap: 0 44px;
 }
 
+/* a word, and where it stands */
+.list search {
+  display: flex;
+  max-width: 420px;
+  margin: 12px 0 18px;
+}
+
+[type="search"]::-webkit-search-cancel-button {
+  filter: grayscale(1);
+  cursor: pointer;
+}
+
+.found {
+  max-width: 860px;
+}
+
+.found mark {
+  font-weight: 600;
+  color: var(--ink);
+  background: none;
+}
+
 /* all questions */
 .list .all {
   max-width: 860px;

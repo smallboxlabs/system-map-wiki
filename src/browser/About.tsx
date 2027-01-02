@@ -3,6 +3,7 @@
 import { dayInWords, howToReadIt, kindsOn, opensAt, type Page, underTheNames } from "../core/index.ts";
 import { hrefOf } from "./address.ts";
 import { whyShut } from "./at-this-link.ts";
+import { isLarge } from "./Find.tsx";
 import { type Here, useHere } from "./here.ts";
 import { COLOURS, type Different, whatIsDifferent } from "./looks.ts";
 import { Sections, Top } from "./Page.tsx";
@@ -51,7 +52,7 @@ export function About() {
   return (
     <>
       <Top above="about this map" title={HOW_TO_READ} />
-      <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.</p>
+      <p>Click something on the map, and its page opens here. The names above the map say which picture you are in. Click one, and you are there.{isLarge(map) && " In the list you can look for a word."}</p>
       <ul className="signs">
         <li>
           <span className="sign box" /> <strong>A box</strong> is a part of the system, and {underTheNames(map)}.{hasDoors && ' "Look inside" shows the parts in it.'}

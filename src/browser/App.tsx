@@ -93,6 +93,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
   const open = asked === "questions" ? "" : asked;
   const page = pageAt(map, open);
   const [lit, setLit] = useState<readonly string[]>([]);
+  const [sought, setSought] = useState(""); // what they look for in the list. It is still there when they come back to it
 
   // under the map the page folds away into one line, and the map has all the room. What is open stays open
   const [folded, setFolded] = useState({ page: false, beside: false });
@@ -387,7 +388,7 @@ function Wiki({ all: { map, wrong, questions, shared, you, canShare, sent, numbe
         )}
         <main>
           <div className="left">
-            {view === "list" && <List />}
+            {view === "list" && <List sought={sought} onSought={setSought} />}
             {view === "questions" && <Questions />}
             {view === "map" && <div className={looks.whole && !isPhone ? "picture whole" : "picture"}>{seen ? <Picture level={seen} /> : <p>There is no part on this map yet, so there is no picture.</p>}</div>}
           </div>

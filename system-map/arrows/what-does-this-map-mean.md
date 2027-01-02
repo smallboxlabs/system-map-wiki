@@ -20,6 +20,7 @@ gets: the map, what is wrong with it, and what belongs to each box
   - Turned down: all circles. A large map can have thousands, and nobody would read those.
 - In a picture it says what belongs to a box: its arrows, and what is at their other ends.
 - It can say what has changed on a map, sentence by sentence, and what is gone. For that it needs no older map, only a number for each sentence of it.
+- It finds words on a map: first in the names, then in one sentence, and then in several at the same place. Capitals don't matter, and neither do signs on letters.
 - What it has let through once, it lets through in every later version, as long as the format keeps its number. Whatever a newer version notices besides is only worth a look.
   - Why: a team's build gets the newest version by itself. It must never stop over a map that nobody has touched.
 - What somebody typed stays what they typed. It never becomes a heading or a rule.

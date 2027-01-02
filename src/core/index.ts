@@ -11,6 +11,7 @@ export {
   type AnyPage, type Arrow, type Block, type Item, type Known, type Page, type Part, type Read, type Remark, type Section, type Span, type SystemMap, type Texts,
   around, named, pageAt, partNamed, partsIn, placeOf, underItsName,
 } from "./map.ts";
+export { type Found, findIn, placesToFind, questionsToFind } from "./find.ts";
 export { findPage } from "./names.ts";
 export { filledIn, fromOneFile, HOW_TO_MAKE_ONE, type InOneFile, inOneFile, nameOfOneFile, NO_FILE, OPENS_AT, type OutOfOneFile } from "./one-file.ts";
 export { type Paper, paperOf } from "./paper.ts";

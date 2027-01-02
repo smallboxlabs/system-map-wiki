@@ -383,6 +383,9 @@ export const NO_REASON = "Nobody can read here why the one changes the other. Sa
 
 const bare = (name: string) => name.toLowerCase().replace(/^(?:the|our|an?) /, "").replace(/[-\s]+/g, " ").trim();
 
+/** The heading under which the promises stand, and who can count on them. */
+export const COUNTS_ON = /^what (.+) can count on$/i;
+
 /** Every heading "What ... can count on" names somebody at this arrow, so a slip of the pen never turns a promise round. */
 function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, mention: Say) {
   const ends = [...arrow.from, arrow.to];
@@ -390,7 +393,7 @@ function checkPromises(map: SystemMap, arrow: Arrow, file: string, say: Say, men
   const names = (end: string, who: string) => around(map, end).some((p) => bare(p.title) === bare(who) || bare(p.name) === bare(who));
   let promised = false;
   for (const section of arrow.sections) {
-    const who = /^what (.+) can count on$/i.exec(section.name)?.[1];
+    const who = COUNTS_ON.exec(section.name)?.[1];
     if (who === undefined) continue;
     promised ||= section.of.length > 0;
     const from = /^those who ask$/i.test(who) || arrow.from.some((name) => names(name, who));

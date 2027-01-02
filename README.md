@@ -30,6 +30,8 @@ The first time, `npx` asks whether it may fetch the app. Then open the address t
 
 **When you come back,** the first page says what has changed on the map since you were here last, and leads you there. On each page a line stands beside every sentence that is new.
 
+**When a map is large,** you can look for a word on top of its list. You find every place that says it, and every question in which it stands.
+
 **Talk it over with your own AI.** Press Copy AI, beside the i. There you can copy the picture that you are looking at, and an explanation that an AI understands without knowing your project. Paste them into a chat, and ask. The wiki needs no key for that, and sends nothing. What you paste is up to you.
 
 **Take it along as a PDF.** In the same window you can make one of the picture that you are looking at and everything inside it, for somebody who can't open the wiki. Each picture comes with its words, and you choose which pictures are in it. Your browser saves it.
