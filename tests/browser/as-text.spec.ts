@@ -5,7 +5,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { fromOneFile, type InOneFile, read, readQuestions } from "../../src/core/index.ts";
 import { askedIn, canteen, newspaper, roomBooking } from "../maps.ts";
-import { test as atALink, everythingHeard, NAME, NO_SKIPPING } from "./a-link.ts";
+import { test as atALink, heardInWords, NAME, NO_SKIPPING } from "./a-link.ts";
 import { expect, inThePicture, isHeldBack, seesNothingWrong, test, theField, within } from "./open.ts";
 
 const text = (page: Page) => page.locator("pre");
@@ -180,7 +180,7 @@ atALink.describe("at a link", () => {
     await page.goto("about:blank");
     await page.goto(`${link}/sm`);
     await expect(text(page)).toHaveText(its, { useInnerText: false });
-    expect(everythingHeard(hub).join("\n")).not.toContain("/sm");
+    expect(heardInWords(hub).filter((all) => /\/sm\b/.test(all))).toEqual([]);
     await back(page).click();
     await expect(page).toHaveURL(link);
     await expect(page).toHaveTitle(NAME);
@@ -193,7 +193,7 @@ atALink.describe("at a link", () => {
     const its = (await text(page).textContent())!;
     expect(JSON.parse(its)).toEqual({ map: link.split("#")[0], appearance: { junctions: false, arrowStyle: "dotted-lines", arrowWords: true, boxNames: false, groupColours: { money: "blue" }, focus: null, circle: null, wholePicture: false } });
     expect(its).not.toContain(new URL(link).hash.slice(1));
-    expect(everythingHeard(hub).filter((all) => /smv|money|signs/.test(all))).toEqual([]);
+    expect(heardInWords(hub).filter((all) => /\/smv\b|money|signs/.test(all))).toEqual([]);
     await seesNothingWrong(page, "how it looks, as a file, at a link", NO_SKIPPING);
   });
 

@@ -39,5 +39,7 @@ export const NO_SKIPPING = ["skip-link"];
 
 /** Every address that the hub was asked for by now, and everything that came with it. */
 export const everythingHeard = (hub: Hub) => hub.heard.map((h) => `${h.method} ${h.url} ${JSON.stringify(h.headers)} ${h.body.toString("latin1")}`);
+/** The same without what is locked, because any few letters can stand in that by chance. */
+export const heardInWords = (hub: Hub) => everythingHeard(hub).map((all) => all.replace(/[\w+/=-]{200,}/g, "…"));
 /** A program that looks after the page says so. This is somebody. */
 export const asSomebody = (page: Page) => page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));

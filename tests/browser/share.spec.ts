@@ -6,7 +6,7 @@ import { type Link, MAY, newKey, readLink, whatIsMine } from "../../src/links/in
 import { openDoor } from "../../src/server/index.ts";
 import { pretend } from "../a-project.ts";
 import { canteen, roomBooking } from "../maps.ts";
-import { everythingHeard, NAME, NO_SKIPPING, PAGE, rooms, test as plain } from "./a-link.ts";
+import { heardInWords, NAME, NO_SKIPPING, PAGE, rooms, test as plain } from "./a-link.ts";
 import { expect, seesNothingWrong } from "./open.ts";
 
 type Links = { address: string; toRead: string; toAsk: string; /** As the list of their own maps opens it. */ toOpen: string };
@@ -143,7 +143,7 @@ test.describe("at a link", () => {
     await expect(theirs.locator(".left .picture svg")).toBeVisible();
     expect(await looksNow(theirs)).toEqual(own);
     await theirs.context().close();
-    expect(everythingHeard(hub).filter((all) => /junction|signs|guests/i.test(all))).toEqual([]);
+    expect(heardInWords(hub).filter((all) => /junction|signs|guests/i.test(all))).toEqual([]);
   });
 
   test("whoever has come with such a link gives on how they see it, without being asked", async ({ page, send }) => {
